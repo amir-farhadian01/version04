@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from 'react'
+import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 
 interface NHInputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -17,9 +17,14 @@ export function NHInput({
   icon,
   className,
   id,
+  'aria-describedby': describedBy,
+  'aria-invalid': ariaInvalid,
   ...rest
 }: NHInputProps) {
-  const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined)
+  const generatedId = useId()
+  const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : `nh-input-${generatedId}`)
+  const errorId = error ? `${inputId}-error` : undefined
+  const ariaDescribedBy = [describedBy, errorId].filter(Boolean).join(' ') || undefined
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -36,6 +41,8 @@ export function NHInput({
         )}
         <input
           id={inputId}
+          aria-invalid={error ? true : ariaInvalid}
+          aria-describedby={ariaDescribedBy}
           className={cn(
             'w-full rounded-nh-input bg-nh-surface px-4 py-2.5 text-sm text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200',
             'focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary',
@@ -46,7 +53,7 @@ export function NHInput({
           {...rest}
         />
       </div>
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p id={errorId} className="text-xs text-red-400">{error}</p>}
     </div>
   )
 }

@@ -29,6 +29,19 @@ interface Car {
   isDefault: boolean
 }
 
+type FormErrors = Record<string, string>
+
+function FormErrorSummary({ errors }: { errors: FormErrors }) {
+  const entries = Object.entries(errors)
+  if (entries.length === 0) return null
+  return (
+    <div tabIndex={-1} role="alert" aria-labelledby="profile-form-error-summary" className="mb-3 rounded-lg bg-nh-danger/10 px-3 py-2 text-xs text-nh-danger">
+      <p id="profile-form-error-summary" className="font-semibold">Please correct the highlighted fields.</p>
+      <ul className="mt-1 list-disc pl-4">{entries.map(([field, message]) => <li key={field}>{message}</li>)}</ul>
+    </div>
+  )
+}
+
 /* ─── Inline SVG Icons ──────────────────────────────────────────────────── */
 const icons = {
   calendar: (
@@ -152,6 +165,7 @@ export default function Profile() {
   const [editOpen, setEditOpen] = useState(false)
   const [editName, setEditName] = useState('')
   const [editEmail, setEditEmail] = useState('')
+  const [editErrors, setEditErrors] = useState<FormErrors>({})
 
   // Address management
   const [showAddresses, setShowAddresses] = useState(false)
@@ -164,6 +178,7 @@ export default function Profile() {
   const [addrProvince, setAddrProvince] = useState('')
   const [addrPostal, setAddrPostal] = useState('')
   const [addrCountry, setAddrCountry] = useState('CA')
+  const [addressErrors, setAddressErrors] = useState<FormErrors>({})
 
   // Car management
   const [showCars, setShowCars] = useState(false)
@@ -176,6 +191,7 @@ export default function Profile() {
   const [carYear, setCarYear] = useState('')
   const [carColor, setCarColor] = useState('')
   const [carPlate, setCarPlate] = useState('')
+  const [carErrors, setCarErrors] = useState<FormErrors>({})
 
   // Delete confirmation
   const [confirmDelete, setConfirmDelete] = useState<{ type: 'address' | 'car'; id: string; label: string } | null>(null)
@@ -280,11 +296,17 @@ export default function Profile() {
     setEditUsername(username as string || '')
     setUsernameAvailable(null)
     setUsernameSuggestion(null)
+    setEditErrors({})
     setEditOpen(true)
   }
   const saveEditProfile = async () => {
     const name = editName.trim()
     const mail = editEmail.trim()
+    const errors: FormErrors = {}
+    if (name && name.length < 2) errors.name = 'Display name must contain at least 2 characters.'
+    if (mail && !mail.includes('@')) errors.email = 'Enter a valid email address.'
+    if (Object.keys(errors).length > 0) { setEditErrors(errors); return }
+    setEditErrors({})
     if (name.length >= 2) {
       try {
         await api.put('/auth/me', { displayName: name })
@@ -333,12 +355,18 @@ export default function Profile() {
     setAddrProvince(existing?.province || '')
     setAddrPostal(existing?.postalCode || '')
     setAddrCountry(existing?.country || 'CA')
+    setAddressErrors({})
     setAddrModal({ existing })
   }
   const saveAddress = async () => {
-    if (!addrLabel || !addrStreet || !addrCity || !addrProvince || !addrPostal) {
-      showSnack('All fields are required'); return
-    }
+    const errors: FormErrors = {}
+    if (!addrLabel) errors.label = 'Label is required.'
+    if (!addrStreet) errors.street = 'Street address is required.'
+    if (!addrCity) errors.city = 'City is required.'
+    if (!addrProvince) errors.province = 'Province or state is required.'
+    if (!addrPostal) errors.postal = 'Postal code is required.'
+    if (Object.keys(errors).length > 0) { setAddressErrors(errors); return }
+    setAddressErrors({})
     const body = { label: addrLabel, street: addrStreet, city: addrCity, province: addrProvince, postalCode: addrPostal, country: addrCountry }
     try {
       if (addrModal?.existing) {
@@ -369,10 +397,16 @@ export default function Profile() {
     setCarYear(existing?.year?.toString() || '')
     setCarColor(existing?.color || '')
     setCarPlate(existing?.plate || '')
+    setCarErrors({})
     setCarModal({ existing })
   }
   const saveCar = async () => {
-    if (!carLabel || !carMake || !carModel) { showSnack('Label, Make, and Model are required'); return }
+    const errors: FormErrors = {}
+    if (!carLabel) errors.label = 'Label is required.'
+    if (!carMake) errors.make = 'Make is required.'
+    if (!carModel) errors.model = 'Model is required.'
+    if (Object.keys(errors).length > 0) { setCarErrors(errors); return }
+    setCarErrors({})
     const body: Record<string, unknown> = { label: carLabel, make: carMake, model: carModel }
     if (carYear) body.year = parseInt(carYear)
     if (carColor) body.color = carColor
@@ -427,6 +461,30 @@ export default function Profile() {
     </div>
   )
 
+  const addressFields = (
+    <>
+      <FormErrorSummary errors={addressErrors} />
+      <label htmlFor="address-label" className="sr-only">Label</label><input id="address-label" value={addrLabel} onChange={e => setAddrLabel(e.target.value)} placeholder="Label (e.g. Home, Work)" aria-invalid={Boolean(addressErrors.label)} aria-describedby={addressErrors.label ? 'address-label-error' : undefined} className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />{addressErrors.label && <p id="address-label-error" className="text-xs text-nh-danger mb-2">{addressErrors.label}</p>}
+      <label htmlFor="address-street" className="sr-only">Street Address</label><input id="address-street" value={addrStreet} onChange={e => setAddrStreet(e.target.value)} placeholder="Street Address" aria-invalid={Boolean(addressErrors.street)} aria-describedby={addressErrors.street ? 'address-street-error' : undefined} className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />{addressErrors.street && <p id="address-street-error" className="text-xs text-nh-danger mb-2">{addressErrors.street}</p>}
+      <label htmlFor="address-city" className="sr-only">City</label><input id="address-city" value={addrCity} onChange={e => setAddrCity(e.target.value)} placeholder="City" aria-invalid={Boolean(addressErrors.city)} aria-describedby={addressErrors.city ? 'address-city-error' : undefined} className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />{addressErrors.city && <p id="address-city-error" className="text-xs text-nh-danger mb-2">{addressErrors.city}</p>}
+      <label htmlFor="address-province" className="sr-only">Province or State</label><input id="address-province" value={addrProvince} onChange={e => setAddrProvince(e.target.value)} placeholder="Province / State" aria-invalid={Boolean(addressErrors.province)} aria-describedby={addressErrors.province ? 'address-province-error' : undefined} className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />{addressErrors.province && <p id="address-province-error" className="text-xs text-nh-danger mb-2">{addressErrors.province}</p>}
+      <label htmlFor="address-postal" className="sr-only">Postal Code</label><input id="address-postal" value={addrPostal} onChange={e => setAddrPostal(e.target.value)} placeholder="Postal Code" aria-invalid={Boolean(addressErrors.postal)} aria-describedby={addressErrors.postal ? 'address-postal-error' : undefined} className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />{addressErrors.postal && <p id="address-postal-error" className="text-xs text-nh-danger mb-2">{addressErrors.postal}</p>}
+      <label htmlFor="address-country" className="sr-only">Country</label><input id="address-country" value={addrCountry} onChange={e => setAddrCountry(e.target.value)} placeholder="Country (default: CA)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none" />
+    </>
+  )
+
+  const carFields = (
+    <>
+      <FormErrorSummary errors={carErrors} />
+      <label htmlFor="car-label" className="sr-only">Label</label><input id="car-label" value={carLabel} onChange={e => setCarLabel(e.target.value)} placeholder="Label (e.g. My Civic)" aria-invalid={Boolean(carErrors.label)} aria-describedby={carErrors.label ? 'car-label-error' : undefined} className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />{carErrors.label && <p id="car-label-error" className="text-xs text-nh-danger mb-2">{carErrors.label}</p>}
+      <label htmlFor="car-make" className="sr-only">Make</label><input id="car-make" value={carMake} onChange={e => setCarMake(e.target.value)} placeholder="Make (e.g. Honda)" aria-invalid={Boolean(carErrors.make)} aria-describedby={carErrors.make ? 'car-make-error' : undefined} className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />{carErrors.make && <p id="car-make-error" className="text-xs text-nh-danger mb-2">{carErrors.make}</p>}
+      <label htmlFor="car-model" className="sr-only">Model</label><input id="car-model" value={carModel} onChange={e => setCarModel(e.target.value)} placeholder="Model (e.g. Civic)" aria-invalid={Boolean(carErrors.model)} aria-describedby={carErrors.model ? 'car-model-error' : undefined} className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />{carErrors.model && <p id="car-model-error" className="text-xs text-nh-danger mb-2">{carErrors.model}</p>}
+      <label htmlFor="car-year" className="sr-only">Year</label><input id="car-year" value={carYear} onChange={e => setCarYear(e.target.value)} placeholder="Year (e.g. 2020)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
+      <label htmlFor="car-color" className="sr-only">Color</label><input id="car-color" value={carColor} onChange={e => setCarColor(e.target.value)} placeholder="Color (optional)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
+      <label htmlFor="car-plate" className="sr-only">License Plate</label><input id="car-plate" value={carPlate} onChange={e => setCarPlate(e.target.value)} placeholder="License Plate (optional)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none" />
+    </>
+  )
+
   /* ─── Render: Sub-screens ────────────────────────────────────────────── */
   if (showAddresses) {
     return (
@@ -462,12 +520,7 @@ export default function Profile() {
         {addrModal && (
           <Dialog title={addrModal.existing ? 'Edit Address' : 'Add Address'} labelledBy="address-subscreen-modal-title" onClose={closeAddress} returnFocusRef={addressTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
               <h3 id="address-subscreen-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{addrModal.existing ? 'Edit Address' : 'Add Address'}</h3>
-              <input value={addrLabel} onChange={e => setAddrLabel(e.target.value)} placeholder="Label (e.g. Home, Work)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-              <input value={addrStreet} onChange={e => setAddrStreet(e.target.value)} placeholder="Street Address" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-              <input value={addrCity} onChange={e => setAddrCity(e.target.value)} placeholder="City" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-              <input value={addrProvince} onChange={e => setAddrProvince(e.target.value)} placeholder="Province / State" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-              <input value={addrPostal} onChange={e => setAddrPostal(e.target.value)} placeholder="Postal Code" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-              <input value={addrCountry} onChange={e => setAddrCountry(e.target.value)} placeholder="Country (default: CA)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none" />
+              {addressFields}
               <div className="flex justify-end gap-3 mt-5">
                 <button onClick={closeAddress} className="px-4 py-2 rounded-lg text-nh-text-muted text-sm">Cancel</button>
                 <button onClick={saveAddress} className="px-5 py-2 rounded-lg bg-nh-primary text-white text-sm font-semibold">{addrModal.existing ? 'Update' : 'Add'}</button>
@@ -513,12 +566,7 @@ export default function Profile() {
         {carModal && (
           <Dialog title={carModal.existing ? 'Edit Car' : 'Add Car'} labelledBy="car-subscreen-modal-title" onClose={closeCar} returnFocusRef={carTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
               <h3 id="car-subscreen-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{carModal.existing ? 'Edit Car' : 'Add Car'}</h3>
-              <input value={carLabel} onChange={e => setCarLabel(e.target.value)} placeholder="Label (e.g. My Civic)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-              <input value={carMake} onChange={e => setCarMake(e.target.value)} placeholder="Make (e.g. Honda)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-              <input value={carModel} onChange={e => setCarModel(e.target.value)} placeholder="Model (e.g. Civic)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-              <input value={carYear} onChange={e => setCarYear(e.target.value)} placeholder="Year (e.g. 2020)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-              <input value={carColor} onChange={e => setCarColor(e.target.value)} placeholder="Color (optional)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-              <input value={carPlate} onChange={e => setCarPlate(e.target.value)} placeholder="License Plate (optional)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none" />
+              {carFields}
               <div className="flex justify-end gap-3 mt-5">
                 <button onClick={closeCar} className="px-4 py-2 rounded-lg text-nh-text-muted text-sm">Cancel</button>
                 <button onClick={saveCar} className="px-5 py-2 rounded-lg bg-nh-primary text-white text-sm font-semibold">{carModal.existing ? 'Update' : 'Add'}</button>
@@ -662,14 +710,20 @@ export default function Profile() {
       {editOpen && (
         <Dialog title="Edit Profile" labelledBy="edit-profile-title" onClose={closeEdit} returnFocusRef={editTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
             <h3 id="edit-profile-title" className="text-nh-text font-display font-semibold text-lg mb-4">Edit Profile</h3>
+            <FormErrorSummary errors={editErrors} />
             <div className="flex flex-col gap-3">
-              <input value={editName} onChange={e => setEditName(e.target.value)} placeholder="Display Name"
+              <label htmlFor="profile-display-name" className="sr-only">Display Name</label>
+              <input id="profile-display-name" value={editName} onChange={e => setEditName(e.target.value)} placeholder="Display Name" aria-invalid={Boolean(editErrors.name)} aria-describedby={editErrors.name ? 'profile-display-name-error' : undefined}
                 className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none" />
-              <input value={editEmail} onChange={e => setEditEmail(e.target.value)} placeholder="Email" type="email"
+              {editErrors.name && <p id="profile-display-name-error" className="text-xs text-nh-danger">{editErrors.name}</p>}
+              <label htmlFor="profile-email" className="sr-only">Email</label>
+              <input id="profile-email" value={editEmail} onChange={e => setEditEmail(e.target.value)} placeholder="Email" type="email" aria-invalid={Boolean(editErrors.email)} aria-describedby={editErrors.email ? 'profile-email-error' : undefined}
                 className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none" />
+              {editErrors.email && <p id="profile-email-error" className="text-xs text-nh-danger">{editErrors.email}</p>}
               <div>
-                <label className="text-xs text-nh-text-muted mb-1 block">Username</label>
+                <label htmlFor="profile-username" className="text-xs text-nh-text-muted mb-1 block">Username</label>
                 <input
+                  id="profile-username"
                   value={editUsername}
                   onChange={e => setEditUsername(e.target.value)}
                   placeholder="your-username"
@@ -739,12 +793,7 @@ export default function Profile() {
       {addrModal && (
         <Dialog title={addrModal.existing ? 'Edit Address' : 'Add Address'} labelledBy="address-modal-title" onClose={closeAddress} returnFocusRef={addressTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
             <h3 id="address-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{addrModal.existing ? 'Edit Address' : 'Add Address'}</h3>
-            <input value={addrLabel} onChange={e => setAddrLabel(e.target.value)} placeholder="Label (e.g. Home, Work)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-            <input value={addrStreet} onChange={e => setAddrStreet(e.target.value)} placeholder="Street Address" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-            <input value={addrCity} onChange={e => setAddrCity(e.target.value)} placeholder="City" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-            <input value={addrProvince} onChange={e => setAddrProvince(e.target.value)} placeholder="Province / State" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-            <input value={addrPostal} onChange={e => setAddrPostal(e.target.value)} placeholder="Postal Code" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-            <input value={addrCountry} onChange={e => setAddrCountry(e.target.value)} placeholder="Country (default: CA)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none" />
+            {addressFields}
             <div className="flex justify-end gap-3 mt-5">
               <button onClick={closeAddress} className="px-4 py-2 rounded-lg text-nh-text-muted text-sm">Cancel</button>
               <button onClick={saveAddress} className="px-5 py-2 rounded-lg bg-nh-primary text-white text-sm font-semibold">{addrModal.existing ? 'Update' : 'Add'}</button>
@@ -756,12 +805,7 @@ export default function Profile() {
       {carModal && (
         <Dialog title={carModal.existing ? 'Edit Car' : 'Add Car'} labelledBy="car-modal-title" onClose={closeCar} returnFocusRef={carTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
             <h3 id="car-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{carModal.existing ? 'Edit Car' : 'Add Car'}</h3>
-            <input value={carLabel} onChange={e => setCarLabel(e.target.value)} placeholder="Label (e.g. My Civic)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-            <input value={carMake} onChange={e => setCarMake(e.target.value)} placeholder="Make (e.g. Honda)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-            <input value={carModel} onChange={e => setCarModel(e.target.value)} placeholder="Model (e.g. Civic)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-            <input value={carYear} onChange={e => setCarYear(e.target.value)} placeholder="Year (e.g. 2020)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-            <input value={carColor} onChange={e => setCarColor(e.target.value)} placeholder="Color (optional)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
-            <input value={carPlate} onChange={e => setCarPlate(e.target.value)} placeholder="License Plate (optional)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none" />
+            {carFields}
             <div className="flex justify-end gap-3 mt-5">
               <button onClick={closeCar} className="px-4 py-2 rounded-lg text-nh-text-muted text-sm">Cancel</button>
               <button onClick={saveCar} className="px-5 py-2 rounded-lg bg-nh-primary text-white text-sm font-semibold">{carModal.existing ? 'Update' : 'Add'}</button>

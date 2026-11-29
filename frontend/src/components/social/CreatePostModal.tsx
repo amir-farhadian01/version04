@@ -28,6 +28,7 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
   const [selectedCategoryName, setSelectedCategoryName] = useState('')
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [categoryError, setCategoryError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const loadCategories = async () => {
@@ -37,7 +38,7 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
   const handleOpenCategory = () => { if (categories.length === 0) loadCategories(); setShowCategoryPicker(true) }
 
   const selectCategory = (id: string, name: string) => {
-    setCategoryId(id); setSelectedCategoryName(name); setShowCategoryPicker(false)
+    setCategoryId(id); setSelectedCategoryName(name); setCategoryError(null); setShowCategoryPicker(false)
   }
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -58,7 +59,8 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
 
   const handleSubmit = async () => {
     if (!user) return
-    if (!categoryId) { setError('Please select a category'); return }
+    if (!categoryId) { setCategoryError('Please select a category'); return }
+    setCategoryError(null)
     setError(null)
     const input: CreatePostInput = { categoryId, mediaUrls, mediaTypes: mediaUrls.map(() => 'image' as const), isBusinessPost }
     if (caption.trim()) input.caption = caption.trim()
@@ -101,26 +103,36 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
               </div>
             </div>
           ) : (
-            <>
+            <form onSubmit={(event) => { event.preventDefault(); void handleSubmit() }}>
+              {(categoryError || error) && (
+                <div tabIndex={-1} role="alert" aria-labelledby="create-post-error-summary" className="bg-nh-danger/10 rounded-lg px-3 py-2 text-xs text-nh-danger mb-[14px]">
+                  <p id="create-post-error-summary" className="font-semibold">Please correct the following before publishing.</p>
+                  <ul className="mt-1 list-disc pl-4">
+                    {categoryError && <li><a href="#create-post-category" onClick={(event) => { event.preventDefault(); document.getElementById('create-post-category')?.focus() }}>{categoryError}</a></li>}
+                    {error && <li>{error}</li>}
+                  </ul>
+                </div>
+              )}
               <div className="mb-[14px]">
-                <div className="text-xs font-semibold text-nh-text-secondary mb-1.5">Category *</div>
-                <button type="button" onClick={handleOpenCategory}
+                <label id="create-post-category-label" className="block text-xs font-semibold text-nh-text-secondary mb-1.5">Category *</label>
+                <button id="create-post-category" type="button" onClick={handleOpenCategory} aria-labelledby="create-post-category-label" aria-invalid={Boolean(categoryError)} aria-describedby={categoryError ? 'create-post-category-error' : undefined}
                   className="flex w-full items-center justify-between rounded-[10px] border border-nh-border bg-nh-surface px-[14px] py-2.5 text-[13px] cursor-pointer"
                   style={{ color: selectedCategoryName ? 'var(--nh-text)' : 'var(--nh-text-muted)' }}>
                   <span>{selectedCategoryName || 'Select a category...'}</span>
                   <span className="text-nh-text-muted">›</span>
                 </button>
+                {categoryError && <p id="create-post-category-error" className="mt-1 text-xs text-nh-danger">{categoryError}</p>}
               </div>
 
               <div className="mb-[14px]">
-                <div className="text-xs font-semibold text-nh-text-secondary mb-1.5">Caption</div>
-                <textarea value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Write a caption..." rows={3} maxLength={2000}
+                <label htmlFor="create-post-caption" className="block text-xs font-semibold text-nh-text-secondary mb-1.5">Caption</label>
+                <textarea id="create-post-caption" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Write a caption..." rows={3} maxLength={2000}
                   className="w-full bg-nh-surface border border-nh-border rounded-[10px] px-[14px] py-2.5 text-[13px] text-nh-text resize-none outline-none font-inherit box-border" />
                 <div className="text-[10px] text-nh-text-muted text-right mt-1">{caption.length}/2000</div>
               </div>
 
               <div className="mb-[14px]">
-                <div className="text-xs font-semibold text-nh-text-secondary mb-1.5">Media (max 10)</div>
+                <span id="create-post-media-label" className="block text-xs font-semibold text-nh-text-secondary mb-1.5">Media (max 10)</span>
                 {mediaUrls.length > 0 && (
                   <div className="flex gap-2 flex-wrap mb-2">
                     {mediaUrls.map((_, i) => (
@@ -131,7 +143,7 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
                     ))}
                   </div>
                 )}
-                <button type="button" onClick={() => fileInputRef.current?.click()}
+                <button type="button" onClick={() => fileInputRef.current?.click()} aria-labelledby="create-post-media-label"
                   className="w-full rounded-[10px] border-2 border-dashed border-nh-border bg-nh-surface p-5 text-center text-[13px] text-nh-text-muted cursor-pointer">
                   {uploading ? 'Uploading...' : '📷 Tap to add photos/videos'}
                 </button>
@@ -150,16 +162,13 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
                 </button>
               </div>
 
-              {error && (
-                <div className="bg-nh-danger/10 rounded-lg px-3 py-2 text-xs text-nh-danger mb-[14px]">{error}</div>
-              )}
-            </>
+            </form>
           )}
         </div>
 
         {!showCategoryPicker && (
           <div className="px-4 py-3 border-t border-nh-border">
-            <button type="button" onClick={handleSubmit} disabled={!categoryId || createPost.isPending}
+            <button type="button" onClick={handleSubmit} disabled={createPost.isPending}
               className={`w-full rounded-[10px] border-0 p-3 text-center text-sm font-semibold ${
                 categoryId ? 'bg-nh-primary text-white cursor-pointer' : 'bg-nh-border-elevated text-nh-text-muted cursor-default'
               } ${createPost.isPending ? 'opacity-60' : ''}`}>
