@@ -129,17 +129,19 @@ export default function Explore() {
         {PILL_TABS.map((tab) => {
           const active = activeTab === tab.key
           return (
-            <div
+            <button
+              type="button"
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`flex-1 py-[14px] text-center text-sm font-medium cursor-pointer transition-all duration-200 border-b-[2.5px] ${
+              aria-pressed={active}
+              className={`flex-1 border-x-0 border-t-0 bg-transparent px-0 py-[14px] text-center text-sm font-medium cursor-pointer transition-all duration-200 border-b-[2.5px] ${
                 active
                   ? 'text-nh-primary border-b-nh-primary'
                   : 'text-nh-text-muted border-b-transparent'
               }`}
             >
               {tab.label}
-            </div>
+            </button>
           )
         })}
       </div>
@@ -169,26 +171,29 @@ export default function Explore() {
       <ExploreSearchBox />
       <div className="px-[14px] pt-1 flex gap-2 items-center">
         {/* Sort toggle */}
-        <div
+        <button
+          type="button"
           onClick={() => setSort(sort === 'recent' ? 'popular' : 'recent')}
           className="bg-nh-surface rounded-[10px] border border-nh-border px-3 py-2.5 text-[11px] font-semibold text-nh-text-secondary cursor-pointer whitespace-nowrap"
         >
           {sort === 'recent' ? '🔥 Popular' : '🕐 Recent'}
-        </div>
+        </button>
       </div>
 
       {/* Stories Row */}
       <StoriesRow onAddStory={(trigger) => { createPostTriggerRef.current = trigger; setShowCreatePost(true) }} />
 
       {/* FAB - Create Post */}
-      <div
+      <button
+        type="button"
         onClick={(event) => { createPostTriggerRef.current = event.currentTarget; setShowCreatePost(true) }}
-        className="absolute bottom-[110px] right-5 z-40 w-12 h-12 rounded-full flex items-center justify-center cursor-pointer text-2xl text-white shadow-lg"
+        className="absolute bottom-[110px] right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full border-0 p-0 cursor-pointer text-2xl text-white shadow-lg"
         style={{ background: 'linear-gradient(135deg, var(--nh-primary), var(--nh-accent))' }}
         title="Create Post"
+        aria-label="Create post"
       >
         +
-      </div>
+      </button>
 
       {/* Pull-to-refresh indicator */}
       {pullDistance > 0 && (
@@ -231,12 +236,13 @@ export default function Explore() {
             <div className="text-xs text-nh-text-muted mb-3">
               Check your connection and try again
             </div>
-            <div
+            <button
+              type="button"
               onClick={() => refetch()}
-              className="inline-block bg-nh-primary text-white rounded-lg px-5 py-2 text-[13px] font-semibold cursor-pointer hover:opacity-90"
+              className="inline-block border-0 bg-nh-primary text-white rounded-lg px-5 py-2 text-[13px] font-semibold cursor-pointer hover:opacity-90"
             >
               Retry
-            </div>
+            </button>
           </div>
         )}
 
@@ -250,12 +256,13 @@ export default function Explore() {
               {city ? `No posts found in "${city}". Try a different city or explore all areas.` : 'Be the first to create a post in your neighbourhood!'}
             </div>
             {city && (
-              <div
+              <button
+                type="button"
                 onClick={() => setCity('')}
                 className="inline-block bg-nh-surface border border-nh-border text-nh-text-secondary rounded-lg px-4 py-1.5 text-[12px] font-medium cursor-pointer hover:bg-nh-surface-elevated"
               >
                 Clear Location Filter
-              </div>
+              </button>
             )}
           </div>
         )}
