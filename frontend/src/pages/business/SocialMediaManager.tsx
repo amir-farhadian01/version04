@@ -49,6 +49,30 @@ interface SocialRoleItem {
 
 type TabKey = 'posts' | 'stories' | 'comments' | 'roles'
 
+interface TabButtonProps {
+  tab: TabKey
+  label: string
+  count?: number
+  active: boolean
+  onSelect: (tab: TabKey) => void
+}
+
+function TabButton({ tab, label, count, active, onSelect }: TabButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(tab)}
+      className={`px-4 py-2 text-sm font-medium rounded-full transition-colors ${
+        active
+          ? 'bg-nh-primary text-white'
+          : 'bg-nh-surface-elevated text-nh-text-secondary hover:bg-nh-surface'
+      }`}
+    >
+      {label}{count !== undefined ? ` (${count})` : ''}
+    </button>
+  )
+}
+
 export default function SocialMediaManager() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const [activeTab, setActiveTab] = useState<TabKey>('posts')
@@ -175,18 +199,10 @@ export default function SocialMediaManager() {
     return post.media?.[0]?.url ?? null
   }
 
-  const TabButton = ({ tab, label, count }: { tab: TabKey; label: string; count?: number }) => (
-    <button
-      onClick={() => { setActiveTab(tab); setPage(1) }}
-      className={`px-4 py-2 text-sm font-medium rounded-full transition-colors ${
-        activeTab === tab
-          ? 'bg-nh-primary text-white'
-          : 'bg-nh-surface-elevated text-nh-text-secondary hover:bg-nh-surface'
-      }`}
-    >
-      {label}{count !== undefined ? ` (${count})` : ''}
-    </button>
-  )
+  const handleTabSelect = (tab: TabKey) => {
+    setActiveTab(tab)
+    setPage(1)
+  }
 
   return (
     <div className="min-h-screen bg-nh-bg">
@@ -194,10 +210,10 @@ export default function SocialMediaManager() {
       <div className="max-w-lg mx-auto px-4 py-4">
         {/* Tabs */}
         <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
-          <TabButton tab="posts" label="Posts" />
-          <TabButton tab="stories" label="Stories" count={stories.filter(s => s.isActive).length} />
-          <TabButton tab="comments" label="Comments" />
-          <TabButton tab="roles" label="Roles" count={roles.length} />
+          <TabButton tab="posts" label="Posts" active={activeTab === 'posts'} onSelect={handleTabSelect} />
+          <TabButton tab="stories" label="Stories" count={stories.filter(s => s.isActive).length} active={activeTab === 'stories'} onSelect={handleTabSelect} />
+          <TabButton tab="comments" label="Comments" active={activeTab === 'comments'} onSelect={handleTabSelect} />
+          <TabButton tab="roles" label="Roles" count={roles.length} active={activeTab === 'roles'} onSelect={handleTabSelect} />
         </div>
 
         {error && (
