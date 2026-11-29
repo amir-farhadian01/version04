@@ -480,7 +480,7 @@ export default function Profile() {
         </div>
         <div className="flex-1 overflow-y-auto p-4">
           {addrLoading ? (
-            <div className="flex justify-center p-10"><div className="w-6 h-6 border-2 border-nh-primary/30 border-t-nh-primary rounded-full animate-spin" /></div>
+            <div role="status" aria-live="polite" aria-label="Loading addresses" className="flex justify-center p-10"><div aria-hidden="true" className="w-6 h-6 border-2 border-nh-primary/30 border-t-nh-primary rounded-full animate-spin" /></div>
           ) : addresses.length === 0 ? (
             <div className="text-center py-12">
               <div className="text-nh-text-muted mb-4"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="mx-auto text-nh-text-muted" strokeWidth="1"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
@@ -533,7 +533,7 @@ export default function Profile() {
         </div>
         <div className="flex-1 overflow-y-auto p-4">
           {carsLoading ? (
-            <div className="flex justify-center p-10"><div className="w-6 h-6 border-2 border-nh-primary/30 border-t-nh-primary rounded-full animate-spin" /></div>
+            <div role="status" aria-live="polite" aria-label="Loading cars" className="flex justify-center p-10"><div aria-hidden="true" className="w-6 h-6 border-2 border-nh-primary/30 border-t-nh-primary rounded-full animate-spin" /></div>
           ) : cars.length === 0 ? (
             <div className="text-center py-12">
               <div className="text-nh-text-muted mb-4"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="mx-auto text-nh-text-muted" strokeWidth="1"><path d="M5 17h14M5 17a2 2 0 01-2-2V9l3-5h12l3 5v6a2 2 0 01-2 2M5 17a2 2 0 002 2h10a2 2 0 002-2"/><circle cx="7" cy="15" r="1"/><circle cx="17" cy="15" r="1"/></svg></div>
