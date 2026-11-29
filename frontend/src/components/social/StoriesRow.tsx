@@ -1,15 +1,16 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useStoriesFeed, type StoryItem } from '../../services/socialFeedApi'
 import StoryViewer from './StoryViewer'
 
 interface StoriesRowProps {
-  onAddStory?: () => void
+  onAddStory?: (trigger: HTMLElement) => void
 }
 
 export default function StoriesRow({ onAddStory }: StoriesRowProps) {
   const { data: storyGroups, isLoading: loading, refetch } = useStoriesFeed()
   const [viewerOpen, setViewerOpen] = useState(false)
   const [viewerIndex, setViewerIndex] = useState(0)
+  const viewerTriggerRef = useRef<HTMLElement | null>(null)
 
   const allStories: StoryItem[] = (storyGroups ?? []).flatMap((g) => g.stories)
 
@@ -31,7 +32,7 @@ export default function StoriesRow({ onAddStory }: StoriesRowProps) {
       <div className="flex gap-3 px-[14px] pt-[14px] overflow-x-auto scrollbar-none min-h-[90px]">
         {/* Add Story button */}
         {onAddStory && (
-          <button type="button" onClick={onAddStory} className="flex w-16 shrink-0 flex-col items-center gap-1.5 border-0 bg-transparent p-0 cursor-pointer">
+          <button type="button" onClick={(event) => onAddStory(event.currentTarget)} className="flex w-16 shrink-0 flex-col items-center gap-1.5 border-0 bg-transparent p-0 cursor-pointer">
             <div className="w-[58px] h-[58px] rounded-full p-0.5 bg-nh-border-elevated flex items-center justify-center">
               <div className="w-full h-full rounded-full bg-nh-surface flex items-center justify-center text-2xl text-nh-primary border-2 border-nh-surface">
                 +
@@ -45,7 +46,7 @@ export default function StoriesRow({ onAddStory }: StoriesRowProps) {
         {(storyGroups ?? []).map((group, i) => {
           const first = group.stories[0]
           return (
-            <button key={group.author.id} type="button" onClick={() => { setViewerIndex(i); setViewerOpen(true) }} aria-label={`View ${group.author.displayName ?? 'user'}'s story`} className="flex w-16 shrink-0 flex-col items-center gap-1.5 border-0 bg-transparent p-0 cursor-pointer">
+            <button key={group.author.id} type="button" onClick={(event) => { viewerTriggerRef.current = event.currentTarget; setViewerIndex(i); setViewerOpen(true) }} aria-label={`View ${group.author.displayName ?? 'user'}'s story`} className="flex w-16 shrink-0 flex-col items-center gap-1.5 border-0 bg-transparent p-0 cursor-pointer">
               <div
                 className="w-[58px] h-[58px] rounded-full p-0.5"
                 style={{ background: first?.viewed
@@ -70,6 +71,7 @@ export default function StoriesRow({ onAddStory }: StoriesRowProps) {
           stories={allStories}
           initialIndex={viewerIndex}
           onClose={() => { setViewerOpen(false); refetch() }}
+          triggerRef={viewerTriggerRef}
         />
       )}
     </>

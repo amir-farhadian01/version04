@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { useToggleLike, useToggleSave, type FeedPost } from '../../services/socialFeedApi'
@@ -40,6 +40,7 @@ export default function PostCard({ post }: PostCardProps) {
   const [liked, setLiked] = useState(post.isLiked)
   const [saved, setSaved] = useState(post.isSaved)
   const [likeCount, setLikeCount] = useState(post.likeCount)
+  const commentsTriggerRef = useRef<HTMLElement | null>(null)
 
   const authorName = getAuthorName(post.author)
 
@@ -218,7 +219,7 @@ export default function PostCard({ post }: PostCardProps) {
             {likeCount}
           </button>
           {/* Comment */}
-          <button type="button" onClick={() => setShowComments(true)} aria-label="View comments" className="flex items-center gap-1 border-0 bg-transparent p-0 text-xs text-nh-text-muted cursor-pointer select-none">
+          <button type="button" onClick={(event) => { commentsTriggerRef.current = event.currentTarget; setShowComments(true) }} aria-label="View comments" className="flex items-center gap-1 border-0 bg-transparent p-0 text-xs text-nh-text-muted cursor-pointer select-none">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
             {post.commentCount}
           </button>
@@ -235,7 +236,7 @@ export default function PostCard({ post }: PostCardProps) {
         </div>
       </div>
 
-      {showComments && <CommentsSheet postId={post.id} onClose={() => setShowComments(false)} />}
+      {showComments && <CommentsSheet postId={post.id} onClose={() => setShowComments(false)} triggerRef={commentsTriggerRef} />}
     </>
   )
 }

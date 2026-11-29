@@ -20,6 +20,7 @@ export default function Explore() {
   const [activeTab, setActiveTab] = useState<'general' | 'business'>('general')
   const [sort, setSort] = useState<'recent' | 'popular'>('recent')
   const [showCreatePost, setShowCreatePost] = useState(false)
+  const createPostTriggerRef = useRef<HTMLElement | null>(null)
 
   // Feed filter state
   const [followingOnly, setFollowingOnly] = useState(false)
@@ -177,11 +178,11 @@ export default function Explore() {
       </div>
 
       {/* Stories Row */}
-      <StoriesRow onAddStory={() => setShowCreatePost(true)} />
+      <StoriesRow onAddStory={(trigger) => { createPostTriggerRef.current = trigger; setShowCreatePost(true) }} />
 
       {/* FAB - Create Post */}
       <div
-        onClick={() => setShowCreatePost(true)}
+        onClick={(event) => { createPostTriggerRef.current = event.currentTarget; setShowCreatePost(true) }}
         className="absolute bottom-[110px] right-5 z-40 w-12 h-12 rounded-full flex items-center justify-center cursor-pointer text-2xl text-white shadow-lg"
         style={{ background: 'linear-gradient(135deg, var(--nh-primary), var(--nh-accent))' }}
         title="Create Post"
@@ -285,6 +286,7 @@ export default function Explore() {
         <CreatePostModal
           onClose={() => setShowCreatePost(false)}
           onSuccess={() => refetch()}
+          triggerRef={createPostTriggerRef}
         />
       )}
     </div>

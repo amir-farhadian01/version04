@@ -3,6 +3,7 @@ import { useRef, useState, type RefObject } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CommentsSheet from './CommentsSheet'
 import CreatePostModal from './CreatePostModal'
+import StoriesRow from './StoriesRow'
 import StoryViewer from './StoryViewer'
 
 vi.mock('../../store/authStore', () => ({
@@ -19,6 +20,14 @@ vi.mock('../../services/socialFeedApi', () => ({
   usePostReplies: () => ({ data: { data: [] } }),
   useCreateReply: () => ({ mutateAsync: vi.fn() }),
   useCreatePost: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useStoriesFeed: () => ({
+    data: [{ author: { id: 'author-1', displayName: 'Ava', avatarUrl: null }, stories: [{
+      id: 'story-1', mediaUrl: 'https://example.test/story.jpg', thumbnailUrl: null, mediaType: 'image', duration: 5, viewCount: 0,
+      createdAt: '2026-01-01T00:00:00.000Z', expiresAt: '2026-01-02T00:00:00.000Z', viewed: true,
+    }] }],
+    isLoading: false,
+    refetch: vi.fn(),
+  }),
 }))
 
 type SocialDialog = (props: { onClose: () => void; triggerRef: RefObject<HTMLButtonElement | null> }) => React.ReactNode
@@ -65,5 +74,15 @@ describe('social dialogs', () => {
         author: { id: 'author-1', displayName: 'Ava', avatarUrl: null },
       }]} />
     ))
+  })
+
+  it('restores focus to the real StoriesRow trigger after an unfocused click', async () => {
+    render(<StoriesRow />)
+    const trigger = screen.getByRole('button', { name: "View Ava's story" })
+    fireEvent.click(trigger)
+    await screen.findByRole('dialog', { name: 'Story viewer' })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
   })
 })
