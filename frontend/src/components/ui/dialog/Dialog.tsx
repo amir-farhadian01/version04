@@ -1,0 +1,126 @@
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+const OVERLAY_ID = 'neighborly-dialog-overlay-root'
+
+function getOverlayRoot() {
+  let root = document.getElementById(OVERLAY_ID)
+  if (!root) {
+    root = document.createElement('div')
+    root.id = OVERLAY_ID
+    document.body.appendChild(root)
+  }
+  return root
+}
+
+export interface DialogProps {
+  children: ReactNode
+  className: string
+  title: string
+  description?: string
+  onClose: () => void
+  closeOnBackdrop?: boolean
+  initialFocusRef?: RefObject<HTMLElement | null>
+  labelledBy?: string
+  describedBy?: string
+}
+
+/** A dependency-free modal foundation for the phone-first React client. */
+export function Dialog({
+  children,
+  className,
+  title,
+  description,
+  onClose,
+  closeOnBackdrop = true,
+  initialFocusRef,
+  labelledBy,
+  describedBy,
+}: DialogProps) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  const descriptionId = useId()
+
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null
+    const overlayRoot = getOverlayRoot()
+    const siblings = Array.from(document.body.children).filter((element) => element !== overlayRoot) as HTMLElement[]
+    const previousOverflow = document.body.style.overflow
+    const previousInert = siblings.map((element) => element.hasAttribute('inert'))
+
+    document.body.style.overflow = 'hidden'
+    siblings.forEach((element) => {
+      element.inert = true
+      element.setAttribute('inert', '')
+    })
+    const focusTimer = window.setTimeout(() => {
+      if (initialFocusRef?.current) initialFocusRef.current.focus()
+      else dialogRef.current?.focus()
+    }, 0)
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+        return
+      }
+      if (event.key !== 'Tab' || !dialogRef.current) return
+      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true')
+      if (focusable.length === 0) {
+        event.preventDefault()
+        dialogRef.current.focus()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.clearTimeout(focusTimer)
+      document.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = previousOverflow
+      siblings.forEach((element, index) => {
+        element.inert = previousInert[index]
+        if (previousInert[index]) element.setAttribute('inert', '')
+        else element.removeAttribute('inert')
+      })
+      previousFocus?.focus()
+    }
+  }, [initialFocusRef, onClose])
+
+  return createPortal(
+    <div className="fixed inset-0 z-[1000] flex items-end justify-center" data-dialog-overlay>
+      <button
+        type="button"
+        aria-label={`Close ${title}`}
+        className="absolute inset-0 border-0 bg-black/50 p-0 backdrop-blur-sm"
+        onClick={closeOnBackdrop ? onClose : undefined}
+        tabIndex={-1}
+      />
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelledBy ?? titleId}
+        aria-describedby={describedBy ?? (description ? descriptionId : undefined)}
+        tabIndex={-1}
+        className={className}
+      >
+        {labelledBy ? null : <span id={titleId} className="sr-only">{title}</span>}
+        {description && !describedBy ? <span id={descriptionId} className="sr-only">{description}</span> : null}
+        {children}
+      </div>
+    </div>,
+    getOverlayRoot(),
+  )
+}
