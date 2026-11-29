@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { NavIcons } from '../../components/ui/phone/BottomNav'
 import { useAuthStore } from '../../store/authStore'
@@ -181,6 +182,7 @@ function useModalAccessibility(isOpen: boolean, onClose: () => void) {
    ═══════════════════════════════════════════════════════════════════════════ */
 export default function Profile() {
   const { user, refreshUser, logout } = useAuthStore()
+  const navigate = useNavigate()
 
   // Edit profile modal
   const [editOpen, setEditOpen] = useState(false)
@@ -447,16 +449,40 @@ export default function Profile() {
 
 
   /* ─── Menu Item Component ────────────────────────────────────────────── */
-  const MenuItem = ({ icon, title, badge, onClick }: { icon: React.ReactNode; title: string; badge?: string; onClick: () => void }) => (
-    <div onClick={onClick} className="flex items-center gap-[14px] px-4 py-[14px] cursor-pointer hover:bg-white/[0.02] active:scale-[0.98] transition-all duration-150">
-      {icon}
-      <span className="flex-1 font-medium text-sm text-nh-text">{title}</span>
-      {badge && (
-        <span className="px-[7px] py-[2px] bg-nh-danger text-white text-[10px] font-bold rounded-[10px]">{badge}</span>
-      )}
-      {icons.chevron}
-    </div>
-  )
+  // Semantic menu row: a real link for established routes, a real button for
+  // in-page actions, and an explicitly pending, aria-disabled button with a
+  // visible "Coming soon" marker when no capability contract exists yet.
+  // Activating a pending row explains itself — never a silent no-op.
+  const MenuItem = ({ icon, title, onClick, to, pending }: { icon: React.ReactNode; title: string; onClick?: () => void; to?: string; pending?: boolean }) => {
+    const rowClass = `w-full flex items-center gap-[14px] px-4 py-[14px] text-left bg-transparent border-0 hover:bg-white/[0.02] active:scale-[0.98] transition-all duration-150 ${pending ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`
+    const rowContent = (
+      <>
+        {icon}
+        <span className="flex-1 font-medium text-sm text-nh-text">{title}</span>
+        {pending && (
+          <span className="px-[7px] py-[2px] bg-nh-border/50 text-nh-text-muted text-[10px] font-semibold rounded-[10px]">Coming soon</span>
+        )}
+        {!pending && icons.chevron}
+      </>
+    )
+    if (to) {
+      return (
+        <Link to={to} className={`${rowClass} no-underline`}>
+          {rowContent}
+        </Link>
+      )
+    }
+    return (
+      <button
+        type="button"
+        aria-disabled={pending || undefined}
+        onClick={pending ? () => showSnack(`${title} is not available yet — it is planned for a future release.`) : onClick}
+        className={rowClass}
+      >
+        {rowContent}
+      </button>
+    )
+  }
 
   const Divider = () => <div className="h-px bg-nh-border/50 ml-[50px] mr-4" />
 
@@ -616,11 +642,11 @@ export default function Profile() {
         {/* ═══ Section 1: MY SERVICES ═══ */}
         <SectionHeader title="My Services" />
         <div className="mx-[18px] bg-[#1A1A1A] rounded-[20px] border-[0.5px] border-[#2A2A2A] overflow-hidden animate-fade-in" style={{ animationDelay: '0ms' }}>
-          <MenuItem icon={icons.calendar} title="My Appointments" onClick={() => {/* navigate */}} />
+          <MenuItem icon={icons.calendar} title="My Appointments" pending />
           <Divider />
-          <MenuItem icon={icons.heart} title="Saved Businesses" onClick={() => {/* navigate */}} />
+          <MenuItem icon={icons.heart} title="Saved Businesses" pending />
           <Divider />
-          <MenuItem icon={icons.wallet} title="Payments & Wallet" onClick={() => {/* navigate */}} />
+          <MenuItem icon={icons.wallet} title="Payments & Wallet" pending />
         </div>
 
         {/* ═══ Section 2: PERSONAL INFO (Accordion) ═══ */}
@@ -659,9 +685,9 @@ export default function Profile() {
         {/* ═══ Section 3: SETTINGS & SUPPORT ═══ */}
         <SectionHeader title="Settings & Support" />
         <div className="mx-[18px] bg-[#1A1A1A] rounded-[20px] border-[0.5px] border-[#2A2A2A] overflow-hidden animate-fade-in" style={{ animationDelay: '200ms' }}>
-          <MenuItem icon={icons.bell} title="Notifications" badge="3" onClick={() => {/* navigate */}} />
+          <MenuItem icon={icons.bell} title="Notifications" to="/app/activity" />
           <Divider />
-          <MenuItem icon={icons.help} title="Help & Support" onClick={() => {/* navigate */}} />
+          <MenuItem icon={icons.help} title="Help & Support" to="/contact" />
           <Divider />
           <MenuItem icon={icons.trash} title="Clear Cache" onClick={() => setShowClearCache(true)} />
         </div>
@@ -669,10 +695,10 @@ export default function Profile() {
         {/* ═══ Bottom Section ═══ */}
         <div className="mt-4 mx-[18px] mb-4 animate-fade-in" style={{ animationDelay: '300ms' }}>
           <div className="bg-[#1A1A1A] rounded-[20px] border-[0.5px] border-[#2A2A2A] overflow-hidden">
-            <MenuItem icon={icons.settings} title="Settings" onClick={() => {/* navigate */}} />
+            <MenuItem icon={icons.settings} title="Settings" pending />
           </div>
           <button
-            onClick={() => { logout(); window.location.href = '/auth/login' }}
+            onClick={() => { logout(); navigate('/auth/login', { replace: true }) }}
             className="w-full mt-3 py-[14px] bg-nh-danger/5 border border-nh-danger rounded-[12px] text-nh-danger font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer hover:bg-nh-danger/10 transition-colors"
           >
             {icons.logout} Logout
