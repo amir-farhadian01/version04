@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
+import { type RefObject, useState, useRef } from 'react'
+import { Dialog } from '../ui/dialog/Dialog'
 import { useAuthStore } from '../../store/authStore'
 import {
   usePostComments,
@@ -13,6 +14,7 @@ import {
 interface CommentsSheetProps {
   postId: string
   onClose: () => void
+  triggerRef?: RefObject<HTMLElement | null>
 }
 
 function formatTimeAgo(dateStr: string): string {
@@ -142,7 +144,7 @@ function CommentRow({
   )
 }
 
-export default function CommentsSheet({ postId, onClose }: CommentsSheetProps) {
+export default function CommentsSheet({ postId, onClose, triggerRef }: CommentsSheetProps) {
   const { user } = useAuthStore()
   const { data, isLoading, error } = usePostComments(postId)
   const createComment = useCreateComment()
@@ -154,44 +156,6 @@ export default function CommentsSheet({ postId, onClose }: CommentsSheetProps) {
   const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const dialogRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const previousFocus = document.activeElement as HTMLElement | null
-    const focusDialog = () => inputRef.current?.focus() ?? dialogRef.current?.focus()
-    const timer = window.setTimeout(focusDialog, 0)
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-        return
-      }
-      if (event.key !== 'Tab' || !dialogRef.current) return
-      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      )).filter((element) => element.offsetParent !== null)
-      if (focusable.length === 0) {
-        event.preventDefault()
-        dialogRef.current.focus()
-        return
-      }
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('keydown', handleKeyDown)
-      previousFocus?.focus()
-    }
-  }, [onClose])
 
   const handleSubmit = async () => {
     if (!text.trim() || !user) return
@@ -230,12 +194,7 @@ export default function CommentsSheet({ postId, onClose }: CommentsSheetProps) {
   const comments: PostComment[] = data?.data ?? []
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center">
-      {/* Backdrop */}
-      <button type="button" onClick={onClose} aria-label="Close comments" className="absolute inset-0 border-0 bg-black/50 p-0 backdrop-blur-sm" />
-
-      {/* Sheet */}
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="comments-sheet-title" tabIndex={-1} className="relative w-full max-w-[600px] max-h-[80vh] bg-nh-surface rounded-t-[20px] flex flex-col overflow-hidden border border-nh-border border-b-0">
+    <Dialog title="Comments" onClose={onClose} initialFocusRef={inputRef} returnFocusRef={triggerRef} labelledBy="comments-sheet-title" overlayClassName="z-[100]" className="relative w-full max-w-[600px] max-h-[80vh] bg-nh-surface rounded-t-[20px] flex flex-col overflow-hidden border border-nh-border border-b-0">
         {/* Handle + Title */}
         <div className="px-4 pt-3 pb-2 border-b border-nh-border flex items-center relative">
           <div className="w-10 h-1 rounded-sm bg-nh-border mx-auto absolute left-1/2 -translate-x-1/2 top-2" />
@@ -293,7 +252,6 @@ export default function CommentsSheet({ postId, onClose }: CommentsSheetProps) {
             {submitting ? '...' : 'Post'}
           </button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   )
 }

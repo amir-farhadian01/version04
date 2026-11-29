@@ -5,11 +5,12 @@ import { Dialog } from './Dialog'
 function Fixture({ closeOnBackdrop = true }: { closeOnBackdrop?: boolean }) {
   const [open, setOpen] = useState(false)
   const initialFocusRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   return (
     <main data-testid="page-content">
-      <button type="button" onClick={() => setOpen(true)}>Open dialog</button>
+      <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>Open dialog</button>
       {open && (
-        <Dialog title="Example dialog" onClose={() => setOpen(false)} closeOnBackdrop={closeOnBackdrop} initialFocusRef={initialFocusRef} className="relative bg-nh-surface">
+        <Dialog title="Example dialog" onClose={() => setOpen(false)} closeOnBackdrop={closeOnBackdrop} initialFocusRef={initialFocusRef} returnFocusRef={triggerRef} className="relative bg-nh-surface">
           <h2>Example dialog</h2>
           <button ref={initialFocusRef} type="button">First control</button>
           <button type="button">Last control</button>
@@ -37,6 +38,16 @@ describe('Dialog', () => {
     render(<Fixture />)
     const trigger = screen.getByRole('button', { name: 'Open dialog' })
     trigger.focus()
+    fireEvent.click(trigger)
+    const first = await screen.findByRole('button', { name: 'First control' })
+    fireEvent.keyDown(first, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
+  })
+
+  it('uses an explicit trigger ref when the browser did not focus the trigger', async () => {
+    render(<Fixture />)
+    const trigger = screen.getByRole('button', { name: 'Open dialog' })
     fireEvent.click(trigger)
     const first = await screen.findByRole('button', { name: 'First control' })
     fireEvent.keyDown(first, { key: 'Escape' })

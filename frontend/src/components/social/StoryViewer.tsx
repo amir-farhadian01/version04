@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { type RefObject, useState, useEffect, useCallback, useRef } from 'react'
+import { Dialog } from '../ui/dialog/Dialog'
 import type { StoryItem, StoryAuthor } from '../../services/socialFeedApi'
 
 interface Story extends StoryItem {
@@ -12,9 +13,10 @@ interface StoryViewerProps {
   stories: Story[]
   initialIndex?: number
   onClose: () => void
+  triggerRef?: RefObject<HTMLElement | null>
 }
 
-export default function StoryViewer({ stories, initialIndex = 0, onClose }: StoryViewerProps) {
+export default function StoryViewer({ stories, initialIndex = 0, onClose, triggerRef }: StoryViewerProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex)
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -67,7 +69,6 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose }: Stor
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') onClose()
     if (e.key === 'ArrowLeft') goToPrevious()
     if (e.key === 'ArrowRight') goToNext()
   }
@@ -77,8 +78,8 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose }: Stor
   const isVideo = currentStory.mediaUrl.match(/\.(mp4|webm|mov)$/i)
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black flex flex-col cursor-pointer" onClick={handleTap} onKeyDown={handleKeyDown} tabIndex={0} role="dialog" aria-label="Story viewer"
-      style={{ cursor: paused ? 'default' : 'pointer' }}>
+    <Dialog title="Story viewer" onClose={onClose} returnFocusRef={triggerRef} closeOnBackdrop={false} overlayClassName="z-[9999]" className="relative h-full w-full bg-black flex flex-col cursor-pointer" onDialogClick={handleTap} onDialogKeyDown={handleKeyDown}
+      dialogStyle={{ cursor: paused ? 'default' : 'pointer' }}>
       {/* Progress bars */}
       <div className="flex gap-[3px] px-2 pt-2 relative z-10">
         {stories.map((_, i) => (
@@ -120,6 +121,6 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose }: Stor
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   )
 }

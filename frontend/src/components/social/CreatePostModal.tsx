@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from 'react'
+import { type RefObject, useState, useRef } from 'react'
+import { Dialog } from '../ui/dialog/Dialog'
 import { useCreatePost, type CreatePostInput } from '../../services/socialFeedApi'
 import { useAuthStore } from '../../store/authStore'
 import api from '../../lib/api'
@@ -6,6 +7,7 @@ import api from '../../lib/api'
 interface CreatePostModalProps {
   onClose: () => void
   onSuccess?: () => void
+  triggerRef?: RefObject<HTMLElement | null>
 }
 
 interface CategoryNode {
@@ -14,7 +16,7 @@ interface CategoryNode {
   children?: CategoryNode[]
 }
 
-export default function CreatePostModal({ onClose, onSuccess }: CreatePostModalProps) {
+export default function CreatePostModal({ onClose, onSuccess, triggerRef }: CreatePostModalProps) {
   const { user } = useAuthStore()
   const createPost = useCreatePost()
   const [caption, setCaption] = useState('')
@@ -27,44 +29,6 @@ export default function CreatePostModal({ onClose, onSuccess }: CreatePostModalP
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const dialogRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const previousFocus = document.activeElement as HTMLElement | null
-    const focusDialog = () => dialogRef.current?.focus()
-    const timer = window.setTimeout(focusDialog, 0)
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-        return
-      }
-      if (event.key !== 'Tab' || !dialogRef.current) return
-      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      )).filter((element) => element.offsetParent !== null)
-      if (focusable.length === 0) {
-        event.preventDefault()
-        dialogRef.current.focus()
-        return
-      }
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('keydown', handleKeyDown)
-      previousFocus?.focus()
-    }
-  }, [onClose])
 
   const loadCategories = async () => {
     try { const { data } = await api.get('/admin/categories-tree'); setCategories(data ?? []) } catch { /* ignore */ }
@@ -116,10 +80,7 @@ export default function CreatePostModal({ onClose, onSuccess }: CreatePostModalP
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center">
-      <button type="button" onClick={onClose} aria-label="Close create post" className="absolute inset-0 border-0 bg-black/50 p-0 backdrop-blur-sm" />
-
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="create-post-modal-title" tabIndex={-1} className="relative w-full max-w-[600px] max-h-[90vh] bg-nh-surface rounded-t-[20px] flex flex-col overflow-hidden border border-nh-border border-b-0">
+    <Dialog title="Create Post" onClose={onClose} returnFocusRef={triggerRef} labelledBy="create-post-modal-title" overlayClassName="z-[100]" className="relative w-full max-w-[600px] max-h-[90vh] bg-nh-surface rounded-t-[20px] flex flex-col overflow-hidden border border-nh-border border-b-0">
         {/* Header */}
         <div className="px-4 py-3 border-b border-nh-border flex items-center relative">
           <div className="w-10 h-1 rounded-sm bg-nh-border mx-auto absolute left-1/2 -translate-x-1/2 top-2" />
@@ -206,7 +167,6 @@ export default function CreatePostModal({ onClose, onSuccess }: CreatePostModalP
             </button>
           </div>
         )}
-      </div>
-    </div>
+    </Dialog>
   )
 }

@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useEffect, useId, useRef } from 'react'
+import { type CSSProperties, type KeyboardEventHandler, type MouseEventHandler, type ReactNode, type RefObject, useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -22,8 +22,13 @@ export interface DialogProps {
   onClose: () => void
   closeOnBackdrop?: boolean
   initialFocusRef?: RefObject<HTMLElement | null>
+  returnFocusRef?: RefObject<HTMLElement | null>
   labelledBy?: string
   describedBy?: string
+  overlayClassName?: string
+  dialogStyle?: CSSProperties
+  onDialogClick?: MouseEventHandler<HTMLDivElement>
+  onDialogKeyDown?: KeyboardEventHandler<HTMLDivElement>
 }
 
 /** A dependency-free modal foundation for the phone-first React client. */
@@ -35,8 +40,13 @@ export function Dialog({
   onClose,
   closeOnBackdrop = true,
   initialFocusRef,
+  returnFocusRef,
   labelledBy,
   describedBy,
+  overlayClassName = 'z-[1000]',
+  dialogStyle,
+  onDialogClick,
+  onDialogKeyDown,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -94,12 +104,12 @@ export function Dialog({
         if (previousInert[index]) element.setAttribute('inert', '')
         else element.removeAttribute('inert')
       })
-      previousFocus?.focus()
+      ;(returnFocusRef?.current ?? previousFocus)?.focus()
     }
-  }, [initialFocusRef, onClose])
+  }, [initialFocusRef, onClose, returnFocusRef])
 
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex items-end justify-center" data-dialog-overlay>
+    <div className={`fixed inset-0 flex items-end justify-center ${overlayClassName}`} data-dialog-overlay>
       <button
         type="button"
         aria-label={`Close ${title}`}
@@ -115,6 +125,9 @@ export function Dialog({
         aria-describedby={describedBy ?? (description ? descriptionId : undefined)}
         tabIndex={-1}
         className={className}
+        style={dialogStyle}
+        onClick={onDialogClick}
+        onKeyDown={onDialogKeyDown}
       >
         {labelledBy ? null : <span id={titleId} className="sr-only">{title}</span>}
         {description && !describedBy ? <span id={descriptionId} className="sr-only">{description}</span> : null}
