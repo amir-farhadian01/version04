@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import api from '../../../lib/api'
+import { AsyncState } from '../../../components/ui/AsyncState'
 
 interface ActiveOffer {
   id: string
@@ -88,33 +89,8 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
     setDeclineReason('')
   }
 
-  if (loading) {
-    return (
-      <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>
-        Loading active offers...
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div style={{ margin: 14, padding: 14, borderRadius: 10, background: 'rgba(255,59,48,0.15)', color: 'var(--red)', fontSize: 12 }}>
-        {error}
-      </div>
-    )
-  }
-
-  if (offers.length === 0) {
-    return (
-      <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>
-        <div style={{ fontSize: 40, marginBottom: 12 }}>📭</div>
-        <div style={{ fontWeight: 600, color: 'var(--text2)', marginBottom: 4 }}>No active offers</div>
-        <div>When customers submit orders, offers will appear here.</div>
-      </div>
-    )
-  }
-
   return (
+    <AsyncState loading={loading} error={error} hasData={offers.length > 0} isEmpty={!loading && !error && offers.length === 0} loadingLabel="Loading active offers…" emptyTitle="No active offers" emptyDescription="When customers submit orders, offers will appear here." onRetry={onRefresh} retrying={loading}>
     <div style={{ paddingBottom: 40 }}>
       {offers.map((offer) => {
         const expiry = formatExpiry(offer.matchingExpiresAt)
@@ -397,5 +373,6 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
         )
       })}
     </div>
+    </AsyncState>
   )
 }
