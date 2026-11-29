@@ -20,6 +20,27 @@ function Fixture({ closeOnBackdrop = true }: { closeOnBackdrop?: boolean }) {
   )
 }
 
+function HiddenControlsFixture() {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  return (
+    <main>
+      <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>Open hidden-controls dialog</button>
+      {open && (
+        <Dialog title="Hidden controls" onClose={() => setOpen(false)} returnFocusRef={triggerRef} className="relative bg-nh-surface">
+          <button type="button">First visible</button>
+          <button type="button" hidden>Hidden attribute</button>
+          <button type="button" aria-hidden="true">Aria hidden</button>
+          <button type="button" disabled>Disabled</button>
+          <input type="hidden" value="hidden value" readOnly />
+          <button type="button" tabIndex={-1}>Negative tab index</button>
+          <button type="button">Last visible</button>
+        </Dialog>
+      )}
+    </main>
+  )
+}
+
 describe('Dialog', () => {
   it('traps Tab and Shift+Tab inside the dialog', async () => {
     render(<Fixture />)
@@ -64,5 +85,17 @@ describe('Dialog', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'First control' }), { key: 'Escape' })
     await waitFor(() => expect(document.body.style.overflow).toBe(''))
     expect(screen.getByTestId('page-content').parentElement).not.toHaveAttribute('inert')
+  })
+
+  it('excludes explicitly hidden controls from the Tab cycle', async () => {
+    render(<HiddenControlsFixture />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open hidden-controls dialog' }))
+    const first = await screen.findByRole('button', { name: 'First visible' })
+    const last = screen.getByRole('button', { name: 'Last visible' })
+    first.focus()
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(first).toHaveFocus()
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })
+    expect(last).toHaveFocus()
   })
 })

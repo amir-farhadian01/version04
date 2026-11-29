@@ -4,6 +4,23 @@ import { createPortal } from 'react-dom'
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 const OVERLAY_ID = 'neighborly-dialog-overlay-root'
 
+function isVisibleFocusable(element: HTMLElement, dialog: HTMLElement) {
+  if (
+    element.hidden ||
+    element.getAttribute('aria-hidden') === 'true' ||
+    element.hasAttribute('disabled') ||
+    element.tabIndex < 0 ||
+    (element instanceof HTMLInputElement && element.type === 'hidden')
+  ) return false
+
+  for (let current: HTMLElement | null = element; current; current = current.parentElement) {
+    const style = window.getComputedStyle(current)
+    if (style.display === 'none' || style.visibility === 'hidden') return false
+    if (current === dialog) break
+  }
+  return true
+}
+
 function getOverlayRoot() {
   let root = document.getElementById(OVERLAY_ID)
   if (!root) {
@@ -77,7 +94,7 @@ export function Dialog({
       }
       if (event.key !== 'Tab' || !dialogRef.current) return
       const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE))
-        .filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true')
+        .filter((element) => isVisibleFocusable(element, dialogRef.current!))
       if (focusable.length === 0) {
         event.preventDefault()
         dialogRef.current.focus()
