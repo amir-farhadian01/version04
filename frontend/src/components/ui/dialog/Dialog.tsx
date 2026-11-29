@@ -43,6 +43,7 @@ export interface DialogProps {
   labelledBy?: string
   describedBy?: string
   overlayClassName?: string
+  backdropClassName?: string
   dialogStyle?: CSSProperties
   onDialogClick?: MouseEventHandler<HTMLDivElement>
   onDialogKeyDown?: KeyboardEventHandler<HTMLDivElement>
@@ -61,6 +62,7 @@ export function Dialog({
   labelledBy,
   describedBy,
   overlayClassName = 'z-[1000]',
+  backdropClassName = 'bg-black/50 backdrop-blur-sm',
   dialogStyle,
   onDialogClick,
   onDialogKeyDown,
@@ -130,7 +132,7 @@ export function Dialog({
       <button
         type="button"
         aria-label={`Close ${title}`}
-        className="absolute inset-0 border-0 bg-black/50 p-0 backdrop-blur-sm"
+        className={`absolute inset-0 border-0 p-0 ${backdropClassName}`}
         onClick={closeOnBackdrop ? onClose : undefined}
         tabIndex={-1}
       />

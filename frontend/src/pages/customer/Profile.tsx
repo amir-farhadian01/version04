@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { NavIcons } from '../../components/ui/phone/BottomNav'
 import { useAuthStore } from '../../store/authStore'
 import api from '../../lib/api'
+import { Dialog } from '../../components/ui/dialog/Dialog'
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 interface Address {
@@ -126,55 +127,18 @@ function showSnack(msg: string) {
   setTimeout(() => el.remove(), 2500)
 }
 
-function useModalAccessibility(isOpen: boolean, onClose: () => void) {
-  const dialogRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!isOpen) return
-
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const dialog = dialogRef.current
-    const getFocusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ) ?? [])
-
-    const focusable = getFocusable()
-    ;(focusable[0] ?? dialog)?.focus()
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-        return
-      }
-      if (event.key !== 'Tab') return
-
-      const items = getFocusable()
-      if (items.length === 0) {
-        event.preventDefault()
-        dialog?.focus()
-        return
-      }
-
-      const first = items[0]
-      const last = items[items.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-      previousFocus?.focus()
-    }
-  }, [isOpen, onClose])
-
-  return dialogRef
+function MenuItem({ icon, title, onClick, to, pending }: { icon: React.ReactNode; title: string; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; to?: string; pending?: boolean }) {
+  const rowClass = `w-full flex items-center gap-[14px] px-4 py-[14px] text-left bg-transparent border-0 hover:bg-white/[0.02] active:scale-[0.98] transition-all duration-150 ${pending ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`
+  const rowContent = (
+    <>
+      {icon}
+      <span className="flex-1 font-medium text-sm text-nh-text">{title}</span>
+      {pending && <span className="px-[7px] py-[2px] bg-nh-border/50 text-nh-text-muted text-[10px] font-semibold rounded-[10px]">Coming soon</span>}
+      {!pending && icons.chevron}
+    </>
+  )
+  if (to) return <Link to={to} className={`${rowClass} no-underline`}>{rowContent}</Link>
+  return <button type="button" aria-disabled={pending || undefined} onClick={pending ? () => showSnack(`${title} is not available yet — it is planned for a future release.`) : onClick} className={rowClass}>{rowContent}</button>
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -226,16 +190,18 @@ export default function Profile() {
   const [showShare, setShowShare] = useState(false)
   const [copied, setCopied] = useState(false)
 
+  const editTriggerRef = useRef<HTMLElement | null>(null)
+  const shareTriggerRef = useRef<HTMLElement | null>(null)
+  const addressTriggerRef = useRef<HTMLElement | null>(null)
+  const carTriggerRef = useRef<HTMLElement | null>(null)
+  const clearCacheTriggerRef = useRef<HTMLElement | null>(null)
+  const deleteTriggerRef = useRef<HTMLElement | null>(null)
+
   const closeEdit = useCallback(() => setEditOpen(false), [])
   const closeShare = useCallback(() => setShowShare(false), [])
   const closeAddress = useCallback(() => setAddrModal(null), [])
   const closeCar = useCallback(() => setCarModal(null), [])
   const closeClearCache = useCallback(() => setShowClearCache(false), [])
-  const editDialogRef = useModalAccessibility(editOpen, closeEdit)
-  const shareDialogRef = useModalAccessibility(showShare, closeShare)
-  const addressDialogRef = useModalAccessibility(Boolean(addrModal), closeAddress)
-  const carDialogRef = useModalAccessibility(Boolean(carModal), closeCar)
-  const clearCacheDialogRef = useModalAccessibility(showClearCache, closeClearCache)
 
   // Username editing
   const [editUsername, setEditUsername] = useState('')
@@ -307,7 +273,8 @@ export default function Profile() {
   }
 
   /* ─── Edit Profile ───────────────────────────────────────────────────── */
-  const openEditProfile = () => {
+  const openEditProfile = (trigger?: HTMLElement) => {
+    if (trigger) editTriggerRef.current = trigger
     setEditName(displayName)
     setEditEmail(email)
     setEditUsername(username as string || '')
@@ -358,7 +325,8 @@ export default function Profile() {
   }
 
   /* ─── Address CRUD ───────────────────────────────────────────────────── */
-  const openAddrModal = (existing?: Address) => {
+  const openAddrModal = (existing?: Address, trigger?: HTMLElement) => {
+    if (trigger) addressTriggerRef.current = trigger
     setAddrLabel(existing?.label || '')
     setAddrStreet(existing?.street || '')
     setAddrCity(existing?.city || '')
@@ -393,7 +361,8 @@ export default function Profile() {
   }
 
   /* ─── Car CRUD ───────────────────────────────────────────────────────── */
-  const openCarModal = (existing?: Car) => {
+  const openCarModal = (existing?: Car, trigger?: HTMLElement) => {
+    if (trigger) carTriggerRef.current = trigger
     setCarLabel(existing?.label || '')
     setCarMake(existing?.make || '')
     setCarModel(existing?.model || '')
@@ -448,42 +417,6 @@ export default function Profile() {
   }
 
 
-  /* ─── Menu Item Component ────────────────────────────────────────────── */
-  // Semantic menu row: a real link for established routes, a real button for
-  // in-page actions, and an explicitly pending, aria-disabled button with a
-  // visible "Coming soon" marker when no capability contract exists yet.
-  // Activating a pending row explains itself — never a silent no-op.
-  const MenuItem = ({ icon, title, onClick, to, pending }: { icon: React.ReactNode; title: string; onClick?: () => void; to?: string; pending?: boolean }) => {
-    const rowClass = `w-full flex items-center gap-[14px] px-4 py-[14px] text-left bg-transparent border-0 hover:bg-white/[0.02] active:scale-[0.98] transition-all duration-150 ${pending ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`
-    const rowContent = (
-      <>
-        {icon}
-        <span className="flex-1 font-medium text-sm text-nh-text">{title}</span>
-        {pending && (
-          <span className="px-[7px] py-[2px] bg-nh-border/50 text-nh-text-muted text-[10px] font-semibold rounded-[10px]">Coming soon</span>
-        )}
-        {!pending && icons.chevron}
-      </>
-    )
-    if (to) {
-      return (
-        <Link to={to} className={`${rowClass} no-underline`}>
-          {rowContent}
-        </Link>
-      )
-    }
-    return (
-      <button
-        type="button"
-        aria-disabled={pending || undefined}
-        onClick={pending ? () => showSnack(`${title} is not available yet — it is planned for a future release.`) : onClick}
-        className={rowClass}
-      >
-        {rowContent}
-      </button>
-    )
-  }
-
   const Divider = () => <div className="h-px bg-nh-border/50 ml-[50px] mr-4" />
 
   /* ─── Section Header Component ────────────────────────────────────────── */
@@ -511,24 +444,23 @@ export default function Profile() {
             <div className="text-center py-12">
               <div className="text-nh-text-muted mb-4"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="mx-auto text-nh-text-muted" strokeWidth="1"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
               <p className="text-nh-text-secondary text-[15px] mb-4">No addresses yet</p>
-              <button onClick={() => openAddrModal()} className="px-6 py-3 bg-nh-primary text-white border-0 rounded-[10px] font-semibold text-sm cursor-pointer">Add Address</button>
+              <button onClick={event => openAddrModal(undefined, event.currentTarget)} className="px-6 py-3 bg-nh-primary text-white border-0 rounded-[10px] font-semibold text-sm cursor-pointer">Add Address</button>
             </div>
           ) : (
             addresses.map(addr => (
-              <AddressCard key={addr.id} addr={addr} onEdit={openAddrModal} onDelete={(id) => setConfirmDelete({ type: 'address', id, label: addr.label || 'this address' })} onSetDefault={setDefaultAddress} />
+              <AddressCard key={addr.id} addr={addr} onEdit={openAddrModal} onDelete={(id, trigger) => { deleteTriggerRef.current = trigger; setConfirmDelete({ type: 'address', id, label: addr.label || 'this address' }) }} onSetDefault={setDefaultAddress} />
             ))
           )}
         </div>
         {addresses.length > 0 && (
           <div className="fixed bottom-6 right-6">
-            <button onClick={() => openAddrModal()} className="w-14 h-14 bg-nh-primary text-white border-0 rounded-full flex items-center justify-center shadow-lg cursor-pointer">
+            <button onClick={event => openAddrModal(undefined, event.currentTarget)} className="w-14 h-14 bg-nh-primary text-white border-0 rounded-full flex items-center justify-center shadow-lg cursor-pointer">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             </button>
           </div>
         )}
         {addrModal && (
-          <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50" onClick={closeAddress}>
-            <div ref={addressDialogRef} role="dialog" aria-modal="true" aria-labelledby="address-subscreen-modal-title" tabIndex={-1} className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6" onClick={e => e.stopPropagation()}>
+          <Dialog title={addrModal.existing ? 'Edit Address' : 'Add Address'} labelledBy="address-subscreen-modal-title" onClose={closeAddress} returnFocusRef={addressTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
               <h3 id="address-subscreen-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{addrModal.existing ? 'Edit Address' : 'Add Address'}</h3>
               <input value={addrLabel} onChange={e => setAddrLabel(e.target.value)} placeholder="Label (e.g. Home, Work)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
               <input value={addrStreet} onChange={e => setAddrStreet(e.target.value)} placeholder="Street Address" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
@@ -540,10 +472,9 @@ export default function Profile() {
                 <button onClick={closeAddress} className="px-4 py-2 rounded-lg text-nh-text-muted text-sm">Cancel</button>
                 <button onClick={saveAddress} className="px-5 py-2 rounded-lg bg-nh-primary text-white text-sm font-semibold">{addrModal.existing ? 'Update' : 'Add'}</button>
               </div>
-            </div>
-          </div>
+          </Dialog>
         )}
-        {confirmDelete && <ConfirmDeleteModal onConfirm={() => confirmDelete.type === 'address' ? deleteAddress(confirmDelete.id) : deleteCar(confirmDelete.id)} onCancel={() => setConfirmDelete(null)} label={confirmDelete.label} />}
+        {confirmDelete && <ConfirmDeleteModal onConfirm={() => confirmDelete.type === 'address' ? deleteAddress(confirmDelete.id) : deleteCar(confirmDelete.id)} onCancel={() => setConfirmDelete(null)} label={confirmDelete.label} returnFocusRef={deleteTriggerRef} />}
       </div>
     )
   }
@@ -564,24 +495,23 @@ export default function Profile() {
             <div className="text-center py-12">
               <div className="text-nh-text-muted mb-4"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="mx-auto text-nh-text-muted" strokeWidth="1"><path d="M5 17h14M5 17a2 2 0 01-2-2V9l3-5h12l3 5v6a2 2 0 01-2 2M5 17a2 2 0 002 2h10a2 2 0 002-2"/><circle cx="7" cy="15" r="1"/><circle cx="17" cy="15" r="1"/></svg></div>
               <p className="text-nh-text-secondary text-[15px] mb-4">No cars yet</p>
-              <button onClick={() => openCarModal()} className="px-6 py-3 bg-nh-primary text-white border-0 rounded-[10px] font-semibold text-sm cursor-pointer">Add Car</button>
+              <button onClick={event => openCarModal(undefined, event.currentTarget)} className="px-6 py-3 bg-nh-primary text-white border-0 rounded-[10px] font-semibold text-sm cursor-pointer">Add Car</button>
             </div>
           ) : (
             cars.map(car => (
-              <CarCard key={car.id} car={car} onEdit={openCarModal} onDelete={(id) => setConfirmDelete({ type: 'car', id, label: `${car.make} ${car.model}` || 'this car' })} onSetDefault={setDefaultCar} />
+              <CarCard key={car.id} car={car} onEdit={openCarModal} onDelete={(id, trigger) => { deleteTriggerRef.current = trigger; setConfirmDelete({ type: 'car', id, label: `${car.make} ${car.model}` || 'this car' }) }} onSetDefault={setDefaultCar} />
             ))
           )}
         </div>
         {cars.length > 0 && (
           <div className="fixed bottom-6 right-6">
-            <button onClick={() => openCarModal()} className="w-14 h-14 bg-nh-primary text-white border-0 rounded-full flex items-center justify-center shadow-lg cursor-pointer">
+            <button onClick={event => openCarModal(undefined, event.currentTarget)} className="w-14 h-14 bg-nh-primary text-white border-0 rounded-full flex items-center justify-center shadow-lg cursor-pointer">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             </button>
           </div>
         )}
         {carModal && (
-          <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50" onClick={closeCar}>
-            <div ref={carDialogRef} role="dialog" aria-modal="true" aria-labelledby="car-subscreen-modal-title" tabIndex={-1} className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6" onClick={e => e.stopPropagation()}>
+          <Dialog title={carModal.existing ? 'Edit Car' : 'Add Car'} labelledBy="car-subscreen-modal-title" onClose={closeCar} returnFocusRef={carTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
               <h3 id="car-subscreen-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{carModal.existing ? 'Edit Car' : 'Add Car'}</h3>
               <input value={carLabel} onChange={e => setCarLabel(e.target.value)} placeholder="Label (e.g. My Civic)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
               <input value={carMake} onChange={e => setCarMake(e.target.value)} placeholder="Make (e.g. Honda)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
@@ -593,10 +523,9 @@ export default function Profile() {
                 <button onClick={closeCar} className="px-4 py-2 rounded-lg text-nh-text-muted text-sm">Cancel</button>
                 <button onClick={saveCar} className="px-5 py-2 rounded-lg bg-nh-primary text-white text-sm font-semibold">{carModal.existing ? 'Update' : 'Add'}</button>
               </div>
-            </div>
-          </div>
+          </Dialog>
         )}
-        {confirmDelete && <ConfirmDeleteModal onConfirm={() => confirmDelete.type === 'address' ? deleteAddress(confirmDelete.id) : deleteCar(confirmDelete.id)} onCancel={() => setConfirmDelete(null)} label={confirmDelete.label} />}
+        {confirmDelete && <ConfirmDeleteModal onConfirm={() => confirmDelete.type === 'address' ? deleteAddress(confirmDelete.id) : deleteCar(confirmDelete.id)} onCancel={() => setConfirmDelete(null)} label={confirmDelete.label} returnFocusRef={deleteTriggerRef} />}
       </div>
     )
   }
@@ -627,11 +556,11 @@ export default function Profile() {
            <h3 className="font-display font-bold text-xl text-nh-text text-center">{displayName}</h3>
            <p className="text-[13px] text-nh-text-muted mt-1 text-center">{email}</p>
            <div className="flex items-center justify-center gap-3 mt-3">
-             <button onClick={openEditProfile} className="px-4 py-2 rounded-[12px] bg-nh-primary text-white text-sm font-medium border-0 cursor-pointer flex items-center gap-1.5 hover:bg-nh-primary/90 active:scale-[0.95] transition-all duration-150">
+             <button onClick={event => openEditProfile(event.currentTarget)} className="px-4 py-2 rounded-[12px] bg-nh-primary text-white text-sm font-medium border-0 cursor-pointer flex items-center gap-1.5 hover:bg-nh-primary/90 active:scale-[0.95] transition-all duration-150">
                {icons.edit} Edit
              </button>
              <button
-               onClick={() => setShowShare(true)}
+               onClick={event => { shareTriggerRef.current = event.currentTarget; setShowShare(true) }}
                className="px-4 py-2 rounded-[12px] bg-nh-primary text-white text-sm font-medium border-0 cursor-pointer flex items-center gap-1.5 hover:bg-nh-primary/90 active:scale-[0.95] transition-all duration-150"
              >
                {icons.share} Share
@@ -689,7 +618,7 @@ export default function Profile() {
           <Divider />
           <MenuItem icon={icons.help} title="Help & Support" to="/contact" />
           <Divider />
-          <MenuItem icon={icons.trash} title="Clear Cache" onClick={() => setShowClearCache(true)} />
+          <MenuItem icon={icons.trash} title="Clear Cache" onClick={event => { clearCacheTriggerRef.current = event.currentTarget; setShowClearCache(true) }} />
         </div>
 
         {/* ═══ Bottom Section ═══ */}
@@ -731,8 +660,7 @@ export default function Profile() {
 
       {/* ── Edit Profile Modal ── */}
       {editOpen && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50" onClick={closeEdit}>
-          <div ref={editDialogRef} role="dialog" aria-modal="true" aria-labelledby="edit-profile-title" tabIndex={-1} className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6" onClick={e => e.stopPropagation()}>
+        <Dialog title="Edit Profile" labelledBy="edit-profile-title" onClose={closeEdit} returnFocusRef={editTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
             <h3 id="edit-profile-title" className="text-nh-text font-display font-semibold text-lg mb-4">Edit Profile</h3>
             <div className="flex flex-col gap-3">
               <input value={editName} onChange={e => setEditName(e.target.value)} placeholder="Display Name"
@@ -765,14 +693,12 @@ export default function Profile() {
               <button onClick={closeEdit} className="px-4 py-2 rounded-lg text-nh-text-muted text-sm">Cancel</button>
               <button onClick={saveEditProfile} className="px-5 py-2 rounded-lg bg-nh-primary text-white text-sm font-semibold">Save</button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* ── Share Profile Dialog ── */}
       {showShare && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50" onClick={closeShare}>
-          <div ref={shareDialogRef} role="dialog" aria-modal="true" aria-labelledby="share-profile-title" tabIndex={-1} className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <Dialog title="Share Profile" labelledBy="share-profile-title" onClose={closeShare} returnFocusRef={shareTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 id="share-profile-title" className="text-nh-text font-display font-semibold text-lg">Share Profile</h3>
               <button onClick={closeShare} aria-label="Close share profile" className="text-nh-text-muted bg-transparent border-0 p-1 cursor-pointer">
@@ -806,14 +732,12 @@ export default function Profile() {
                 <span className="text-nh-text text-sm font-medium">Share via...</span>
               </button>
             )}
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* ── Address Form Modal ── */}
       {addrModal && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50" onClick={closeAddress}>
-          <div ref={addressDialogRef} role="dialog" aria-modal="true" aria-labelledby="address-modal-title" tabIndex={-1} className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6" onClick={e => e.stopPropagation()}>
+        <Dialog title={addrModal.existing ? 'Edit Address' : 'Add Address'} labelledBy="address-modal-title" onClose={closeAddress} returnFocusRef={addressTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
             <h3 id="address-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{addrModal.existing ? 'Edit Address' : 'Add Address'}</h3>
             <input value={addrLabel} onChange={e => setAddrLabel(e.target.value)} placeholder="Label (e.g. Home, Work)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
             <input value={addrStreet} onChange={e => setAddrStreet(e.target.value)} placeholder="Street Address" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
@@ -825,14 +749,12 @@ export default function Profile() {
               <button onClick={closeAddress} className="px-4 py-2 rounded-lg text-nh-text-muted text-sm">Cancel</button>
               <button onClick={saveAddress} className="px-5 py-2 rounded-lg bg-nh-primary text-white text-sm font-semibold">{addrModal.existing ? 'Update' : 'Add'}</button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* ── Car Form Modal ── */}
       {carModal && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50" onClick={closeCar}>
-          <div ref={carDialogRef} role="dialog" aria-modal="true" aria-labelledby="car-modal-title" tabIndex={-1} className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6" onClick={e => e.stopPropagation()}>
+        <Dialog title={carModal.existing ? 'Edit Car' : 'Add Car'} labelledBy="car-modal-title" onClose={closeCar} returnFocusRef={carTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
             <h3 id="car-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{carModal.existing ? 'Edit Car' : 'Add Car'}</h3>
             <input value={carLabel} onChange={e => setCarLabel(e.target.value)} placeholder="Label (e.g. My Civic)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
             <input value={carMake} onChange={e => setCarMake(e.target.value)} placeholder="Make (e.g. Honda)" className="w-full bg-nh-bg border border-nh-border rounded-[10px] px-4 py-2.5 text-nh-text text-sm outline-none mb-2" />
@@ -844,26 +766,23 @@ export default function Profile() {
               <button onClick={closeCar} className="px-4 py-2 rounded-lg text-nh-text-muted text-sm">Cancel</button>
               <button onClick={saveCar} className="px-5 py-2 rounded-lg bg-nh-primary text-white text-sm font-semibold">{carModal.existing ? 'Update' : 'Add'}</button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* ── Clear Cache Dialog ── */}
       {showClearCache && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50" onClick={closeClearCache}>
-          <div ref={clearCacheDialogRef} role="dialog" aria-modal="true" aria-labelledby="clear-cache-title" tabIndex={-1} className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6" onClick={e => e.stopPropagation()}>
+        <Dialog title="Clear Cache" labelledBy="clear-cache-title" onClose={closeClearCache} returnFocusRef={clearCacheTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
             <h3 id="clear-cache-title" className="text-nh-text font-display font-semibold text-lg mb-4">Clear Cache</h3>
             <p className="text-nh-text-secondary text-sm mb-4">Are you sure you want to clear the app cache?</p>
             <div className="flex justify-end gap-3">
               <button onClick={closeClearCache} className="px-4 py-2 rounded-lg text-nh-text-muted text-sm">Cancel</button>
               <button onClick={handleClearCache} className="px-5 py-2 rounded-lg bg-nh-danger text-white text-sm font-semibold">Clear</button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* ── Confirm Delete Dialog ── */}
-      {confirmDelete && <ConfirmDeleteModal onConfirm={() => confirmDelete.type === 'address' ? deleteAddress(confirmDelete.id) : deleteCar(confirmDelete.id)} onCancel={() => setConfirmDelete(null)} label={confirmDelete.label} />}
+        {confirmDelete && <ConfirmDeleteModal onConfirm={() => confirmDelete.type === 'address' ? deleteAddress(confirmDelete.id) : deleteCar(confirmDelete.id)} onCancel={() => setConfirmDelete(null)} label={confirmDelete.label} returnFocusRef={deleteTriggerRef} />}
 
       {/* ── CSS Keyframes injected via style tag ── */}
       <style>{`
@@ -888,7 +807,7 @@ export default function Profile() {
    Sub-components
    ═══════════════════════════════════════════════════════════════════════════ */
 
-function AddressCard({ addr, onEdit, onDelete, onSetDefault }: { addr: Address; onEdit: (a: Address) => void; onDelete: (id: string) => void; onSetDefault: (id: string) => void }) {
+function AddressCard({ addr, onEdit, onDelete, onSetDefault }: { addr: Address; onEdit: (a: Address, trigger: HTMLElement) => void; onDelete: (id: string, trigger: HTMLElement) => void; onSetDefault: (id: string) => void }) {
   const isDefault = addr.isDefault
   return (
     <div className="mb-[10px] p-4 bg-nh-surface rounded-[14px] border" style={{ borderColor: isDefault ? 'var(--nh-primary)' : 'var(--nh-border)', borderWidth: isDefault ? '1.5px' : '1px' }}>
@@ -904,14 +823,14 @@ function AddressCard({ addr, onEdit, onDelete, onSetDefault }: { addr: Address; 
       <p className="text-[13px] text-nh-text-muted mb-2.5">{addr.street}, {addr.city}, {addr.province} {addr.postalCode}</p>
       <div className="flex justify-end gap-1">
         {!isDefault && <button onClick={() => onSetDefault(addr.id)} className="text-xs text-nh-primary px-2 py-1 border-0 bg-transparent cursor-pointer">Set as Default</button>}
-        <button onClick={() => onEdit(addr)} className="text-xs text-nh-text-secondary px-2 py-1 border-0 bg-transparent cursor-pointer">Edit</button>
-        <button onClick={() => onDelete(addr.id)} className="text-xs text-nh-danger px-2 py-1 border-0 bg-transparent cursor-pointer">Delete</button>
+        <button onClick={event => onEdit(addr, event.currentTarget)} className="text-xs text-nh-text-secondary px-2 py-1 border-0 bg-transparent cursor-pointer">Edit</button>
+        <button onClick={event => onDelete(addr.id, event.currentTarget)} className="text-xs text-nh-danger px-2 py-1 border-0 bg-transparent cursor-pointer">Delete</button>
       </div>
     </div>
   )
 }
 
-function CarCard({ car, onEdit, onDelete, onSetDefault }: { car: Car; onEdit: (c: Car) => void; onDelete: (id: string) => void; onSetDefault: (id: string) => void }) {
+function CarCard({ car, onEdit, onDelete, onSetDefault }: { car: Car; onEdit: (c: Car, trigger: HTMLElement) => void; onDelete: (id: string, trigger: HTMLElement) => void; onSetDefault: (id: string) => void }) {
   const isDefault = car.isDefault
   return (
     <div className="mb-[10px] p-4 bg-nh-surface rounded-[14px] border" style={{ borderColor: isDefault ? 'var(--nh-primary)' : 'var(--nh-border)', borderWidth: isDefault ? '1.5px' : '1px' }}>
@@ -930,25 +849,22 @@ function CarCard({ car, onEdit, onDelete, onSetDefault }: { car: Car; onEdit: (c
       </p>
       <div className="flex justify-end gap-1">
         {!isDefault && <button onClick={() => onSetDefault(car.id)} className="text-xs text-nh-primary px-2 py-1 border-0 bg-transparent cursor-pointer">Set as Default</button>}
-        <button onClick={() => onEdit(car)} className="text-xs text-nh-text-secondary px-2 py-1 border-0 bg-transparent cursor-pointer">Edit</button>
-        <button onClick={() => onDelete(car.id)} className="text-xs text-nh-danger px-2 py-1 border-0 bg-transparent cursor-pointer">Delete</button>
+        <button onClick={event => onEdit(car, event.currentTarget)} className="text-xs text-nh-text-secondary px-2 py-1 border-0 bg-transparent cursor-pointer">Edit</button>
+        <button onClick={event => onDelete(car.id, event.currentTarget)} className="text-xs text-nh-danger px-2 py-1 border-0 bg-transparent cursor-pointer">Delete</button>
       </div>
     </div>
   )
 }
 
-function ConfirmDeleteModal({ onConfirm, onCancel, label }: { onConfirm: () => void; onCancel: () => void; label: string }) {
-  const dialogRef = useModalAccessibility(true, onCancel)
+function ConfirmDeleteModal({ onConfirm, onCancel, label, returnFocusRef }: { onConfirm: () => void; onCancel: () => void; label: string; returnFocusRef: React.RefObject<HTMLElement | null> }) {
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="confirm-delete-title" tabIndex={-1} className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6" onClick={e => e.stopPropagation()}>
+    <Dialog title="Confirm Delete" labelledBy="confirm-delete-title" onClose={onCancel} closeOnBackdrop={false} returnFocusRef={returnFocusRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6">
         <h3 id="confirm-delete-title" className="text-nh-text font-display font-semibold text-lg mb-4">Confirm Delete</h3>
         <p className="text-nh-text-secondary text-sm mb-4">Are you sure you want to delete <strong className="text-nh-text">{label}</strong>?</p>
         <div className="flex justify-end gap-3">
           <button onClick={onCancel} className="px-4 py-2 rounded-lg text-nh-text-muted text-sm">Cancel</button>
           <button onClick={onConfirm} className="px-5 py-2 rounded-lg bg-nh-danger text-white text-sm font-semibold">Delete</button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   )
 }
