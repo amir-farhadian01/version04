@@ -17,10 +17,10 @@ class AuthService {
   /// Login with username/email/phone + password.
   /// The [login] field can be: email, username (normalizedDisplayName), or phone.
   Future<Map<String, dynamic>> login(String login, String password) async {
-    final response = await _api.post('/auth/login', body: {
-      'login': login,
-      'password': password,
-    });
+    final response = await _api.post(
+      '/auth/login',
+      body: {'login': login, 'password': password},
+    );
 
     if (response.containsKey('accessToken')) {
       final token = response['accessToken'] as String;
@@ -62,9 +62,10 @@ class AuthService {
   /// Login with Google identity token.
   /// Calls POST /auth/google with the idToken.
   Future<Map<String, dynamic>> loginWithGoogle(String idToken) async {
-    final response = await _api.post('/auth/google', body: {
-      'idToken': idToken,
-    });
+    final response = await _api.post(
+      '/auth/google',
+      body: {'idToken': idToken},
+    );
 
     if (response.containsKey('accessToken')) {
       final token = response['accessToken'] as String;
@@ -82,9 +83,7 @@ class AuthService {
     String identityToken, {
     Map<String, String>? fullName,
   }) async {
-    final body = <String, dynamic>{
-      'identityToken': identityToken,
-    };
+    final body = <String, dynamic>{'identityToken': identityToken};
     if (fullName != null) {
       body['fullName'] = fullName;
     }
@@ -109,9 +108,7 @@ class AuthService {
     String? address,
     String? avatarUrl,
   }) async {
-    final body = <String, dynamic>{
-      'interests': interests,
-    };
+    final body = <String, dynamic>{'interests': interests};
     if (latitude != null) body['latitude'] = latitude;
     if (longitude != null) body['longitude'] = longitude;
     if (address != null) body['address'] = address;
@@ -123,17 +120,37 @@ class AuthService {
 
   /// Try to restore a saved session.
   Future<bool> tryRestoreSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString(_tokenKey);
-    if (token == null) return false;
-
-    _api.setToken(token);
     try {
-      await _api.get('/auth/me');
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString(_tokenKey);
+      if (token == null) return false;
+      _api.setToken(token);
+      final profile = await _api
+          .get('/auth/me')
+          .timeout(const Duration(seconds: 10));
+      // Keep the same small cached identity shape; validation stays on the server.
+      await _persistAuth(token, <String, dynamic>{
+        for (final key in <String>[
+          'id',
+          'email',
+          'displayName',
+          'username',
+          'role',
+          'companyId',
+          'avatarUrl',
+          'onboardingCompletedAt',
+        ])
+          key: profile[key],
+        'onboardingCompleted': profile['onboardingCompletedAt'] != null,
+      });
       return true;
     } catch (_) {
-      // Token expired — clear saved data
-      await _clearAuth();
+      _api.setToken(null);
+      try {
+        await _clearAuth();
+      } catch (_) {
+        // Unavailable local storage must not block the sign-in screen.
+      }
       return false;
     }
   }

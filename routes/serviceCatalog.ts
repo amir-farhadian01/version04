@@ -29,6 +29,31 @@ async function categoryIdsInSubtree(rootId: string): Promise<string[]> {
   return out;
 }
 
+// GET /api/service-catalog — public root list (provider onboarding / MyPackages package flows).
+// Same public visibility contract as /by-category: active and not archived, minimal
+// public fields, predictable ordering. ServiceCatalog.id is the reference provider
+// packages must use (ServicePackage.serviceCatalogId) — never legacy Service.id.
+router.get('/', async (_req: Request, res: Response) => {
+  try {
+    const items = await prisma.serviceCatalog.findMany({
+      where: { isActive: true, archivedAt: null },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        slug: true,
+        categoryId: true,
+        lockedBookingMode: true,
+      },
+    });
+    res.json({ items });
+  } catch (err: unknown) {
+    console.error(err);
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
+  }
+});
+
 // GET /api/service-catalog/by-category/:categoryId — active catalog tiles (F5 wizard Step 1).
 // Public read (no auth): guest order wizard. Optional ?deep=1 includes catalogs on descendant categories.
 router.get('/by-category/:categoryId', async (req: Request, res: Response) => {

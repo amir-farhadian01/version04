@@ -200,6 +200,8 @@ export default function AdminUsers() {
                     </td>
                     <td className="px-4 py-3">
                       <button
+                        type="button"
+                        aria-label={`View user ${user.displayName?.trim() || user.email} (${user.email})`}
                         className="rounded-lg p-1.5 text-nh-admin-text-muted transition-colors hover:bg-nh-admin-border hover:text-nh-admin-text"
                         onClick={(e) => {
                           e.stopPropagation()

@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import PublishedHomeBanner from '../../components/home/PublishedHomeBanner.js'
 import { useAuthStore } from '../../store/authStore'
 import NeighbourhoodBanner from '../../components/home/NeighbourhoodBanner'
 import UtilityIconsRow from '../../components/home/UtilityIconsRow'
 import SearchBox from '../../components/home/SearchBox'
 import NewsFeed from '../../components/home/NewsFeed'
 import MyPostsTab from './MyPostsTab'
+import { PublicInfoLinks } from '../../components/ui/PublicInfoLinks.js'
 
 type SubTab = 'home' | 'myposts'
 
@@ -18,10 +20,6 @@ export default function HomePage() {
   const { user } = useAuthStore()
 
   const displayName = user?.displayName || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Neighbour'
-
-  const handleBannerExpand = () => {
-    // Could scroll to banner or track analytics
-  }
 
   return (
     <div className="flex-1 flex flex-col">
@@ -61,11 +59,10 @@ export default function HomePage() {
       <div className="flex-1 overflow-auto">
         {activeSubTab === 'home' && (
           <div className="px-4 pt-3 pb-20 space-y-4">
+            <PublishedHomeBanner />
+
             {/* Neighbourhood Banner */}
-            <NeighbourhoodBanner
-              neighbourhoodName="Your Neighbourhood"
-              onExpand={handleBannerExpand}
-            />
+            <NeighbourhoodBanner neighbourhoodName="Your Neighbourhood" />
 
             {/* Utility Icons Row */}
             <UtilityIconsRow />
@@ -83,6 +80,7 @@ export default function HomePage() {
               </div>
               <NewsFeed />
             </div>
+            <PublicInfoLinks />
           </div>
         )}
 

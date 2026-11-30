@@ -2,6 +2,20 @@
 
 Engineering rules apply to engineering tasks. The growth governance below applies to growth work and supplements engineering safeguards. Explicit user instructions and the current ReleaseGuard approval policy take precedence over historical workflow descriptions.
 
+## Active-task entry flow and runtime status
+
+Follow platform instructions and applicable AGENTS guidance, then follow the
+shared entry sequence in `docs/control/README.md`. Foundational understanding
+of the product from the canonical vision in
+`docs/control/PRODUCT-MANDATE-2026-11-23.md` is required before beginning work
+on any task across the project, not only for tasks titled product or
+architecture. Then read the active task brief and relevant BOARD entry before
+the selected role/skill and technical files. Role definitions describe reusable
+expertise; they are not live agents. Tool exposure is not authentication or
+approval, and a handoff contract is not an automatic Codex-to-Cline connection.
+Record unverified runtime state as `UNKNOWN`. Historical "complete", "live" and
+PASS claims require current evidence before they are used for acceptance.
+
 > **نسخه:** 1.0 | **تاریخ:** 2026-07-31  
 > **این فایل قوانین کلی تیم AI را تعریف می‌کند.**  
 > **هر agent باید این فایل را قبل از هر کاری بخواند.**
@@ -14,9 +28,9 @@ Engineering rules apply to engineering tasks. The growth governance below applie
 مدیر پروژه: امیر فرهادیان
     │
     ▼ وظیفه می‌دهد
-Prompt Engineer ← گلوگاه کیفیت (همه پرامپت‌ها از اینجا رد می‌شوند)
+Prompt Engineer ← specialist selected when prompt work needs it
     │
-    ▼ پرامپت تأیید شده
+    ▼ task brief + applicable review
     ├── Flutter Developer   → UI/UX موبایل + وب
     ├── Backend Developer   → API + business logic
     ├── Database Architect  → Prisma schema + migrations
@@ -51,7 +65,12 @@ reviewed commit scope → approval → commit; separate approval → push
 
 ## 📌 پروژه Neighborly
 
-**نوع:** شبکه اجتماعی محلی (Social-First) + بازار خدمات  
+**نوع:** پلتفرم اجتماعی محلی و محیط اداره کسب‌وکار
+**(Historical: older summaries called this "Instagram + TaskRabbit + Groupon";
+that tagline is superseded. See the canonical vision.)**
+**چشم‌انداز مالک:** `docs/control/PRODUCT-MANDATE-2026-11-23.md` — Section A.
+Foundational product understanding from this mandate is required before starting
+any task across the project.
 **استراتژی فعلی:** Phase S1 — ساخت Social Foundation  
 **هدف کوتاه‌مدت:** Flutter Feed Screen + Stories + Post Creation
 
@@ -162,7 +181,7 @@ git commit: [commit hash]
 ## 📞 تماس با مدیر پروژه
 
 هر تصمیم معماری مهم یا تغییر بزرگ باید با **امیر فرهادیان** هماهنگ شود.  
-هیچ task بدون تأیید Prompt Engineer اجرا نمی‌شود.  
+Prompt Engineer یک specialist انتخابی است، نه gate اجباری برای هر inspection بی‌خطر.
 هیچ code بدون تأیید QA Engineer commit نمی‌شود.
 
 ---
@@ -180,14 +199,15 @@ This directory adds a growth organization alongside any current or future engine
 
 ## Mandatory context protocol
 
-Before meaningful work, every growth agent must:
+Before meaningful growth work, first follow the active-task entry flow above.
+Then every growth agent must:
 
-1. Read `../README.md`, `../CLAUDE.md`, `../docs/ROADMAP.md`, `../docs/AGENTS.md`, and relevant documentation.
-2. Read relevant `../marketing/context/` files.
-3. Read the active `../marketing/markets/` micro-market file. If none is designated, stop market-specific execution and report the gap.
-4. Read `../marketing/metrics/WEEKLY_SCORECARD.md` and the latest dated scorecard, if present.
-5. Read active records in `../marketing/experiments/`.
-6. Read the specific task and its approval scope.
+1. Read the specific task and its approval scope.
+2. Read `../README.md`, `../CLAUDE.md`, `../docs/ROADMAP.md`, `../docs/AGENTS.md`, and only relevant documentation.
+3. Read relevant `../marketing/context/` files.
+4. Read the active `../marketing/markets/` micro-market file. If none is designated, stop market-specific execution and report the gap.
+5. Read `../marketing/metrics/WEEKLY_SCORECARD.md` and the latest dated scorecard, if present.
+6. Read active records in `../marketing/experiments/`.
 7. Execute only within that scope.
 8. Record evidence with source, retrieval date, geography/category, and limitations.
 9. Write decisions and learnings, including contradictory evidence.

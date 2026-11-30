@@ -139,6 +139,7 @@ export default function SearchBox() {
             return (
               <button
                 key={filter.key}
+                aria-pressed={isActive}
                 onClick={() => toggleFilter(filter.key)}
                 className={`flex-shrink-0 rounded-full px-2.5 sm:px-3 py-1 sm:py-1.5 text-[10px] sm:text-[11px] font-medium transition-all ${
                   isActive

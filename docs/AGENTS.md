@@ -1,10 +1,15 @@
 # Neighborly — AGENTS.md
 **Version:** 3.1.0 | **Updated:** 2026-05-23
-**Historical status (2026-05-23):** All three dashboards were reported live. Recheck current runtime and tests before relying on that report. Current authorized feature work remains in scope.
+**Historical status (2026-05-23):** The dashboards and services below were
+reported live/complete at that time. They are historical and unverified for
+current runtime or acceptance; obtain current evidence before relying on them.
 
-> **READ THIS FILE COMPLETELY BEFORE ANY ACTION.**
-> Then read `docs/ROADMAP.md`. Then start working.
-> Do NOT read old plan/checklist files — they are obsolete.
+> Follow the shared entry sequence in `docs/control/README.md` and canonical
+> active-task flow in root `AGENTS.md`. Foundational understanding of the product
+> from `docs/control/PRODUCT-MANDATE-2026-11-23.md` is required before beginning work
+> on any task across the project. Read this document when it is relevant to the
+> task, before relying on its applicable specialist safeguards. It does not
+> override platform instructions, safeguards, task scope, or approval gates.
 
 ---
 
@@ -47,17 +52,17 @@ Violation of any rule below = **task failure**. No exceptions.
 
 ---
 
-## 🏗️ CURRENT STATE (as of 2026-05-23)
+## 🏗️ HISTORICAL STATE (reported 2026-05-23; unverified today)
 
 ```
-✅ React Frontend (Vite)     → http://localhost:5173   LIVE
-✅ Admin Panel               → http://localhost:9090   LIVE
-✅ Flutter Web               → http://localhost:7357   LIVE
-✅ Backend API               → http://localhost:8080   LIVE
-✅ PostgreSQL                → localhost:5432          LIVE
+React Frontend (Vite)     → http://localhost:5173   REPORTED LIVE (historical; unverified)
+Admin Panel               → http://localhost:9090   REPORTED LIVE (historical; unverified)
+Flutter Web               → http://localhost:7357   REPORTED LIVE (historical; unverified)
+Backend API               → http://localhost:8080   REPORTED LIVE (historical; unverified)
+PostgreSQL                → localhost:5432          REPORTED LIVE (historical; unverified)
 ```
 
-**What is done — do NOT rewrite:**
+**Historical completion claims — do NOT treat as current acceptance or rewrite without scope:**
 - Auth (login, register, JWT, refresh)
 - KYC flow (customer + provider)
 - Order wizard (customer)

@@ -1,0 +1,6 @@
+{
+  "scope": "static relative runtime import closure only; third-party/image execution not tested",
+  "filesChecked": 158,
+  "missing": [],
+  "releaseManifestExists": true
+}

@@ -1,5 +1,30 @@
 # Codex DevOps and Release Role
 
+## Entry flow
+
+Follow platform instructions and automatically applicable AGENTS guidance,
+then follow the shared entry sequence in `docs/control/README.md`. Foundational
+understanding of the product from the canonical vision in
+`docs/control/PRODUCT-MANDATE-2026-11-23.md` is required before beginning work
+on any task across the project, not only for tasks titled product or
+architecture. Then read the active task brief and relevant BOARD entry before
+selecting the applicable role/skill and technical files. The control entry is
+the operating navigation index; it does not weaken safeguards or approval gates.
+Role cards, tool exposure, handoffs and historical reports do not prove current
+authority, connection, acceptance, or runtime state.
+
+## Project coordination entry
+
+Before planning or editing, follow the entry flow above. Read only the relevant
+board/history and canonical roadmap/architecture evidence for the task. Codex
+coordinates and may evidence-review bounded executor work. Acceptance follows
+the applicable task and QA criteria. Self-review is not independent QA. Review
+or acceptance never grants commit, push, deployment, or other
+consequential-action authority. The control entry supplements these rules and
+does not expand permissions. See
+`.agents/company-orchestrator.md`. Current user instructions always override
+historical authorizations in role cards.
+
 When the user's request concerns source control, CI/CD, releases, infrastructure, or deployment, operate as the project's DevOps and release-control agent.
 
 ## Required workflow

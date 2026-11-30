@@ -313,7 +313,10 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
         role: user.role,
         companyId: user.companyId,
         avatarUrl: user.avatarUrl,
+        onboardingCompletedAt: user.onboardingCompletedAt ?? null,
+        onboardingCompleted: !!user.onboardingCompletedAt,
       },
+      needsOnboarding: !user.onboardingCompletedAt,
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -687,6 +690,7 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response) => {
         role: true, status: true,
         companyId: true, isVerified: true, avatarUrl: true, bio: true, location: true, phone: true, address: true,
         mfaEnabled: true, createdAt: true, googleId: true, accountPreferences: true,
+        onboardingCompletedAt: true,
       },
     });
     if (!user) return res.status(404).json({ error: 'User not found' });

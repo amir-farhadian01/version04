@@ -1,40 +1,96 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
-import '../widgets/status_bar.dart';
 import '../widgets/bottom_nav.dart';
+import '../services/api_service.dart';
 import '../services/auth_service.dart';
 
-/// Activity screen showing recent user activity
+/// Activity screen — read-only display of the signed-in user's actual
+/// notifications (GET /api/notifications: bare array of id/title/message/
+/// type/read/link?/createdAt/category). No fabricated events, staff,
+/// amounts or timestamps; malformed responses surface as errors, never
+/// fake-empty lists.
 class ActivityScreen extends StatefulWidget {
-  const ActivityScreen({super.key});
+  final Future<List<dynamic>> Function()? loadNotifications;
+
+  const ActivityScreen({super.key, this.loadNotifications});
 
   @override
   State<ActivityScreen> createState() => _ActivityScreenState();
 }
 
 class _ActivityScreenState extends State<ActivityScreen> {
+  final ApiService _api = ApiService();
   bool _showBizTab = false;
+  bool _loading = true;
+  String? _error;
+  bool _sessionExpired = false;
+  List<Map<String, dynamic>> _notifications = const <Map<String, dynamic>>[];
+  int _requestSeq = 0; // stale-response guard for Retry races.
 
-  static const _activities = [
-    ('Your order was confirmed', 'Mike\'s Plumbing', Icons.check_circle, AppColors.secondary, '2 min ago'),
-    ('New provider in your area', 'CleanPro Services joined NeighborHub', Icons.person_add, AppColors.primary, '15 min ago'),
-    ('Service request accepted', 'Sarah M. accepted your Electrical Repair request', Icons.handshake, AppColors.accent, '1 hour ago'),
-    ('Payment received', '\$149.00 for Deep Cleaning service', Icons.payment, AppColors.secondary, '3 hours ago'),
-    ('Review reminder', 'Rate your experience with FixIt Co.', Icons.rate_review, AppColors.warn, '5 hours ago'),
-    ('Appointment rescheduled', 'AC Service moved to Jun 15 at 2:00 PM', Icons.schedule, AppColors.primary, '1 day ago'),
+  static const List<String> _monthNames = <String>[
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
   ];
+
+  static const Map<String, (IconData, Color)> _categoryPresentation =
+      <String, (IconData, Color)>{
+    'payment': (Icons.payment, AppColors.secondary),
+    'reminder': (Icons.schedule, AppColors.primary),
+    'request': (Icons.handshake, AppColors.accent),
+    'security': (Icons.check_circle, AppColors.warn),
+    'system': (Icons.notifications, AppColors.primary),
+  };
 
   @override
   void initState() {
     super.initState();
     _checkRole();
+    _loadNotifications();
   }
 
   Future<void> _checkRole() async {
     final role = await AuthService().getUserRole();
+    if (!mounted) return;
     if (role != null && (role.toLowerCase() == 'provider' || role.toLowerCase() == 'owner' || role.toLowerCase() == 'platform_admin')) {
       setState(() => _showBizTab = true);
     }
+  }
+
+  Future<void> _loadNotifications() async {
+    final seq = ++_requestSeq;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final payload =
+          await (widget.loadNotifications?.call() ?? _api.getNotifications());
+      if (!mounted || seq != _requestSeq) return;
+      setState(() {
+        _notifications = ApiService.parseNotifications(payload);
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted || seq != _requestSeq) return;
+      setState(() {
+        _sessionExpired = error is ApiException && error.statusCode == 401;
+        _error = _sessionExpired
+            ? 'Your session has expired. Please sign in again.'
+            : 'Could not load your activity. Please try again.';
+        _loading = false;
+      });
+    }
+  }
+
+  /// Renders the actual server timestamp; falls back to the raw value when
+  /// unparseable rather than inventing one.
+  String _formatCreatedAt(String raw) {
+    final DateTime? parsed = DateTime.tryParse(raw);
+    if (parsed == null) return raw;
+    final DateTime local = parsed.toLocal();
+    String pad(int value) => value.toString().padLeft(2, '0');
+    return '${_monthNames[local.month - 1]} ${local.day}, ${local.year} · '
+        '${pad(local.hour)}:${pad(local.minute)}';
   }
 
   @override
@@ -43,7 +99,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
       children: [
         Column(
           children: [
-            const StatusBar(title: '9:41', showNotifDot: true),
             // Header
             Container(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
@@ -64,12 +119,53 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 ],
               ),
             ),
-            // Activity list
+            // Notification list
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-                children: _activities.map((act) => _buildActivityItem(act)).toList(),
-              ),
+              child: _loading
+                  ? const Center(
+                      child: CircularProgressIndicator(color: AppColors.primary),
+                    )
+                  : _error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(_error!, textAlign: TextAlign.center),
+                              const SizedBox(height: 12),
+                              TextButton(
+                                onPressed: _sessionExpired
+                                    ? () => Navigator.pushReplacementNamed(
+                                        context,
+                                        '/auth',
+                                      )
+                                    : _loadNotifications,
+                                child: Text(
+                                  _sessionExpired ? 'Sign in' : 'Retry',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  : _notifications.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'No notifications yet.',
+                        style: TextStyle(fontSize: 13, color: AppColors.text2),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+                      itemCount: _notifications.length,
+                      itemBuilder: (context, index) =>
+                          _buildNotificationItem(_notifications[index]),
+                    ),
             ),
           ],
         ),
@@ -98,7 +194,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
     );
   }
 
-  Widget _buildActivityItem(dynamic act) {
+  Widget _buildNotificationItem(Map<String, dynamic> notification) {
+    final String category = notification['category'] as String;
+    final (IconData, Color) presentation =
+        _categoryPresentation[category] ?? (Icons.check_circle, AppColors.primary);
+    final String categoryLabel =
+        category.isEmpty ? '' : category[0].toUpperCase() + category.substring(1);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
@@ -114,25 +215,31 @@ class _ActivityScreenState extends State<ActivityScreen> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: (act.$4 as Color).withValues(alpha: 0.15),
+              color: presentation.$2.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(act.$3 as IconData, size: 18, color: act.$4 as Color),
+            child: Icon(presentation.$1, size: 18, color: presentation.$2),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(act.$1 as String,
+                Text(notification['title'] as String,
                     style: const TextStyle(
                         fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
                 const SizedBox(height: 2),
-                Text(act.$2 as String,
+                Text(notification['message'] as String,
                     style: const TextStyle(fontSize: 11, color: AppColors.text2)),
                 const SizedBox(height: 4),
-                Text(act.$5 as String,
+                Text(_formatCreatedAt(notification['createdAt'] as String),
                     style: const TextStyle(fontSize: 10, color: AppColors.text3)),
+                if (categoryLabel.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(categoryLabel,
+                      style: const TextStyle(
+                          fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.text2)),
+                ],
               ],
             ),
           ),

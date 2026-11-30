@@ -1,0 +1,24 @@
+{
+  "state": "BOUNDED_WEB_CASES_VERIFIED_NOT_PRODUCT_ACCEPTED",
+  "date": "2026-11-04",
+  "sourceSha256": {
+    "flutter_project/lib/services/api_service.dart": "6b1f14964e2eb1ca284fcb44ce41b29c1041a9fafce6cd7d06ebdefa20c184d8",
+    "flutter_project/lib/screens/onboarding/interests_screen.dart": "aeb48b269e8eecdc6083c5d4fcbcdf42020b55fe0feb85f5705accec83b9fe2f",
+    "flutter_project/lib/screens/onboarding/onboarding_screen.dart": "9652c3827e9e0f715409330f51027311f5a02ed967e5c383a13002d641b61271",
+    "flutter_project/lib/screens/onboarding/location_screen.dart": "b1c0ca4ee5a6de6a88f99d73fc67f28a0a93fceabd684a2a359051efd644fc70",
+    "flutter_project/android/app/src/main/AndroidManifest.xml": "ca12659dd81edf703ee892906f22bb54109a88e3ec12880db3258b57f686ce5d",
+    "flutter_project/ios/Runner/Info.plist": "a4bf58b75d1623595b49da8383deb2aab0c16b60ee582a9f2c4e5d3450761c0d",
+    "flutter_project/pubspec.yaml": "15bc73f0df0512e667cffba03f783d619c9cd7c32342da2f528e48e660fd8339",
+    "flutter_project/lib/theme/app_theme.dart": "07402a9c6a1fa453cc77d8b70ff3239de8860b94f8070f729667a1788a0a014d",
+    "flutter_project/test/category_contract_test.dart": "971a712f33595d7cde418cf407210ee324f5180c3d472893221b76396b6182cc",
+    "flutter_project/test/location_screen_test.dart": "6184b28127123fe894009f2729ccffd0b8dc4107e5a9aea4b32216771c9d80f8"
+  },
+  "buildMainSha256": "1682cd40df9ebe514590eb8c88ff01d4f65e78c82fe86bfdae1fbc42a89f6248",
+  "tests": "17 full suite plus new location widget1; analyzer0; build0",
+  "runtime": "7357; synthetic onboarding200,3interests,manualcoordsabsent",
+  "limits": [
+    "native untested",
+    "legacy default home demo content task ready",
+    "five gate acceptance absent"
+  ]
+}

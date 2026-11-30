@@ -39,6 +39,26 @@ class FlutterAppScaffold extends StatelessWidget {
     this.bottomWidget,
   });
 
+  /// Named destinations for the bottom navigation — the existing app routes.
+  static const Map<String, String> _navRoutes = <String, String>{
+    'home': '/home',
+    'explorer': '/feed',
+    'activity': '/activity',
+    'biz': '/dashboard',
+    'profile': '/profile',
+  };
+
+  /// BottomNav only invokes its optional [BottomNav.onItemTap] callback;
+  /// without wiring it, every visible nav tap is dead. Active-tab taps stay
+  /// no-ops so they never push a duplicate screen. Role filtering is
+  /// unchanged: the Business item is still shown only via [showBizTab].
+  void _handleNavItemTap(BuildContext context, String tabId) {
+    if (tabId == currentTab) return;
+    final route = _navRoutes[tabId];
+    if (route == null) return;
+    Navigator.of(context).pushNamed(route);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -147,6 +167,13 @@ class FlutterAppScaffold extends StatelessWidget {
           icon: Icons.notifications_none_rounded,
           active: currentTab == 'activity',
         ),
+        // Restored accessible profile entry (all roles, no expansion).
+        BottomNavItem(
+          id: 'profile',
+          label: 'Profile',
+          icon: Icons.person_rounded,
+          active: currentTab == 'profile',
+        ),
         if (showBizTab)
           BottomNavItem(
             id: 'biz',
@@ -163,6 +190,7 @@ class FlutterAppScaffold extends StatelessWidget {
           BottomNavWrapper(
             child: BottomNav(
               items: tabs,
+              onItemTap: (tabId) => _handleNavItemTap(context, tabId),
               showBizTab: showBizTab,
             ),
           ),

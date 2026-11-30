@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
+import { useAuthStore } from '../../store/authStore'
 import { StatusBar } from '../../components/ui/phone/StatusBar'
 import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav'
 
@@ -54,16 +55,20 @@ interface DashboardData {
   }>
 }
 
-const MENU_ITEMS: { label: string; icon: string; route?: string }[] = [
-  { label: 'My Business', icon: '🏢' },
+// Sidebar contract (F03/F04): every entry is a real link to an established
+// route, `current` marks the active page, and `pending` entries have no
+// existing capability contract — they render as honest, explicitly unavailable
+// controls instead of silent no-ops. Route config is read-only truth.
+const MENU_ITEMS: { label: string; icon: string; route?: string; current?: boolean; pending?: boolean }[] = [
+  { label: 'My Business', icon: '🏢', current: true },
   { label: 'Users & Roles', icon: '👥', route: 'staff' },
   { label: 'Services', icon: '🔧', route: 'services' },
   { label: 'Packages', icon: '📦', route: 'packages' },
   { label: 'Inventory', icon: '📄', route: 'inventory' },
   { label: 'Calendar & Appointments', icon: '📅', route: 'calendar' },
   { label: 'My Clients', icon: '👤', route: 'clients' },
-  { label: 'Offers, Orders & Jobs', icon: '💼' },
-  { label: 'Payment Settings', icon: '💳' },
+  { label: 'Offers, Orders & Jobs', icon: '💼', route: 'messages' },
+  { label: 'Payment Settings', icon: '💳', pending: true },
   { label: 'Finance', icon: '🧾', route: 'finance' },
 ]
 
@@ -111,7 +116,11 @@ function orderStatusColor(status: string): string {
 export default function BusinessDashboard() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const navigate = useNavigate()
+  const { logout } = useAuthStore()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const [data, setData] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -133,6 +142,46 @@ export default function BusinessDashboard() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [workspaceId, retry])
+
+  const closeDrawer = () => {
+    setMenuOpen(false)
+    menuButtonRef.current?.focus()
+  }
+
+  // Mobile drawer focus contract: focus moves into the dialog on open,
+  // Tab and Shift+Tab cycle within it (wrapping at both ends and recovering
+  // if focus lands outside), and Escape or a backdrop close restores focus
+  // to the toggle button.
+  useEffect(() => {
+    if (!menuOpen) return
+    const drawer = dialogRef.current
+    const focusables = () => Array.from(drawer?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])
+    focusables()[0]?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeDrawer()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const items = focusables()
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      const inside = drawer !== null && drawer.contains(document.activeElement)
+      if (!inside) {
+        event.preventDefault()
+        if (event.shiftKey) { last.focus() } else { first.focus() }
+      } else if (document.activeElement === last && !event.shiftKey) {
+        event.preventDefault()
+        first.focus()
+      } else if (document.activeElement === first && event.shiftKey) {
+        event.preventDefault()
+        last.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [menuOpen])
 
   if (!workspaceId) {
     return (
@@ -165,12 +214,47 @@ export default function BusinessDashboard() {
     return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
   }
 
-  const handleMenuClick = (item: typeof MENU_ITEMS[0]) => {
-    if (item.route && workspaceId) {
-      setMenuOpen(false)
-      navigate(`/business/${workspaceId}/${item.route}`)
-    }
-  }
+  const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nh-primary)]'
+
+  // Sidebar rows shared by the desktop rail and the mobile drawer: a real link
+  // per established route, aria-current="page" on My Business, and an honest
+  // aria-disabled "Coming soon" row (mirroring the Profile screen convention)
+  // when no capability contract exists — never a silent no-op.
+  const renderMenuItems = (variant: 'desktop' | 'drawer') =>
+    MENU_ITEMS.map((item) => {
+      const pad = variant === 'drawer' ? 'px-[18px] py-[13px]' : 'px-4 py-3'
+      const state = item.current
+        ? 'text-nh-primary border-l-nh-primary bg-nh-primary/8'
+        : 'text-nh-text-secondary border-l-transparent'
+      if (item.pending) {
+        return (
+          <button
+            key={item.label}
+            type="button"
+            aria-disabled="true"
+            onClick={() => setNotice(`${item.label} is not available yet — it is planned for a future release.`)}
+            className={`w-full flex items-center gap-3 ${pad} text-sm text-left rounded-xl transition border-l-[3px] border-l-transparent text-nh-text-muted cursor-not-allowed opacity-70 ${focusRing}`}
+          >
+            <span className="text-lg w-5 text-center">{item.icon}</span>
+            {item.label}
+            <span className="ml-auto pl-2 px-[7px] py-[2px] bg-nh-border/50 text-nh-text-muted text-[10px] font-semibold rounded-[10px] shrink-0">Coming soon</span>
+          </button>
+        )
+      }
+      const to = item.route ? `/business/${workspaceId}/${item.route}` : `/business/${workspaceId}`
+      return (
+        <Link
+          key={item.label}
+          to={to}
+          aria-current={item.current ? 'page' : undefined}
+          onClick={() => { setNotice(null); if (variant === 'drawer') setMenuOpen(false) }}
+          className={`flex items-center gap-3 ${pad} text-sm no-underline rounded-xl transition border-l-[3px] ${state} ${focusRing}${item.current || variant === 'drawer' ? '' : ' hover:bg-nh-surface-elevated hover:text-white'}`}
+        >
+          <span className="text-lg w-5 text-center">{item.icon}</span>
+          {item.label}
+        </Link>
+      )
+    })
 
   const stats = data ? [
     { num: String(data.todayAppointments), lbl: "Today's Appointments", trend: `${data.upcomingAppointments.length} upcoming`, accent: 'text-nh-primary' },
@@ -186,11 +270,19 @@ export default function BusinessDashboard() {
       {/* Dashboard Header */}
       <div className="bg-nh-bg px-4 sm:px-6 lg:px-8 py-3 sm:py-4 border-b border-nh-border">
         <div className="flex items-center gap-3">
-          <div onClick={() => setMenuOpen(true)} className="cursor-pointer lg:hidden">
-            <svg width="22" height="22" viewBox="0 0 24 24" className="fill-nh-text">
+          <button
+            type="button"
+            ref={menuButtonRef}
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open business menu"
+            aria-expanded={menuOpen}
+            aria-controls="biz-mobile-menu"
+            className={`p-1 -m-1 rounded-md lg:hidden ${focusRing}`}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" className="fill-nh-text" aria-hidden="true">
               <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
             </svg>
-          </div>
+          </button>
           <div className="flex-1">
             <div className="font-heading text-lg sm:text-xl font-bold text-nh-text">My Business</div>
             <div className="text-xs text-nh-text-muted mt-0.5">Workspace · Dashboard</div>
@@ -226,18 +318,18 @@ export default function BusinessDashboard() {
 
             {/* Quick Links */}
             <div className="flex gap-2 sm:gap-3 px-4 sm:px-6 lg:px-8 pb-3 sm:pb-4">
-              <div onClick={() => workspaceId && navigate(`/business/${workspaceId}/clients`)} className="flex-1 bg-nh-surface rounded-xl px-3 sm:px-4 py-3 border border-nh-border cursor-pointer flex items-center gap-2 hover:border-nh-primary/30 transition">
+              <Link to={`/business/${workspaceId}/clients`} className={`flex-1 bg-nh-surface rounded-xl px-3 sm:px-4 py-3 border border-nh-border flex items-center gap-2 no-underline hover:border-nh-primary/30 transition ${focusRing}`}>
                 <span className="text-lg">👤</span>
                 <span className="text-xs sm:text-sm font-semibold text-nh-text">My Clients</span>
-              </div>
-              <div onClick={() => workspaceId && navigate(`/business/${workspaceId}/finance`)} className="flex-1 bg-nh-surface rounded-xl px-3 sm:px-4 py-3 border border-nh-border cursor-pointer flex items-center gap-2 hover:border-nh-primary/30 transition">
+              </Link>
+              <Link to={`/business/${workspaceId}/finance`} className={`flex-1 bg-nh-surface rounded-xl px-3 sm:px-4 py-3 border border-nh-border flex items-center gap-2 no-underline hover:border-nh-primary/30 transition ${focusRing}`}>
                 <span className="text-lg">🧾</span>
                 <span className="text-xs sm:text-sm font-semibold text-nh-text">Finance</span>
-              </div>
-              <div onClick={() => workspaceId && navigate(`/business/${workspaceId}/staff`)} className="flex-1 bg-nh-surface rounded-xl px-3 sm:px-4 py-3 border border-nh-border cursor-pointer flex items-center gap-2 hover:border-nh-primary/30 transition">
+              </Link>
+              <Link to={`/business/${workspaceId}/staff`} className={`flex-1 bg-nh-surface rounded-xl px-3 sm:px-4 py-3 border border-nh-border flex items-center gap-2 no-underline hover:border-nh-primary/30 transition ${focusRing}`}>
                 <span className="text-lg">👥</span>
                 <span className="text-xs sm:text-sm font-semibold text-nh-text">Staff</span>
-              </div>
+              </Link>
             </div>
 
             {/* Pipeline Section */}
@@ -261,7 +353,7 @@ export default function BusinessDashboard() {
                 {/* Upcoming Appointments */}
                 <div className="flex justify-between items-center py-2.5">
                   <span className="text-[13px] font-semibold text-nh-text-secondary">Upcoming Appointments</span>
-                  <span className="text-[11px] text-nh-primary cursor-pointer" onClick={() => workspaceId && navigate(`/business/${workspaceId}/calendar`)}>See all →</span>
+                  <Link to={`/business/${workspaceId}/calendar`} aria-label="See all upcoming appointments" className={`text-[11px] text-nh-primary no-underline hover:underline rounded ${focusRing}`}>See all →</Link>
                 </div>
                 {data?.upcomingAppointments && data.upcomingAppointments.length > 0 ? (
                   data.upcomingAppointments.slice(0, 5).map((apt) => (
@@ -310,7 +402,7 @@ export default function BusinessDashboard() {
               <div className="px-4 sm:px-6">
                 <div className="flex justify-between items-center py-2.5">
                   <span className="text-[13px] font-semibold text-nh-text-secondary">Upcoming Appointments</span>
-                  <span className="text-[11px] text-nh-primary cursor-pointer" onClick={() => workspaceId && navigate(`/business/${workspaceId}/calendar`)}>See all →</span>
+                  <Link to={`/business/${workspaceId}/calendar`} aria-label="See all upcoming appointments" className={`text-[11px] text-nh-primary no-underline hover:underline rounded ${focusRing}`}>See all →</Link>
                 </div>
                 {data?.upcomingAppointments && data.upcomingAppointments.length > 0 ? (
                   data.upcomingAppointments.slice(0, 5).map((apt) => (
@@ -358,7 +450,7 @@ export default function BusinessDashboard() {
             <div className="px-4 sm:px-6 lg:px-8">
               <div className="flex justify-between items-center py-2.5">
                 <span className="text-[13px] font-semibold text-nh-text-secondary">Staff</span>
-                <span className="text-[11px] text-nh-primary cursor-pointer" onClick={() => workspaceId && navigate(`/business/${workspaceId}/staff`)}>Manage →</span>
+                <Link to={`/business/${workspaceId}/staff`} aria-label="Manage staff" className={`text-[11px] text-nh-primary no-underline hover:underline rounded ${focusRing}`}>Manage →</Link>
               </div>
               {data?.staff && data.staff.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -395,14 +487,14 @@ export default function BusinessDashboard() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {data.topCustomers.slice(0, 5).map((c, i) => (
-                    <div key={c.userId} onClick={() => workspaceId && navigate(`/business/${workspaceId}/clients/${c.userId}`)} className="bg-nh-surface rounded-xl p-3 flex items-center gap-2.5 border border-nh-border cursor-pointer hover:border-nh-primary/30 transition">
+                    <Link key={c.userId} to={`/business/${workspaceId}/clients/${c.userId}`} className={`bg-nh-surface rounded-xl p-3 flex items-center gap-2.5 border border-nh-border no-underline hover:border-nh-primary/30 transition ${focusRing}`}>
                       <div className="w-5 text-xs font-bold text-nh-text-muted text-center">#{i + 1}</div>
                       <div className="flex-1">
                         <div className="text-[13px] font-semibold text-nh-text">{c.displayName ?? `Customer #${c.userId.slice(0, 6)}`}</div>
                         <div className="text-[11px] text-nh-text-muted mt-0.5">{c.orderCount} orders</div>
                       </div>
                       <div className="text-sm font-bold text-nh-success">{formatCurrency(c.totalSpent)}</div>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               </div>
@@ -427,28 +519,17 @@ export default function BusinessDashboard() {
 
       {/* Desktop Side Navigation - visible on lg+ */}
       <div className="hidden lg:block fixed left-0 top-0 bottom-0 w-60 border-r border-nh-border bg-nh-bg pt-20 pb-4 px-3 z-40">
-        <nav className="flex flex-col gap-0.5">
-          {MENU_ITEMS.map((item, i) => {
-            const highlighted = i === 0
-            return (
-              <div
-                key={i}
-                onClick={() => handleMenuClick(item)}
-                className={`flex items-center gap-3 px-4 py-3 text-sm cursor-pointer rounded-xl transition border-l-[3px] ${highlighted ? 'text-nh-primary border-l-nh-primary bg-nh-primary/8' : 'text-nh-text-secondary border-l-transparent hover:bg-nh-surface-elevated hover:text-white'}`}
-              >
-                <span className="text-lg w-5 text-center">{item.icon}</span>
-                {item.label}
-              </div>
-            )
-          })}
+        <nav aria-label="Business sections" className="flex flex-col gap-0.5">
+          {renderMenuItems('desktop')}
         </nav>
+        {notice && <p role="status" className="mt-3 px-4 text-[11px] text-nh-text-muted">{notice}</p>}
       </div>
 
       {/* Menu Sidebar Overlay - mobile */}
       {menuOpen && (
         <div className="absolute inset-0 z-[200] lg:hidden">
-          <div className="absolute inset-0 bg-black/60 cursor-pointer" onClick={() => setMenuOpen(false)} />
-          <div className="absolute left-0 top-0 bottom-0 w-[260px] bg-nh-bg flex flex-col">
+          <div data-testid="biz-menu-backdrop" className="absolute inset-0 bg-black/60 cursor-pointer" onClick={closeDrawer} aria-hidden="true" />
+          <div ref={dialogRef} tabIndex={-1} id="biz-mobile-menu" role="dialog" aria-modal="true" aria-label="Business menu" className="absolute left-0 top-0 bottom-0 w-[260px] bg-nh-bg flex flex-col">
             {/* Menu Header */}
             <div className="pt-[52px] px-[18px] pb-5 border-b border-nh-border">
               <div className="w-12 h-12 rounded-[14px] bg-nh-accent flex items-center justify-center mb-3">
@@ -465,33 +546,38 @@ export default function BusinessDashboard() {
             </div>
 
             {/* Menu Items */}
-            {MENU_ITEMS.map((item, i) => {
-              const highlighted = i === 0
-              return (
-                <div key={i} onClick={() => handleMenuClick(item)} className={`flex items-center gap-3 px-[18px] py-[13px] text-sm cursor-pointer border-l-[3px] ${highlighted ? 'text-nh-primary border-l-nh-primary bg-nh-primary/8' : 'text-nh-text-secondary border-l-transparent'}`}>
-                  <span className="text-lg w-5 text-center">{item.icon}</span>
-                  {item.label}
-                </div>
-              )
-            })}
+            <nav aria-label="Business sections" className="flex flex-col">
+              {renderMenuItems('drawer')}
+            </nav>
+            {notice && <p role="status" className="px-[18px] py-2 text-[11px] text-nh-text-muted">{notice}</p>}
 
             <div className="flex-1" />
 
-            {/* Settings */}
-            <div className="flex items-center gap-3 px-[18px] py-[13px] text-sm text-nh-text-secondary cursor-pointer">
-              <svg width="18" height="18" viewBox="0 0 24 24" className="fill-nh-text-secondary">
+            {/* Settings — no settings capability exists yet; honest pending row */}
+            <button
+              type="button"
+              aria-disabled="true"
+              onClick={() => setNotice('Settings is not available yet — it is planned for a future release.')}
+              className={`w-full flex items-center gap-3 px-[18px] py-[13px] text-sm text-left text-nh-text-muted cursor-not-allowed opacity-70 border-0 bg-transparent ${focusRing}`}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" className="fill-nh-text-muted" aria-hidden="true">
                 <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1115.6 12 3.611 3.611 0 0112 15.6z" />
               </svg>
               Settings
-            </div>
+              <span className="ml-auto pl-2 px-[7px] py-[2px] bg-nh-border/50 text-nh-text-muted text-[10px] font-semibold rounded-[10px] shrink-0">Coming soon</span>
+            </button>
 
-            {/* Logout */}
-            <div className="flex items-center gap-3 px-[18px] py-[13px] text-sm text-nh-danger cursor-pointer">
-              <svg width="18" height="18" viewBox="0 0 24 24" className="fill-nh-danger">
+            {/* Logout — established sign-out contract (same as Profile screen) */}
+            <button
+              type="button"
+              onClick={() => { logout(); navigate('/auth/login', { replace: true }) }}
+              className={`w-full flex items-center gap-3 px-[18px] py-[13px] text-sm text-left text-nh-danger cursor-pointer border-0 bg-transparent ${focusRing}`}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" className="fill-nh-danger" aria-hidden="true">
                 <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" />
               </svg>
               Logout
-            </div>
+            </button>
 
             <div className="h-5" />
           </div>

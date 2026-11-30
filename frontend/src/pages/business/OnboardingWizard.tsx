@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
 import { StatusBar } from '../../components/ui/phone/StatusBar'
-import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav'
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -29,6 +28,15 @@ interface PackageForm {
   duration: string
   description: string
   serviceCatalogId: string
+}
+
+// A row of the public GET /api/service-catalog root list (ONBOARD-CATALOG-001).
+// ServiceCatalog.id is the only valid value for PackageForm.serviceCatalogId —
+// legacy Service.id is a different entity and must never appear here.
+interface CatalogOption {
+  id: string
+  name: string
+  category: string | null
 }
 
 interface StaffInviteForm {
@@ -68,6 +76,14 @@ function emptyServiceForm(): ServiceForm {
 
 function emptyPackageForm(): PackageForm {
   return { name: '', price: '', duration: '60', description: '', serviceCatalogId: '' }
+}
+
+// Stripe endpoints answer with the shared envelope { data: { ...payload } }.
+// `connected` must come strictly from the authoritative status payload —
+// anything else (undefined, missing, error) is treated as not connected.
+function stripeConnected(res: unknown): boolean {
+  const payload = (res as { data?: { data?: { connected?: unknown } } } | undefined)?.data?.data
+  return payload?.connected === true
 }
 
 // ── Step Indicator ──────────────────────────────────────────
@@ -152,7 +168,7 @@ function BusinessHoursStep({
   return (
     <div>
       {error && (
-        <div style={{ margin: '0 14px 10px', padding: 10, borderRadius: 8, background: 'rgba(255,59,48,0.15)', color: 'var(--red)', fontSize: 12 }}>{error}</div>
+        <div role="alert" style={{ margin: '0 14px 10px', padding: 10, borderRadius: 8, background: 'rgba(255,59,48,0.15)', color: 'var(--red)', fontSize: 12 }}>{error}</div>
       )}
       {DAYS.map((day) => (
         <div
@@ -168,7 +184,11 @@ function BusinessHoursStep({
             gap: 10,
           }}
         >
-          <div
+          <button
+            type="button"
+            role="switch"
+            aria-checked={hours[day].isOpen}
+            aria-label={DAY_LABELS[day]}
             onClick={() => toggleDay(day)}
             style={{
               width: 40,
@@ -179,6 +199,8 @@ function BusinessHoursStep({
               position: 'relative',
               transition: 'background 0.2s',
               flexShrink: 0,
+              border: 'none',
+              padding: 0,
             }}
           >
             <div
@@ -193,7 +215,7 @@ function BusinessHoursStep({
                 transition: 'left 0.2s',
               }}
             />
-          </div>
+          </button>
           <span style={{ fontSize: 13, fontWeight: 600, color: hours[day].isOpen ? 'var(--text)' : 'var(--text3)', width: 80 }}>
             {DAY_LABELS[day]}
           </span>
@@ -325,18 +347,33 @@ function ServiceStep({
 function PackageStep({
   form,
   setForm,
-  services,
+  catalog,
+  catalogLoading,
+  catalogError,
   error,
 }: {
   form: PackageForm
   setForm: (f: PackageForm) => void
-  services: { id: string; title: string }[]
+  catalog: CatalogOption[]
+  catalogLoading: boolean
+  catalogError: string | null
   error: string | null
 }) {
   return (
     <StepCard title="Create Your First Package" subtitle="Packages combine services with pricing and duration">
       {error && (
         <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,59,48,0.15)', color: 'var(--red)', fontSize: 12 }}>{error}</div>
+      )}
+      {catalogLoading && (
+        <div style={{ textAlign: 'center', color: 'var(--text3)', fontSize: 12 }}>Loading service catalog…</div>
+      )}
+      {catalogError && (
+        <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,59,48,0.15)', color: 'var(--red)', fontSize: 12 }}>{catalogError}</div>
+      )}
+      {!catalogLoading && !catalogError && catalog.length === 0 && (
+        <div style={{ textAlign: 'center', padding: 16, color: 'var(--text3)', fontSize: 12 }}>
+          No service catalogs are available yet. Please contact support.
+        </div>
       )}
       <input
         placeholder="Package name *"
@@ -356,6 +393,7 @@ function PackageStep({
       <select
         value={form.serviceCatalogId}
         onChange={(e) => setForm({ ...form, serviceCatalogId: e.target.value })}
+        disabled={catalogLoading || catalogError != null || catalog.length === 0}
         style={{
           background: 'var(--card)',
           border: '1px solid var(--border)',
@@ -368,8 +406,8 @@ function PackageStep({
         }}
       >
         <option value="">Select a service...</option>
-        {services.map((s) => (
-          <option key={s.id} value={s.id}>{s.title}</option>
+        {catalog.map((c) => (
+          <option key={c.id} value={c.id}>{c.name}</option>
         ))}
       </select>
       <div style={{ display: 'flex', gap: 8 }}>
@@ -494,16 +532,19 @@ function StaffStep({
           >
             {STAFF_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
-          <div
+          <button
+            type="button"
+            aria-label="Remove staff invitation"
             onClick={() => removeInvite(i)}
-            style={{ cursor: 'pointer', color: 'var(--red)', fontSize: 18, flexShrink: 0 }}
+            style={{ cursor: 'pointer', color: 'var(--red)', fontSize: 18, flexShrink: 0, border: 'none', background: 'none', padding: 0 }}
             title="Remove"
           >
             ✕
-          </div>
+          </button>
         </div>
       ))}
-      <div
+      <button
+        type="button"
         onClick={addInvite}
         style={{
           cursor: 'pointer',
@@ -515,22 +556,79 @@ function StaffStep({
           fontSize: 12,
           color: 'var(--primary)',
           fontWeight: 600,
+          fontFamily: 'inherit',
+          width: '100%',
         }}
       >
         + Add Staff Invitation
-      </div>
+      </button>
     </StepCard>
   )
 }
 
 // ── Step 5: Payment Setup ───────────────────────────────────
 
-function PaymentStep({ stripeLinked, connectError }: { stripeLinked: boolean; connectError: string | null }) {
+function PaymentStep({
+  stripeLinked,
+  stripePending,
+  statusChecking,
+  statusError,
+  connectError,
+  onCheckStatus,
+}: {
+  stripeLinked: boolean
+  stripePending: boolean
+  statusChecking: boolean
+  statusError: boolean
+  connectError: string | null
+  onCheckStatus: () => void
+}) {
   return (
-    <StepCard title="Payment Setup" subtitle="Connect Stripe to receive payments from customers">
+    <StepCard title="Payment Setup" subtitle="Link your Stripe account">
       {connectError && (
         <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,59,48,0.15)', color: 'var(--red)', fontSize: 12 }}>{connectError}</div>
       )}
+
+      {!stripeLinked && stripePending && (
+        <div style={{ background: 'var(--card)', borderRadius: 16, padding: 18, border: '1px solid var(--border)', textAlign: 'center' }}>
+          <div style={{ fontSize: 28, marginBottom: 8 }}>⏳</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>Waiting for Stripe…</div>
+          <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>
+            Finish the Stripe setup in the window that opened, then select &quot;Check connection status&quot; below to confirm your connection.
+          </div>
+        </div>
+      )}
+
+      {/* A failed status verification is ALWAYS surfaced — even when the
+          workspace was previously linked. The connected badge then shows the
+          last-confirmed state, explicitly qualified as stale; a network error
+          never infers disconnection or changes the eligibility claim. */}
+      {statusError && (
+        <div role="alert" style={{ padding: 10, borderRadius: 8, background: 'rgba(255,159,10,0.15)', color: 'var(--text2)', fontSize: 12 }}>
+          {stripeLinked
+            ? <>Couldn&apos;t verify your Stripe connection status — showing your last confirmed connection. Please try again.</>
+            : <>Couldn&apos;t verify your Stripe connection status. Please try again.</>}
+        </div>
+      )}
+
+      {/* Refresh is available in every state: a later authoritative check may
+          confirm (`true`) or clear a stale connected badge (`false`). */}
+      <button
+        type="button"
+        onClick={onCheckStatus}
+        disabled={statusChecking}
+        style={{
+          padding: '8px 14px',
+          borderRadius: 8,
+          border: '1px solid var(--border)',
+          background: 'transparent',
+          color: 'var(--text2)',
+          fontSize: 12,
+          cursor: statusChecking ? 'default' : 'pointer',
+        }}
+      >
+        {statusChecking ? 'Checking…' : 'Check connection status'}
+      </button>
       {stripeLinked ? (
         <div
           style={{
@@ -547,8 +645,13 @@ function PaymentStep({ stripeLinked, connectError }: { stripeLinked: boolean; co
           <div style={{ fontSize: 36 }}>✅</div>
           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--secondary)' }}>Stripe Connected</div>
           <div style={{ fontSize: 11, color: 'var(--text3)', textAlign: 'center' }}>
-            Your business is ready to receive payments.
+            Stripe account connection recorded. This does not confirm payment availability.
           </div>
+          {statusError && (
+            <div style={{ fontSize: 11, color: 'var(--text2)', textAlign: 'center' }}>
+              ⚠️ Showing your last confirmed connection — a fresh check just failed.
+            </div>
+          )}
         </div>
       ) : (
         <div
@@ -565,7 +668,7 @@ function PaymentStep({ stripeLinked, connectError }: { stripeLinked: boolean; co
         >
           <div style={{ fontSize: 36 }}>💳</div>
           <div style={{ fontSize: 13, color: 'var(--text2)', textAlign: 'center', lineHeight: 1.5 }}>
-            Connect your Stripe account to start receiving payments from customers.
+            Link your Stripe account to continue payment setup.
             <br />
             <span style={{ fontSize: 11, color: 'var(--text3)' }}>You can skip this step and set it up later.</span>
           </div>
@@ -595,7 +698,10 @@ export default function OnboardingWizard() {
 
   // Step 3 state
   const [pkg, setPkg] = useState<PackageForm>(emptyPackageForm())
-  const [servicesList, setServicesList] = useState<{ id: string; title: string }[]>([])
+  // ONBOARD-CATALOG-001: real ServiceCatalog options for the package step.
+  const [catalogList, setCatalogList] = useState<CatalogOption[]>([])
+  const [catalogLoading, setCatalogLoading] = useState(false)
+  const [catalogError, setCatalogError] = useState<string | null>(null)
   const [packageError, setPackageError] = useState<string | null>(null)
 
   // Step 4 state
@@ -604,28 +710,95 @@ export default function OnboardingWizard() {
 
   // Step 5 state
   const [stripeLinked, setStripeLinked] = useState(false)
+  const [stripePending, setStripePending] = useState(false)
+  const [statusChecking, setStatusChecking] = useState(false)
+  const [statusError, setStatusError] = useState(false)
   const [connecting, setConnecting] = useState(false)
   const [connectError, setConnectError] = useState<string | null>(null)
+  // Monotonic request ids: any response whose id is no longer current
+  // (unmount / workspace change / superseded request) is discarded before
+  // it can open a popup or write state.
+  const statusReqRef = useRef(0)
+  const connectReqRef = useRef(0)
 
-  // Check stripe status on mount
+  // Check stripe status on mount / workspace change. Authoritative payload:
+  // { data: { connected } }. Only a strict `true` from the server may mark the
+  // workspace connected; a false response resets any stale local "linked"
+  // state; a failure surfaces a recoverable status error (unknown ≠ unconnected).
   useEffect(() => {
     if (!workspaceId) return
+    // New workspace context: drop the previous workspace's connection state
+    // immediately so nothing stale can leak into the new context.
+    setStripeLinked(false)
+    setStripePending(false)
+    setStatusChecking(false)
+    setStatusError(false)
+    setConnectError(null)
+    // A connect still in flight for the previous workspace must not leave the
+    // new workspace stuck on "Connecting...".
+    setConnecting(false)
+    const reqId = ++statusReqRef.current
     api.get(`/workspace/${workspaceId}/finance/stripe-status`)
       .then((res) => {
-        if (res.data?.connected) setStripeLinked(true)
+        if (reqId === statusReqRef.current) setStripeLinked(stripeConnected(res))
       })
-      .catch(() => { /* not yet connected */ })
+      .catch(() => {
+        // Unknown ≠ unconnected: show the recoverable status error instead of
+        // silently presenting the workspace as unconnected.
+        if (reqId === statusReqRef.current) setStatusError(true)
+      })
+    return () => {
+      // Lifecycle invalidation: on unmount or workspace switch, discard every
+      // in-flight status read and connect flow — a late POST must not open a
+      // popup or write state for the previous workspace.
+      statusReqRef.current += 1
+      connectReqRef.current += 1
+    }
   }, [workspaceId])
 
-  // Fetch services for package creation on step 3
+  // ONBOARD-CATALOG-001: fetch the REAL service catalog for package creation
+  // (step index 2). Packages must reference ServiceCatalog.id — never legacy
+  // Service.id. Loading/error/empty are honest states; a broken or malformed
+  // catalog blocks package creation instead of silently degrading.
   useEffect(() => {
     if (step !== 2) return
-    api.get('/services')
+    let cancelled = false
+    setCatalogLoading(true)
+    setCatalogError(null)
+    api
+      .get('/service-catalog')
       .then((res) => {
-        const all: { id: string; title: string }[] = Array.isArray(res.data) ? res.data : []
-        setServicesList(all)
+        if (cancelled) return
+        const payload = (res as { data?: { items?: unknown } } | undefined)?.data
+        const items = Array.isArray(payload?.items) ? (payload!.items as unknown[]) : null
+        if (items === null) {
+          setCatalogList([])
+          setCatalogError('Service catalog returned an unexpected response')
+          return
+        }
+        setCatalogList(
+          items
+            .map((raw) => {
+              const c = raw as { id?: unknown; name?: unknown; category?: unknown }
+              return {
+                id: typeof c.id === 'string' ? c.id : '',
+                name: typeof c.name === 'string' ? c.name : '',
+                category: typeof c.category === 'string' ? c.category : null,
+              }
+            })
+            .filter((c) => c.id !== '' && c.name !== ''),
+        )
+        setCatalogError(null)
       })
-      .catch(() => setServicesList([]))
+      .catch(() => {
+        if (!cancelled) setCatalogError('Could not load the service catalog')
+      })
+      .finally(() => {
+        if (!cancelled) setCatalogLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [step])
 
   // ── Step actions ──────────────────────────────────────────
@@ -634,7 +807,7 @@ export default function OnboardingWizard() {
     setSaving(true)
     setHoursError(null)
     try {
-      await api.put(`/companies/${workspaceId}`, { business_hours: hours })
+      await api.put(`/companies/${workspaceId}/portfolio`, { businessHours: hours })
       setStep(1)
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to save business hours'
@@ -656,16 +829,16 @@ export default function OnboardingWizard() {
     setSaving(true)
     setServiceError(null)
     try {
-      const created = await api.post('/services', {
+      // First-service creation keeps its own legacy contract (POST /services).
+      // ONBOARD-CATALOG-001: the created Service.id must NOT preselect the
+      // package catalog — Service.id ≠ ServiceCatalog.id. A real catalog item
+      // is chosen explicitly on the next step.
+      await api.post('/services', {
         title: service.title.trim(),
         category: service.category.trim() || null,
         price: Number(service.price),
         description: service.description.trim() || null,
       })
-      // Set the created service as selected for package
-      if (created.data?.id) {
-        setPkg((prev) => ({ ...prev, serviceCatalogId: created.data.id }))
-      }
       setStep(2)
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to create service'
@@ -680,8 +853,22 @@ export default function OnboardingWizard() {
       setPackageError('Package name is required')
       return
     }
+    if (catalogLoading) {
+      setPackageError('Service catalog is still loading — try again in a moment')
+      return
+    }
+    if (catalogError) {
+      setPackageError('Service catalog could not be loaded — go back and retry')
+      return
+    }
     if (!pkg.serviceCatalogId) {
       setPackageError('Please select a service')
+      return
+    }
+    // Only real catalog ids may be submitted: the select lists nothing else,
+    // so a legacy Service.id (or a stale id) can never pass this guard.
+    if (!catalogList.some((c) => c.id === pkg.serviceCatalogId)) {
+      setPackageError('Please select a service from the catalog')
       return
     }
     if (!pkg.price || isNaN(Number(pkg.price)) || Number(pkg.price) <= 0) {
@@ -698,6 +885,10 @@ export default function OnboardingWizard() {
       await api.post(`/workspaces/${workspaceId}/service-packages`, {
         name: pkg.name.trim(),
         serviceCatalogId: pkg.serviceCatalogId,
+        // ONBOARD-CATALOG-001: explicit inherit mode — the backend requires a
+        // valid bookingMode, and 'inherit_from_catalog' defers to the catalog's
+        // lockedBookingMode instead of guessing one client-side.
+        bookingMode: 'inherit_from_catalog',
         finalPrice: Number(pkg.price),
         durationMinutes: Number(pkg.duration),
         description: pkg.description.trim() || null,
@@ -743,19 +934,71 @@ export default function OnboardingWizard() {
   }
 
   async function connectStripe() {
+    if (connecting) return // ignore duplicate activation while a connect is pending
     setConnecting(true)
     setConnectError(null)
+    setStatusError(false)
+    const reqId = ++connectReqRef.current
     try {
       const res = await api.post(`/workspace/${workspaceId}/finance/stripe-connect`)
-      if (res.data?.url) {
-        window.open(res.data.url, '_blank')
+      // Unmounted or workspace switched mid-flight: a late POST must not open
+      // a popup or write state for the previous workspace.
+      if (reqId !== connectReqRef.current) return
+      // Provider envelope: { data: { stateToken, authorizeUrl } }
+      const authorizeUrl: string | undefined = res.data?.data?.authorizeUrl
+      if (!authorizeUrl) {
+        // Recoverable: the provider did not hand us a setup link.
+        setConnectError('Stripe did not return a setup link. Please try again.')
+        return
       }
-      setStripeLinked(true)
+      const opened = window.open(authorizeUrl, '_blank')
+      if (reqId !== connectReqRef.current) return
+      if (!opened) {
+        setConnectError('Your browser blocked the Stripe setup window. Please allow pop-ups and try again.')
+        return
+      }
+      // Opening setup is NOT connecting. One bounded authoritative recheck runs
+      // immediately; a false result leaves the workspace explicitly unconfirmed
+      // ("Waiting for Stripe…") until an authoritative status check confirms.
+      setStripePending(true)
+      await recheckStripeStatus()
     } catch (err: unknown) {
+      // A stale rejection belongs to a previous workspace/request and must not
+      // surface its error on the current one.
+      if (reqId !== connectReqRef.current) return
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to connect Stripe'
       setConnectError(msg)
     } finally {
-      setConnecting(false)
+      // Guarded like the catch: a stale finally must not clear a *newer*
+      // request's connecting state (e.g. the new workspace's in-flight connect).
+      if (reqId === connectReqRef.current) setConnecting(false)
+    }
+  }
+
+  // One authoritative status check, shared by the post-setup recheck and the
+  // explicit "Check connection status" action. Never infers success from a
+  // failed check; a false result is applied in both directions — `true`
+  // confirms, `false` actively clears any stale "connected" badge — while an
+  // unconfirmed workspace stays in the pending state so the user can finish
+  // Stripe setup later and refresh without re-opening Connect.
+  async function recheckStripeStatus() {
+    if (statusChecking) return
+    setStatusChecking(true)
+    setStatusError(false)
+    const reqId = ++statusReqRef.current
+    try {
+      const status = await api.get(`/workspace/${workspaceId}/finance/stripe-status`)
+      if (reqId !== statusReqRef.current) return
+      const linked = stripeConnected(status)
+      // The authoritative result is applied in BOTH directions: `true`
+      // confirms, `false` clears any stale connected badge. The pending card
+      // ("Waiting for Stripe…") is only cleared by a confirmed `true`.
+      setStripeLinked(linked)
+      if (linked) setStripePending(false)
+    } catch {
+      if (reqId === statusReqRef.current) setStatusError(true)
+    } finally {
+      if (reqId === statusReqRef.current) setStatusChecking(false)
     }
   }
 
@@ -772,20 +1015,26 @@ export default function OnboardingWizard() {
 
   // ── Render ────────────────────────────────────────────────
 
+  // Root: bottom inset reserves the shared BottomNav overlay (measured: nav covers center
+  // y865.5, top ≈857 at 812px frame) so the scrollable viewport itself ends ABOVE the nav —
+  // content can never be intercepted by it, instead of relying on below-button padding.
+  // 104px → inner viewport bottom ≈841 (945 - 104), below nav top ≈857 with margin.
   return (
-    <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
+    <div style={{ position: 'relative', height: '100%', boxSizing: 'border-box', paddingBottom: 104, display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
       <StatusBar title="9:41" showNotifDot />
 
       {/* Header */}
       <div style={{ background: 'var(--bg)', padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div
+        <button
+          type="button"
+          aria-label="Back to workspace"
           onClick={() => workspaceId && navigate(`/business/${workspaceId}`)}
-          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', border: 'none', background: 'none', padding: 0 }}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="var(--text)">
             <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
           </svg>
-        </div>
+        </button>
         <div style={{ flex: 1 }}>
           <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>Setup Wizard</div>
           <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
@@ -798,7 +1047,9 @@ export default function OnboardingWizard() {
       {!completed && <StepIndicator current={step} />}
 
       {/* Content */}
-      <div style={{ flex: 1, overflowY: 'auto', scrollbarWidth: 'none' }}>
+      {/* Content: minHeight: 0 lets this flex item shrink below its content height so
+          overflowY actually engages within the inset viewport above the shared nav. */}
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'none' }}>
         {completed ? (
           <div style={{ textAlign: 'center', padding: 60 }}>
             <div style={{ fontSize: 64, marginBottom: 16 }}>🎉</div>
@@ -810,9 +1061,11 @@ export default function OnboardingWizard() {
             {step === 0 && (
               <>
                 <BusinessHoursStep hours={hours} setHours={setHours} error={hoursError} />
-                <div style={{ padding: '14px 14px 40px', display: 'flex', gap: 10 }}>
-                  <div
+                <div style={{ padding: '14px 14px 104px', display: 'flex', gap: 10 }}>
+                  <button
+                    type="button"
                     onClick={saveHours}
+                    disabled={saving}
                     style={{
                       flex: 1,
                       background: saving ? 'var(--bg3)' : 'var(--primary)',
@@ -824,10 +1077,12 @@ export default function OnboardingWizard() {
                       color: '#fff',
                       cursor: saving ? 'not-allowed' : 'pointer',
                       opacity: saving ? 0.6 : 1,
+                      border: 'none',
+                      fontFamily: 'inherit',
                     }}
                   >
                     {saving ? 'Saving...' : 'Next: Create Service →'}
-                  </div>
+                  </button>
                 </div>
               </>
             )}
@@ -835,8 +1090,9 @@ export default function OnboardingWizard() {
             {step === 1 && (
               <>
                 <ServiceStep form={service} setForm={setService} error={serviceError} />
-                <div style={{ padding: '14px 14px 40px', display: 'flex', gap: 10 }}>
-                  <div
+                <div style={{ padding: '14px 14px 104px', display: 'flex', gap: 10 }}>
+                  <button
+                    type="button"
                     onClick={() => setStep(0)}
                     style={{
                       flex: 1,
@@ -849,12 +1105,15 @@ export default function OnboardingWizard() {
                       color: 'var(--text2)',
                       cursor: 'pointer',
                       border: '1px solid var(--border)',
+                      fontFamily: 'inherit',
                     }}
                   >
                     ← Back
-                  </div>
-                  <div
+                  </button>
+                  <button
+                    type="button"
                     onClick={saveService}
+                    disabled={saving}
                     style={{
                       flex: 2,
                       background: saving ? 'var(--bg3)' : 'var(--primary)',
@@ -866,10 +1125,12 @@ export default function OnboardingWizard() {
                       color: '#fff',
                       cursor: saving ? 'not-allowed' : 'pointer',
                       opacity: saving ? 0.6 : 1,
+                      border: 'none',
+                      fontFamily: 'inherit',
                     }}
                   >
                     {saving ? 'Saving...' : 'Next: Create Package →'}
-                  </div>
+                  </button>
                 </div>
               </>
             )}
@@ -879,11 +1140,14 @@ export default function OnboardingWizard() {
                 <PackageStep
                   form={pkg}
                   setForm={setPkg}
-                  services={servicesList}
+                  catalog={catalogList}
+                  catalogLoading={catalogLoading}
+                  catalogError={catalogError}
                   error={packageError}
                 />
-                <div style={{ padding: '14px 14px 40px', display: 'flex', gap: 10 }}>
-                  <div
+                <div style={{ padding: '14px 14px 104px', display: 'flex', gap: 10 }}>
+                  <button
+                    type="button"
                     onClick={() => setStep(1)}
                     style={{
                       flex: 1,
@@ -896,12 +1160,15 @@ export default function OnboardingWizard() {
                       color: 'var(--text2)',
                       cursor: 'pointer',
                       border: '1px solid var(--border)',
+                      fontFamily: 'inherit',
                     }}
                   >
                     ← Back
-                  </div>
-                  <div
+                  </button>
+                  <button
+                    type="button"
                     onClick={savePackage}
+                    disabled={saving}
                     style={{
                       flex: 2,
                       background: saving ? 'var(--bg3)' : 'var(--primary)',
@@ -913,10 +1180,12 @@ export default function OnboardingWizard() {
                       color: '#fff',
                       cursor: saving ? 'not-allowed' : 'pointer',
                       opacity: saving ? 0.6 : 1,
+                      border: 'none',
+                      fontFamily: 'inherit',
                     }}
                   >
                     {saving ? 'Saving...' : 'Next: Invite Staff →'}
-                  </div>
+                  </button>
                 </div>
               </>
             )}
@@ -930,8 +1199,9 @@ export default function OnboardingWizard() {
                   updateInvite={(i, f) => setInvites(invites.map((inv, idx) => idx === i ? f : inv))}
                   error={staffError}
                 />
-                <div style={{ padding: '14px 14px 40px', display: 'flex', gap: 10 }}>
-                  <div
+                <div style={{ padding: '14px 14px 104px', display: 'flex', gap: 10 }}>
+                  <button
+                    type="button"
                     onClick={() => setStep(2)}
                     style={{
                       flex: 1,
@@ -944,11 +1214,13 @@ export default function OnboardingWizard() {
                       color: 'var(--text2)',
                       cursor: 'pointer',
                       border: '1px solid var(--border)',
+                      fontFamily: 'inherit',
                     }}
                   >
                     ← Back
-                  </div>
-                  <div
+                  </button>
+                  <button
+                    type="button"
                     onClick={skipStaff}
                     style={{
                       width: 100,
@@ -961,12 +1233,15 @@ export default function OnboardingWizard() {
                       color: 'var(--text3)',
                       cursor: 'pointer',
                       border: '1px solid var(--border)',
+                      fontFamily: 'inherit',
                     }}
                   >
                     Skip
-                  </div>
-                  <div
+                  </button>
+                  <button
+                    type="button"
                     onClick={saveStaff}
+                    disabled={saving}
                     style={{
                       flex: 1,
                       background: saving ? 'var(--bg3)' : 'var(--primary)',
@@ -978,19 +1253,29 @@ export default function OnboardingWizard() {
                       color: '#fff',
                       cursor: saving ? 'not-allowed' : 'pointer',
                       opacity: saving ? 0.6 : 1,
+                      border: 'none',
+                      fontFamily: 'inherit',
                     }}
                   >
                     {saving ? 'Saving...' : 'Next: Payment →'}
-                  </div>
+                  </button>
                 </div>
               </>
             )}
 
             {step === 4 && (
               <>
-                <PaymentStep stripeLinked={stripeLinked} connectError={connectError} />
-                <div style={{ padding: '14px 14px 40px', display: 'flex', gap: 10 }}>
-                  <div
+                <PaymentStep
+                  stripeLinked={stripeLinked}
+                  stripePending={stripePending}
+                  statusChecking={statusChecking}
+                  statusError={statusError}
+                  connectError={connectError}
+                  onCheckStatus={recheckStripeStatus}
+                />
+                <div style={{ padding: '14px 14px 104px', display: 'flex', gap: 10 }}>
+                  <button
+                    type="button"
                     onClick={() => setStep(3)}
                     style={{
                       flex: 1,
@@ -1003,13 +1288,16 @@ export default function OnboardingWizard() {
                       color: 'var(--text2)',
                       cursor: 'pointer',
                       border: '1px solid var(--border)',
+                      fontFamily: 'inherit',
                     }}
                   >
                     ← Back
-                  </div>
+                  </button>
                   {!stripeLinked && (
-                    <div
+                    <button
+                      type="button"
                       onClick={connectStripe}
+                      disabled={connecting}
                       style={{
                         flex: 1,
                         background: connecting ? 'var(--bg3)' : 'var(--primary)',
@@ -1021,12 +1309,15 @@ export default function OnboardingWizard() {
                         color: '#fff',
                         cursor: connecting ? 'not-allowed' : 'pointer',
                         opacity: connecting ? 0.6 : 1,
+                        border: 'none',
+                        fontFamily: 'inherit',
                       }}
                     >
                       {connecting ? 'Connecting...' : 'Connect Stripe'}
-                    </div>
+                    </button>
                   )}
-                  <div
+                  <button
+                    type="button"
                     onClick={skipPayment}
                     style={{
                       width: 100,
@@ -1039,10 +1330,11 @@ export default function OnboardingWizard() {
                       color: 'var(--secondary)',
                       cursor: 'pointer',
                       border: '1px solid var(--secondary)',
+                      fontFamily: 'inherit',
                     }}
                   >
                     Finish
-                  </div>
+                  </button>
                 </div>
               </>
             )}
@@ -1050,17 +1342,6 @@ export default function OnboardingWizard() {
         )}
       </div>
 
-      {/* Bottom Nav */}
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 24, zIndex: 50 }}>
-        <BottomNav
-          items={[
-            { id: 'home', label: 'Home', icon: NavIcons.home },
-            { id: 'social', label: 'Social', icon: NavIcons.social },
-            { id: 'activity', label: 'Activity', icon: NavIcons.activity },
-            { id: 'biz', label: 'Business', isBiz: true, active: true, icon: NavIcons.business },
-          ]}
-        />
-      </div>
     </div>
   )
 }

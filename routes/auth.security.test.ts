@@ -4,6 +4,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  passwordCompare: vi.fn(),
   userFindUnique: vi.fn(),
   userFindFirst: vi.fn(),
   userCreate: vi.fn(),
@@ -21,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   createPasswordResetToken: vi.fn(),
 }));
 
-vi.mock('bcrypt', () => ({ default: { hash: vi.fn().mockResolvedValue('password-hash'), compare: vi.fn() } }));
+vi.mock('bcrypt', () => ({ default: { hash: vi.fn().mockResolvedValue('password-hash'), compare: mocks.passwordCompare } }));
 vi.mock('google-auth-library', () => ({ OAuth2Client: class { verifyIdToken = vi.fn(); } }));
 vi.mock('@simplewebauthn/server', () => ({
   generateRegistrationOptions: mocks.generateRegistrationOptions,
@@ -83,6 +84,7 @@ function app() {
 describe('authentication security boundaries', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.passwordCompare.mockResolvedValue(false);
     mocks.userFindUnique.mockResolvedValue(null);
     mocks.userFindFirst.mockResolvedValue(null);
     mocks.usernameFindUnique.mockResolvedValue(null);
@@ -93,6 +95,21 @@ describe('authentication security boundaries', () => {
     }));
     mocks.credentialFindMany.mockResolvedValue([]);
     mocks.createPasswordResetToken.mockResolvedValue('sensitive-reset-token');
+  });
+
+  it.each([null, new Date('2026-11-01T12:00:00Z')])('reports server onboarding state after password login: %s', async (completedAt) => {
+    mocks.userFindUnique.mockResolvedValue({
+      id: 'user-1', email: 'user@example.test', displayName: 'Test User', role: 'customer',
+      status: 'active', password: 'private-password-hash', onboardingCompletedAt: completedAt,
+    });
+    mocks.passwordCompare.mockResolvedValue(true);
+    const response = await request(app()).post('/api/auth/login').send({ login: 'user@example.test', password: 'password-123' });
+    expect(response.status).toBe(200);
+    expect(response.body.needsOnboarding).toBe(completedAt === null);
+    expect(response.body.user.onboardingCompletedAt).toBe(completedAt?.toISOString() ?? null);
+    expect(response.body.user.onboardingCompleted).toBe(completedAt !== null);
+    expect(response.body.user).not.toHaveProperty('password');
+    expect(response.body.user.role).toBe('customer');
   });
 
   it('never assigns a client-supplied privileged role during public registration', async () => {

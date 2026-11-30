@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useWeather, useActiveAlerts } from '../../services/homeContentApi.js'
 
 interface NeighbourhoodBannerProps {
   neighbourhoodName: string
   neighbourhoodPhoto?: string | null
-  onExpand: () => void
+  onExpand?: () => void
 }
 
 const WEATHER_ICON_MAP: Record<string, string> = {
@@ -54,16 +54,16 @@ export default function NeighbourhoodBanner({
   const { data: weather, isLoading: weatherLoading } = useWeather()
   const { data: alerts, isLoading: alertsLoading } = useActiveAlerts()
   const [expanded, setExpanded] = useState(false)
+  const detailsId = useId()
 
   const activeAlerts = alerts?.filter((a) => a.isActive && a.severity === 'critical') ?? []
   const warningAlerts = alerts?.filter((a) => a.isActive && a.severity !== 'critical') ?? []
 
-  const forecastHours = [
-    { time: 'Now', temp: weather?.temp ?? '--', icon: getWeatherEmoji(weather?.condition ?? 'unknown') },
-    { time: '+1h', temp: weather?.temp != null ? `${weather.temp + 1}°` : '--', icon: '🌤️' },
-    { time: '+2h', temp: weather?.temp != null ? `${weather.temp}°` : '--', icon: '⛅' },
-    { time: '+3h', temp: weather?.temp != null ? `${weather.temp - 1}°` : '--', icon: '☁️' },
-  ]
+  const hasWeather = weather?.enabled !== false && weather?.temp != null
+  const toggleExpanded = () => {
+    setExpanded(!expanded)
+    if (!expanded) onExpand?.()
+  }
 
   if (weatherLoading && alertsLoading) {
     return (
@@ -77,21 +77,13 @@ export default function NeighbourhoodBanner({
 
   return (
     <div
-      className="relative rounded-2xl overflow-hidden cursor-pointer transition-all duration-300"
+      className="relative rounded-2xl overflow-hidden transition-all duration-300"
       style={{
         height: expanded ? 'auto' : '20vh',
         minHeight: expanded ? 'auto' : '180px',
         background: neighbourhoodPhoto
           ? `linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.7) 100%), url(${neighbourhoodPhoto}) center/cover`
           : 'linear-gradient(135deg, #1a3580 0%, #0a1228 50%, #1a2240 100%)',
-      }}
-      onClick={() => {
-        if (!expanded) {
-          setExpanded(true)
-          onExpand()
-        } else {
-          setExpanded(false)
-        }
       }}
     >
       {/* Collapsed content */}
@@ -104,11 +96,11 @@ export default function NeighbourhoodBanner({
             </div>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-3xl font-black text-white" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-                {weather?.temp != null ? `${weather.temp}°` : '--°'}
+                {hasWeather ? `${weather.temp}°` : '--°'}
               </span>
-              <span className="text-lg">{getWeatherEmoji(weather?.condition ?? 'unknown')}</span>
+              {hasWeather && <span className="text-lg">{getWeatherEmoji(weather.condition)}</span>}
             </div>
-            <div className="text-xs text-white/60 mt-0.5">{weather?.condition ?? 'Loading...'}</div>
+            <div className="text-xs text-white/60 mt-0.5">{hasWeather ? weather.condition : weatherLoading ? 'Loading weather…' : 'Weather unavailable'}</div>
           </div>
 
           {/* Alert badges */}
@@ -142,24 +134,20 @@ export default function NeighbourhoodBanner({
           </div>
         )}
 
-        {/* Weather forecast mini-strip */}
-        <div className="flex items-center gap-3 justify-between">
-          {forecastHours.map((f, i) => (
-            <div key={i} className="flex flex-col items-center gap-0.5">
-              <span className="text-[10px] text-white/50">{f.time}</span>
-              <span className="text-sm">{f.icon}</span>
-              <span className="text-[10px] text-white/70 font-medium">{f.temp}</span>
-            </div>
-          ))}
-        </div>
+        <p className="text-xs text-white/60">Hourly forecast unavailable</p>
 
         {/* Tap hint */}
-        <div className="text-center text-[10px] text-white/40">tap for details</div>
+        <button type="button" onClick={toggleExpanded}
+          aria-label={`${expanded ? 'Hide' : 'Show'} details: weather and alerts for ${neighbourhoodName}`}
+          aria-expanded={expanded} aria-controls={detailsId}
+          className="min-h-10 rounded text-center text-xs text-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+          {expanded ? 'Hide details' : 'Show details'}
+        </button>
       </div>
 
       {/* Expanded detail view */}
       {expanded && (
-        <div className="mt-[20vh] min-h-[180px] bg-nh-bg/95 backdrop-blur-md p-4 border-t border-nh-border rounded-b-2xl">
+        <div id={detailsId} className="mt-[20vh] min-h-[180px] bg-nh-bg/95 backdrop-blur-md p-4 border-t border-nh-border rounded-b-2xl">
           <h3 className="text-sm font-bold text-white mb-3 font-heading">
             Weather & Alerts · {neighbourhoodName}
           </h3>
@@ -167,9 +155,9 @@ export default function NeighbourhoodBanner({
           {/* Weather detail */}
           <div className="grid grid-cols-3 gap-3 mb-4">
             <div className="rounded-xl bg-nh-surface p-3 text-center">
-              <div className="text-lg mb-1">{getWeatherEmoji(weather?.condition ?? 'unknown')}</div>
-              <div className="text-lg font-bold text-white">{weather?.temp != null ? `${weather.temp}°` : '--°'}</div>
-              <div className="text-[10px] text-nh-text-secondary">{weather?.condition ?? 'N/A'}</div>
+              {hasWeather && <div className="text-lg mb-1">{getWeatherEmoji(weather.condition)}</div>}
+              <div className="text-lg font-bold text-white">{hasWeather ? `${weather.temp}°` : '--°'}</div>
+              <div className="text-[10px] text-nh-text-secondary">{hasWeather ? weather.condition : 'Weather unavailable'}</div>
             </div>
             <div className="rounded-xl bg-nh-surface p-3 text-center">
               <div className="text-lg mb-1">💧</div>

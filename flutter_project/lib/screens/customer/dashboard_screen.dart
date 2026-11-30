@@ -6,7 +6,9 @@ import '../../widgets/responsive_scaffold.dart';
 /// Customer Dashboard (TAB 3 — SERVICES)
 /// Shows stats cards, active orders overview, and navigation to orders/messages.
 class CustomerDashboardScreen extends StatefulWidget {
-  const CustomerDashboardScreen({super.key});
+  final Future<CustomerDashboardData> Function()? loadDashboard;
+
+  const CustomerDashboardScreen({super.key, this.loadDashboard});
 
   @override
   State<CustomerDashboardScreen> createState() =>
@@ -16,6 +18,8 @@ class CustomerDashboardScreen extends StatefulWidget {
 class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
   final ApiService _api = ApiService();
   bool _loading = true;
+  String? _error;
+  bool _sessionExpired = false;
   Map<String, dynamic>? _stats;
   List<Map<String, dynamic>> _activeOrders = [];
 
@@ -26,20 +30,26 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final dashboard = await _api.getCustomerDashboard();
+      final dashboard =
+          await (widget.loadDashboard?.call() ?? _api.getCustomerDashboard());
       if (!mounted) return;
       setState(() {
         _stats = dashboard.stats;
         _activeOrders = dashboard.activeItems;
         _loading = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _stats = <String, dynamic>{};
-        _activeOrders = <Map<String, dynamic>>[];
+        _sessionExpired = error is ApiException && error.statusCode == 401;
+        _error = _sessionExpired
+            ? 'Your session has expired. Please sign in again.'
+            : 'Could not load your services. Please try again.';
         _loading = false;
       });
     }
@@ -80,9 +90,10 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
                   ),
                 ),
                 const Spacer(),
-                GestureDetector(
-                  onTap: () => _loadData(),
-                  child: Icon(Icons.refresh, size: 18, color: text3),
+                IconButton(
+                  tooltip: 'Refresh services',
+                  onPressed: _loading ? null : _loadData,
+                  icon: Icon(Icons.refresh, size: 18, color: text3),
                 ),
               ],
             ),
@@ -91,6 +102,33 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
             child: _loading
                 ? const Center(
                     child: CircularProgressIndicator(color: AppColors.primary),
+                  )
+                : _error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_error!, textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            TextButton(
+                              onPressed: _sessionExpired
+                                  ? () => Navigator.pushReplacementNamed(
+                                      context,
+                                      '/auth',
+                                    )
+                                  : _loadData,
+                              child: Text(
+                                _sessionExpired ? 'Sign in' : 'Retry',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   )
                 : LayoutBuilder(
                     builder: (context, constraints) {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useHomeNews } from '../../services/homeContentApi.js'
 
 const CATEGORY_TABS = [
@@ -32,7 +32,6 @@ export default function NewsFeed() {
     category: activeCategory === 'all' ? undefined : activeCategory,
     pageSize: 10,
   })
-  const navigate = useNavigate()
 
   const articles = data?.data ?? []
 
@@ -41,6 +40,7 @@ export default function NewsFeed() {
       {/* Category tabs */}
       <div className="flex gap-2 overflow-x-auto scrollbar-none pb-1">
         <button
+          aria-pressed={activeCategory === 'all'}
           onClick={() => setActiveCategory('all')}
           className={`flex-shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition-all ${
             activeCategory === 'all'
@@ -53,6 +53,7 @@ export default function NewsFeed() {
         {CATEGORY_TABS.map((cat) => (
           <button
             key={cat.key}
+            aria-pressed={activeCategory === cat.key}
             onClick={() => setActiveCategory(cat.key)}
             className={`flex-shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition-all ${
               activeCategory === cat.key
@@ -85,10 +86,11 @@ export default function NewsFeed() {
           {articles.map((article) => {
             const catInfo = CATEGORY_TABS.find((c) => c.key === article.category)
             return (
-              <div
+              <Link
                 key={article.id}
-                onClick={() => navigate(`/home/news/${article.id}`)}
-                className="rounded-2xl border border-nh-border bg-nh-surface overflow-hidden cursor-pointer transition-all hover:border-nh-border-elevated hover:translate-y-[-2px] shadow-sm hover:shadow-md"
+                to={`/home/news/${article.id}`}
+                aria-label={article.title}
+                className="block no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-nh-primary rounded-2xl border border-nh-border bg-nh-surface overflow-hidden cursor-pointer transition-all hover:border-nh-border-elevated hover:translate-y-[-2px] shadow-sm hover:shadow-md"
               >
                 {article.imageUrl && (
                   <div className="relative h-32 overflow-hidden">
@@ -136,7 +138,7 @@ export default function NewsFeed() {
 
                   {/* Swipe action hint */}
                   <div className="flex items-center justify-between mt-3 pt-3 border-t border-nh-border">
-                    <span className="text-[10px] text-nh-text-muted">Tap to read more</span>
+                    <span className="text-[10px] text-nh-text-muted">Read article</span>
                     <svg
                       className="w-3.5 h-3.5 text-nh-text-muted"
                       viewBox="0 0 24 24"
@@ -148,7 +150,7 @@ export default function NewsFeed() {
                     </svg>
                   </div>
                 </div>
-              </div>
+              </Link>
             )
           })}
         </div>

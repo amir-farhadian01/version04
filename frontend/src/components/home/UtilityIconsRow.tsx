@@ -11,6 +11,13 @@ const UTILITY_CATEGORIES = [
   { key: 'transit', label: 'Transit', icon: '🚌' },
 ] as const
 
+function hasUnsafeUrlCharacters(value: string) {
+  return [...value].some((character) => {
+    const code = character.charCodeAt(0)
+    return code <= 0x20 || code === 0x7f || character === '\\'
+  })
+}
+
 export default function UtilityIconsRow() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const { data: links, isLoading } = useUtilityLinks(selectedCategory ?? undefined)
@@ -21,6 +28,14 @@ export default function UtilityIconsRow() {
   }
 
   const handleLinkClick = (link: UtilityLink) => {
+    if (!/^https?:\/\//i.test(link.url) || hasUnsafeUrlCharacters(link.url)) return
+    try {
+      const destination = new URL(link.url)
+      if (destination.username || destination.password) return
+    } catch {
+      return
+    }
+
     trackClick.mutate(link.id)
     window.open(link.url, '_blank', 'noopener,noreferrer')
   }

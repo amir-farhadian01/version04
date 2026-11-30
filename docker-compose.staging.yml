@@ -23,6 +23,9 @@ services:
     container_name: neighborly_staging_minio
     ports: !override ["${STAGING_MINIO_API_HOST_PORT}:${BASE_COMPOSE_MINIO_API_CONTAINER_PORT}", "${STAGING_MINIO_CONSOLE_HOST_PORT}:${BASE_COMPOSE_MINIO_CONSOLE_CONTAINER_PORT}"]
   web-app:
+    image: neighborly_staging-web-app:${RELEASE_TAG:?RELEASE_TAG must be set}
+    build:
+      target: production
     container_name: neighborly_staging_api
     env_file: !override
       - path: .env.staging
@@ -30,11 +33,18 @@ services:
     environment:
       APP_ENV: staging
       NODE_ENV: production
+      GIT_SHA: ${GIT_SHA:?GIT_SHA must be set}
+    volumes: !reset []
     ports: !override ["${STAGING_API_HOST_PORT}:${BASE_COMPOSE_API_CONTAINER_PORT}", "${STAGING_ADMIN_HOST_PORT}:${BASE_COMPOSE_ADMIN_CONTAINER_PORT}"]
   frontend:
+    image: neighborly_staging-frontend:${RELEASE_TAG:?RELEASE_TAG must be set}
+    build:
+      args:
+        VITE_API_URL: http://localhost:${STAGING_API_HOST_PORT}/api
     container_name: neighborly_staging_frontend
     environment:
       VITE_API_URL: http://localhost:${STAGING_API_HOST_PORT}/api
+    volumes: !reset []
     ports: !override ["${STAGING_FRONTEND_HOST_PORT}:${BASE_COMPOSE_FRONTEND_CONTAINER_PORT}"]
   traefik:
     container_name: neighborly_staging_traefik

@@ -29,6 +29,21 @@ function optionalAuth(req: Request, _res: Response, next: NextFunction): void {
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
+// Publication predicate for HomeNewsArticle shared by the list and the detail
+// endpoint so an article that the list would not show can never be fetched by
+// id either (draft/unpublished, inactive, future-dated, expired, archived → 404).
+export function publishedNewsWhere(now: Date): Record<string, unknown> {
+  return {
+    isActive: true,
+    archivedAt: null,
+    publishedAt: { not: null, lte: now },
+    OR: [
+      { expiresAt: null },
+      { expiresAt: { gte: now } },
+    ],
+  };
+}
+
 // ─── GET /api/home/banner ──────────────────────────────────────────────────
 // Returns the active home banner (highest sortOrder that is currently active)
 router.get('/banner', optionalAuth, async (req: Request, res: Response) => {
@@ -67,13 +82,7 @@ router.get('/news', optionalAuth, async (req: Request, res: Response) => {
 
     const now = new Date();
     const where: Record<string, unknown> = {
-      isActive: true,
-      archivedAt: null,
-      publishedAt: { not: null, lte: now },
-      OR: [
-        { expiresAt: null },
-        { expiresAt: { gte: now } },
-      ],
+      ...publishedNewsWhere(now),
     };
 
     if (category) where.category = category;
@@ -99,11 +108,13 @@ router.get('/news', optionalAuth, async (req: Request, res: Response) => {
 // ─── GET /api/home/news/:id ────────────────────────────────────────────────
 router.get('/news/:id', optionalAuth, async (req: Request, res: Response) => {
   try {
-    const article = await prisma.homeNewsArticle.findUnique({
-      where: { id: req.params.id },
+    // Same publication predicate as the list endpoint — non-published,
+    // inactive, future-dated, expired, or archived articles return 404.
+    const article = await prisma.homeNewsArticle.findFirst({
+      where: { id: req.params.id, ...publishedNewsWhere(new Date()) },
     });
 
-    if (!article || article.archivedAt) {
+    if (!article) {
       return res.status(404).json({ code: 'NOT_FOUND', message: 'News article not found' });
     }
 

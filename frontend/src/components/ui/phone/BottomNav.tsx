@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { cn } from '../../../lib/cn'
@@ -13,16 +14,46 @@ interface NavItem {
 
 interface BottomNavProps {
   items: NavItem[]
+  /**
+   * Marks the shell-owned persistent instance rendered by AppShell.
+   * When the shell nav ownership context is active, only the instance
+   * marked with this prop renders; page-rendered copies inside the shell
+   * suppress themselves so exactly one bar is visible.
+   */
+  isShellOwned?: boolean
 }
 
 /**
- * BottomNav — Floating glassmorphic bottom navigation bar.
- * Matches Flutter's BottomNav exactly: positioned at bottom with 24px margin,
- * rounded 28px, backdrop blur, semi-transparent background, subtle border.
+ * Shell nav ownership contract (SHELL-NAV-001).
+ *
+ * AppShell owns the single persistent floating BottomNav and marks its whole
+ * subtree (including routed page content) via ShellNavOwnershipProvider.
+ * Page-rendered <BottomNav> copies inside the shell render null so only the
+ * shell-owned bar is visible; BottomNav used outside the shell (standalone
+ * pages) is unaffected and renders normally. No DOM mutation or global CSS
+ * hiding is involved.
  */
-export function BottomNav({ items }: BottomNavProps) {
+const ShellNavOwnershipContext = createContext(false)
+
+export function ShellNavOwnershipProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <ShellNavOwnershipContext.Provider value={true}>
+      {children}
+    </ShellNavOwnershipContext.Provider>
+  )
+}
+
+export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
   const navigate = useNavigate()
   const { user } = useAuthStore()
+  const shellOwnsNav = useContext(ShellNavOwnershipContext)
+
+  // Page-owned duplicate inside the shell: the shell already renders the one
+  // persistent bar, so suppress this copy. Standalone usage (outside the
+  // shell) still renders normally.
+  if (shellOwnsNav && !isShellOwned) {
+    return null
+  }
 
   // Business roles: provider, owner, platform_admin, developer, support, finance
   const hasBizRole = user?.roles?.some((role) =>
@@ -82,7 +113,7 @@ export function BottomNav({ items }: BottomNavProps) {
   }
 
   return (
-    <div className="px-10 pb-6">
+    <nav className="px-10 pb-6" aria-label="Main">
       <div
         className="relative rounded-[28px] backdrop-blur-[20px]"
         style={{
@@ -95,11 +126,23 @@ export function BottomNav({ items }: BottomNavProps) {
           className="flex h-16 items-center"
         >
           {filteredItems.map((item) => (
-            <div
+            <button
               key={item.id}
+              type="button"
               onClick={() => handleNav(item)}
+              onKeyDown={(event) => {
+                // Explicit single keyboard activation: Enter/Space run the same
+                // handler as pointer click; preventDefault stops the native
+                // button activation from firing a second time.
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  handleNav(item)
+                }
+              }}
+              aria-current={item.active ? 'page' : undefined}
               className={cn(
-                'flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 transition-all duration-200',
+                'flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 bg-transparent transition-all duration-200',
+                'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[var(--nh-primary)]',
                 item.active && 'active',
                 item.isBiz && 'nav-biz'
               )}
@@ -110,6 +153,7 @@ export function BottomNav({ items }: BottomNavProps) {
                 viewBox="0 0 24 24"
                 fill={getIconFill(item)}
                 className="transition-all duration-200"
+                aria-hidden="true"
               >
                 {item.icon}
               </svg>
@@ -121,11 +165,11 @@ export function BottomNav({ items }: BottomNavProps) {
               >
                 {item.label}
               </span>
-            </div>
+            </button>
           ))}
         </div>
       </div>
-    </div>
+    </nav>
   )
 }
 

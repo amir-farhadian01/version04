@@ -1,0 +1,24 @@
+{
+  "timestampUtc": "2026-11-04T17:27:46.085Z",
+  "scope": "LOCAL_SERIAL_EMPTY_SYNTHETIC_WORKSPACE_NOT_PRODUCT_SLA",
+  "warmups": 2,
+  "samples": 10,
+  "concurrency": 1,
+  "latencyMs": [
+    42.62,
+    36.51,
+    31.48,
+    30.19,
+    16.59,
+    16.02,
+    11.16,
+    13.45,
+    17.47,
+    32.54
+  ],
+  "p95Ms": 42.62,
+  "documentReferenceMs": 200,
+  "belowDocumentReference": true,
+  "errors": 0,
+  "limits": "No50concurrency/load/native/UIpaint/productiontopology proof; wholeT5 remainsPARTIAL"
+}

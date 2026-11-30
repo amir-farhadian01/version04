@@ -13,6 +13,8 @@ import '../services/auth_service.dart';
 import '../services/api_service.dart';
 import 'addresses_screen.dart';
 import 'cars_screen.dart';
+import 'information_page_screen.dart';
+import '../widgets/profile_support_menu.dart';
 
 /// Profile Screen — aligned with React Profile.tsx.
 /// Features: avatar, display name, email, Edit + Share buttons,
@@ -757,6 +759,16 @@ class _ProfileScreenState extends State<ProfileScreen>
     );
   }
 
+  // ─── CMS information page navigation ─────────────────────────────────
+  void _openInformationPage(String slug) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => InformationPageScreen(slug: slug),
+      ),
+    );
+  }
+
   // ─── Menu Section (3 grouped sections) ──────────────────────────────
   Widget _buildMenuSection() {
     return Padding(
@@ -772,23 +784,20 @@ class _ProfileScreenState extends State<ProfileScreen>
               color: AppColors.primary,
               onTap: () => Navigator.pushNamed(context, '/profile/kyc'),
             ),
-            _menuItem(
+            ProfileUnavailableTile(
               icon: Icons.calendar_month_outlined,
               title: 'My Appointments',
               color: AppColors.primary,
-              onTap: () {},
             ),
-            _menuItem(
+            ProfileUnavailableTile(
               icon: Icons.favorite_outline,
               title: 'Saved Businesses',
               color: AppColors.primary,
-              onTap: () {},
             ),
-            _menuItem(
+            ProfileUnavailableTile(
               icon: Icons.account_balance_wallet_outlined,
               title: 'Payments & Wallet',
               color: AppColors.primary,
-              onTap: () {},
             ),
           ]),
 
@@ -905,19 +914,18 @@ class _ProfileScreenState extends State<ProfileScreen>
           // ═══ Section 3: SETTINGS & SUPPORT ═══
           _buildSectionHeader('Settings & Support'),
           _buildSectionCard([
-            _menuItem(
+            ProfileUnavailableTile(
               icon: Icons.notifications_outlined,
               title: 'Notifications',
               color: AppColors.primary,
-              badge: '3',
-              onTap: () {},
             ),
             _menuItem(
               icon: Icons.help_outline,
               title: 'Help & Support',
               color: AppColors.primary,
-              onTap: () {},
+              onTap: () => _openInformationPage('contact'),
             ),
+            ProfileSupportMenu(onOpenPage: _openInformationPage),
             _menuItem(
               icon: Icons.delete_outline,
               title: 'Clear Cache',
@@ -977,11 +985,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     String? badge,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      onTap: () {
-        setState(() {});
-        onTap();
-      },
+    return InkWell(
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
@@ -1062,11 +1067,10 @@ class _ProfileScreenState extends State<ProfileScreen>
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.border),
             ),
-            child: _menuItem(
+            child: ProfileUnavailableTile(
               icon: Icons.settings_outlined,
               title: 'Settings',
               color: AppColors.text2,
-              onTap: () {},
             ),
           ),
           const SizedBox(height: 12),

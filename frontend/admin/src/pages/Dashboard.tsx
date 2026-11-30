@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '../lib/api'
 import {
   Users, FileText, DollarSign, Shield, Activity, TrendingUp,
-  AlertTriangle, CheckCircle2, Clock, ArrowUpRight,
+  AlertTriangle, CheckCircle2, ArrowUpRight,
 } from 'lucide-react'
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -201,12 +201,6 @@ export default function AdminDashboard() {
       icon: <FileText className="h-5 w-5" />,
       onClick: () => navigate('/admin/orders'),
     },
-    {
-      label: 'Disputes',
-      description: `${stats.kycPending} pending reviews requiring attention`,
-      icon: <AlertTriangle className="h-5 w-5" />,
-      onClick: () => navigate('/admin/kyc'),
-    },
   ]
 
   return (
@@ -305,7 +299,7 @@ export default function AdminDashboard() {
       {/* Status Indicators */}
       <div className="rounded-2xl border border-nh-admin-border bg-nh-admin-surface p-4 sm:p-6">
         <h2 className="mb-4 text-lg font-bold text-nh-admin-text">System Status</h2>
-        <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-3">
+        <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2">
           <div className="flex items-center gap-3 rounded-xl border border-nh-admin-border bg-nh-admin-surface-elevated p-3 sm:p-4">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-nh-admin-success-bg">
               <CheckCircle2 className="h-5 w-5 text-nh-admin-success" />
@@ -313,15 +307,6 @@ export default function AdminDashboard() {
             <div className="min-w-0">
               <p className="text-sm font-semibold text-nh-admin-text">API Status</p>
               <p className="text-xs text-nh-admin-success truncate">All systems operational</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 rounded-xl border border-nh-admin-border bg-nh-admin-surface-elevated p-3 sm:p-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-nh-admin-warning-bg">
-              <Clock className="h-5 w-5 text-nh-admin-warning" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-nh-admin-text">Active Disputes</p>
-              <p className="text-xs text-nh-admin-warning truncate">{stats.kycPending} pending reviews</p>
             </div>
           </div>
           <div className="flex items-center gap-3 rounded-xl border border-nh-admin-border bg-nh-admin-surface-elevated p-3 sm:p-4">

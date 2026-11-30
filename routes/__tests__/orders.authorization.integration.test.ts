@@ -1,0 +1,117 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import express from 'express';
+import { OrderStatus, MatchAttemptStatus } from '@prisma/client';
+
+// This is intentionally a router + real authenticate middleware test. The
+// persistence and message-bus edges are synthetic so it remains disposable.
+const db = vi.hoisted(() => ({
+  user: { findUnique: vi.fn() },
+  order: { findUnique: vi.fn() },
+  offerMatchAttempt: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  service: { groupBy: vi.fn() },
+  auditLog: { create: vi.fn() },
+  $transaction: vi.fn(),
+}));
+
+vi.hoisted(() => {
+  process.env.JWT_SECRET = 'cycle4-test-access-secret-only';
+  process.env.JWT_REFRESH_SECRET = 'cycle4-test-refresh-secret-only';
+});
+
+vi.mock('../../lib/db.js', () => ({ default: db, prisma: db }));
+vi.mock('../../lib/bus.js', () => ({ publish: vi.fn() }));
+vi.mock('../../lib/tokenBlacklist.js', () => ({ isTokenBlacklisted: vi.fn().mockResolvedValue(false) }));
+vi.mock('../../lib/matching/roundRobin.js', () => ({
+  expireStaleAttempts: vi.fn().mockResolvedValue(undefined),
+  roundRobinInviteOffer: vi.fn(),
+  RoundRobinValidationError: class RoundRobinValidationError extends Error {},
+}));
+
+import ordersRoutes from '../orders.js';
+import { signAccessToken } from '../../lib/jwt.js';
+
+const app = express();
+app.use(express.json());
+app.use('/api/orders', ordersRoutes);
+
+const order = {
+  id: 'order-1',
+  customerId: 'customer-a',
+  status: OrderStatus.matching,
+  matchingExpiresAt: new Date(Date.now() + 60_000),
+};
+
+const tokenFor = (userId: string, role: string) =>
+  signAccessToken({ userId, role, email: `${userId}@example.test` });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  db.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => {
+    const role = where.id.startsWith('provider') ? 'provider' : 'customer';
+    return { role };
+  });
+  db.order.findUnique.mockResolvedValue(order);
+  db.offerMatchAttempt.findMany.mockResolvedValue([]);
+  db.service.groupBy.mockResolvedValue([]);
+  db.$transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => callback(db));
+  db.offerMatchAttempt.findFirst.mockImplementation(async ({ where }: { where: { providerId: string } }) =>
+    where.providerId === 'provider-a'
+      ? {
+          id: 'attempt-1',
+          offerId: order.id,
+          providerId: 'provider-a',
+          packageId: 'package-1',
+          status: MatchAttemptStatus.invited,
+        }
+      : null,
+  );
+});
+
+describe('order authorization regressions (real router and authenticate middleware)', () => {
+  it('returns 401 before data access when authentication is absent', async () => {
+    const response = await request(app).get(`/api/orders/${order.id}/candidates`);
+
+    expect(response.status).toBe(401);
+    expect(db.order.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('allows the owning customer to read candidates but denies Customer B', async () => {
+    const owner = await request(app)
+      .get(`/api/orders/${order.id}/candidates`)
+      .set('Authorization', `Bearer ${tokenFor('customer-a', 'customer')}`);
+    const unrelatedCustomer = await request(app)
+      .get(`/api/orders/${order.id}/candidates`)
+      .set('Authorization', `Bearer ${tokenFor('customer-b', 'customer')}`);
+
+    expect(owner.status).toBe(200);
+    expect(unrelatedCustomer.status).toBe(403);
+  });
+
+  it('denies Customer B selection without entering the mutation transaction', async () => {
+    const response = await request(app)
+      .post(`/api/orders/${order.id}/select-provider`)
+      .set('Authorization', `Bearer ${tokenFor('customer-b', 'customer')}`)
+      .send({ attemptId: 'attempt-1' });
+
+    expect(response.status).toBe(403);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('allows the invited provider and keeps an unrelated provider outside the invitation contract', async () => {
+    const invited = await request(app)
+      .post(`/api/orders/${order.id}/accept-invite`)
+      .set('Authorization', `Bearer ${tokenFor('provider-a', 'provider')}`)
+      .send({ accepted: true });
+    const unrelated = await request(app)
+      .post(`/api/orders/${order.id}/accept-invite`)
+      .set('Authorization', `Bearer ${tokenFor('provider-b', 'provider')}`)
+      .send({ accepted: true });
+
+    expect(invited.status).toBe(200);
+    expect(invited.body).toMatchObject({ success: true, attemptId: 'attempt-1' });
+    expect(unrelated.status).toBe(404);
+    expect(unrelated.body.error).toContain('No active invitation');
+  });
+});

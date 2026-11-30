@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-04",
+  "workspace": "/home/amir/version04",
+  "head": "d453f136834515f2b9b0786e7e56e5a5e837b24f",
+  "dirty": true,
+  "status": "WEB_BOUNDED_QA_ONLY_NOT_PRODUCT_ACCEPTED",
+  "sourceSha256": {
+    "frontend/src/components/layout/AppShell.tsx": "0385b8c659a7dc2b1504514832adbc5d85070028833ab69b7861c63fa8b798fd",
+    "frontend/src/components/ui/phone/BottomNav.tsx": "21ae5e174a613aa9e22f5620a04959f08364cd1c1cb94b47dab1670fdfe42a18",
+    "frontend/src/components/layout/__tests__/AppShell.nav.test.tsx": "8acc2c6a0b19a24683bb8dbfb008dbf584ff22c19f2487a7890c1c4a204f5242",
+    "frontend/src/pages/business/OnboardingWizard.tsx": "846fb99a053710e94119d8484e055e66157baf0f764b78f7139c4632efae8b35",
+    "frontend/src/pages/auth/Login.tsx": "c76ceabb279500bb79518240b79303814178cafd457676a47233715b8a27e2b5",
+    "frontend/src/pages/auth/Register.tsx": "cfa60783816ba4ef32a9eeeb7494c10d0f3a5d1122a9f3c2734d245a09440d53",
+    "frontend/src/components/home/NeighbourhoodBanner.tsx": "0f01bf1a8d9ddd1edad08236c1b3974fa5eac4cb27b608a2aa93ee2e82b7dbd8",
+    "frontend/admin/src/pages/Kyc.tsx": "82f9e8805bd096a812511d8a2091a4661c8826261e4dac7c91cb11b563997477",
+    "frontend/admin/src/pages/HomeContent.tsx": "96f9e6496517e4cf430bfae69c7ae8cbe055b6806ad9cfb2a70cceaf9c76a9f2",
+    "frontend/admin/src/pages/PublicPages.tsx": "b3f39bd23f35f2c36aa715b49630d14468c984529c542d9e2affdb11a22133c5",
+    "routes/homeContent.ts": "94aeca6e0b497c7e04b08602d071a245997b049610ac3343b83cf150044f7c24",
+    "routes/publicPages.ts": "2ccbfcfca9b16c39f208cdb346565473eac6ddead3978d646ad14eb0aab628b2"
+  },
+  "artifactSha256": {
+    "client-business-preview.zip": "7b5acb227271d981cda48cdd2fece15fe5feefc3096f5ae903486d56d9677491",
+    "admin-preview.zip": "61a11b2be58c3bee6f80905a11e2f84d82854f20d2b46a746017c54b96508d96"
+  },
+  "remaining": [
+    "T5 full proof",
+    "payment/legal/contact/subscription decisions",
+    "Flutter home active",
+    "native builds unverified"
+  ]
+}

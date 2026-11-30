@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useId, useRef } from 'react'
 import api, { getApiError } from '../lib/api'
 import { Shield, Search, CheckCircle2, XCircle, Clock, RefreshCw, Building2, UserCheck, User, Eye, FileText, Star, ThumbsUp, ThumbsDown, AlertTriangle } from 'lucide-react'
 
@@ -25,6 +25,33 @@ export function buildBusinessReviewRequest(
     endpoint: `/admin/kyc/business/${id}/review`,
     body: { action, note: note || undefined },
   }
+}
+
+export type PersonalReviewAction = 'approve' | 'reject' | 'request_resubmit'
+
+// Must mirror the actions accepted by POST /api/admin/kyc/personal/:id/review.
+export const PERSONAL_REVIEW_ACTIONS: PersonalReviewAction[] = ['approve', 'reject', 'request_resubmit']
+
+const PERSONAL_REVIEW_ACTION_META: Record<PersonalReviewAction, { label: string; color: string }> = {
+  approve: { label: 'Approve', color: '#0fc98a' },
+  reject: { label: 'Reject', color: '#ff4d4d' },
+  request_resubmit: { label: 'Request Resubmit', color: '#ffb800' },
+}
+
+export function buildPersonalReviewRequest(id: string, action: PersonalReviewAction, note: string) {
+  const trimmed = note.trim()
+  return {
+    endpoint: `/admin/kyc/personal/${id}/review`,
+    body: { action, note: trimmed || undefined },
+  }
+}
+
+// Backend rejects reject/request_resubmit without a non-blank note; approve may omit it.
+export function validatePersonalReviewNote(action: PersonalReviewAction, note: string): string | null {
+  if (action !== 'approve' && !note.trim()) {
+    return 'A reason is required to reject or request resubmission.'
+  }
+  return null
 }
 
 type KycResponse<T> = {
@@ -73,6 +100,38 @@ interface TrustScoreData {
 type KycUser = { id?: string; email?: string; phone?: string; firstName?: string; displayName?: string; declaredLegalName?: string }
 type GeneralKycRow = KycUser & { id: string; status?: string; submittedAt?: string; createdAt?: string; updatedAt?: string; declaredLegalName?: string; user?: KycUser; company?: { name?: string }; emailVerified?: boolean; phoneVerified?: boolean; address?: string; lastUpdated?: string; adminAcknowledgedAt?: string }
 
+export interface PersonalKycAuditEntry {
+  id: string
+  actorId?: string | null
+  fromStatus?: string | null
+  toStatus?: string | null
+  note?: string | null
+  createdAt: string
+}
+
+// Shape of GET /api/admin/kyc/personal/:id (submission row + user + auditHistory).
+export type PersonalKycDetail = GeneralKycRow & {
+  declaredAddress?: string | null
+  idDocumentType?: string
+  idDocumentNumber?: string | null
+  idFrontUrl?: string | null
+  idBackUrl?: string | null
+  selfieUrl?: string | null
+  aiAnalysis?: Record<string, unknown> | null
+  reviewNote?: string | null
+  reviewedAt?: string | null
+  auditHistory?: PersonalKycAuditEntry[]
+}
+
+function DetailField({ label, value }: { label: string; value?: string | null }) {
+  return (
+    <div>
+      <p className="text-[11px] font-medium uppercase tracking-wide text-nh-admin-text-muted">{label}</p>
+      <p className="mt-0.5 break-words text-sm text-nh-admin-text">{value && value.trim() ? value : '—'}</p>
+    </div>
+  )
+}
+
 // ── Component ──────────────────────────────────────────────────────────────
 
 export default function AdminKyc() {
@@ -91,6 +150,21 @@ export default function AdminKyc() {
   const [reviewNote, setReviewNote] = useState('')
   const [reviewing, setReviewing] = useState(false)
 
+  // ── Personal detail & review panel ────────────────────────────────────────
+  const [personalDetail, setPersonalDetail] = useState<PersonalKycDetail | null>(null)
+  const [personalDetailLoading, setPersonalDetailLoading] = useState(false)
+  const [personalDetailError, setPersonalDetailError] = useState<string | null>(null)
+  const [personalReviewAction, setPersonalReviewAction] = useState<PersonalReviewAction | null>(null)
+  const [personalReviewNote, setPersonalReviewNote] = useState('')
+  const [personalReviewing, setPersonalReviewing] = useState(false)
+  const [personalReviewError, setPersonalReviewError] = useState<string | null>(null)
+  // Accessibility ids for the personal review modal (dialog name + note label association).
+  const personalModalTitleId = useId()
+  const personalNoteId = useId()
+  // Request-sequence guard: a slow personal-detail response must never reopen a
+  // closed modal or replace a newer selected record.
+  const personalDetailSeqRef = useRef(0)
+
   // ── Document preview modal ───────────────────────────────────────────────
   const [docPreview, setDocPreview] = useState<{ title: string; url: string } | null>(null)
 
@@ -105,6 +179,38 @@ export default function AdminKyc() {
         ? (err as { response?: { data?: { error?: string } } }).response?.data?.error ?? 'Document access failed'
         : err instanceof Error ? err.message : 'Document access failed'
       setError(msg)
+    }
+  }
+
+  const closePersonalDetail = () => {
+    personalDetailSeqRef.current += 1
+    setPersonalDetail(null)
+    setPersonalDetailLoading(false)
+    setPersonalDetailError(null)
+    setPersonalReviewError(null)
+    setPersonalReviewAction(null)
+    setPersonalReviewNote('')
+  }
+
+  const openPersonalDetail = async (id: string) => {
+    const requestSeq = ++personalDetailSeqRef.current
+    setPersonalDetailError(null)
+    setPersonalReviewError(null)
+    setPersonalReviewAction(null)
+    setPersonalReviewNote('')
+    setPersonalDetailLoading(true)
+    try {
+      const res = await api.get<PersonalKycDetail>(`/admin/kyc/personal/${encodeURIComponent(id)}`)
+      if (personalDetailSeqRef.current !== requestSeq) return // stale: modal closed or newer record opened
+      setPersonalDetail(res.data)
+    } catch (err: unknown) {
+      if (personalDetailSeqRef.current !== requestSeq) return // stale: ignore outdated failure too
+      setPersonalDetail(null)
+      setPersonalDetailError(getApiError(err, 'Failed to load personal KYC submission'))
+    } finally {
+      if (personalDetailSeqRef.current === requestSeq) {
+        setPersonalDetailLoading(false)
+      }
     }
   }
 
@@ -143,6 +249,32 @@ export default function AdminKyc() {
   }, [businessTypeFilter, insuranceFilter, search, statusFilter, tab])
 
   useEffect(() => { fetchKyc() }, [fetchKyc])
+
+  const handlePersonalReview = async () => {
+    if (!personalDetail || !personalReviewAction || personalReviewing) return
+    const validationError = validatePersonalReviewNote(personalReviewAction, personalReviewNote)
+    if (validationError) {
+      setPersonalReviewError(validationError)
+      return
+    }
+    setPersonalReviewing(true)
+    setPersonalReviewError(null)
+    try {
+      const request = buildPersonalReviewRequest(personalDetail.id, personalReviewAction, personalReviewNote)
+      await api.post(request.endpoint, request.body)
+      // Success: clear the decision form, refresh the record (status + audit trail) and the list.
+      const refreshedId = personalDetail.id
+      setPersonalReviewAction(null)
+      setPersonalReviewNote('')
+      await openPersonalDetail(refreshedId)
+      fetchKyc()
+    } catch (err: unknown) {
+      // Failure: keep the selected record and the typed note so the admin can retry.
+      setPersonalReviewError(getApiError(err, 'Review failed'))
+    } finally {
+      setPersonalReviewing(false)
+    }
+  }
 
   const filtered = search
     ? items.filter((k) => {
@@ -509,6 +641,9 @@ export default function AdminKyc() {
           <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-nh-admin-text-secondary">Status</th>
           <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-nh-admin-text-secondary">Submitted</th>
           <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-nh-admin-text-secondary">Updated</th>
+          {tableTab === 'personal' && (
+            <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-nh-admin-text-secondary">Actions</th>
+          )}
         </tr>
       </thead>
       <tbody className="divide-y divide-nh-admin-border">
@@ -548,6 +683,17 @@ export default function AdminKyc() {
               <td className="px-4 py-3 text-sm text-nh-admin-text-secondary">
                 {item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '—'}
               </td>
+              {tableTab === 'personal' && (
+                <td className="px-4 py-3 text-right">
+                  <button
+                    onClick={() => openPersonalDetail(item.id)}
+                    disabled={!item.id}
+                    className="inline-flex items-center gap-1 rounded-md bg-nh-admin-primary-bg px-2 py-1 text-[10px] font-medium text-nh-admin-primary transition-colors disabled:opacity-50"
+                  >
+                    <Eye className="h-3 w-3" /> Review
+                  </button>
+                </td>
+              )}
             </tr>
           )
         })}
@@ -615,6 +761,229 @@ export default function AdminKyc() {
               {reviewing ? 'Processing...' : actionLabels[reviewAction].replace('Business KYC', '').trim()}
             </button>
           </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ── Personal detail & review modal ────────────────────────────────────────
+  const renderPersonalDetailModal = () => {
+    if (!personalDetailLoading && !personalDetail && !personalDetailError) return null
+    const documents: { label: string; reference?: string | null }[] = personalDetail
+      ? [
+          { label: 'ID document (front)', reference: personalDetail.idFrontUrl },
+          { label: 'ID document (back)', reference: personalDetail.idBackUrl },
+          { label: 'Selfie', reference: personalDetail.selfieUrl },
+        ]
+      : []
+    return (
+      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={personalModalTitleId}
+          className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-nh-admin-border bg-nh-admin-surface p-6"
+        >
+          {personalDetailLoading ? (
+            <div>
+              <h3 id={personalModalTitleId} className="sr-only">Personal identity review</h3>
+              <div className="flex justify-center py-16" role="status">
+                <span className="sr-only">Loading personal KYC submission</span>
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-nh-admin-border border-t-nh-admin-primary" />
+              </div>
+              <div className="flex justify-end">
+                <button
+                  onClick={closePersonalDetail}
+                  aria-label="Close personal review"
+                  className="rounded-xl border border-nh-admin-border px-4 py-2.5 text-sm text-nh-admin-text-secondary hover:text-nh-admin-text transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          ) : !personalDetail ? (
+            <div>
+              <h3 id={personalModalTitleId} className="sr-only">Personal identity review</h3>
+              {personalDetailError && (
+                <div role="alert" className="mb-4 rounded-xl border border-nh-admin-danger/30 bg-nh-admin-danger-bg p-3 text-xs text-nh-admin-danger">
+                  {personalDetailError}
+                </div>
+              )}
+              <div className="flex justify-end">
+                <button
+                  onClick={closePersonalDetail}
+                  aria-label="Close personal review"
+                  className="rounded-xl border border-nh-admin-border px-4 py-2.5 text-sm text-nh-admin-text-secondary hover:text-nh-admin-text transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-nh-admin-primary-bg">
+                    <User className="h-5 w-5 text-nh-admin-primary" />
+                  </div>
+                  <div>
+                    <h3 id={personalModalTitleId} className="text-base font-semibold text-nh-admin-text">Personal identity review</h3>
+                    <p className="text-xs text-nh-admin-text-secondary">
+                      {personalDetail.user?.displayName ?? personalDetail.declaredLegalName ?? '—'} · {personalDetail.user?.email ?? '—'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={closePersonalDetail}
+                  disabled={personalReviewing}
+                  aria-label="Close personal review"
+                  className="rounded-lg p-1.5 text-nh-admin-text-secondary hover:bg-nh-admin-border hover:text-nh-admin-text transition-colors disabled:opacity-50"
+                >
+                  <XCircle className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="mb-4">{statusBadge(personalDetail.status)}</div>
+
+              <div className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-nh-admin-border bg-nh-admin-surface-elevated p-4 sm:grid-cols-2">
+                <DetailField label="Declared legal name" value={personalDetail.declaredLegalName} />
+                <DetailField label="ID document type" value={personalDetail.idDocumentType} />
+                <DetailField label="ID document number" value={personalDetail.idDocumentNumber} />
+                <DetailField label="Declared address" value={personalDetail.declaredAddress} />
+                <DetailField label="Phone" value={personalDetail.user?.phone} />
+                <DetailField
+                  label="Submitted"
+                  value={personalDetail.submittedAt ? new Date(personalDetail.submittedAt).toLocaleString() : null}
+                />
+              </div>
+
+              {personalDetail.aiAnalysis && typeof personalDetail.aiAnalysis.recommendation === 'string' && (
+                <div className="mb-4 rounded-xl border border-nh-admin-border bg-nh-admin-surface-elevated p-4">
+                  <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-nh-admin-text-secondary">AI recommendation</div>
+                  <p className="text-xs text-nh-admin-text-secondary">{String(personalDetail.aiAnalysis.recommendation)}</p>
+                </div>
+              )}
+
+              <div className="mb-4 rounded-xl border border-nh-admin-border bg-nh-admin-surface-elevated p-4">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-nh-admin-text-secondary">Private documents</div>
+                <div className="space-y-2">
+                  {documents.map(({ label, reference }) => (
+                    <div key={label} className="flex items-center justify-between gap-3">
+                      <span className="text-sm text-nh-admin-text">{label}</span>
+                      {reference && reference.startsWith('kyc-document://') ? (
+                        <button
+                          onClick={() => openDocumentPreview(label, reference)}
+                          className="inline-flex items-center gap-1 rounded-md bg-nh-admin-primary-bg px-2 py-1 text-[10px] font-medium text-nh-admin-primary transition-colors"
+                        >
+                          <Eye className="h-3 w-3" /> Preview
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-nh-admin-text-muted">No private document reference</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-nh-admin-border bg-nh-admin-surface-elevated p-4 sm:grid-cols-2">
+                <DetailField label="Current review note" value={personalDetail.reviewNote} />
+                <DetailField
+                  label="Last reviewed"
+                  value={personalDetail.reviewedAt ? new Date(personalDetail.reviewedAt).toLocaleString() : null}
+                />
+              </div>
+
+              <div className="mb-4 rounded-xl border border-nh-admin-border bg-nh-admin-surface-elevated p-4">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-nh-admin-text-secondary">Audit history</div>
+                {(personalDetail.auditHistory?.length ?? 0) === 0 ? (
+                  <p className="text-xs text-nh-admin-text-muted">No review history yet.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {(personalDetail.auditHistory ?? []).map((entry) => (
+                      <li key={entry.id} className="flex items-start justify-between gap-3 rounded-lg border border-nh-admin-border px-3 py-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {statusBadge(entry.toStatus ?? undefined)}
+                            {entry.fromStatus && (
+                              <span className="text-[10px] text-nh-admin-text-muted">from {entry.fromStatus}</span>
+                            )}
+                          </div>
+                          {entry.note && (
+                            <p className="mt-1 break-words text-xs text-nh-admin-text-secondary">{entry.note}</p>
+                          )}
+                        </div>
+                        <span className="shrink-0 text-[10px] text-nh-admin-text-muted">
+                          {new Date(entry.createdAt).toLocaleString()}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-nh-admin-border p-4">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-nh-admin-text-secondary">Decision</div>
+                {personalReviewError && (
+                  <div role="alert" className="mb-3 rounded-xl border border-nh-admin-danger/30 bg-nh-admin-danger-bg p-3 text-xs text-nh-admin-danger">
+                    {personalReviewError}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {PERSONAL_REVIEW_ACTIONS.map((action) => (
+                    <button
+                      key={action}
+                      onClick={() => { setPersonalReviewAction(action); setPersonalReviewError(null) }}
+                      disabled={personalReviewing}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                        personalReviewAction === action
+                          ? 'bg-nh-admin-primary text-white'
+                          : 'border border-nh-admin-border text-nh-admin-text-secondary hover:text-nh-admin-text'
+                      }`}
+                    >
+                      {PERSONAL_REVIEW_ACTION_META[action].label}
+                    </button>
+                  ))}
+                </div>
+
+                {personalReviewAction && (
+                  <>
+                    <div className="mt-3">
+                      <label htmlFor={personalNoteId} className="mb-1 block text-xs font-medium text-nh-admin-text-secondary">Review Note</label>
+                      <textarea
+                        id={personalNoteId}
+                        value={personalReviewNote}
+                        onChange={(e) => setPersonalReviewNote(e.target.value)}
+                        disabled={personalReviewing}
+                        placeholder={personalReviewAction === 'approve' ? 'Optional approval note...' : 'Reason for rejection / what needs to be fixed...'}
+                        className="w-full resize-none rounded-xl border border-nh-admin-border bg-nh-admin-surface-elevated p-3 text-sm text-nh-admin-text placeholder-nh-admin-text-muted outline-none focus:border-nh-admin-primary-border"
+                        rows={3}
+                      />
+                      {personalReviewAction !== 'approve' && !personalReviewNote.trim() && (
+                        <p className="mt-1 text-[11px] text-nh-admin-warning">A reason is required to reject or request resubmission.</p>
+                      )}
+                    </div>
+                    <div className="mt-3 flex justify-end gap-3">
+                      <button
+                        onClick={() => { setPersonalReviewAction(null); setPersonalReviewError(null) }}
+                        disabled={personalReviewing}
+                        className="rounded-xl border border-nh-admin-border px-4 py-2.5 text-sm text-nh-admin-text-secondary hover:text-nh-admin-text transition-colors disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handlePersonalReview}
+                        disabled={personalReviewing || validatePersonalReviewNote(personalReviewAction, personalReviewNote) !== null}
+                        className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                        style={{ background: PERSONAL_REVIEW_ACTION_META[personalReviewAction].color }}
+                      >
+                        {personalReviewing ? 'Processing...' : PERSONAL_REVIEW_ACTION_META[personalReviewAction].label}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
     )
@@ -926,6 +1295,7 @@ export default function AdminKyc() {
 
       {/* Modals */}
       {renderReviewModal()}
+      {renderPersonalDetailModal()}
       {renderDocPreviewModal()}
       {renderTrustScoreModal()}
     </div>

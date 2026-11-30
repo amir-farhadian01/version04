@@ -1,0 +1,271 @@
+[
+  {
+    "role": "owner",
+    "path": "/admin/users",
+    "finalUrl": "http://127.0.0.1:9090/admin/users",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "NeighborHub\nADMIN PANEL\nfixture-owner@example.invalid\nFO\nDashboard\nUsers\nKYC\nOrders\nContracts\nPayments\nMedia\nHome Content\nModeration\nAnalytics\nSettings\nBack to Site\nSign Out\nUsers\n\nManage all platform users\n\nRefresh\nAll\nClients\nProviders\nUSER\tEMAIL\tROLE\tSTATUS\tVERIFIED\tJOINED\t\n\nF\n\nFixture owner\n\ncmv"
+  },
+  {
+    "role": "owner",
+    "path": "/admin/kyc",
+    "finalUrl": "http://127.0.0.1:9090/admin/kyc",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "NeighborHub\nADMIN PANEL\nfixture-owner@example.invalid\nFO\nDashboard\nUsers\nKYC\nOrders\nContracts\nPayments\nMedia\nHome Content\nModeration\nAnalytics\nSettings\nBack to Site\nSign Out\nKYC Verification\n\nIdentity & business verification submissions\n\nRefresh\nLevel 1 · Email & Phone\nLevel 2 · Identity\nLevel 3 · B"
+  },
+  {
+    "role": "owner",
+    "path": "/admin/orders",
+    "finalUrl": "http://127.0.0.1:9090/admin/orders",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "NeighborHub\nADMIN PANEL\nfixture-owner@example.invalid\nFO\nDashboard\nUsers\nKYC\nOrders\nContracts\nPayments\nMedia\nHome Content\nModeration\nAnalytics\nSettings\nBack to Site\nSign Out\nOrders\n\nMonitor and manage all platform orders\n\nRefresh\n\nNo orders found"
+  },
+  {
+    "role": "owner",
+    "path": "/admin/contracts",
+    "finalUrl": "http://127.0.0.1:9090/admin/contracts",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "NeighborHub\nADMIN PANEL\nfixture-owner@example.invalid\nFO\nDashboard\nUsers\nKYC\nOrders\nContracts\nPayments\nMedia\nHome Content\nModeration\nAnalytics\nSettings\nBack to Site\nSign Out\nContracts\n\nManage service contracts between customers and providers\n\nRefresh\n\nNo contracts found"
+  },
+  {
+    "role": "owner",
+    "path": "/admin/payments",
+    "finalUrl": "http://127.0.0.1:9090/admin/payments",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "NeighborHub\nADMIN PANEL\nfixture-owner@example.invalid\nFO\nDashboard\nUsers\nKYC\nOrders\nContracts\nPayments\nMedia\nHome Content\nModeration\nAnalytics\nSettings\nBack to Site\nSign Out\nPayments\n\nView payment transactions across all orders\n\nRefresh\n\nNo payments found"
+  },
+  {
+    "role": "owner",
+    "path": "/admin/media",
+    "finalUrl": "http://127.0.0.1:9090/admin/media",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "NeighborHub\nADMIN PANEL\nfixture-owner@example.invalid\nFO\nDashboard\nUsers\nKYC\nOrders\nContracts\nPayments\nMedia\nHome Content\nModeration\nAnalytics\nSettings\nBack to Site\nSign Out\nMedia\n\nReview and moderate uploaded media assets\n\nRefresh\n\nNo media found"
+  },
+  {
+    "role": "owner",
+    "path": "/admin/home-content",
+    "finalUrl": "http://127.0.0.1:9090/admin/home-content",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "NeighborHub\nADMIN PANEL\nfixture-owner@example.invalid\nFO\nDashboard\nUsers\nKYC\nOrders\nContracts\nPayments\nMedia\nHome Content\nModeration\nAnalytics\nSettings\nBack to Site\nSign Out\nHome Content\n\nManage banners, news, alerts, utility links, weather, and traffic\n\nRefresh\nBanners\nNews\nAlerts\nUtility\nWeather\nT"
+  },
+  {
+    "role": "owner",
+    "path": "/admin/moderation",
+    "finalUrl": "http://127.0.0.1:9090/admin/moderation",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "NeighborHub\nADMIN PANEL\nfixture-owner@example.invalid\nFO\nDashboard\nUsers\nKYC\nOrders\nContracts\nPayments\nMedia\nHome Content\nModeration\nAnalytics\nSettings\nBack to Site\nSign Out\nModeration\n\nReview and manage flagged messages across all chats\n\n0\n\nTOTAL FLAGGED\n\n0\n\nFLAGGED TODAY\n\nN/A\n\nMOST COMMON PII\n\nN/A"
+  },
+  {
+    "role": "owner",
+    "path": "/admin/analytics",
+    "finalUrl": "http://127.0.0.1:9090/admin/analytics",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "NeighborHub\nADMIN PANEL\nfixture-owner@example.invalid\nFO\nDashboard\nUsers\nKYC\nOrders\nContracts\nPayments\nMedia\nHome Content\nModeration\nAnalytics\nSettings\nBack to Site\nSign Out\nAnalytics\n\nPlatform metrics and performance insights\n\nOverview\nOrders\nRevenue\nUsers\nKYC\n\n0\n\nTOTAL ORDERS\n\n$0.00\n\nTOTAL REVENUE"
+  },
+  {
+    "role": "owner",
+    "path": "/admin/settings",
+    "finalUrl": "http://127.0.0.1:9090/admin/settings",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "NeighborHub\nADMIN PANEL\nfixture-owner@example.invalid\nFO\nDashboard\nUsers\nKYC\nOrders\nContracts\nPayments\nMedia\nHome Content\nModeration\nAnalytics\nSettings\nBack to Site\nSign Out\nSettings\n\nConfigure global system settings\n\nRefresh\nSave\nGeneral\nTax Rate (%)\n\nDefault tax rate applied to all orders\n\nCommiss"
+  },
+  {
+    "role": "provider",
+    "path": "/business/cmvpb89vq0004m1czmd9tpvqg",
+    "finalUrl": "http://127.0.0.1:5173/business/cmvpb89vq0004m1czmd9tpvqg",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "FP\n9:41\nMy Business\nWorkspace · Dashboard\n● Live\n0\nToday's Appointments\n0 upcoming\n0\nPending Quotes\nAwaiting response\n$0.00\nRevenue This Month\n0 active orders\n1\nStaff Members\n0 active orders\n👤\nMy Clients\n🧾\nFinance\n👥\nStaff\nUpcoming Appointments\nSee all →\nNo upcoming appointments.\nRecent Orders\nNo "
+  },
+  {
+    "role": "provider",
+    "path": "/business/cmvpb89vq0004m1czmd9tpvqg/services",
+    "finalUrl": "http://127.0.0.1:5173/business/cmvpb89vq0004m1czmd9tpvqg/services",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "FP\n9:41\nMy Services\n\nManage service definitions\n\nAdd\n🔧\nNo services yet\nAdd your first service to get started\nHome\nSocial\nActivity\nBusiness\nHome\nExplorer\nActivity\nBusiness"
+  },
+  {
+    "role": "provider",
+    "path": "/business/cmvpb89vq0004m1czmd9tpvqg/packages",
+    "finalUrl": "http://127.0.0.1:5173/business/cmvpb89vq0004m1czmd9tpvqg/packages",
+    "failures": [
+      {
+        "path": "/api/service-catalog",
+        "status": 404
+      }
+    ],
+    "errors": [],
+    "navigationError": null,
+    "text": "FP\n9:41\nPackages\n\nService packages & pricing\n\nInventory →\nAdd\n📦\nNo packages yet\nCreate service packages with pricing and BOM\nHome\nSocial\nActivity\nBusiness\nHome\nExplorer\nActivity\nBusiness"
+  },
+  {
+    "role": "provider",
+    "path": "/business/cmvpb89vq0004m1czmd9tpvqg/staff",
+    "finalUrl": "http://127.0.0.1:5173/business/cmvpb89vq0004m1czmd9tpvqg/staff",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "FP\nStaff Directory\n1 members\n+ Invite Staff\nF\nFixture provider\nowner · 0 upcoming\nStaff\nMember\nAdmin\nActive\nRemove\nHome\nExplorer\nActivity\nBusiness"
+  },
+  {
+    "role": "provider",
+    "path": "/business/cmvpb89vq0004m1czmd9tpvqg/calendar",
+    "finalUrl": "http://127.0.0.1:5173/business/cmvpb89vq0004m1czmd9tpvqg/calendar",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "FP\nCalendar\n10/25/2026 - 10/31/2026\nSlots\n+ Block\n← Prev\nToday\nNext →\nSun\n25\nMon\n26\nTue\n27\nWed\n28\nThu\n29\nFri\n30\nSat\n31\nAll Schedule Blocks\nNo schedule blocks yet. Add your first one!\nHome\nExplorer\nActivity\nBusiness"
+  },
+  {
+    "role": "provider",
+    "path": "/business/cmvpb89vq0004m1czmd9tpvqg/clients",
+    "finalUrl": "http://127.0.0.1:5173/business/cmvpb89vq0004m1czmd9tpvqg/clients",
+    "failures": [
+      {
+        "path": "/api/workspace/cmvpb89vq0004m1czmd9tpvqg/crm/customers",
+        "status": 404
+      },
+      {
+        "path": "/api/workspace/cmvpb89vq0004m1czmd9tpvqg/crm/customers",
+        "status": 404
+      }
+    ],
+    "errors": [],
+    "navigationError": null,
+    "text": "FP\n9:41\nMy Clients\n0 customers\nSearch\nFailed to load customers\nNo customers yet. Orders will appear here once customers start booking.\nHome\nSocial\nActivity\nBusiness\nHome\nExplorer\nActivity\nBusiness"
+  },
+  {
+    "role": "provider",
+    "path": "/business/cmvpb89vq0004m1czmd9tpvqg/finance",
+    "finalUrl": "http://127.0.0.1:5173/business/cmvpb89vq0004m1czmd9tpvqg/finance",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "FP\n9:41\nFinance\nRevenue & Pipeline\n$0.00\nEstimated Earnings\n$0.00\nPending Amount\n0\nCompleted Jobs\n0\nDisputed Jobs\nPipeline Revenue\nDraft\n0 orders\n$0.00\nSubmitted\n0 orders\n$0.00\nMatching\n0 orders\n$0.00\nMatched\n0 orders\n$0.00\nContracted\n0 orders\n$0.00\nPaid\n0 orders\n$0.00\nIn Progress\n0 orders\n$0.00\nCom"
+  },
+  {
+    "role": "provider",
+    "path": "/business/cmvpb89vq0004m1czmd9tpvqg/invoices",
+    "finalUrl": "http://127.0.0.1:5173/business/cmvpb89vq0004m1czmd9tpvqg/invoices",
+    "failures": [
+      {
+        "path": "/api/workspace/cmvpb89vq0004m1czmd9tpvqg/invoices",
+        "status": 404
+      },
+      {
+        "path": "/api/workspace/cmvpb89vq0004m1czmd9tpvqg/invoices",
+        "status": 404
+      }
+    ],
+    "errors": [],
+    "navigationError": null,
+    "text": "FP\nInvoices\n\nManage and track customer invoices\n\n+ Create Invoice\nAll\nDRAFT\nSENT\nPAID\nOVERDUE\nCANCELLED\nSearch\nFailed to load invoices\nHome\nExplorer\nActivity\nBusiness"
+  },
+  {
+    "role": "provider",
+    "path": "/business/cmvpb89vq0004m1czmd9tpvqg/social",
+    "finalUrl": "http://127.0.0.1:5173/business/cmvpb89vq0004m1czmd9tpvqg/social",
+    "failures": [
+      {
+        "path": "/api/workspace/social/posts",
+        "status": 404
+      },
+      {
+        "path": "/api/workspace/social/posts",
+        "status": 404
+      }
+    ],
+    "errors": [],
+    "navigationError": null,
+    "text": "FP\nSocial Media Manager\nPosts\nStories (0)\nComments\nRoles (0)\nFailed to load posts\nPublished\nScheduled\nArchived\nNo posts found\nDashboard\nSocial\nHome\nExplorer\nActivity\nBusiness"
+  },
+  {
+    "role": "customer",
+    "path": "/explore",
+    "finalUrl": "http://127.0.0.1:5173/explore",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "FC\nGeneral\nBusiness\nNearby\nFollowing\n🔥 Popular\n+\nYour Story\n+\n📍\nNo content in your area\nBe the first to create a post in your neighbourhood!\nHome\nExplorer\nActivity"
+  },
+  {
+    "role": "customer",
+    "path": "/app/services",
+    "finalUrl": "http://127.0.0.1:5173/app/services",
+    "failures": [],
+    "errors": [],
+    "navigationError": null,
+    "text": "FC\nServices\n\nTrack your orders and messages\n\nOverview\nOrders\nMessages\n📋\nORDERS PLACED\n\n0\n\n🔄\nACTIVE\n\n0\n\n✅\nCOMPLETED\n\n0\n\n❌\nCANCELLED\n\n0\n\nOrder Pipeline\nOffers\n0\nOrders\n0\nJobs\n0\nQuick Actions\n+ Create New Order\n📭\n\nNo orders yet\n\nCreate your first service order to get started\n\nCreate New Order\nHome\nE"
+  },
+  {
+    "role": "customer",
+    "path": "/app/activity",
+    "finalUrl": "http://127.0.0.1:5173/app/activity",
+    "failures": [
+      {
+        "path": "/api/auth/me",
+        "status": 429
+      },
+      {
+        "path": "/api/auth/me",
+        "status": 429
+      }
+    ],
+    "errors": [],
+    "navigationError": null,
+    "text": "FC\nActivity\nYour order was confirmed\nMike's Plumbing\n2 min ago\nM\nMike R.\nNew provider in your area\nCleanPro Services joined NeighborHub\n15 min ago\nService request accepted\nSarah M. accepted your Electrical Repair request\n1 hour ago\nPayment received\n$149.00 for Deep Cleaning service\n3 hours ago\nRevie"
+  },
+  {
+    "role": "customer",
+    "path": "/order/new",
+    "finalUrl": "http://127.0.0.1:5173/explore",
+    "failures": [
+      {
+        "path": "/api/categories",
+        "status": 429
+      },
+      {
+        "path": "/api/social/stories/feed",
+        "status": 429
+      },
+      {
+        "path": "/api/social/posts/feed",
+        "status": 429
+      },
+      {
+        "path": "/api/auth/me",
+        "status": 429
+      },
+      {
+        "path": "/api/auth/me",
+        "status": 429
+      }
+    ],
+    "errors": [],
+    "navigationError": null,
+    "text": "FC\nGeneral\nBusiness\nNearby\nFollowing\n🔥 Popular\n+\nHome\nExplorer\nActivity"
+  }
+]

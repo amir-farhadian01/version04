@@ -1,24 +1,41 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../services/api_service.dart';
+import '../../services/auth_service.dart';
+import '../../l10n/order_localizations.dart';
 
 /// Order detail screen with Details, Contract, and Chat tabs.
 class CustomerOrderDetailScreen extends StatefulWidget {
   final String orderId;
-  const CustomerOrderDetailScreen({super.key, required this.orderId});
+  final OrderJourneyApi? api;
+  final Future<String?> Function()? loadCurrentUserId;
+
+  const CustomerOrderDetailScreen({
+    super.key,
+    required this.orderId,
+    this.api,
+    this.loadCurrentUserId,
+  });
 
   @override
   State<CustomerOrderDetailScreen> createState() =>
       _CustomerOrderDetailScreenState();
 }
 
-class _CustomerOrderDetailScreenState
-    extends State<CustomerOrderDetailScreen>
+class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final ApiService _api = ApiService();
   bool _loading = true;
   Map<String, dynamic>? _order;
+  bool _orderError = false;
+  bool _accessDenied = false;
+  bool _canSelectProvider = false;
+  bool _loadingOffers = false;
+  bool _offerError = false;
+  bool _selectionError = false;
+  bool _selecting = false;
+  List<Map<String, dynamic>> _offers = [];
 
   @override
   void initState() {
@@ -34,34 +51,79 @@ class _CustomerOrderDetailScreenState
   }
 
   Future<void> _loadOrder() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _orderError = false;
+      _accessDenied = false;
+      _order = null;
+      _canSelectProvider = false;
+      _offers = [];
+    });
     try {
-      final result = await _api.getOrderDetail(widget.orderId);
+      final result = await (widget.api ?? _api).getOrderDetail(widget.orderId);
+      final order = result['data'] as Map<String, dynamic>? ?? result;
+      final userId = await _currentUserId();
+      if (!mounted) return;
       setState(() {
-        _order = result['data'] as Map<String, dynamic>? ?? result;
+        _order = order;
+        _canSelectProvider =
+            userId is String &&
+            order['customerId'] == userId &&
+            order['status'] == 'matching';
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _accessDenied = error.statusCode == 401 || error.statusCode == 403;
+        _orderError = !_accessDenied;
       });
     } catch (_) {
-      setState(() {
-        _order = _mockOrder();
-      });
+      if (!mounted) return;
+      setState(() => _orderError = true);
     }
+    if (!mounted) return;
     setState(() => _loading = false);
+    if (_canSelectProvider) await _loadOffers();
   }
 
-  Map<String, dynamic> _mockOrder() => {
-        'id': widget.orderId,
-        'serviceName': 'Oil Change',
-        'providerName': 'AutoFix Vaughan',
-        'status': 'active',
-        'total': 6900,
-        'description': 'Full synthetic oil change with filter replacement and 21-point inspection.',
-        'scheduledDate': '2026-06-01',
-        'providerPhone': '+1-647-555-0147',
-        'providerEmail': 'contact@autofix.ca',
-      };
+  Future<void> _loadOffers() async {
+    setState(() {
+      _loadingOffers = true;
+      _offerError = false;
+    });
+    try {
+      final offers = await (widget.api ?? _api).getOrderCandidates(
+        widget.orderId,
+      );
+      if (!mounted) return;
+      setState(() => _offers = offers);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _offerError = true);
+    }
+    if (mounted) setState(() => _loadingOffers = false);
+  }
+
+  Future<void> _selectProvider(String attemptId) async {
+    if (_selecting) return;
+    setState(() {
+      _selecting = true;
+      _selectionError = false;
+    });
+    try {
+      await (widget.api ?? _api).selectOrderProvider(widget.orderId, attemptId);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _selectionError = true);
+    }
+    if (!mounted) return;
+    await _loadOrder();
+    if (mounted) setState(() => _selecting = false);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final strings = OrderLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? AppColors.bg : AppColorsLight.bg;
     final text = isDark ? AppColors.text : AppColorsLight.text;
@@ -87,12 +149,13 @@ class _CustomerOrderDetailScreenState
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    _order?['serviceName'] as String? ?? 'Order Detail',
+                    _order?['serviceName'] as String? ?? strings.orderDetail,
                     style: TextStyle(
-                        fontFamily: 'Space Grotesk',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: text),
+                      fontFamily: 'Space Grotesk',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: text,
+                    ),
                   ),
                 ),
               ],
@@ -108,19 +171,49 @@ class _CustomerOrderDetailScreenState
             labelColor: Colors.white,
             unselectedLabelColor: text3,
             labelStyle: const TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600),
-            unselectedLabelStyle:
-                const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
             dividerColor: Colors.transparent,
-            tabs: const [
-              Tab(text: 'Details'),
-              Tab(text: 'Contract'),
-              Tab(text: 'Chat'),
+            tabs: [
+              Tab(text: strings.details),
+              Tab(text: strings.contract),
+              const Tab(text: 'Chat'),
             ],
           ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
+                : _accessDenied
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(strings.orderUnavailable),
+                        TextButton(
+                          onPressed: _loadOrder,
+                          child: Text(strings.retry),
+                        ),
+                      ],
+                    ),
+                  )
+                : _orderError
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(strings.couldNotLoadOrder),
+                        TextButton(
+                          onPressed: _loadOrder,
+                          child: Text(strings.retry),
+                        ),
+                      ],
+                    ),
+                  )
                 : TabBarView(
                     controller: _tabController,
                     children: [
@@ -150,35 +243,50 @@ class _CustomerOrderDetailScreenState
           _infoRow('Service', o['serviceName']?.toString() ?? '—'),
           _infoRow('Provider', o['providerName']?.toString() ?? '—'),
           _infoRow('Status', (o['status'] as String? ?? '').toUpperCase()),
-          _infoRow('Total',
-              '\$${((o['total'] ?? 0) as num).toStringAsFixed(0)}'),
+          _infoRow(
+            'Total',
+            '\$${((o['total'] ?? 0) as num).toStringAsFixed(0)}',
+          ),
           if (o['scheduledDate'] != null) ...[
             _infoRow('Scheduled', o['scheduledDate'].toString()),
           ],
           const SizedBox(height: 12),
-          const Text('Description',
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text2)),
+          const Text(
+            'Description',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.text2,
+            ),
+          ),
           const SizedBox(height: 6),
-          Text(o['description']?.toString() ?? 'No description',
-              style: const TextStyle(
-                  fontSize: 13, color: AppColors.text, height: 1.6)),
+          Text(
+            o['description']?.toString() ?? 'No description',
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.text,
+              height: 1.6,
+            ),
+          ),
           const SizedBox(height: 16),
+          if (_canSelectProvider) ...[
+            _buildOffers(),
+            const SizedBox(height: 16),
+          ],
           // Contact
-          const Text('Contact Provider',
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text2)),
+          const Text(
+            'Contact Provider',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.text2,
+            ),
+          ),
           const SizedBox(height: 8),
           if (o['providerPhone'] != null)
-            _contactTile(
-                Icons.phone, o['providerPhone'].toString(), 'Call'),
+            _contactTile(Icons.phone, o['providerPhone'].toString(), 'Call'),
           if (o['providerEmail'] != null)
-            _contactTile(
-                Icons.email, o['providerEmail'].toString(), 'Email'),
+            _contactTile(Icons.email, o['providerEmail'].toString(), 'Email'),
           // Reorder button for completed orders
           if ((o['status'] as String?)?.toLowerCase() == 'completed') ...[
             const SizedBox(height: 16),
@@ -186,10 +294,14 @@ class _CustomerOrderDetailScreenState
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: () {
-                  Navigator.pushNamed(context, '/order/new', arguments: {
-                    'originalOrderId': widget.orderId,
-                    'prefill': true,
-                  });
+                  Navigator.pushNamed(
+                    context,
+                    '/order/new',
+                    arguments: {
+                      'originalOrderId': widget.orderId,
+                      'prefill': true,
+                    },
+                  );
                 },
                 icon: const Icon(Icons.replay, size: 18),
                 label: const Text('Reorder'),
@@ -197,7 +309,8 @@ class _CustomerOrderDetailScreenState
                   backgroundColor: AppColors.secondary,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
@@ -208,6 +321,52 @@ class _CustomerOrderDetailScreenState
     );
   }
 
+  Widget _buildOffers() {
+    final strings = OrderLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          strings.providerOffers,
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+        if (_loadingOffers)
+          const LinearProgressIndicator()
+        else if (_offerError) ...[
+          Text(strings.couldNotLoadOffers),
+          TextButton(onPressed: _loadOffers, child: Text(strings.retry)),
+        ] else if (_offers.isEmpty) ...[
+          Text(strings.noAcceptedOffers),
+          TextButton(onPressed: _loadOrder, child: Text(strings.refreshOrder)),
+        ] else
+          for (final offer in _offers)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                '${offer['providerName']} · ${offer['workspaceName']}',
+              ),
+              subtitle: Text(
+                '${offer['packageName']} · ${offer['packageCurrency']} '
+                '${(offer['packageFinalPrice'] as num).toStringAsFixed(2)}',
+              ),
+              trailing: TextButton(
+                onPressed: _selecting
+                    ? null
+                    : () => _selectProvider(offer['attemptId'] as String),
+                child: Text(_selecting ? strings.selecting : strings.select),
+              ),
+            ),
+        if (_selectionError) Text(strings.selectionUnavailable),
+      ],
+    );
+  }
+
+  Future<String?> _currentUserId() async {
+    final explicit = widget.loadCurrentUserId;
+    if (explicit != null) return explicit();
+    return (await AuthService().getUserData())?['id'] as String?;
+  }
+
   Widget _buildContractTab() {
     return Center(
       child: Column(
@@ -215,21 +374,29 @@ class _CustomerOrderDetailScreenState
         children: [
           Icon(Icons.description, size: 48, color: AppColors.text3),
           const SizedBox(height: 12),
-          const Text('Contract Details',
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                  fontFamily: 'Space Grotesk')),
+          const Text(
+            'Contract Details',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppColors.text,
+              fontFamily: 'Space Grotesk',
+            ),
+          ),
           const SizedBox(height: 6),
-          const Text('Contract will be available once the order is confirmed.',
-              style: TextStyle(fontSize: 12, color: AppColors.text3),
-              textAlign: TextAlign.center),
+          const Text(
+            'Contract will be available once the order is confirmed.',
+            style: TextStyle(fontSize: 12, color: AppColors.text3),
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 16),
           ElevatedButton.icon(
             onPressed: () {
-              Navigator.pushNamed(context, '/customer/contract-chat',
-                  arguments: widget.orderId);
+              Navigator.pushNamed(
+                context,
+                '/customer/contract-chat',
+                arguments: widget.orderId,
+              );
             },
             icon: const Icon(Icons.chat, size: 16),
             label: const Text('Open Contract Chat'),
@@ -237,7 +404,8 @@ class _CustomerOrderDetailScreenState
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
           ),
         ],
@@ -253,26 +421,34 @@ class _CustomerOrderDetailScreenState
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.chat_bubble_outline,
-                    size: 48, color: AppColors.text3),
+                Icon(
+                  Icons.chat_bubble_outline,
+                  size: 48,
+                  color: AppColors.text3,
+                ),
                 const SizedBox(height: 12),
-                const Text('Messages',
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.text)),
+                const Text(
+                  'Messages',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.text,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 const Text(
-                    'Chat securely with your provider.\nPersonal info is blocked.',
-                    style: TextStyle(
-                        fontSize: 12, color: AppColors.text3),
-                    textAlign: TextAlign.center),
+                  'Chat securely with your provider.\nPersonal info is blocked.',
+                  style: TextStyle(fontSize: 12, color: AppColors.text3),
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
                   onPressed: () {
                     Navigator.pushNamed(
-                        context, '/customer/contract-chat',
-                        arguments: widget.orderId);
+                      context,
+                      '/customer/contract-chat',
+                      arguments: widget.orderId,
+                    );
                   },
                   icon: const Icon(Icons.chat, size: 16),
                   label: const Text('Open Chat'),
@@ -280,7 +456,8 @@ class _CustomerOrderDetailScreenState
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ],
@@ -300,14 +477,16 @@ class _CustomerOrderDetailScreenState
             : AppColors.primary.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(status.toUpperCase(),
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: status == 'completed' || status == 'done'
-                ? AppColors.secondary
-                : AppColors.primary,
-          )),
+      child: Text(
+        status.toUpperCase(),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: status == 'completed' || status == 'done'
+              ? AppColors.secondary
+              : AppColors.primary,
+        ),
+      ),
     );
   }
 
@@ -318,16 +497,20 @@ class _CustomerOrderDetailScreenState
         children: [
           SizedBox(
             width: 80,
-            child: Text(label,
-                style: const TextStyle(
-                    fontSize: 12, color: AppColors.text3)),
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: AppColors.text3),
+            ),
           ),
           Expanded(
-            child: Text(value,
-                style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.text)),
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: AppColors.text,
+              ),
+            ),
           ),
         ],
       ),
@@ -348,15 +531,19 @@ class _CustomerOrderDetailScreenState
           Icon(icon, size: 18, color: AppColors.primary),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(value,
-                style: const TextStyle(
-                    fontSize: 13, color: AppColors.text)),
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 13, color: AppColors.text),
+            ),
           ),
-          Text(action,
-              style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary)),
+          Text(
+            action,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.primary,
+            ),
+          ),
         ],
       ),
     );

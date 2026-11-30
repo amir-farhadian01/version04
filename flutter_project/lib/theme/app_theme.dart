@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 /// NeighborHub design system — matches template.html CSS variables
 class AppColors {
   // Dark theme colors
@@ -22,7 +21,6 @@ class AppColors {
   static const Color border = Color(0xFF2A2F4A);
   static const Color border2 = Color(0xFF363B5E);
 }
-
 /// Light theme colors
 class AppColorsLight {
   static const Color bg = Color(0xFFF5F6FA);
@@ -55,7 +53,9 @@ class AppTheme {
         surface: AppColors.card,
         error: AppColors.red,
       ),
-      fontFamily: 'DM Sans',
+      // Bundled fallback remains readable when remote fonts are unavailable.
+      fontFamily: 'Roboto',
+      fontFamilyFallback: const ['Roboto', 'DejaVu Sans'],
       textTheme: const TextTheme(
         displayLarge: TextStyle(
           fontFamily: 'Space Grotesk',
@@ -115,7 +115,8 @@ class AppTheme {
         surface: AppColorsLight.card,
         error: AppColorsLight.red,
       ),
-      fontFamily: 'DM Sans',
+      fontFamily: 'Roboto',
+      fontFamilyFallback: const ['Roboto', 'DejaVu Sans'],
       textTheme: const TextTheme(
         displayLarge: TextStyle(
           fontFamily: 'Space Grotesk',

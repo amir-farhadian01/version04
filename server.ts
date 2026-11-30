@@ -96,6 +96,7 @@ import dynamicFormsRoutes from "./routes/dynamicForms.js";
 import deliveryOperationsRoutes from "./routes/deliveryOperations.js";
 import driverDeliveriesRoutes from "./routes/driverDeliveries.js";
 import adminDeliveryOperationsRoutes from "./routes/adminDeliveryOperations.js";
+import publicPagesRoutes from "./routes/publicPages.js";
 import {
   customBundleOrdersRoutes,
   workspaceCustomFormsRoutes,
@@ -156,12 +157,14 @@ function mountApiRoutes(app: Express) {
   app.use("/api/schedules", schedulesRoutes);
   app.use("/api/home-intelligence", homeIntelligenceRoutes);
   app.use("/api/home", homeContentRoutes);
+  app.use("/api/pages", publicPagesRoutes);
   app.use("/api/home-screen", homeScreenRoutes);
   app.use("/api/kyc/business", kycBusinessRoutes);
-  app.use("/api/workspace/crm", workspaceCrmRoutes);
-  app.use("/api/workspace/invoices", invoiceRoutes);
-  app.use("/api/workspace/finance", workspaceFinanceRoutes);
-  app.use("/api/workspace/social", workspaceSocialRoutes);
+  // Workspace routers own their sub-paths (/:workspaceId/... or /social/...); mount at /api/workspace only.
+  app.use("/api/workspace", workspaceCrmRoutes);
+  app.use("/api/workspace", invoiceRoutes);
+  app.use("/api/workspace", workspaceFinanceRoutes);
+  app.use("/api/workspace", workspaceSocialRoutes);
   app.use("/api/workspace", workspaceDashboardRoutes);
   app.use("/api/guest", guestCheckoutRouter);
   app.use("/api/auth", gdprRoutes);

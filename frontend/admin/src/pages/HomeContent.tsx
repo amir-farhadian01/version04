@@ -1,5 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
-import api from '../lib/api'
+import api, { getApiError } from '../lib/api'
+import { BannerFields, BannerList, type BannerFormData, type HomeBanner } from './homeContent/Banners.js'
+import { NewsFields, NewsList, type NewsFormData, type NewsArticle } from './homeContent/News.js'
+import { UtilityFields, UtilityList, type UtilityFormData, type UtilityLink } from './homeContent/UtilityLinks.js'
+export type { BannerFormData } from './homeContent/Banners.js'
+export type { NewsFormData } from './homeContent/News.js'
 import {
   Plus,
   Edit3,
@@ -16,38 +21,6 @@ import {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface HomeBanner {
-  id: string
-  title: string
-  subtitle: string | null
-  imageUrl: string | null
-  linkUrl: string | null
-  isActive: boolean
-  sortOrder: number
-  startDate: string | null
-  endDate: string | null
-  archivedAt: string | null
-  createdAt: string
-  updatedAt: string
-}
-
-interface NewsArticle {
-  id: string
-  title: string
-  body: string
-  summary: string | null
-  imageUrl: string | null
-  category: string
-  isActive: boolean
-  isFeatured: boolean
-  publishedAt: string | null
-  scheduledAt: string | null
-  expiresAt: string | null
-  archivedAt: string | null
-  createdAt: string
-  updatedAt: string
-}
-
 interface SafetyAlert {
   id: string
   title: string
@@ -61,20 +34,6 @@ interface SafetyAlert {
   expiresAt: string | null
   createdAt: string
   updatedAt: string
-}
-
-interface UtilityLink {
-  id: string
-  title: string
-  url: string
-  category: string
-  iconUrl: string | null
-  description: string | null
-  commissionRate: number | null
-  isActive: boolean
-  sortOrder: number
-  archivedAt: string | null
-  _count?: { clicks: number }
 }
 
 interface TrafficSource {
@@ -99,24 +58,6 @@ const TABS: { key: ContentTab; label: string; icon: React.ReactNode }[] = [
   { key: 'traffic', label: 'Traffic', icon: <Car className="h-3.5 w-3.5" /> },
 ]
 
-const NEWS_CATEGORIES = [
-  { value: 'sports', label: 'Sports' },
-  { value: 'community', label: 'Community' },
-  { value: 'events', label: 'Events' },
-  { value: 'city', label: 'City' },
-  { value: 'promotions', label: 'Promotions' },
-]
-
-const UTILITY_CATEGORIES = [
-  { value: 'banks', label: 'Banks' },
-  { value: 'insurance', label: 'Insurance' },
-  { value: 'fuel', label: 'Fuel' },
-  { value: 'government', label: 'Government' },
-  { value: 'health', label: 'Health' },
-  { value: 'transit', label: 'Transit' },
-  { value: 'custom', label: 'Custom' },
-]
-
 const SEVERITY_OPTIONS = [
   { value: 'info', label: 'Info', color: 'bg-nh-admin-info-bg text-nh-admin-info' },
   { value: 'warning', label: 'Warning', color: 'bg-nh-admin-warning-bg text-nh-admin-warning' },
@@ -124,17 +65,6 @@ const SEVERITY_OPTIONS = [
 ]
 
 // ─── Banner Form Data ────────────────────────────────────────────────────────
-
-interface BannerFormData {
-  title: string
-  subtitle: string
-  imageUrl: string
-  linkUrl: string
-  isActive: boolean
-  sortOrder: number
-  startDate: string
-  endDate: string
-}
 
 const emptyBannerForm: BannerFormData = {
   title: '',
@@ -148,19 +78,6 @@ const emptyBannerForm: BannerFormData = {
 }
 
 // ─── News Article Form Data ──────────────────────────────────────────────────
-
-interface NewsFormData {
-  title: string
-  body: string
-  summary: string
-  imageUrl: string
-  category: string
-  isActive: boolean
-  isFeatured: boolean
-  publishedAt: string
-  scheduledAt: string
-  expiresAt: string
-}
 
 const emptyNewsForm: NewsFormData = {
   title: '',
@@ -177,7 +94,7 @@ const emptyNewsForm: NewsFormData = {
 
 // ─── Safety Alert Form Data ──────────────────────────────────────────────────
 
-interface AlertFormData {
+export interface AlertFormData {
   title: string
   description: string
   severity: string
@@ -203,17 +120,6 @@ const emptyAlertForm: AlertFormData = {
 
 // ─── Utility Link Form Data ──────────────────────────────────────────────────
 
-interface UtilityFormData {
-  title: string
-  url: string
-  category: string
-  iconUrl: string
-  description: string
-  commissionRate: string
-  isActive: boolean
-  sortOrder: number
-}
-
 const emptyUtilityForm: UtilityFormData = {
   title: '',
   url: '',
@@ -223,6 +129,105 @@ const emptyUtilityForm: UtilityFormData = {
   commissionRate: '',
   isActive: true,
   sortOrder: 0,
+}
+
+// ─── Date & payload transport helpers (datetime-local ↔ ISO) ─────────────────
+
+export type DateConversion =
+  | { ok: true; iso: string | null }
+  | { ok: false; message: string }
+
+export type BuildResult =
+  | { ok: true; payload: Record<string, unknown> }
+  | { ok: false; message: string }
+
+// datetime-local input value → full ISO string for transport (local wall time
+// → UTC). Blank → null per the existing nullable backend date contract.
+// Invalid → ok:false so callers abort BEFORE the POST and keep user input.
+export function convertLocalDateInput(value: string, label: string): DateConversion {
+  const trimmed = value.trim()
+  if (!trimmed) return { ok: true, iso: null }
+  const parsed = new Date(trimmed)
+  if (Number.isNaN(parsed.getTime())) return { ok: false, message: `${label} is not a valid date` }
+  return { ok: true, iso: parsed.toISOString() }
+}
+
+export function isInvalidLocalDateInput(value: string): boolean {
+  return value.trim() !== '' && !convertLocalDateInput(value, '').ok
+}
+
+// Persisted ISO → datetime-local input value in the viewer's local timezone
+// (never a naive UTC slice) so the edit form roundtrips the same instant.
+export function isoToLocalInput(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+// Banner create schema has a non-nullable subtitle (omit the key when blank);
+// the update schema is nullable (send null to clear). Dates → ISO or null.
+export function buildBannerPayload(form: BannerFormData, isUpdate: boolean): BuildResult {
+  const start = convertLocalDateInput(form.startDate, 'Start Date')
+  if (!start.ok) return start
+  const end = convertLocalDateInput(form.endDate, 'End Date')
+  if (!end.ok) return end
+  const subtitle = form.subtitle.trim()
+  const payload: Record<string, unknown> = {
+    title: form.title,
+    imageUrl: form.imageUrl || null,
+    linkUrl: form.linkUrl || null,
+    isActive: form.isActive,
+    sortOrder: Number(form.sortOrder),
+    startDate: start.iso,
+    endDate: end.iso,
+  }
+  if (subtitle || isUpdate) payload.subtitle = subtitle || null
+  return { ok: true, payload }
+}
+
+export function buildNewsPayload(form: NewsFormData): BuildResult {
+  const publishedAt = convertLocalDateInput(form.publishedAt, 'Publish Date')
+  if (!publishedAt.ok) return publishedAt
+  const scheduledAt = convertLocalDateInput(form.scheduledAt, 'Scheduled At')
+  if (!scheduledAt.ok) return scheduledAt
+  const expiresAt = convertLocalDateInput(form.expiresAt, 'Expires At')
+  if (!expiresAt.ok) return expiresAt
+  return {
+    ok: true,
+    payload: {
+      title: form.title,
+      body: form.body,
+      summary: form.summary || null,
+      imageUrl: form.imageUrl || null,
+      category: form.category,
+      isActive: form.isActive,
+      isFeatured: form.isFeatured,
+      publishedAt: publishedAt.iso,
+      scheduledAt: scheduledAt.iso,
+      expiresAt: expiresAt.iso,
+    },
+  }
+}
+
+export function buildAlertPayload(form: AlertFormData): BuildResult {
+  const expiresAt = convertLocalDateInput(form.expiresAt, 'Expires At')
+  if (!expiresAt.ok) return expiresAt
+  return {
+    ok: true,
+    payload: {
+      title: form.title,
+      description: form.description || null,
+      severity: form.severity,
+      location: form.location || null,
+      latitude: form.latitude ? Number(form.latitude) : null,
+      longitude: form.longitude ? Number(form.longitude) : null,
+      source: form.source || null,
+      isActive: form.isActive,
+      expiresAt: expiresAt.iso,
+    },
+  }
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -359,32 +364,47 @@ export default function AdminHomeContent() {
 
   // ─── CRUD Operations ─────────────────────────────────────────────────────
 
+  const openNewBanner = () => {
+    setEditingId(null)
+    setBannerForm(emptyBannerForm)
+    setModalOpen(true)
+  }
+
+  const openBannerEditor = (banner: HomeBanner) => {
+    setEditingId(banner.id)
+    setBannerForm({
+      title: banner.title,
+      subtitle: banner.subtitle ?? '',
+      imageUrl: banner.imageUrl ?? '',
+      linkUrl: banner.linkUrl ?? '',
+      isActive: banner.isActive,
+      sortOrder: banner.sortOrder,
+      startDate: isoToLocalInput(banner.startDate),
+      endDate: isoToLocalInput(banner.endDate),
+    })
+    setModalOpen(true)
+  }
+
   // Banners
   const handleSaveBanner = async () => {
     setError(null)
+    const built = buildBannerPayload(bannerForm, Boolean(editingId))
+    if (!built.ok) {
+      setError(built.message)
+      return
+    }
     try {
-      const payload = {
-        title: bannerForm.title,
-        subtitle: bannerForm.subtitle || null,
-        imageUrl: bannerForm.imageUrl || null,
-        linkUrl: bannerForm.linkUrl || null,
-        isActive: bannerForm.isActive,
-        sortOrder: Number(bannerForm.sortOrder),
-        startDate: bannerForm.startDate || null,
-        endDate: bannerForm.endDate || null,
-      }
       if (editingId) {
-        await api.put(`/admin/home/banners/${editingId}`, payload)
+        await api.put(`/admin/home/banners/${editingId}`, built.payload)
         setSuccess('Banner updated')
       } else {
-        await api.post('/admin/home/banners', payload)
+        await api.post('/admin/home/banners', built.payload)
         setSuccess('Banner created')
       }
       setModalOpen(false)
       fetchBanners()
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ?? (err as { message?: string })?.message ?? 'Failed to save banner'
-      setError(msg)
+      setError(getApiError(err, 'Failed to save banner'))
     }
   }
 
@@ -401,33 +421,48 @@ export default function AdminHomeContent() {
   }
 
   // News
+  const openNewArticle = () => {
+    setEditingId(null)
+    setNewsForm(emptyNewsForm)
+    setModalOpen(true)
+  }
+
+  const openArticleEditor = (article: NewsArticle) => {
+    setEditingId(article.id)
+    setNewsForm({
+      title: article.title,
+      body: article.body,
+      summary: article.summary ?? '',
+      imageUrl: article.imageUrl ?? '',
+      category: article.category,
+      isActive: article.isActive,
+      isFeatured: article.isFeatured,
+      publishedAt: isoToLocalInput(article.publishedAt),
+      scheduledAt: isoToLocalInput(article.scheduledAt),
+      expiresAt: isoToLocalInput(article.expiresAt),
+    })
+    setModalOpen(true)
+  }
+
   const handleSaveNews = async () => {
     setError(null)
+    const built = buildNewsPayload(newsForm)
+    if (!built.ok) {
+      setError(built.message)
+      return
+    }
     try {
-      const payload = {
-        title: newsForm.title,
-        body: newsForm.body,
-        summary: newsForm.summary || null,
-        imageUrl: newsForm.imageUrl || null,
-        category: newsForm.category,
-        isActive: newsForm.isActive,
-        isFeatured: newsForm.isFeatured,
-        publishedAt: newsForm.publishedAt || null,
-        scheduledAt: newsForm.scheduledAt || null,
-        expiresAt: newsForm.expiresAt || null,
-      }
       if (editingId) {
-        await api.put(`/admin/home/news/${editingId}`, payload)
+        await api.put(`/admin/home/news/${editingId}`, built.payload)
         setSuccess('Article updated')
       } else {
-        await api.post('/admin/home/news', payload)
+        await api.post('/admin/home/news', built.payload)
         setSuccess('Article created')
       }
       setModalOpen(false)
       fetchNews()
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ?? (err as { message?: string })?.message ?? 'Failed to save article'
-      setError(msg)
+      setError(getApiError(err, 'Failed to save article'))
     }
   }
 
@@ -446,30 +481,23 @@ export default function AdminHomeContent() {
   // Alerts
   const handleSaveAlert = async () => {
     setError(null)
+    const built = buildAlertPayload(alertForm)
+    if (!built.ok) {
+      setError(built.message)
+      return
+    }
     try {
-      const payload = {
-        title: alertForm.title,
-        description: alertForm.description || null,
-        severity: alertForm.severity,
-        location: alertForm.location || null,
-        latitude: alertForm.latitude ? Number(alertForm.latitude) : null,
-        longitude: alertForm.longitude ? Number(alertForm.longitude) : null,
-        source: alertForm.source || null,
-        isActive: alertForm.isActive,
-        expiresAt: alertForm.expiresAt || null,
-      }
       if (editingId) {
-        await api.put(`/admin/home/safety-alerts/${editingId}`, payload)
+        await api.put(`/admin/home/safety-alerts/${editingId}`, built.payload)
         setSuccess('Alert updated')
       } else {
-        await api.post('/admin/home/safety-alerts', payload)
+        await api.post('/admin/home/safety-alerts', built.payload)
         setSuccess('Alert created')
       }
       setModalOpen(false)
       fetchAlerts()
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ?? (err as { message?: string })?.message ?? 'Failed to save alert'
-      setError(msg)
+      setError(getApiError(err, 'Failed to save alert'))
     }
   }
 
@@ -486,6 +514,27 @@ export default function AdminHomeContent() {
   }
 
   // Utility Links
+  const openNewLink = () => {
+    setEditingId(null)
+    setUtilityForm(emptyUtilityForm)
+    setModalOpen(true)
+  }
+
+  const openLinkEditor = (link: UtilityLink) => {
+    setEditingId(link.id)
+    setUtilityForm({
+      title: link.title,
+      url: link.url,
+      category: link.category,
+      iconUrl: link.iconUrl ?? '',
+      description: link.description ?? '',
+      commissionRate: link.commissionRate?.toString() ?? '',
+      isActive: link.isActive,
+      sortOrder: link.sortOrder,
+    })
+    setModalOpen(true)
+  }
+
   const handleSaveUtility = async () => {
     setError(null)
     try {
@@ -610,7 +659,7 @@ export default function AdminHomeContent() {
         </button>
       </div>
 
-      {error && <div className="rounded-2xl border border-nh-admin-danger/30 bg-nh-admin-danger-bg p-4 text-sm text-nh-admin-danger">{error}</div>}
+      {error && <div role="alert" className="rounded-2xl border border-nh-admin-danger/30 bg-nh-admin-danger-bg p-4 text-sm text-nh-admin-danger">{error}</div>}
       {success && <div className="rounded-2xl border border-nh-admin-emerald/30 bg-nh-admin-success-bg p-4 text-sm text-nh-admin-success">{success}</div>}
 
       {/* Tab Navigation */}
@@ -631,94 +680,12 @@ export default function AdminHomeContent() {
 
       {/* ─── Banners Tab ──────────────────────────────────────────────────── */}
       {activeTab === 'banners' && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <button
-              onClick={() => { setEditingId(null); setBannerForm(emptyBannerForm); setModalOpen(true) }}
-              className="flex items-center gap-2 rounded-xl bg-nh-admin-primary px-4 py-2 text-sm text-white transition-all hover:bg-nh-admin-primary-hover"
-            >
-              <Plus className="h-4 w-4" /> New Banner
-            </button>
-          </div>
-          {banners.length === 0 ? (
-            <div className="rounded-2xl border border-nh-admin-border bg-nh-admin-surface p-8 text-center">
-              <p className="text-sm text-nh-admin-text-secondary">No banners yet. Create one to appear on the home screen.</p>
-            </div>
-          ) : (
-            banners.map((b) => (
-              <div key={b.id} className="rounded-2xl border border-nh-admin-border bg-nh-admin-surface p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${b.isActive ? 'bg-nh-admin-emerald-bg text-nh-admin-success' : 'bg-nh-admin-border text-nh-admin-text-secondary'}`}>
-                        {b.isActive ? 'Active' : 'Inactive'}
-                      </span>
-                      {b.archivedAt && (
-                        <span className="rounded-full bg-nh-admin-danger-bg px-2 py-0.5 text-[10px] font-bold text-nh-admin-danger">Archived</span>
-                      )}
-                      <span className="text-[10px] text-nh-admin-text-muted">Order: {b.sortOrder}</span>
-                    </div>
-                    <h3 className="text-sm font-bold text-nh-admin-text truncate">{b.title}</h3>
-                    {b.subtitle && <p className="text-xs text-nh-admin-text-secondary mt-1">{b.subtitle}</p>}
-                  </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <button onClick={() => { setEditingId(b.id); setBannerForm({ title: b.title, subtitle: b.subtitle ?? '', imageUrl: b.imageUrl ?? '', linkUrl: b.linkUrl ?? '', isActive: b.isActive, sortOrder: b.sortOrder, startDate: b.startDate?.slice(0, 16) ?? '', endDate: b.endDate?.slice(0, 16) ?? '' }); setModalOpen(true) }} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-border hover:text-white" title="Edit">
-                      <Edit3 className="h-4 w-4" />
-                    </button>
-                    <button onClick={() => handleDeleteBanner(b.id)} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-danger-bg hover:text-red-400" title="Archive">
-                      <Archive className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        <BannerList banners={banners} onCreate={openNewBanner} onEdit={openBannerEditor} onArchive={handleDeleteBanner} />
       )}
 
       {/* ─── News Tab ─────────────────────────────────────────────────────── */}
       {activeTab === 'news' && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <button
-              onClick={() => { setEditingId(null); setNewsForm(emptyNewsForm); setModalOpen(true) }}
-              className="flex items-center gap-2 rounded-xl bg-nh-admin-primary px-4 py-2 text-sm text-white transition-all hover:bg-nh-admin-primary-hover"
-            >
-              <Plus className="h-4 w-4" /> New Article
-            </button>
-          </div>
-          {articles.length === 0 ? (
-            <div className="rounded-2xl border border-nh-admin-border bg-nh-admin-surface p-8 text-center">
-              <p className="text-sm text-nh-admin-text-secondary">No news articles yet. Create one to appear on the home screen.</p>
-            </div>
-          ) : (
-            articles.map((a) => (
-              <div key={a.id} className="rounded-2xl border border-nh-admin-border bg-nh-admin-surface p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${a.isActive ? 'bg-nh-admin-emerald-bg text-nh-admin-success' : 'bg-nh-admin-border text-nh-admin-text-secondary'}`}>
-                        {a.isActive ? 'Active' : 'Inactive'}
-                      </span>
-                      {a.isFeatured && <span className="rounded-full bg-nh-admin-primary-bg text-nh-admin-primary px-2 py-0.5 text-[10px] font-bold">Featured</span>}
-                      <span className="rounded-full bg-nh-admin-border px-2 py-0.5 text-[10px] text-nh-admin-text-secondary">{a.category}</span>
-                    </div>
-                    <h3 className="text-sm font-bold text-nh-admin-text truncate">{a.title}</h3>
-                    {a.summary && <p className="text-xs text-nh-admin-text-secondary mt-1 line-clamp-2">{a.summary}</p>}
-                  </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <button onClick={() => { setEditingId(a.id); setNewsForm({ title: a.title, body: a.body, summary: a.summary ?? '', imageUrl: a.imageUrl ?? '', category: a.category, isActive: a.isActive, isFeatured: a.isFeatured, publishedAt: a.publishedAt?.slice(0, 16) ?? '', scheduledAt: a.scheduledAt?.slice(0, 16) ?? '', expiresAt: a.expiresAt?.slice(0, 16) ?? '' }); setModalOpen(true) }} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-border hover:text-white" title="Edit">
-                      <Edit3 className="h-4 w-4" />
-                    </button>
-                    <button onClick={() => handleDeleteNews(a.id)} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-danger-bg hover:text-red-400" title="Archive">
-                      <Archive className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        <NewsList articles={articles} onCreate={openNewArticle} onEdit={openArticleEditor} onArchive={handleDeleteNews} />
       )}
 
       {/* ─── Alerts Tab ───────────────────────────────────────────────────── */}
@@ -758,10 +725,10 @@ export default function AdminHomeContent() {
                       {a.description && <p className="text-xs text-nh-admin-text-secondary mt-1">{a.description}</p>}
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <button onClick={() => { setEditingId(a.id); setAlertForm({ title: a.title, description: a.description ?? '', severity: a.severity, location: a.location ?? '', latitude: a.latitude?.toString() ?? '', longitude: a.longitude?.toString() ?? '', source: a.source ?? '', isActive: a.isActive, expiresAt: a.expiresAt?.slice(0, 16) ?? '' }); setModalOpen(true) }} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-border hover:text-white" title="Edit">
+                      <button onClick={() => { setEditingId(a.id); setAlertForm({ title: a.title, description: a.description ?? '', severity: a.severity, location: a.location ?? '', latitude: a.latitude?.toString() ?? '', longitude: a.longitude?.toString() ?? '', source: a.source ?? '', isActive: a.isActive, expiresAt: isoToLocalInput(a.expiresAt) }); setModalOpen(true) }} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-border hover:text-white" title="Edit" aria-label={`Edit ${a.title}`}>
                         <Edit3 className="h-4 w-4" />
                       </button>
-                      <button onClick={() => handleDeleteAlert(a.id)} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-danger-bg hover:text-red-400" title="Deactivate">
+                      <button onClick={() => handleDeleteAlert(a.id)} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-danger-bg hover:text-red-400" title="Deactivate" aria-label={`Deactivate ${a.title}`}>
                         <Archive className="h-4 w-4" />
                       </button>
                     </div>
@@ -775,53 +742,7 @@ export default function AdminHomeContent() {
 
       {/* ─── Utility Links Tab ────────────────────────────────────────────── */}
       {activeTab === 'utility' && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <button
-              onClick={() => { setEditingId(null); setUtilityForm(emptyUtilityForm); setModalOpen(true) }}
-              className="flex items-center gap-2 rounded-xl bg-nh-admin-primary px-4 py-2 text-sm text-white transition-all hover:bg-nh-admin-primary-hover"
-            >
-              <Plus className="h-4 w-4" /> New Link
-            </button>
-          </div>
-          {links.length === 0 ? (
-            <div className="rounded-2xl border border-nh-admin-border bg-nh-admin-surface p-8 text-center">
-              <p className="text-sm text-nh-admin-text-secondary">No utility links yet.</p>
-            </div>
-          ) : (
-            links.map((l) => (
-              <div key={l.id} className="rounded-2xl border border-nh-admin-border bg-nh-admin-surface p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${l.isActive ? 'bg-nh-admin-emerald-bg text-nh-admin-success' : 'bg-nh-admin-border text-nh-admin-text-secondary'}`}>
-                        {l.isActive ? 'Active' : 'Inactive'}
-                      </span>
-                      <span className="rounded-full bg-nh-admin-border px-2 py-0.5 text-[10px] text-nh-admin-text-secondary">{l.category}</span>
-                      {l.commissionRate != null && (
-                        <span className="text-[10px] text-nh-admin-text-muted">Commission: {l.commissionRate}%</span>
-                      )}
-                      {l._count?.clicks != null && (
-                        <span className="text-[10px] text-nh-admin-text-muted">Clicks: {l._count.clicks}</span>
-                      )}
-                    </div>
-                    <h3 className="text-sm font-bold text-nh-admin-text truncate">{l.title}</h3>
-                    <p className="text-xs text-nh-admin-text-secondary truncate mt-0.5">{l.url}</p>
-                    {l.description && <p className="text-xs text-nh-admin-text-muted mt-0.5">{l.description}</p>}
-                  </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <button onClick={() => { setEditingId(l.id); setUtilityForm({ title: l.title, url: l.url, category: l.category, iconUrl: l.iconUrl ?? '', description: l.description ?? '', commissionRate: l.commissionRate?.toString() ?? '', isActive: l.isActive, sortOrder: l.sortOrder }); setModalOpen(true) }} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-border hover:text-white" title="Edit">
-                      <Edit3 className="h-4 w-4" />
-                    </button>
-                    <button onClick={() => handleDeleteUtility(l.id)} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-danger-bg hover:text-red-400" title="Archive">
-                      <Archive className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        <UtilityList links={links} onCreate={openNewLink} onEdit={openLinkEditor} onArchive={handleDeleteUtility} />
       )}
 
       {/* ─── Weather Config Tab ───────────────────────────────────────────── */}
@@ -905,10 +826,10 @@ export default function AdminHomeContent() {
                     {t.apiEndpoint && <p className="text-xs text-nh-admin-text-secondary truncate mt-0.5">{t.apiEndpoint}</p>}
                   </div>
                   <div className="flex items-center gap-1 flex-shrink-0">
-                    <button onClick={() => { setEditingId(t.id); setTrafficForm({ name: t.name, apiEndpoint: t.apiEndpoint ?? '', apiKey: t.apiKey ?? '', region: t.region ?? '', isEnabled: t.isEnabled }); setModalOpen(true) }} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-border hover:text-white" title="Edit">
+                    <button onClick={() => { setEditingId(t.id); setTrafficForm({ name: t.name, apiEndpoint: t.apiEndpoint ?? '', apiKey: t.apiKey ?? '', region: t.region ?? '', isEnabled: t.isEnabled }); setModalOpen(true) }} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-border hover:text-white" title="Edit" aria-label={`Edit ${t.name}`}>
                       <Edit3 className="h-4 w-4" />
                     </button>
-                    <button onClick={() => handleDeleteTraffic(t.id)} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-danger-bg hover:text-red-400" title="Delete">
+                    <button onClick={() => handleDeleteTraffic(t.id)} className="rounded-lg p-2 text-nh-admin-text-secondary hover:bg-nh-admin-danger-bg hover:text-red-400" title="Delete" aria-label={`Delete ${t.name}`}>
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -929,115 +850,12 @@ export default function AdminHomeContent() {
 
             {/* Banner Form */}
             {activeTab === 'banners' && (
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-nh-admin-text mb-1">Title *</label>
-                  <input type="text" value={bannerForm.title} onChange={(e) => setBannerForm({ ...bannerForm, title: e.target.value })}
-                    className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-nh-admin-text mb-1">Subtitle</label>
-                  <input type="text" value={bannerForm.subtitle} onChange={(e) => setBannerForm({ ...bannerForm, subtitle: e.target.value })}
-                    className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-nh-admin-text mb-1">Image URL</label>
-                  <input type="text" value={bannerForm.imageUrl} onChange={(e) => setBannerForm({ ...bannerForm, imageUrl: e.target.value })}
-                    className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-nh-admin-text mb-1">Link URL</label>
-                  <input type="text" value={bannerForm.linkUrl} onChange={(e) => setBannerForm({ ...bannerForm, linkUrl: e.target.value })}
-                    className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-nh-admin-text mb-1">Sort Order</label>
-                    <input type="number" value={bannerForm.sortOrder} onChange={(e) => setBannerForm({ ...bannerForm, sortOrder: parseInt(e.target.value) || 0 })}
-                      className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                  </div>
-                  <div className="flex items-end">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="checkbox" checked={bannerForm.isActive} onChange={(e) => setBannerForm({ ...bannerForm, isActive: e.target.checked })}
-                        className="w-4 h-4 rounded" />
-                      <span className="text-sm text-nh-admin-text">Active</span>
-                    </label>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-nh-admin-text mb-1">Start Date</label>
-                    <input type="datetime-local" value={bannerForm.startDate} onChange={(e) => setBannerForm({ ...bannerForm, startDate: e.target.value })}
-                      className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-nh-admin-text mb-1">End Date</label>
-                    <input type="datetime-local" value={bannerForm.endDate} onChange={(e) => setBannerForm({ ...bannerForm, endDate: e.target.value })}
-                      className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                  </div>
-                </div>
-              </div>
+              <BannerFields bannerForm={bannerForm} setBannerForm={setBannerForm} isInvalidLocalDateInput={isInvalidLocalDateInput} />
             )}
 
             {/* News Form */}
             {activeTab === 'news' && (
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-nh-admin-text mb-1">Title *</label>
-                  <input type="text" value={newsForm.title} onChange={(e) => setNewsForm({ ...newsForm, title: e.target.value })}
-                    className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-nh-admin-text mb-1">Body *</label>
-                  <textarea value={newsForm.body} onChange={(e) => setNewsForm({ ...newsForm, body: e.target.value })} rows={4}
-                    className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-nh-admin-text mb-1">Summary</label>
-                  <textarea value={newsForm.summary} onChange={(e) => setNewsForm({ ...newsForm, summary: e.target.value })} rows={2}
-                    className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-nh-admin-text mb-1">Category</label>
-                    <select value={newsForm.category} onChange={(e) => setNewsForm({ ...newsForm, category: e.target.value })}
-                      className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border">
-                      {NEWS_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-nh-admin-text mb-1">Image URL</label>
-                    <input type="text" value={newsForm.imageUrl} onChange={(e) => setNewsForm({ ...newsForm, imageUrl: e.target.value })}
-                      className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="flex items-end gap-4">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="checkbox" checked={newsForm.isActive} onChange={(e) => setNewsForm({ ...newsForm, isActive: e.target.checked })}
-                        className="w-4 h-4 rounded" />
-                      <span className="text-sm text-nh-admin-text">Active</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="checkbox" checked={newsForm.isFeatured} onChange={(e) => setNewsForm({ ...newsForm, isFeatured: e.target.checked })}
-                        className="w-4 h-4 rounded" />
-                      <span className="text-sm text-nh-admin-text">Featured</span>
-                    </label>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-nh-admin-text mb-1">Publish Date</label>
-                    <input type="datetime-local" value={newsForm.publishedAt} onChange={(e) => setNewsForm({ ...newsForm, publishedAt: e.target.value })}
-                      className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-nh-admin-text mb-1">Expires At</label>
-                    <input type="datetime-local" value={newsForm.expiresAt} onChange={(e) => setNewsForm({ ...newsForm, expiresAt: e.target.value })}
-                      className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                  </div>
-                </div>
-              </div>
+              <NewsFields newsForm={newsForm} setNewsForm={setNewsForm} isInvalidLocalDateInput={isInvalidLocalDateInput} />
             )}
 
             {/* Alert Form */}
@@ -1070,7 +888,7 @@ export default function AdminHomeContent() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-nh-admin-text mb-1">Expires At</label>
-                    <input type="datetime-local" value={alertForm.expiresAt} onChange={(e) => setAlertForm({ ...alertForm, expiresAt: e.target.value })}
+                    <input type="datetime-local" value={alertForm.expiresAt} onChange={(e) => setAlertForm({ ...alertForm, expiresAt: e.target.value })} aria-invalid={isInvalidLocalDateInput(alertForm.expiresAt) || undefined}
                       className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
                   </div>
                   <div className="flex items-end">
@@ -1086,56 +904,7 @@ export default function AdminHomeContent() {
 
             {/* Utility Form */}
             {activeTab === 'utility' && (
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-nh-admin-text mb-1">Title *</label>
-                  <input type="text" value={utilityForm.title} onChange={(e) => setUtilityForm({ ...utilityForm, title: e.target.value })}
-                    className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-nh-admin-text mb-1">URL *</label>
-                  <input type="text" value={utilityForm.url} onChange={(e) => setUtilityForm({ ...utilityForm, url: e.target.value })}
-                    className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-nh-admin-text mb-1">Category</label>
-                    <select value={utilityForm.category} onChange={(e) => setUtilityForm({ ...utilityForm, category: e.target.value })}
-                      className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border">
-                      {UTILITY_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-nh-admin-text mb-1">Commission Rate (%)</label>
-                    <input type="number" min="0" max="100" step="0.1" value={utilityForm.commissionRate} onChange={(e) => setUtilityForm({ ...utilityForm, commissionRate: e.target.value })}
-                      className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-nh-admin-text mb-1">Icon URL</label>
-                  <input type="text" value={utilityForm.iconUrl} onChange={(e) => setUtilityForm({ ...utilityForm, iconUrl: e.target.value })}
-                    className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-nh-admin-text mb-1">Description</label>
-                  <input type="text" value={utilityForm.description} onChange={(e) => setUtilityForm({ ...utilityForm, description: e.target.value })}
-                    className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-nh-admin-text mb-1">Sort Order</label>
-                    <input type="number" value={utilityForm.sortOrder} onChange={(e) => setUtilityForm({ ...utilityForm, sortOrder: parseInt(e.target.value) || 0 })}
-                      className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none focus:border-nh-admin-primary-border" />
-                  </div>
-                  <div className="flex items-end">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="checkbox" checked={utilityForm.isActive} onChange={(e) => setUtilityForm({ ...utilityForm, isActive: e.target.checked })}
-                        className="w-4 h-4 rounded" />
-                      <span className="text-sm text-nh-admin-text">Active</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
+              <UtilityFields utilityForm={utilityForm} setUtilityForm={setUtilityForm} isInvalidLocalDateInput={isInvalidLocalDateInput} />
             )}
 
             {/* Traffic Form */}

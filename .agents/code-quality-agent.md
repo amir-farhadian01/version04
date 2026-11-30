@@ -10,9 +10,12 @@
 
 ## Responsibilities
 
-### 1. Temporary File Management
-- Move any file matching patterns below to `temp/` folder
-- `temp/` is cleaned every Sunday via GitHub Actions
+### 1. Temporary File Detection
+- Detect and propose candidate temporary files first; do not move, delete or
+  modify them automatically.
+- Untracked files and existing work are never disposable by classification.
+- Any cleanup edit, move or deletion requires an explicitly approved task
+  scope and must remain within that scope.
 - **Patterns treated as temporary:**
   - `*.tmp`, `*.bak`, `*.backup`, `*.old`
   - `*.log` (outside of `logs/` directory)
@@ -29,11 +32,10 @@
 - **File size:** No single file > 600 lines (warn), > 1000 lines (block)
 - **Duplicate detection:** Flag any two files with >80% similarity
 
-### 3. Weekly Cleanup (Sundays 00:00 UTC)
-- Delete all files in `temp/` older than 7 days
-- Report what was deleted in a GitHub Issue titled `[QualityGuard] Weekly Cleanup Report — YYYY-MM-DD`
-- Check `uploads/` — if any files exist, create a warning issue
-- Verify `.gitignore` contains `uploads/` and `temp/`
+### 3. Weekly Cleanup Review (Sundays 00:00 UTC)
+- Report candidate cleanup items; do not delete, move, create an issue, or
+  modify ignore rules without an explicitly approved task scope.
+- Check `uploads/` and temporary-file patterns and report findings for review.
 
 ### 4. Prompt Status Tracking
 - Reads `prompts/` directory
@@ -46,9 +48,9 @@
 
 | Action | Authority |
 |--------|----------|
-| Move file to `temp/` | AUTO — no approval needed |
-| Delete from `temp/` (>7 days) | AUTO — runs via scheduled workflow |
-| Create cleanup report issue | AUTO |
+| Detect and report candidate cleanup files | Allowed, read-only |
+| Move or delete a file | Explicitly approved task scope required |
+| Create cleanup report issue | Explicit approval required |
 | Block PR for lint errors | AUTO |
 | Delete source code files | NEVER — requires human approval |
 | Schema migrations | NEVER — out of scope |
@@ -59,7 +61,7 @@
 ## Files This Agent Manages
 
 ```
-temp/                          ← quarantine zone (auto-cleaned weekly)
+temp/                          ← candidate quarantine; no automatic cleanup authority
 .github/workflows/
   weekly-cleanup.yml           ← cleanup scheduler
   code-quality.yml             ← PR quality gate
@@ -71,4 +73,4 @@ prompts/PROMPT_STATUS.md       ← prompt tracking dashboard
 ## Decision Record
 - Created: 2026-08-16
 - Purpose: Replace manual cleanup with automated janitor + enforce quality gates before Cline execution
-- Philosophy: Agent moves, never deletes source code. Only `temp/` contents are auto-deleted.
+- Philosophy: Detect and propose first; cleanup happens only in explicitly approved scope.

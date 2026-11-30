@@ -15,6 +15,7 @@ const Payments = lazy(() => import('./pages/Payments'))
 const Media = lazy(() => import('./pages/Media'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Moderation = lazy(() => import('./pages/Moderation'))
+const PublicPages = lazy(() => import('./pages/PublicPages'))
 const HomeContent = lazy(() => import('./pages/HomeContent'))
 const ContentModeration = lazy(() => import('./pages/ContentModeration'))
 const Analytics = lazy(() => import('./pages/Analytics'))
@@ -50,6 +51,7 @@ export const router = createBrowserRouter([
       { path: 'admin/media', element: <LazyPage><Media /></LazyPage> },
       { path: 'admin/settings', element: <LazyPage><Settings /></LazyPage> },
       { path: 'admin/moderation', element: <LazyPage><Moderation /></LazyPage> },
+      { path: 'admin/pages', element: <LazyPage><PublicPages /></LazyPage> },
       { path: 'admin/home-content', element: <LazyPage><HomeContent /></LazyPage> },
       { path: 'admin/content-moderation', element: <LazyPage><ContentModeration /></LazyPage> },
       { path: 'admin/analytics', element: <LazyPage><Analytics /></LazyPage> },

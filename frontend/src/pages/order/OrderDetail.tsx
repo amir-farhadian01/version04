@@ -9,6 +9,7 @@ import type { OrderDetailData } from '../../services/orders.js';
 import OrderDetailsTab from './tabs/OrderDetailsTab.js';
 import OrderContractTab from './tabs/OrderContractTab.js';
 import OrderChatTab from './tabs/OrderChatTab.js';
+
 import { useAuthStore } from '../../store/authStore.js';
 
 type ProviderCandidate = {
@@ -80,14 +81,13 @@ export default function OrderDetail() {
     },
     enabled: canSelectProvider,
     retry: false,
+    refetchInterval: 15_000,
   });
   const selection = useMutation({
     mutationFn: async (attemptId: string) => {
       await api.post(`/orders/${id}/select-provider`, { attemptId });
     },
-    onSuccess: async () => {
-      await Promise.all([refetch(), candidates.refetch()]);
-    },
+    onSettled: () => Promise.all([refetch(), candidates.refetch()]),
   });
 
   if (isLoading) {
@@ -169,15 +169,20 @@ export default function OrderDetail() {
             <div key={candidate.attemptId} className="flex flex-wrap items-center justify-between gap-3 border-t border-nh-border pt-3">
               <div>
                 <p className="font-semibold">{candidate.providerName} · {candidate.workspaceName}</p>
-                <p className="text-sm text-nh-muted">{candidate.packageName} · {candidate.packageCurrency} {candidate.packageFinalPrice.toFixed(2)}</p>
+                <p className="text-sm text-nh-muted">
+                  {candidate.packageName} · {candidate.packageCurrency} {candidate.packageFinalPrice.toFixed(2)}
+                </p>
               </div>
-              <NHButton disabled={selection.isPending} onClick={() => selection.mutate(candidate.attemptId)}>
-                Select Provider
+              <NHButton
+                disabled={selection.isPending || selection.isSuccess}
+                onClick={() => selection.mutate(candidate.attemptId)}
+              >
+                Select {candidate.providerName}
               </NHButton>
             </div>
           ))}
           {selection.isError && <p role="alert">Could not select this offer. Check the latest offers and try again.</p>}
-          {selection.isSuccess && <p role="status">Provider selected. The order has been refreshed.</p>}
+          {selection.isSuccess && <p role="status">Provider selected. <button onClick={() => void refetch()}>Refresh order</button></p>}
         </NHCard>
       )}
 
@@ -198,7 +203,7 @@ export default function OrderDetail() {
           </div>
           <div className="ml-auto text-right">
             <p className="text-nh-text font-semibold">
-              {order.matchedSummary.package.currency} {(order.matchedSummary.package.finalPrice / 100).toFixed(2)}
+              {order.matchedSummary.package.currency} {order.matchedSummary.package.finalPrice.toFixed(2)}
             </p>
             <p className="text-nh-muted text-xs">{order.matchedSummary.package.name}</p>
           </div>

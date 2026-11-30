@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'l10n/order_localizations.dart';
 import 'theme/app_theme.dart';
+import 'services/auth_service.dart';
 import 'providers/cache_provider.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
@@ -28,20 +31,35 @@ import 'features/post/create_post_screen.dart';
 import 'widgets/responsive_scaffold.dart';
 import 'widgets/flutter_app_scaffold.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  var startupRoute = '/auth';
+  final auth = AuthService();
+  try {
+    if (await auth.tryRestoreSession()) {
+      final user = await auth.getUserData();
+      startupRoute = user?['onboardingCompletedAt'] != null
+          ? '/home'
+          : '/onboarding';
+    }
+  } catch (_) {
+    // A local-storage failure leaves the existing sign-in route available.
+  }
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => CacheProvider()),
       ],
-      child: const NeighborHubApp(),
+      child: NeighborHubApp(initialRoute: startupRoute),
     ),
   );
 }
 
 class NeighborHubApp extends StatelessWidget {
-  const NeighborHubApp({super.key});
+  final String initialRoute;
+
+  const NeighborHubApp({super.key, this.initialRoute = '/auth'});
 
   @override
   Widget build(BuildContext context) {
@@ -52,10 +70,17 @@ class NeighborHubApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeProvider.themeMode,
-      initialRoute: '/auth',
+      supportedLocales: OrderLocalizations.supportedLocales,
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        OrderLocalizations.delegate,
+      ],
+      initialRoute: initialRoute,
       routes: {
         '/auth': (_) => const ResponsiveScaffold(child: AuthScreen()),
-        '/home': (_) => const ResponsiveScaffold(child: HomeScreen()),
+        '/home': (_) => const HomeScreen(),
         '/feed': (_) => const FlutterAppScaffold(
           showBottomNav: true,
           currentTab: 'explorer',

@@ -103,7 +103,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     width: _currentPage == index ? 24 : 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: _currentPage == index ? AppColors.primary : AppColors.border2,
+                      color: _currentPage == index
+                          ? AppColors.primary
+                          : AppColors.border2,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   );
@@ -126,14 +128,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   InterestsScreen(
                     selectedInterests: _selectedInterests,
                     onInterestsChanged: (interests) {
-                      _selectedInterests = interests;
+                      setState(() => _selectedInterests = interests);
                     },
                   ),
                   LocationScreen(
                     onLocationSet: (lat, lng, address) {
-                      _latitude = lat;
-                      _longitude = lng;
-                      _address = address;
+                      setState(() {
+                        _latitude = lat;
+                        _longitude = lng;
+                        _address = address;
+                      });
                     },
                   ),
                   PhotoScreen(

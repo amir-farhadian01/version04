@@ -1,0 +1,2 @@
+321febf8140ef52bf7894e7e1ba321ab5ee48079cf4876d3e06b874f2b37f36d  /home/amir/.local/backups/gstack-cline-skills/wsl-cline-skills-20261020-222724.tar.gz
+58542ee7310639ddcce05de7efa75e8342036425e7349ff398841f779f17bd3f  /home/amir/.local/backups/gstack-cline-skills/win-cline-skills-20261020-222724.tar.gz

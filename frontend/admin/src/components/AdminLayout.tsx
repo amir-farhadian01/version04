@@ -23,6 +23,7 @@ import { motion, AnimatePresence } from 'motion/react'
 import { AccountAvatarBadge } from './AccountAvatarBadge'
 
 const SIDEBAR_LINKS = [
+  { label: 'Public Pages', icon: FileText, path: '/admin/pages' },
   { label: 'Dashboard', icon: LayoutDashboard, path: '/admin' },
   { label: 'Users', icon: Users, path: '/admin/users' },
   { label: 'KYC', icon: ShieldCheck, path: '/admin/kyc' },

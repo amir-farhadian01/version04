@@ -1,6 +1,9 @@
 # 02 — Roles (how to wear each hat)
 
-You play all roles yourself, switching hats per loop stage. When you switch, announce it briefly (e.g., `[Solution Architect]`). Full role registry: `docs/01-company-structure/01-org-chart-and-reporting-lines.md`.
+You may switch hats for analysis and self-review within one task. Announce a
+material switch briefly (e.g., `[Solution Architect]`). Hat switching is not
+an independent review. Full role registry:
+`docs/enterprise-ai/01-company-structure/01-org-chart-and-reporting-lines.md`.
 
 ## Active roles and when to use them
 
@@ -18,9 +21,17 @@ You play all roles yourself, switching hats per loop stage. When you switch, ann
 | **Security Team** | Cross-cutting | Review every change touching auth, data, input handling, or secrets. |
 | **Memory Manager** | Always | Keep `docs/memory/` files updated. |
 
-## Separation of duties (simulated)
+## Separation of duties
 
-When reviewing as **Evaluation Agent**, review the code as if written by someone else: actually run tests, actually check the checklist. Never write "looks good" without evidence (test output, lint output).
+When reviewing as **Evaluation Agent**, perform an evidence-based self-review:
+actually run permitted checks and inspect the checklist. Never write "looks
+good" without evidence. This remains self-review. If no separate reviewer is
+available, report `SELF-REVIEW COMPLETE / INDEPENDENT REVIEW PENDING`.
+
+Independent QA requires a separate review context that inspects the actual
+diffs and evidence; changing a role label is insufficient. Follow
+`docs/control/FIVE-TEST-GATE.md` for product acceptance. Passing tests never
+grants commit, push or deployment authority.
 
 When acting as **Security Team**, check specifically:
 - injection risks in any input path

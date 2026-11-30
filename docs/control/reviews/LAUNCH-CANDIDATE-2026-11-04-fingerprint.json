@@ -1,0 +1,28 @@
+{
+  "workspace": "/home/amir/version04",
+  "head": "d453f136834515f2b9b0786e7e56e5a5e837b24f",
+  "dirty": true,
+  "state": "INTERIM_NAV_FLUTTER_VERIFICATION_PENDING",
+  "sha256": {
+    "Dockerfile": "6987e206a8fadba323e6d7ee6cf4b2571e715b2bdb9843907ee94de5f36c3f60",
+    "server.ts": "bf9f31f41f61afd986f8407a27934325865c275c7573e90a6b3e2b65aa08362b",
+    "routes/publicPages.ts": "2ccbfcfca9b16c39f208cdb346565473eac6ddead3978d646ad14eb0aab628b2",
+    "routes/homeContent.ts": "94aeca6e0b497c7e04b08602d071a245997b049610ac3343b83cf150044f7c24",
+    "routes/serviceCatalog.ts": "108cdab318c1a27dfdace6979c18212d626d96b93d2dcf75f084c841e092ff83",
+    "lib/tokenBlacklist.ts": "384e479d79ab8e1d1f36a0c9b3f9d38a63f957ff7cbc2eaa08acb0738c399862",
+    "frontend/src/app/router.tsx": "bab3437917a7e2e9bf821b5edb280922bc8dcdbe94bdd37d034542a323cbf4a0",
+    "frontend/src/pages/auth/Register.tsx": "cfa60783816ba4ef32a9eeeb7494c10d0f3a5d1122a9f3c2734d245a09440d53",
+    "frontend/src/pages/auth/Login.tsx": "c76ceabb279500bb79518240b79303814178cafd457676a47233715b8a27e2b5",
+    "frontend/src/pages/home/HomePage.tsx": "d65b9c33ca9ead784aa7c7db571a8e48eb43d738cb68e7cc12c2d0cb10f5cf50",
+    "frontend/src/components/home/NeighbourhoodBanner.tsx": "0f01bf1a8d9ddd1edad08236c1b3974fa5eac4cb27b608a2aa93ee2e82b7dbd8",
+    "frontend/src/components/layout/AppShell.tsx": "e7b7c62e5ff53562905b4fe0e53cbcbe0410fc6c8fad7e5cc20d0b730ef7797e",
+    "frontend/src/components/ui/phone/BottomNav.tsx": "21ae5e174a613aa9e22f5620a04959f08364cd1c1cb94b47dab1670fdfe42a18",
+    "frontend/admin/src/pages/Kyc.tsx": "82f9e8805bd096a812511d8a2091a4661c8826261e4dac7c91cb11b563997477",
+    "frontend/admin/src/pages/HomeContent.tsx": "96f9e6496517e4cf430bfae69c7ae8cbe055b6806ad9cfb2a70cceaf9c76a9f2",
+    "frontend/admin/src/pages/PublicPages.tsx": "b3f39bd23f35f2c36aa715b49630d14468c984529c542d9e2affdb11a22133c5",
+    "frontend/admin/src/router.tsx": "8eae8a888f433a797f0bd6718becb0d651f4e6994595d554c098e1c5def99457",
+    "frontend/admin/src/components/AdminLayout.tsx": "fb7bd6a1318e84089bf49d548d131c1c6bfa39cf900325b34fe7c2aee898bf85",
+    "flutter_project/pubspec.yaml": "15bc73f0df0512e667cffba03f783d619c9cd7c32342da2f528e48e660fd8339",
+    "flutter_project/lib/theme/app_theme.dart": "07402a9c6a1fa453cc77d8b70ff3239de8860b94f8070f729667a1788a0a014d"
+  }
+}

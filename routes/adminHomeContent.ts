@@ -10,11 +10,30 @@ router.use(isAdmin);
 
 // ─── Zod Schemas ───────────────────────────────────────────────────────────
 
+function hasUnsafeUrlCharacters(value: string): boolean {
+  return [...value].some((character) => {
+    const code = character.charCodeAt(0);
+    return code <= 0x20 || code === 0x7f || character === '\\';
+  });
+}
+
+const publicHttpUrl = z.string().url().refine((value) => {
+  try {
+    const url = new URL(value);
+    return /^https?:\/\//i.test(value) &&
+      !hasUnsafeUrlCharacters(value) &&
+      !url.username &&
+      !url.password;
+  } catch {
+    return false;
+  }
+}, 'Enter a full HTTP or HTTPS URL without credentials');
+
 const bannerSchema = z.object({
   title: z.string().min(1),
   subtitle: z.string().optional(),
-  imageUrl: z.string().url().optional().nullable(),
-  linkUrl: z.string().url().optional().nullable(),
+  imageUrl: publicHttpUrl.optional().nullable(),
+  linkUrl: publicHttpUrl.optional().nullable(),
   isActive: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
   startDate: z.string().datetime().optional().nullable(),
@@ -24,8 +43,8 @@ const bannerSchema = z.object({
 const bannerUpdateSchema = z.object({
   title: z.string().min(1).optional(),
   subtitle: z.string().optional().nullable(),
-  imageUrl: z.string().url().optional().nullable(),
-  linkUrl: z.string().url().optional().nullable(),
+  imageUrl: publicHttpUrl.optional().nullable(),
+  linkUrl: publicHttpUrl.optional().nullable(),
   isActive: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
   startDate: z.string().datetime().optional().nullable(),
@@ -109,9 +128,9 @@ const safetyAlertUpdateSchema = z.object({
 
 const utilityLinkSchema = z.object({
   title: z.string().min(1),
-  url: z.string().url(),
+  url: publicHttpUrl,
   category: z.enum(['banks', 'insurance', 'fuel', 'government', 'health', 'transit', 'custom']),
-  iconUrl: z.string().url().optional().nullable(),
+  iconUrl: publicHttpUrl.optional().nullable(),
   description: z.string().optional().nullable(),
   commissionRate: z.number().min(0).max(100).optional().nullable(),
   isActive: z.boolean().optional(),
@@ -120,9 +139,9 @@ const utilityLinkSchema = z.object({
 
 const utilityLinkUpdateSchema = z.object({
   title: z.string().min(1).optional(),
-  url: z.string().url().optional(),
+  url: publicHttpUrl.optional(),
   category: z.enum(['banks', 'insurance', 'fuel', 'government', 'health', 'transit', 'custom']).optional(),
-  iconUrl: z.string().url().optional().nullable(),
+  iconUrl: publicHttpUrl.optional().nullable(),
   description: z.string().optional().nullable(),
   commissionRate: z.number().min(0).max(100).optional().nullable(),
   isActive: z.boolean().optional(),

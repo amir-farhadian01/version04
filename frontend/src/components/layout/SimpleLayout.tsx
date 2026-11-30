@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { PhoneContainer } from '../ui/phone/PhoneContainer'
 import { PageHeader } from './PageHeader'
+import { PublicInfoLinks } from '../ui/PublicInfoLinks.js'
 
 /**
  * SimpleLayout — Light chrome wrapper for standalone pages.
@@ -51,6 +52,7 @@ export function SimpleLayout() {
 
           {/* ── Footer ── */}
           <div className="shrink-0 border-t border-nh-border bg-nh-bg/90 backdrop-blur-lg">
+            <PublicInfoLinks />
             <div className="flex items-center justify-center px-4 py-2">
               <span className="text-xs text-nh-text-muted">
                 © Neighborly

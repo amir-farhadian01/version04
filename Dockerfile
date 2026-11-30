@@ -40,19 +40,9 @@ ENV NODE_ENV=production
 
 RUN apk add --no-cache openssl
 
-COPY package*.json ./
-RUN npm ci --omit=dev
-
-COPY prisma ./prisma/
-# Copy pre-generated client from base (avoids npx downloading latest prisma)
-COPY --from=base /app/node_modules/.prisma ./node_modules/.prisma
-
-COPY --from=builder /app/frontend/dist ./dist
-COPY --from=builder /app/frontend/admin/dist /frontend/admin/dist
-COPY --from=builder /app/lib ./lib
-COPY --from=builder /app/routes ./routes
-COPY --from=builder /app/server.ts ./
-COPY --from=builder /app/tsconfig.json ./
+# The API is TypeScript at runtime. Copy the verified builder workspace so the
+# generated Prisma client and the `tsx` loader are the exact build-time ones.
+COPY --from=builder /app /app
 
 EXPOSE 8080
-CMD ["npm", "run", "dev"]
+CMD ["node", "--import", "tsx", "server.ts"]

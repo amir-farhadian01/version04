@@ -1,0 +1,113 @@
+{
+  "checkedAt": "2026-10-30T04:19:56.017Z",
+  "scope": "existing isolated 8080/9090 and explicit PG55440; synthetic only; no document validation or external inquiry",
+  "fixtures": {
+    "userId": "cmvugrax20000vjlp8dgkxsaj",
+    "companyId": "cmvugraxi0002vjlpkdhgpckv",
+    "personalId": "cmvugraxr0004vjlpil2av8ab",
+    "businessId": "cmvugray70006vjlpp08q5pk3"
+  },
+  "results": [
+    {
+      "path": "/personal",
+      "expected": 401,
+      "actual": 401,
+      "pass": true
+    },
+    {
+      "path": "/personal",
+      "expected": 403,
+      "actual": 403,
+      "pass": true
+    },
+    {
+      "path": "/personal?status=all&userId=cmvugrax20000vjlp8dgkxsaj",
+      "expected": 200,
+      "actual": 200,
+      "pass": true
+    },
+    {
+      "assertion": "personal list includes synthetic submission",
+      "pass": true
+    },
+    {
+      "path": "/personal/cmvugraxr0004vjlpil2av8ab/review",
+      "expected": 400,
+      "actual": 400,
+      "pass": true
+    },
+    {
+      "path": "/personal/cmvugraxr0004vjlpil2av8ab/review",
+      "expected": 400,
+      "actual": 400,
+      "pass": true
+    },
+    {
+      "path": "/personal/cmvugraxr0004vjlpil2av8ab/review",
+      "expected": 400,
+      "actual": 400,
+      "pass": true
+    },
+    {
+      "path": "/personal/cmvugraxr0004vjlpil2av8ab/review",
+      "expected": 200,
+      "actual": 200,
+      "pass": true
+    },
+    {
+      "path": "/personal/cmvugraxr0004vjlpil2av8ab/review",
+      "expected": 200,
+      "actual": 200,
+      "pass": true
+    },
+    {
+      "path": "/business/cmvugray70006vjlpp08q5pk3/review",
+      "expected": 409,
+      "actual": 409,
+      "pass": true
+    },
+    {
+      "path": "/business/cmvugray70006vjlpp08q5pk3/components/registration/review",
+      "expected": 200,
+      "actual": 200,
+      "pass": true
+    },
+    {
+      "path": "/business/cmvugray70006vjlpp08q5pk3/review",
+      "expected": 409,
+      "actual": 409,
+      "pass": true
+    },
+    {
+      "path": "/business/cmvugray70006vjlpp08q5pk3/components/insurance/review",
+      "expected": 400,
+      "actual": 400,
+      "pass": true
+    },
+    {
+      "path": "/business/cmvugray70006vjlpp08q5pk3/components/insurance/review",
+      "expected": 200,
+      "actual": 200,
+      "pass": true
+    },
+    {
+      "path": "/business/cmvugray70006vjlpp08q5pk3/review",
+      "expected": 200,
+      "actual": 200,
+      "pass": true
+    },
+    {
+      "assertion": "approved personal marks synthetic user verified",
+      "pass": true
+    },
+    {
+      "assertion": "business verified only after both components approved",
+      "pass": true
+    },
+    {
+      "assertion": "review audits persisted",
+      "count": 5,
+      "pass": true
+    }
+  ]
+}

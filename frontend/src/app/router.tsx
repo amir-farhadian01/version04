@@ -13,6 +13,7 @@ const ServiceDetail = lazy(() => import('../pages/public/ServiceDetail'))
 const BusinessPage = lazy(() => import('../pages/public/BusinessPage'))
 const Login = lazy(() => import('../pages/auth/Login'))
 const Register = lazy(() => import('../pages/auth/Register.js'))
+const InformationPage = lazy(() => import('../pages/public/InformationPage.js'))
 const Activity = lazy(() => import('../pages/customer/Activity'))
 const Profile = lazy(() => import('../pages/customer/Profile'))
 const CustomerDashboard = lazy(() => import('../pages/customer/Dashboard'))
@@ -89,6 +90,13 @@ export const router = createBrowserRouter([
     errorElement: <ErrorBoundary />,
     children: [
       { path: '/auth', element: <Login /> },
+      { path: '/about', element: <InformationPage slug="about" /> },
+      { path: '/about-us', element: <InformationPage slug="about" /> },
+      { path: '/contact', element: <InformationPage slug="contact" /> },
+      { path: '/contact-us', element: <InformationPage slug="contact" /> },
+      { path: '/terms', element: <InformationPage slug="terms" /> },
+      { path: '/terms-and-conditions', element: <InformationPage slug="terms" /> },
+      { path: '/privacy', element: <InformationPage slug="privacy" /> },
       { path: '/auth/login', element: <Login /> },
       { path: '/auth/register', element: <Register /> },
       { path: '/order/new', element: <OrderWizard /> },

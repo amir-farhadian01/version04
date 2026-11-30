@@ -33,15 +33,17 @@ class _InterestsScreenState extends State<InterestsScreen> {
 
   Future<void> _loadCategories() async {
     try {
-      final response = await _api.get('/categories/tree');
-      final List<dynamic> data = response['data'] as List<dynamic>? ?? [];
+      final data = await _api.getCategories(tree: true);
+      if (!mounted) return;
       setState(() {
-        _categories = data
-            .map((c) => CategoryNode.fromJson(c as Map<String, dynamic>))
-            .toList();
+        _categories = data.map(CategoryNode.fromJson).toList();
+        _error = data.isEmpty
+            ? 'No interests are available yet. Please try again later.'
+            : null;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = 'Failed to load categories. Please try again.';
         _isLoading = false;

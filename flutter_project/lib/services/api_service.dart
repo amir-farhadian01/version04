@@ -13,8 +13,14 @@ abstract interface class KycVerificationApi {
   Future<Map<String, dynamic>> resubmitKycLevel2(Map<String, dynamic> body);
 }
 
+abstract interface class OrderJourneyApi {
+  Future<Map<String, dynamic>> getOrderDetail(String orderId);
+  Future<List<Map<String, dynamic>>> getOrderCandidates(String orderId);
+  Future<void> selectOrderProvider(String orderId, String attemptId);
+}
+
 /// Centralized API service for the Flutter app.
-class ApiService implements KycVerificationApi {
+class ApiService implements KycVerificationApi, OrderJourneyApi {
   static const List<String> activeOrderStatuses = <String>[
     'draft',
     'submitted',
@@ -55,6 +61,21 @@ class ApiService implements KycVerificationApi {
     Map<String, dynamic> activeResponse,
     Map<String, dynamic> completedResponse,
   ) {
+    void validateOrderList(Map<String, dynamic> response) {
+      final total = response['total'];
+      final items = response['items'];
+      if (total is! num ||
+          !total.isFinite ||
+          total < 0 ||
+          total % 1 != 0 ||
+          items is! List<dynamic> ||
+          items.any((row) => row is! Map<String, dynamic>)) {
+        throw const FormatException('orders/me: malformed order-list response');
+      }
+    }
+
+    validateOrderList(activeResponse);
+    validateOrderList(completedResponse);
     final activeItems = activeResponse['items'];
     final activeTotal = activeResponse['total'];
     final completedTotal = completedResponse['total'];
@@ -63,14 +84,65 @@ class ApiService implements KycVerificationApi {
       // not have a customer-level endpoint, so leave them null instead of
       // presenting fabricated zero values.
       stats: <String, dynamic>{
-        'activeOrders': activeTotal is num ? activeTotal : 0,
-        'completedOrders': completedTotal is num ? completedTotal : 0,
+        'activeOrders': (activeTotal as num).toInt(),
+        'completedOrders': (completedTotal as num).toInt(),
         'totalSpent': null,
         'avgRating': null,
       },
-      activeItems: activeItems is List<dynamic>
-          ? activeItems.whereType<Map<String, dynamic>>().toList()
-          : <Map<String, dynamic>>[],
+      activeItems: (activeItems as List<dynamic>).cast<Map<String, dynamic>>(),
+    );
+  }
+
+  /// Strict validation of the GET /notifications contract: a bare JSON array
+  /// where every entry carries the required notification fields (id, title,
+  /// message, type, read, createdAt, category; link optional). A malformed
+  /// 200 must surface as an error, never as a fake empty list.
+  static List<Map<String, dynamic>> parseNotifications(List<dynamic> payload) {
+    final parsed = <Map<String, dynamic>>[];
+    for (final row in payload) {
+      if (row is! Map<String, dynamic>) {
+        throw const FormatException('notifications: entry is not an object');
+      }
+      final id = row['id'];
+      final title = row['title'];
+      final message = row['message'];
+      final type = row['type'];
+      final read = row['read'];
+      final createdAt = row['createdAt'];
+      final category = row['category'];
+      final link = row['link'];
+      if (id is! String ||
+          id.isEmpty ||
+          title is! String ||
+          message is! String ||
+          type is! String ||
+          read is! bool ||
+          createdAt is! String ||
+          category is! String ||
+          (link != null && link is! String)) {
+        throw const FormatException(
+          'notifications: malformed notification entry',
+        );
+      }
+      parsed.add(row);
+    }
+    return parsed;
+  }
+
+  /// Notification-only GET. `GET /notifications` answers with a bare JSON
+  /// array, which the generic Map-based [get]/_handleResponse cannot parse;
+  /// this method reads the raw list and maps failures to [ApiException].
+  Future<List<dynamic>> getNotifications() async {
+    final uri = uriFor('/notifications');
+    final response = await http.get(uri, headers: _headers);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final body = response.body.isNotEmpty ? jsonDecode(response.body) : null;
+      if (body is List<dynamic>) return body;
+      throw const FormatException('notifications: expected a JSON array');
+    }
+    throw ApiException(
+      statusCode: response.statusCode,
+      message: 'Request failed',
     );
   }
 
@@ -545,8 +617,27 @@ class ApiService implements KycVerificationApi {
     return await get(myOrdersPath(completedOrderStatuses));
   }
 
+  @override
   Future<Map<String, dynamic>> getOrderDetail(String orderId) async {
     return await get('/orders/$orderId');
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getOrderCandidates(String orderId) async {
+    final response = await get('/orders/$orderId/candidates');
+    final candidates = response['candidates'];
+    if (candidates is! List) {
+      throw const FormatException('Expected a list of order candidates');
+    }
+    return candidates.cast<Map<String, dynamic>>();
+  }
+
+  @override
+  Future<void> selectOrderProvider(String orderId, String attemptId) async {
+    await post(
+      '/orders/$orderId/select-provider',
+      body: {'attemptId': attemptId},
+    );
   }
 
   /// Create a draft order — Phase 1 (Intent Capture)
@@ -633,11 +724,34 @@ class ApiService implements KycVerificationApi {
         [];
   }
 
-  Future<List<Map<String, dynamic>>> getCategories() async {
-    final result = await get('/categories');
-    return (result['data'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
-        (result['items'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
-        [];
+  /// Category endpoints return a bare JSON list; generic object endpoints retain
+  /// their existing transport contract.
+  static List<Map<String, dynamic>> parseCategoryRows(Object? decoded) {
+    final rows = decoded is List
+        ? decoded
+        : decoded is Map<String, dynamic>
+        ? decoded['data'] ?? decoded['items']
+        : null;
+    if (rows is! List) {
+      throw const FormatException('Expected a category list');
+    }
+    return rows.map((row) {
+      if (row is! Map<String, dynamic>) {
+        throw const FormatException('Expected a category object');
+      }
+      return row;
+    }).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getCategories({bool tree = false}) async {
+    final response = await http.get(
+      uriFor(tree ? '/categories/tree' : '/categories'),
+      headers: _headers,
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      _handleResponse(response); // preserve existing API error/status handling
+    }
+    return parseCategoryRows(jsonDecode(response.body));
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -719,6 +833,40 @@ class ApiService implements KycVerificationApi {
     );
   }
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // BUSINESS WORKSPACE (dashboard overview) — business-only additions.
+  // The existing shared get/post/put response handling, headers, chat and
+  // category methods are intentionally untouched.
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /// GET /workspaces/me — the server responds with a BARE JSON ARRAY of the
+  /// workspaces the signed-in user is authorized for (listMyWorkspaces), so
+  /// this method decodes and parses the raw body itself instead of using the
+  /// map-based `get` handler.
+  Future<List<Map<String, dynamic>>> getMyWorkspacesForBusiness() async {
+    final uri = uriFor('/workspaces/me');
+    final response = await http.get(uri, headers: _headers);
+    final decoded = response.body.isNotEmpty ? jsonDecode(response.body) : null;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return parseBusinessWorkspaces(decoded);
+    }
+    throw ApiException(
+      statusCode: response.statusCode,
+      message: decoded is Map<String, dynamic>
+          ? decoded['error'] as String? ?? 'Request failed'
+          : 'Request failed',
+    );
+  }
+
+  /// GET /workspaces/:id/dashboard/overview — authorized business overview
+  /// map. The server asserts workspace membership and preserves denials;
+  /// 401/403 surface as [ApiException].
+  Future<Map<String, dynamic>> getWorkspaceDashboardOverview(
+    String workspaceId,
+  ) {
+    return get('/workspaces/$workspaceId/dashboard/overview');
+  }
+
   @override
   Future<Map<String, dynamic>> getKycLevel1() => get('/kyc/v2/level1/me');
 
@@ -765,6 +913,73 @@ class ApiService implements KycVerificationApi {
       ),
     };
   }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // BUSINESS WORKSPACE contract parsing (business-overview only)
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /// Parses the GET /workspaces/me body, which the server returns as a BARE
+  /// JSON ARRAY of authorized workspaces. A non-array payload (e.g. an error
+  /// map arriving with a 2xx status), null, or any malformed entry is
+  /// rejected with [FormatException] so a malformed 200 can never render as
+  /// an invented zero/no-workspace state. A legitimate empty array stays
+  /// valid (the server explicitly authorized zero workspaces).
+  static List<Map<String, dynamic>> parseBusinessWorkspaces(Object? decoded) {
+    if (decoded is! List<dynamic>) {
+      throw const FormatException('workspaces/me: expected a bare JSON array');
+    }
+    return decoded.map((entry) {
+      if (entry is! Map<String, dynamic>) {
+        throw const FormatException('workspaces/me: malformed entry');
+      }
+      final id = entry['id'];
+      if (id is! String || id.isEmpty) {
+        throw const FormatException('workspaces/me: entry without id');
+      }
+      return entry;
+    }).toList();
+  }
+
+  /// Parses the GET /workspaces/:id/dashboard/overview map. Required count
+  /// and list fields are contract-guaranteed: a missing, null or malformed
+  /// value is rejected with [FormatException] so a malformed 200 can never
+  /// render as fabricated zero stats or empty lists. Legitimate `0` counts
+  /// and `[]` lists stay valid; the optional CAD revenue stays null when the
+  /// server omits it so the UI renders an honest '—', never an invented
+  /// currency or amount.
+  static BusinessOverviewData parseBusinessOverview(Map<String, dynamic> body) {
+    int countOf(String field) {
+      final value = body[field];
+      if (value is! num || !value.isFinite || value < 0 || value % 1 != 0) {
+        throw FormatException('overview: missing or malformed $field');
+      }
+      return value.toInt();
+    }
+
+    List<Map<String, dynamic>> listOf(String field) {
+      final value = body[field];
+      if (value is! List<dynamic>) {
+        throw FormatException('overview: missing or malformed $field');
+      }
+      for (final entry in value) {
+        if (entry is! Map<String, dynamic>) {
+          throw FormatException('overview: malformed entry in $field');
+        }
+      }
+      return value.cast<Map<String, dynamic>>().toList();
+    }
+
+    final revenue = body['revenueThisMonth'];
+    return BusinessOverviewData(
+      activeOrders: countOf('activeOrders'),
+      pendingQuotes: countOf('pendingQuotes'),
+      todayAppointments: countOf('todayAppointments'),
+      revenueThisMonthMinor: revenue is num ? revenue.toInt() : null,
+      upcomingAppointments: listOf('upcomingAppointments'),
+      recentOrders: listOf('recentOrders'),
+      staff: listOf('staff'),
+    );
+  }
 }
 
 class ApiException implements Exception {
@@ -782,4 +997,29 @@ class CustomerDashboardData {
   final List<Map<String, dynamic>> activeItems;
 
   const CustomerDashboardData({required this.stats, required this.activeItems});
+}
+
+/// Parsed GET /workspaces/:id/dashboard/overview payload.
+///
+/// Only server-provided values are kept. [revenueThisMonthMinor] is CAD minor
+/// units (the server explicitly filters revenue to CAD); it is null when the
+/// server omits it so the UI never renders an invented currency or amount.
+class BusinessOverviewData {
+  final int activeOrders;
+  final int pendingQuotes;
+  final int todayAppointments;
+  final int? revenueThisMonthMinor;
+  final List<Map<String, dynamic>> upcomingAppointments;
+  final List<Map<String, dynamic>> recentOrders;
+  final List<Map<String, dynamic>> staff;
+
+  const BusinessOverviewData({
+    required this.activeOrders,
+    required this.pendingQuotes,
+    required this.todayAppointments,
+    required this.revenueThisMonthMinor,
+    required this.upcomingAppointments,
+    required this.recentOrders,
+    required this.staff,
+  });
 }

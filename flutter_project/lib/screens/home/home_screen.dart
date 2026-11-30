@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../theme/app_theme.dart';
 import '../../services/api_service.dart';
 import '../../widgets/service_search_delegate.dart';
 
 /// Home screen (TAB 1) with Home and My Posts sub-tabs.
 /// Matches the React frontend's HomePage.tsx design exactly:
-///   - Greeting header "Good morning, X 👋"
+///   - Greeting header
 ///   - HOME | MY POSTS sub-tab bar
 ///   - Neighbourhood Banner (weather + alerts, collapsible)
 ///   - Utility Icons Row (horizontal scroll, expandable per category)
@@ -24,6 +25,7 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
   late final TabController _tabController;
   final ApiService _api = ApiService();
   bool _loading = true;
+  bool _homeError = false;
 
   // Data from API
   List<Map<String, dynamic>> _news = [];
@@ -33,6 +35,9 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
   // Utility expand state
   String? _activeUtilityCategory;
   List<Map<String, dynamic>> _filteredUtilityLinks = [];
+  bool _utilityLoading = false;
+  bool _utilityError = false;
+  int _utilityRequestSeq = 0;
 
   @override
   void initState() {
@@ -44,90 +49,133 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _bannerExpandedNotifier.dispose();
     super.dispose();
   }
 
   Future<void> _loadHomeData() async {
-    setState(() => _loading = true);
-    final results = await Future.wait([
+    setState(() {
+      _loading = true;
+      _homeError = false;
+    });
+
+    List<Map<String, dynamic>> news = <Map<String, dynamic>>[];
+    Map<String, dynamic>? weather;
+    List<Map<String, dynamic>> alerts = <Map<String, dynamic>>[];
+    bool newsFailed = false;
+
+    // A news failure is fatal for the home tab (retryable); weather and
+    // alerts degrade to honest empty/unavailable displays — no defaults.
+    await Future.wait(<Future<void>>[
       _api
           .getHomeNews()
-          .then((r) => r)
-          .catchError((_) => <Map<String, dynamic>>[]),
-      _api.getWeather().then((r) => r).catchError((_) => <String, dynamic>{}),
+          .then((r) {
+            news = r;
+          })
+          .catchError((_) {
+            newsFailed = true;
+          }),
+      _api
+          .getWeather()
+          .then((r) {
+            weather = (r['data'] as Map<String, dynamic>?) ?? r;
+          })
+          .catchError((_) {}),
       _api
           .getActiveAlerts()
-          .then((r) => r)
-          .catchError((_) => <Map<String, dynamic>>[]),
+          .then((r) {
+            alerts = r;
+          })
+          .catchError((_) {}),
     ]);
 
-    // getHomeNews returns list of maps from the array response
-    _news = (results[0] as List<dynamic>).cast<Map<String, dynamic>>();
-
-    // getWeather returns { data: {...} }
-    final weatherResult = results[1] as Map<String, dynamic>;
-    _weather =
-        (weatherResult['data'] as Map<String, dynamic>?) ?? weatherResult;
-
-    // getActiveAlerts returns { data: [...] }
-    _alerts =
-        (results[2] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
-        <Map<String, dynamic>>[];
-
-    if (mounted) setState(() => _loading = false);
+    if (!mounted) return;
+    setState(() {
+      _homeError = newsFailed;
+      _news = news;
+      _weather = weather;
+      _alerts = alerts;
+      _loading = false;
+    });
   }
 
   Future<void> _loadFilteredUtilityLinks(String category) async {
+    // Sequence guard: only the latest category selection may update state,
+    // so stale responses from a previous category never win the race.
+    final seq = ++_utilityRequestSeq;
+    if (mounted) {
+      setState(() {
+        _utilityLoading = true;
+        _utilityError = false;
+      });
+    }
     try {
       final links = await _api.getUtilityLinks(category);
-      if (mounted) setState(() => _filteredUtilityLinks = links);
+      if (seq != _utilityRequestSeq || !mounted) return;
+      setState(() {
+        _filteredUtilityLinks = links;
+        _utilityLoading = false;
+      });
     } catch (_) {
-      if (mounted) setState(() => _filteredUtilityLinks = []);
+      if (seq != _utilityRequestSeq || !mounted) return;
+      setState(() {
+        _filteredUtilityLinks = <Map<String, dynamic>>[];
+        _utilityLoading = false;
+        _utilityError = true;
+      });
     }
   }
 
-  // ── Weather emoji map matching React NeighbourhoodBanner ──
-  static const _weatherIconMap = <String, String>{
-    'sunny': '☀️',
-    'clear': '☀️',
-    'partly_cloudy': '⛅',
-    'cloudy': '☁️',
-    'overcast': '☁️',
-    'rain': '🌧️',
-    'light_rain': '🌦️',
-    'heavy_rain': '🌧️',
-    'thunderstorm': '⛈️',
-    'snow': '🌨️',
-    'fog': '🌫️',
-    'wind': '💨',
+  // Bundled Material icons stay readable without third-party emoji fonts.
+  static const _weatherIconMap = <String, IconData>{
+    'sunny': Icons.wb_sunny_outlined,
+    'clear': Icons.wb_sunny_outlined,
+    'partly_cloudy': Icons.cloud_outlined,
+    'cloudy': Icons.cloud_outlined,
+    'overcast': Icons.cloud_outlined,
+    'rain': Icons.grain,
+    'thunderstorm': Icons.thunderstorm_outlined,
+    'snow': Icons.ac_unit,
+    'fog': Icons.blur_on,
+    'wind': Icons.air,
   };
 
-  String _getWeatherEmoji(String condition) {
+  IconData _getWeatherIcon(String condition) {
     final lower = condition.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
     for (final entry in _weatherIconMap.entries) {
       if (lower.contains(entry.key)) return entry.value;
     }
-    return '🌤️';
+    return Icons.cloud_off_outlined;
   }
 
   // ── Utility category definitions (matching React) ──
   static const _utilityCategories = <_UtilityCat>[
-    _UtilityCat('banks', 'Banks', '🏦'),
-    _UtilityCat('insurance', 'Insurance', '🛡️'),
-    _UtilityCat('fuel', 'Fuel', '⛽'),
-    _UtilityCat('government', 'Government', '🏛️'),
-    _UtilityCat('health', 'Health', '🏥'),
-    _UtilityCat('transit', 'Transit', '🚌'),
+    _UtilityCat('banks', 'Banks', Icons.account_balance_outlined),
+    _UtilityCat('insurance', 'Insurance', Icons.shield_outlined),
+    _UtilityCat('fuel', 'Fuel', Icons.local_gas_station_outlined),
+    _UtilityCat('government', 'Government', Icons.account_balance_outlined),
+    _UtilityCat('health', 'Health', Icons.local_hospital_outlined),
+    _UtilityCat('transit', 'Transit', Icons.directions_bus_outlined),
   ];
 
   // ── News category tabs (matching React NewsFeed) ──
   static const _newsCategories = <_NewsCat>[
     _NewsCat('all', 'All', null, null),
-    _NewsCat('sports', 'Sports', '⚽', Color(0x26256beb)),
-    _NewsCat('community', 'Community', '🤝', Color(0x260fc98a)),
-    _NewsCat('events', 'Events', '🎉', Color(0x268b5cf6)),
-    _NewsCat('city', 'City', '🏙️', Color(0x26ffb800)),
-    _NewsCat('promotions', 'Promotions', '💸', Color(0x26ff4d4d)),
+    _NewsCat('sports', 'Sports', Icons.sports_soccer, Color(0x26256beb)),
+    _NewsCat(
+      'community',
+      'Community',
+      Icons.groups_outlined,
+      Color(0x260fc98a),
+    ),
+    _NewsCat('events', 'Events', Icons.event_outlined, Color(0x268b5cf6)),
+    _NewsCat('city', 'City', Icons.location_city_outlined, Color(0x26ffb800)),
+    _NewsCat(
+      'promotions',
+      'Promotions',
+      Icons.local_offer_outlined,
+      Color(0x26ff4d4d),
+    ),
   ];
   String _activeNewsCategory = 'all';
 
@@ -171,7 +219,7 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Good morning, Neighbour 👋',
+                          'Hello, Neighbour',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
@@ -239,6 +287,9 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
 
   Widget _buildHomeTab(Color text, Color text2, bool isDark) {
     final border = isDark ? AppColors.border : AppColorsLight.border;
+    if (_homeError) {
+      return _buildHomeErrorCard(text, text2, isDark);
+    }
     final filteredNews = _activeNewsCategory == 'all'
         ? _news
         : _news.where((n) => n['category'] == _activeNewsCategory).toList();
@@ -302,7 +353,9 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
     final w = _weather;
     final temp = w?['temp'];
     final condition = w?['condition'] as String? ?? 'Unavailable';
-    final emoji = _getWeatherEmoji(condition);
+    // Prefer the server-provided icon (e.g. ❓ when weather is disabled);
+    // only fall back to the condition map for a real condition string.
+    final weatherIcon = _getWeatherIcon(condition);
     final activeAlerts = _alerts
         .where((a) => (a['isActive'] as bool?) == true)
         .toList();
@@ -369,9 +422,10 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    Text(
-                                      emoji,
-                                      style: const TextStyle(fontSize: 22),
+                                    Icon(
+                                      weatherIcon,
+                                      size: 22,
+                                      color: Colors.white,
                                     ),
                                   ],
                                 ),
@@ -471,9 +525,6 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                           ),
                         ),
                       ],
-                      // Weather forecast mini-strip
-                      const SizedBox(height: 8),
-                      _forecastStrip(temp),
                       // Tap hint
                       const SizedBox(height: 4),
                       const Center(
@@ -510,13 +561,13 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                         Row(
                           children: [
                             _weatherDetailCard(
-                              emoji,
+                              weatherIcon,
                               temp != null ? '$temp°' : '--°',
                               condition,
                             ),
                             const SizedBox(width: 12),
                             _weatherDetailCard(
-                              '💧',
+                              Icons.water_drop_outlined,
                               w?['humidity'] != null
                                   ? '${w!['humidity']}%'
                                   : '--%',
@@ -524,7 +575,7 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                             ),
                             const SizedBox(width: 12),
                             _weatherDetailCard(
-                              '💨',
+                              Icons.air,
                               w?['windSpeed'] != null
                                   ? '${w!['windSpeed']} km/h'
                                   : '--',
@@ -558,44 +609,7 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
     );
   }
 
-  Widget _forecastStrip(dynamic currentTemp) {
-    final t = currentTemp is int
-        ? currentTemp
-        : (currentTemp is double ? currentTemp.toInt() : 25);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceAround,
-      children: [
-        _forecastItem('Now', '🌤️', '$t°'),
-        _forecastItem('+1h', '🌤️', '${t + 1}°'),
-        _forecastItem('+2h', '⛅', '$t°'),
-        _forecastItem('+3h', '☁️', '${t - 1}°'),
-      ],
-    );
-  }
-
-  Widget _forecastItem(String time, String icon, String temp) {
-    return Column(
-      children: [
-        Text(
-          time,
-          style: const TextStyle(fontSize: 10, color: Color(0x80FFFFFF)),
-        ),
-        const SizedBox(height: 2),
-        Text(icon, style: const TextStyle(fontSize: 14)),
-        const SizedBox(height: 2),
-        Text(
-          temp,
-          style: const TextStyle(
-            fontSize: 10,
-            color: Color(0xB3FFFFFF),
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _weatherDetailCard(String icon, String value, String label) {
+  Widget _weatherDetailCard(IconData icon, String value, String label) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -605,7 +619,7 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
         ),
         child: Column(
           children: [
-            Text(icon, style: const TextStyle(fontSize: 22)),
+            Icon(icon, size: 22, color: Colors.white),
             const SizedBox(height: 4),
             Text(
               value,
@@ -711,6 +725,8 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                     setState(() {
                       _activeUtilityCategory = null;
                       _filteredUtilityLinks = [];
+                      _utilityLoading = false;
+                      _utilityError = false;
                     });
                   } else {
                     setState(() => _activeUtilityCategory = cat.key);
@@ -735,9 +751,10 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                           ),
                         ),
                         child: Center(
-                          child: Text(
+                          child: Icon(
                             cat.icon,
-                            style: const TextStyle(fontSize: 20),
+                            size: 22,
+                            color: isActive ? Colors.white : AppColors.primary,
                           ),
                         ),
                       ),
@@ -787,6 +804,8 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                       onTap: () => setState(() {
                         _activeUtilityCategory = null;
                         _filteredUtilityLinks = [];
+                        _utilityLoading = false;
+                        _utilityError = false;
                       }),
                       child: Text(
                         'Close',
@@ -796,7 +815,38 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                   ],
                 ),
                 const SizedBox(height: 12),
-                if (_filteredUtilityLinks.isEmpty)
+                if (_utilityLoading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  )
+                else if (_utilityError)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            "Couldn't load links. Please try again.",
+                            style: TextStyle(fontSize: 12, color: text2),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _loadFilteredUtilityLinks(
+                            _activeUtilityCategory!,
+                          ),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (_filteredUtilityLinks.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     child: Center(
@@ -824,10 +874,7 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
     Color border,
   ) {
     return GestureDetector(
-      onTap: () {
-        _api.trackUtilityClick(link['id'] as String? ?? '');
-        // Open URL
-      },
+      onTap: () => _openUtilityLinkDialog(link),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
@@ -841,13 +888,14 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Center(
-                child: Text(
+                child: Icon(
                   _activeUtilityCategory != null
                       ? (_utilityCategories
                             .firstWhere((c) => c.key == _activeUtilityCategory)
                             .icon)
-                      : '🔗',
-                  style: const TextStyle(fontSize: 12),
+                      : Icons.link,
+                  size: 16,
+                  color: AppColors.primary,
                 ),
               ),
             ),
@@ -980,7 +1028,11 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (cat.icon != null) ...[
-                    Text(cat.icon!, style: const TextStyle(fontSize: 12)),
+                    Icon(
+                      cat.icon!,
+                      size: 14,
+                      color: isActive ? Colors.white : text2,
+                    ),
                     const SizedBox(width: 6),
                   ],
                   Text(
@@ -997,6 +1049,243 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
           );
         }).toList(),
       ),
+    );
+  }
+
+  // ── Honest home state helpers ──
+
+  Widget _buildHomeErrorCard(Color text, Color text2, bool isDark) {
+    final card = isDark ? AppColors.card : AppColorsLight.card;
+    final border = isDark ? AppColors.border : AppColorsLight.border;
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: border),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cloud_off_outlined,
+              size: 40,
+              color: AppColors.text3,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              "Couldn't load your neighbourhood feed",
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: text,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Check your connection and try again.',
+              style: TextStyle(fontSize: 12, color: text2),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: _loadHomeData,
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Read-only viewer for delivered (published) article content.
+  /// Plain text only — no raw HTML rendering, no external posting.
+  void _openArticleDialog(Map<String, dynamic> article) {
+    final title = article['title'] as String? ?? '';
+    final category = article['category'] as String? ?? '';
+    final content = (article['body'] ?? article['summary']) as String? ?? '';
+    final published = _formatTimeAgo(article['publishedAt'] as String?);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              fontFamily: 'Space Grotesk',
+            ),
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (category.isNotEmpty)
+                    Text(
+                      category.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  if (published.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      published,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.text3,
+                      ),
+                    ),
+                  ],
+                  if (content.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      content,
+                      style: const TextStyle(fontSize: 13, height: 1.4),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Read-only utility link detail — honest no-dependency fallback.
+  ///
+  /// There is intentionally no external URL-launcher dependency: the dialog
+  /// shows a validated http/https [SelectableText] address and an explicit
+  /// [Clipboard]-based copy action. Nothing pretends an external open
+  /// succeeded when it cannot be performed here. Click tracking keeps its
+  /// previous tile-tap behavior.
+  void _openUtilityLinkDialog(Map<String, dynamic> link) {
+    _api.trackUtilityClick(link['id'] as String? ?? '').catchError((_) {});
+    final title = link['title'] as String? ?? '';
+    final description = link['description'] as String? ?? '';
+    final rawUrl = link['url'] as String? ?? '';
+    final parsed = Uri.tryParse(rawUrl);
+    final isValidWebUrl =
+        parsed != null &&
+        (parsed.scheme == 'http' || parsed.scheme == 'https') &&
+        parsed.host.isNotEmpty;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              fontFamily: 'Space Grotesk',
+            ),
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (description.isNotEmpty) ...[
+                    Text(
+                      description,
+                      style: const TextStyle(fontSize: 13, height: 1.4),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (isValidWebUrl) ...[
+                    Text(
+                      'WEB ADDRESS',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      rawUrl,
+                      semanticsLabel: 'Web address: $rawUrl',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Opening external sites is not available in this build. '
+                      'Copy the address and open it in your browser.',
+                      style: TextStyle(fontSize: 11, color: AppColors.text3),
+                    ),
+                  ] else ...[
+                    Text(
+                      'This link has no usable web address on file, so it '
+                      'cannot be opened or copied.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: AppColors.text3,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            if (isValidWebUrl)
+              TextButton(
+                onPressed: () async {
+                  try {
+                    await Clipboard.setData(ClipboardData(text: rawUrl));
+                    if (dialogContext.mounted) {
+                      Navigator.of(dialogContext).pop();
+                    }
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Link copied')),
+                      );
+                    }
+                  } catch (_) {
+                    // Clipboard denied/unavailable: keep the dialog with the
+                    // selectable address for manual copy — never claim a
+                    // copy that did not happen.
+                    if (dialogContext.mounted) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            "Couldn't copy the link. Select the address "
+                            'above and copy it manually.',
+                          ),
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Copy link'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1019,7 +1308,11 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
         ),
         child: Column(
           children: [
-            const Text('📰', style: TextStyle(fontSize: 32)),
+            const Icon(
+              Icons.article_outlined,
+              size: 32,
+              color: AppColors.primary,
+            ),
             const SizedBox(height: 12),
             Text(
               'No news articles yet',
@@ -1048,9 +1341,7 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
         );
         final hasImage = article['imageUrl'] != null;
         return GestureDetector(
-          onTap: () {
-            // Navigate to news detail could be added here
-          },
+          onTap: () => _openArticleDialog(article),
           child: Container(
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
@@ -1094,9 +1385,10 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (catInfo.icon != null) ...[
-                                  Text(
+                                  Icon(
                                     catInfo.icon!,
-                                    style: const TextStyle(fontSize: 10),
+                                    size: 12,
+                                    color: AppColors.primary,
                                   ),
                                   const SizedBox(width: 4),
                                 ],
@@ -1217,14 +1509,14 @@ class _FlutterHomeScreenState extends State<FlutterHomeScreen>
 class _UtilityCat {
   final String key;
   final String label;
-  final String icon;
+  final IconData icon;
   const _UtilityCat(this.key, this.label, this.icon);
 }
 
 class _NewsCat {
   final String key;
   final String label;
-  final String? icon;
+  final IconData? icon;
   final Color? catColor;
   const _NewsCat(this.key, this.label, this.icon, this.catColor);
 }

@@ -80,7 +80,7 @@ function mapBackendUser(backendUser: {
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       token: null,
       refreshToken: null,
       user: null,
@@ -198,9 +198,23 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => {
+        // AUTH-SESSION-001: capture the access token BEFORE clearing local
+        // state. The axios request interceptor reads the store at send time,
+        // so a post-clear logout POST would leave without an Authorization
+        // header and the backend could neither blacklist the token nor clear
+        // the refresh cookie. The token is sent explicitly instead; a null
+        // token is a safe signed-out state and must never forge
+        // "Bearer null/undefined".
+        const token = get().token
         set({ token: null, refreshToken: null, user: null, error: null })
         try {
-          api.post('/auth/logout').catch(() => {})
+          api
+            .post(
+              '/auth/logout',
+              undefined,
+              token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
+            )
+            .catch(() => {})
         } catch {
           // best-effort server-side logout
         }

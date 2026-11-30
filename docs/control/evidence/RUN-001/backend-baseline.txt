@@ -1,0 +1,201 @@
+
+ RUN  v3.2.7 /home/amir/version04
+
+Release environment validation failed:
+- ALLOWED_ORIGIN is required when NODE_ENV or APP_ENV is production
+Release environment validation failed:
+- ALLOWED_ORIGIN entry "true" is not an explicit absolute origin (wildcards and 'true' are forbidden)
+Release environment validation failed:
+- ALLOWED_ORIGIN entry "*" is not an explicit absolute origin (wildcards and 'true' are forbidden)
+ ✓ lib/corsOrigin.test.ts (18 tests) 428ms
+ ✓ routes/__tests__/businessPage.test.ts (19 tests) 191ms
+ ✓ lib/invoiceGenerator.test.ts (13 tests) 269ms
+ ✓ lib/appleIdentityToken.test.ts (4 tests) 2856ms
+   ✓ verifyAppleIdentityToken > accepts a correctly signed Apple identity token  471ms
+   ✓ verifyAppleIdentityToken > rejects a forged signature  1507ms
+   ✓ verifyAppleIdentityToken > rejects expired and wrong-audience tokens  399ms
+   ✓ verifyAppleIdentityToken > rejects an unknown signing-key id after refreshing JWKS  474ms
+ ✓ lib/orderCapacity.test.ts (13 tests) 351ms
+ ✓ routes/driverDeliveries.test.ts (2 tests) 104ms
+ ✓ routes/auth.security.test.ts (6 tests) 191ms
+ ✓ routes/__tests__/serviceSearch.test.ts (13 tests) 178ms
+ ✓ routes/adminDisputes.test.ts (12 tests) 305ms
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Payment Intent Operations > when Stripe is NOT configured > createPaymentIntent returns error when Stripe is not available
+[2026-10-26T13:55:47.326Z] [stripeService:warn] Stripe not available — skipping payment intent creation for order order-1
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Payment Intent Operations > when Stripe is NOT configured > capturePaymentIntent returns error when Stripe is not available
+[2026-10-26T13:55:47.334Z] [stripeService:warn] Stripe not available — skipping capture for PI pi_123
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Payment Intent Operations > when Stripe is NOT configured > refundPayment returns error when Stripe is not available
+[2026-10-26T13:55:47.335Z] [stripeService:warn] Stripe not available — refund for PI pi_123 skipped
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Payment Intent Operations > when Stripe is NOT configured > createPayoutToProvider returns error when Stripe is not available
+[2026-10-26T13:55:47.336Z] [stripeService:warn] Stripe not available — payout to acct_123 for order order-1 skipped
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Payment Intent Operations > when Stripe IS configured > createPaymentIntent creates a PaymentIntent with correct amount and currency
+[2026-10-26T13:55:47.338Z] [stripeService:info] PaymentIntent created: pi_test_123 for order order-1 (5000 cad)
+
+stdout | lib/observability.test.ts > observability > returns liveness without dependency checks and propagates a request id
+{"timestamp":"2026-10-26T13:55:47.340Z","level":"info","service":"test-api","requestId":"trace-123","method":"GET","route":"/api/health","status":200,"latencyMs":8}
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Payment Intent Operations > when Stripe IS configured > createPaymentIntent handles Stripe API errors gracefully
+[2026-10-26T13:55:47.347Z] [stripeService:error] Failed to create PaymentIntent for order order-1: Stripe API error: invalid amount
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Payment Intent Operations > when Stripe IS configured > capturePaymentIntent captures authorized PI
+[2026-10-26T13:55:47.348Z] [stripeService:info] PaymentIntent captured: pi_test_123 (status: succeeded)
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Payment Intent Operations > when Stripe IS configured > refundPayment creates a full refund when no amount specified
+[2026-10-26T13:55:47.350Z] [stripeService:info] Refund created: re_123 for PI pi_123 (amount: 5000)
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Payment Intent Operations > when Stripe IS configured > refundPayment creates a partial refund when amount is specified
+[2026-10-26T13:55:47.352Z] [stripeService:info] Refund created: re_456 for PI pi_123 (amount: 2000)
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Payment Intent Operations > when Stripe IS configured > createPayoutToProvider transfers funds to Connect account
+[2026-10-26T13:55:47.354Z] [stripeService:info] Transfer created: tr_123 to account acct_123 (4250 cad)
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Payment Intent Operations > when Stripe IS configured > createConnectAccount creates Express account and updates workspace
+[2026-10-26T13:55:47.357Z] [stripeService:info] Connect account created: acct_test_456 for workspace ws-1
+
+stdout | lib/observability.test.ts > observability > reports release identity without exposing configuration
+{"timestamp":"2026-10-26T13:55:47.363Z","level":"info","service":"test-api","requestId":"6f4b2c35-d058-4e0f-bfc2-7c43f5b8017d","method":"GET","route":"/api/version","status":200,"latencyMs":2}
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Webhook Event Processing > handles payment_intent.succeeded — updates Payment record
+[2026-10-26T13:55:47.363Z] [stripeService:info] Processing webhook event: payment_intent.succeeded (evt_123)
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Webhook Event Processing > handles payment_intent.succeeded — updates Payment record
+[2026-10-26T13:55:47.364Z] [stripeService:info] Webhook: payment_intent.succeeded for order order-1
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Webhook Event Processing > handles payment_intent.payment_failed — marks payment as failed
+[2026-10-26T13:55:47.366Z] [stripeService:info] Processing webhook event: payment_intent.payment_failed (evt_124)
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Webhook Event Processing > handles payment_intent.payment_failed — marks payment as failed
+[2026-10-26T13:55:47.367Z] [stripeService:info] Webhook: payment_intent.payment_failed for order order-2
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Webhook Event Processing > handles charge.refunded — updates payment to refunded
+[2026-10-26T13:55:47.368Z] [stripeService:info] Processing webhook event: charge.refunded (evt_125)
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Webhook Event Processing > handles charge.refunded — updates payment to refunded
+[2026-10-26T13:55:47.368Z] [stripeService:info] Webhook: charge.refunded for PI pi_125
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Webhook Event Processing > handles account.updated — updates workspace Stripe status
+[2026-10-26T13:55:47.370Z] [stripeService:info] Processing webhook event: account.updated (evt_126)
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Webhook Event Processing > handles account.updated — updates workspace Stripe status
+[2026-10-26T13:55:47.370Z] [stripeService:info] Webhook: account.updated for workspace ws-1
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Webhook Event Processing > skips unknown event types
+[2026-10-26T13:55:47.374Z] [stripeService:info] Processing webhook event: checkout.session.completed (evt_999)
+
+stdout | lib/observability.test.ts > observability > reports optional dependencies as degraded without failing readiness
+{"timestamp":"2026-10-26T13:55:47.376Z","level":"info","service":"test-api","requestId":"83be1bba-6c77-4bd2-89a2-a0004251a18e","method":"GET","route":"/api/ready","status":200,"latencyMs":6}
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Webhook Event Processing > skips payment_intent.succeeded without orderId in metadata
+[2026-10-26T13:55:47.379Z] [stripeService:info] Processing webhook event: payment_intent.succeeded (evt_127)
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Integration Helpers > capturePaymentForOrder updates status only after provider success
+[2026-10-26T13:55:47.381Z] [stripeService:info] PaymentIntent captured: pi_123 (status: succeeded)
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Integration Helpers > capturePaymentForOrder preserves status when provider fails
+[2026-10-26T13:55:47.384Z] [stripeService:error] Failed to capture PaymentIntent pi_123: provider failure
+
+stderr | lib/observability.test.ts > observability > fails readiness when a required dependency is unavailable
+{"timestamp":"2026-10-26T13:55:47.386Z","level":"error","service":"test-api","requestId":"92315f66-7ea9-4d1a-9143-244916f8b8bd","method":"GET","route":"/api/ready","status":503,"latencyMs":2}
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Integration Helpers > refundPaymentForOrder processes captured payment successfully
+[2026-10-26T13:55:47.388Z] [stripeService:info] Refund created: re_789 for PI pi_123 (amount: 5000)
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Integration Helpers > refundPaymentForOrder preserves captured status when provider fails
+[2026-10-26T13:55:47.390Z] [stripeService:error] Failed to refund PI pi_123: provider failure
+
+stderr | lib/__tests__/stripeService.test.ts > Stripe Service — Integration Helpers > initiatePaymentForOrder creates Payment record and Stripe PI
+[2026-10-26T13:55:47.392Z] [stripeService:info] PaymentIntent created: pi_new_123 for order order-1 (10000 cad)
+
+stderr | lib/observability.test.ts > observability > fails readiness when the database is reachable but the application schema is absent
+{"timestamp":"2026-10-26T13:55:47.404Z","level":"error","service":"test-api","requestId":"1e1cd836-857c-41d3-b57c-7622549fa229","method":"GET","route":"/api/ready","status":503,"latencyMs":2}
+
+ ✓ lib/__tests__/stripeService.test.ts (28 tests) 118ms
+stdout | lib/observability.test.ts > observability > protects metrics with a constant-time bearer-token comparison
+{"timestamp":"2026-10-26T13:55:47.420Z","level":"info","service":"test-api","requestId":"aafadceb-ca12-4815-a60f-7d8a9de20869","method":"GET","route":"/api/metrics","status":401,"latencyMs":1}
+
+stdout | lib/observability.test.ts > observability > protects metrics with a constant-time bearer-token comparison
+{"timestamp":"2026-10-26T13:55:47.440Z","level":"info","service":"test-api","requestId":"5e146a79-b16f-43e3-a5d5-f2cf8acd2c2a","method":"GET","route":"/api/metrics","status":200,"latencyMs":6}
+
+stderr | lib/observability.test.ts > observability > does not expose an unconfigured production metrics endpoint
+{"timestamp":"2026-10-26T13:55:47.454Z","level":"error","service":"test-api","requestId":"71970538-ce5b-48b4-b307-2969d522ab18","method":"GET","route":"/api/metrics","status":503,"latencyMs":1}
+
+stdout | lib/observability.test.ts > observability > exports bounded operational counters and rejects arbitrary labels
+{"timestamp":"2026-10-26T13:55:47.473Z","level":"info","service":"test-api","requestId":"96a662de-2a19-4e95-85b6-fec7b5457961","method":"GET","route":"/api/metrics","status":200,"latencyMs":2}
+
+ ✓ lib/observability.test.ts (8 tests) 184ms
+ ✓ routes/deliveryOperations.test.ts (3 tests) 101ms
+stderr | routes/stripeWebhook.test.ts > Stripe webhook boundary > returns a retriable failure when processing fails
+[stripe webhook] Processing failed for event evt-1
+
+ ✓ routes/stripeWebhook.test.ts (3 tests) 84ms
+ ✓ routes/__tests__/orders.draft.test.ts (5 tests) 116ms
+ ✓ routes/orders.test.ts (78 tests) 112ms
+ ✓ routes/orderPayments.security.test.ts (3 tests) 68ms
+ ✓ routes/staffSchedule.security.test.ts (2 tests) 97ms
+ ✓ routes/adminDeliveryOperations.test.ts (1 test) 125ms
+ ✓ routes/companies.membership.test.ts (1 test) 70ms
+ ✓ routes/quotes.test.ts (23 tests) 65ms
+ ✓ routes/workspaceOverview.test.ts (2 tests) 125ms
+ ✓ lib/delivery/service.test.ts (6 tests) 75ms
+ ✓ routes/admin.security.test.ts (1 test) 76ms
+ ✓ routes/guestCheckout.test.ts (10 tests) 42ms
+ ✓ lib/jwt.test.ts (3 tests) 23ms
+stderr | lib/orderBom.test.ts > deductBomInventory > returns error when order fetch fails
+[OrderBom] Error fetching order order-1: Error: DB connection failed
+    at [90m/home/amir/version04/[39mlib/orderBom.test.ts:190:38
+    at [90mfile:///home/amir/version04/[39mnode_modules/[4m@vitest[24m/runner/dist/chunk-hooks.js:155:11
+    at [90mfile:///home/amir/version04/[39mnode_modules/[4m@vitest[24m/runner/dist/chunk-hooks.js:752:26
+    at [90mfile:///home/amir/version04/[39mnode_modules/[4m@vitest[24m/runner/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///home/amir/version04/[39mnode_modules/[4m@vitest[24m/runner/dist/chunk-hooks.js:1863:10[90m)[39m
+    at runTest [90m(file:///home/amir/version04/[39mnode_modules/[4m@vitest[24m/runner/dist/chunk-hooks.js:1574:12[90m)[39m
+[90m    at processTicksAndRejections (node:internal/process/task_queues:105:5)[39m
+    at runSuite [90m(file:///home/amir/version04/[39mnode_modules/[4m@vitest[24m/runner/dist/chunk-hooks.js:1729:8[90m)[39m
+    at runSuite [90m(file:///home/amir/version04/[39mnode_modules/[4m@vitest[24m/runner/dist/chunk-hooks.js:1729:8[90m)[39m
+
+ ✓ lib/orderBom.test.ts (9 tests) 58ms
+ ✓ lib/delivery/compensationService.test.ts (2 tests) 40ms
+ ✓ lib/delivery/validation.test.ts (10 tests) 29ms
+ ✓ lib/orderPayments.test.ts (14 tests) 45ms
+ ✓ lib/businessHours.test.ts (6 tests) 24ms
+ ✓ lib/orderTimeEstimate.test.ts (19 tests) 67ms
+ ✓ routes/bookingMode.test.ts (19 tests) 25ms
+ ✓ lib/kycVerification.test.ts (5 tests) 28ms
+ ✓ lib/orderLifecycleNotifications.test.ts (16 tests) 51ms
+ ✓ lib/delivery/privacy.test.ts (4 tests) 20ms
+ ✓ routes/kycBusiness.test.ts (27 tests) 28ms
+ ✓ lib/releaseInfo.test.ts (3 tests) 16ms
+ ✓ routes/orders.status.test.ts (15 tests) 22ms
+ ✓ lib/commissionTracking.test.ts (7 tests) 23ms
+ ✓ lib/delivery/availability.test.ts (5 tests) 6ms
+ ✓ lib/paymentProvider.test.ts (2 tests) 11ms
+ ✓ routes/socialFeed.test.ts (32 tests) 21ms
+ ✓ lib/delivery/transactions.test.ts (2 tests) 16ms
+ ✓ lib/trustScore.test.ts (4 tests) 13ms
+ ✓ lib/adminAudit.test.ts (4 tests) 6ms
+stderr | lib/locationCache.graceful.test.ts > locationCache graceful degradation (Redis down) > setOrderLocation resolves without throwing when Redis is closed
+[locationCache] Redis write skipped (non-fatal): Connection is closed.
+
+stderr | lib/locationCache.graceful.test.ts > locationCache graceful degradation (Redis down) > getOrderLocation falls back to null when Redis is closed
+[locationCache] Redis read skipped (non-fatal): Connection is closed.
+
+stderr | lib/locationCache.graceful.test.ts > locationCache graceful degradation (Redis down) > setWorkspaceLocation resolves without throwing when Redis is closed
+[locationCache] Redis write skipped (non-fatal): Connection is closed.
+
+stderr | lib/locationCache.graceful.test.ts > locationCache graceful degradation (Redis down) > setWorkspaceLocation resolves without throwing when Redis is closed
+[locationCache] Redis write skipped (non-fatal): Connection is closed.
+
+ ✓ lib/locationCache.graceful.test.ts (3 tests) 18ms
+ ✓ lib/delivery/stateMachine.test.ts (8 tests) 10ms
+ ✓ lib/delivery/capabilityService.test.ts (1 test) 11ms
+ ✓ routes/kycDocuments.test.ts (2 tests) 14ms
+ ✓ lib/kycCanada.test.ts (4 tests) 17ms
+
+ Test Files  50 passed (50)
+      Tests  500 passed (500)
+   Start at  09:55:39
+   Duration  26.10s (transform 3.56s, setup 0ms, collect 19.37s, tests 6.97s, environment 23ms, prepare 10.40s)

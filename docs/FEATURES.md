@@ -2,10 +2,13 @@
 
 **Version:** 2.2.0
 **Last Updated:** 2026-05-25
-**Status:** Source of truth for all UI/UX implementation
+**Status:** UI/UX implementation specification (governed by Product Mandate)
 
-> Agents: read this file fully before building any page or component.
-> Every UI decision described here is intentional and must be implemented exactly as specified.
+> **Precedence Note:** Product vision, owner-confirmed requirements, open decisions,
+> and product scope are governed canonically by [PRODUCT-MANDATE-2026-11-23.md](control/PRODUCT-MANDATE-2026-11-23.md).
+> This document specifies UI/UX component details within that authorized scope.
+> Where high-level product definitions or open account/business models differ, the Product Mandate takes precedence.
+> Agents: read both the Product Mandate and this specification before building any page or component.
 
 ---
 

@@ -90,3 +90,17 @@ Append after every completed goal or notable failure.
 - **What happened:** The E2E first created a package with `bookingMode: 'negotiation'` and got 400; round-robin eligibility actually filters the derived effective mode `quote_first` (`findEligibleNegotiationPackagesForOffer`), and `BookingMode` enum has no `negotiation` member.
 - **Root cause:** bad research — docs describe the negotiation FLOW, not the enum vocabulary.
 - **Rule for next time:** Drive E2E payloads from the Prisma enums and the eligibility source (`resolveEffectiveBookingMode`), not from docs prose; and remember the full hand-off chain: invite accepted ⇒ customer `select-provider {attemptId}` ⇒ order `contracted` — accepting an invite alone does not match the order.
+
+## [2026-10-20] gstack skill env audit — installer provenance gap + localization must survive updates
+- **What happened:** Full audit of 57 installed gstack skills proved they are a localized fork of upstream 1.91.173.0, not stale copies: 663 GSTACK_ROOT detection lines + 11 `~/.codex` path lines differ from the upstream render; every other byte is equal; 56/56 provenance digests match. Correction (same session): an initial note claimed the installer omits the `--source` checkout path/commit from provenance — verification retracted this. The single bundle-wide `gstack-standards/references/provenance.json` records `source_checkout: /home/amir/.local/share/gstack-codex`, `revision: b616d6c…`, `version: 1.91.173.0` and sha256 digests for all 56 workflow skills (56/56 match the installed `references/upstream-SKILL.md` renders); per-skill adapter dirs carry only the pinned upstream render.
+- **Root cause:** misread during inspection — the only provenance.json lives under `gstack-standards` (not per-skill), which invited the wrong conclusion. No installer defect.
+- **Rule for next time:** (1) Never reinstall gstack skills over an existing localized install without re-applying the GSTACK_ROOT localization (fixed `/mnt/c/Users/HP/.codex/skills/gstack`); re-running `./setup` discards it. (2) Treat provenance.json as the drift detector: if an upstream-SKILL.md digest stops matching provenance.json, the file was edited post-install — investigate before trusting it. (3) `gstack-make-pdf` image links (arch/shot/data.png) will keep "missing image" warnings — upstream ships no PNGs; do not fabricate them locally. (4) This environment's `run_commands` sometimes returns empty on first fire — re-run sequentially before diagnosing (known timing issue, matches 2026-09-20 lesson).
+
+## [2026-11-29] تفکیک شواهد تاریخی از پذیرش revision جاری
+
+- **What happened:** شواهد build، QA و release قبلی در مخزن وجود دارد، اما revision جاری شامل commitهای push‌نشده و تغییرات محلی گسترده است.
+- **Root cause (if failure):** bad test — خطر تعمیم‌دادن شواهد یک fingerprint قدیمی به worktree جدید.
+- **Rule for next time:**
+  - در worktree dirty فقط شواهد دارای fingerprint، command، زمان و scope منطبق معتبر است.
+  - CI یک commit remote جای CI برای HEAD محلی را نمی‌گیرد.
+  - عملیات Docker/data فقط پس از تصمیم مالک، تعیین stack و backup قابل‌بازیابی.

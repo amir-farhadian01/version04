@@ -11,7 +11,11 @@
 
 ## 1. Product Vision
 
-Neighborly is a **social marketplace location-aware platform** — combining social media, local discovery, and service commerce — where:
+> **Canonical vision:** `docs/control/PRODUCT-MANDATE-2026-11-23.md` Section A.
+> The summary below is an operational paraphrase. When they conflict, the
+> product mandate is authoritative.
+
+Neighborly is a **local social platform and business-operations environment** where:
 
 - **Public Visitors** browse local content, discover skills and services, and explore neighbourhood activity
 - **Clients** (registered users) view a location-aware feed, publish posts/stories, discover services, place orders, book appointments, and interact with businesses
