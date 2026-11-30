@@ -29,6 +29,7 @@ temp/
 
 # Build artifacts
 frontend/dist/
+frontend/tsconfig.tsbuildinfo
 flutter_project/build/
 flutter_project/.dart_tool/
 flutter_project/.packages
