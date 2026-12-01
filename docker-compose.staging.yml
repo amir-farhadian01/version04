@@ -49,6 +49,7 @@ services:
     build:
       args:
         VITE_API_URL: http://localhost:${STAGING_API_HOST_PORT}/api
+        GIT_SHA: ${GIT_SHA:?GIT_SHA must be set}
     container_name: neighborly_staging_frontend
     environment:
       VITE_API_URL: http://localhost:${STAGING_API_HOST_PORT}/api

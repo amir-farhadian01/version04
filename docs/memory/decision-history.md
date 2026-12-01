@@ -166,3 +166,8 @@ Append-only log. Never delete entries; supersede them.
   - پاک‌سازی/یکپارچه‌سازی Docker بدون تعیین canonical stack و backup.
   - نسبت‌دادن CI commit a45e0a3 به ۱۵ commit محلیِ منتشرنشده.
 - **Rationale:** a45e0a3 روی remote است و CI موفق دارد، اما HEAD محلی ۱۵ commit جلو و worktree فعلی dirty است؛ acceptance باید با fingerprint دقیق و شواهد تازه انجام شود.
+
+## [2026-12-01] Provenance در هر دو image انتشار staging
+
+- **Decision:** imageهای API و frontend باید `GIT_SHA` build-arg را به‌صورت `ENV` در image نهایی نگه دارند و Compose staging همان SHA را برای هر دو build تزریق کند.
+- **Rationale:** نسخهٔ runtime تنها وقتی قابل پذیرش است که هر دو artifact مستقل به HEAD یکسان نگاشت شوند؛ برچسب image یا SHA محلی به‌تنهایی این انطباق را اثبات نمی‌کند.

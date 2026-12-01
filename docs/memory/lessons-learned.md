@@ -115,3 +115,8 @@ Append after every completed goal or notable failure.
 
 - **What happened:** staging had historically run the bind-mounted development command. The immutable production image failed fast before listening because `JWT_REFRESH_SECRET` was absent from the staging secret contract.
 - **Rule for next time:** production staging must supply distinct access and refresh JWT secrets, test the production entrypoint in an isolated smoke container, and keep fail-fast startup validation with a non-zero exit.
+
+## [2026-12-01] Release provenance must cover frontend as well as API
+
+- **What happened:** API carried `GIT_SHA`, but the frontend production image had no equivalent immutable revision metadata.
+- **Rule for next time:** pass and persist the release SHA in every deployable image; verify it by image inspection before replacing canonical services.

@@ -9,6 +9,8 @@ RUN npm run build
 
 FROM node:22.14.0-alpine AS production
 WORKDIR /app
+ARG GIT_SHA
+ENV GIT_SHA=${GIT_SHA}
 COPY package.json package-lock.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
