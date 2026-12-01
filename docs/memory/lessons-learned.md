@@ -104,3 +104,9 @@ Append after every completed goal or notable failure.
   - در worktree dirty فقط شواهد دارای fingerprint، command، زمان و scope منطبق معتبر است.
   - CI یک commit remote جای CI برای HEAD محلی را نمی‌گیرد.
   - عملیات Docker/data فقط پس از تصمیم مالک، تعیین stack و backup قابل‌بازیابی.
+
+## [2026-12-01] Staging rollback — readiness must be observed, not inferred
+
+- **What happened:** A candidate API container was treated as failed during the recreate window because immediate HTTP probes returned connection resets. The container later showed `ExitCode=137` with `OOMKilled=false` after rollback had begun; it did not provide application-error logs.
+- **Root cause:** bad release orchestration — Compose had no API healthcheck or startup grace period, so the rollout procedure could not distinguish startup from a real application failure.
+- **Rule for next time:** add an in-container `/api/health` healthcheck with a bounded start period, wait for it before declaring a candidate unhealthy, and preserve diagnostic containers by using `--no-deps` for a single-service rollback where possible.

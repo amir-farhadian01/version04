@@ -38,6 +38,12 @@ services:
       GIT_SHA: ${GIT_SHA:?GIT_SHA must be set}
     volumes: !reset []
     ports: !override ["${STAGING_API_HOST_PORT}:${BASE_COMPOSE_API_CONTAINER_PORT}", "${STAGING_ADMIN_HOST_PORT}:${BASE_COMPOSE_ADMIN_CONTAINER_PORT}"]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:8080/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 75s
   frontend:
     image: neighborly_staging-frontend:${RELEASE_TAG:?RELEASE_TAG must be set}
     build:
