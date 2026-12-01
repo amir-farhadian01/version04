@@ -21,7 +21,7 @@ it('submits an isolated order fixture and continues to its detail page', async (
           path="/order/new"
           element={<ReviewStep draft={{ step: 4, serviceId: 'service-fixture', description: 'A sufficiently detailed fixture order request.', address: '100 Fixture Street', scheduledDate: '2030-01-01T10:00:00.000Z', updatedAt: '2026-11-25T00:00:00.000Z' }} onUpdate={() => {}} onBack={() => {}} />}
         />
-        <Route path="/app/orders/:id" element={<h1>Fixture order detail</h1>} />
+        <Route path="/app/home" element={<h1>Fixture order home</h1>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -29,5 +29,5 @@ it('submits an isolated order fixture and continues to its detail page', async (
   fireEvent.click(screen.getByRole('button', { name: 'Submit Order' }))
   await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/orders/draft/draft-fixture/submit', expect.any(Object)))
   expect(await screen.findByText('Order created successfully! Redirecting...')).toBeTruthy()
-  expect(await screen.findByRole('heading', { name: 'Fixture order detail' }, { timeout: 2500 })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Fixture order home' }, { timeout: 2500 })).toBeTruthy()
 })

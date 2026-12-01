@@ -29,7 +29,7 @@ export default function CategoryStep({ draft, onUpdate, onNext }: CategoryStepPr
       try {
         const res = await api.get<CategoryNode[]>('/categories/tree');
         if (!cancelled) {
-          setTree(res.data ?? []);
+          setTree(Array.isArray(res.data) ? res.data : []);
         }
       } catch (err: unknown) {
         if (!cancelled) {

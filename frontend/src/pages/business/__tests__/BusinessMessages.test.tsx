@@ -33,7 +33,7 @@ describe('BusinessMessages isolated fixtures', () => {
 
     openMessages()
 
-    expect(screen.getByText('Loading active offers...')).toBeInTheDocument()
+    expect(screen.getByText('Loading active offers…')).toBeInTheDocument()
     resolveOrders?.({ data: emptyOrdersFixture })
     expect(await screen.findByText('No active offers')).toBeInTheDocument()
   })
