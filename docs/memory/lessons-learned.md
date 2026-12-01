@@ -110,3 +110,8 @@ Append after every completed goal or notable failure.
 - **What happened:** A candidate API container was treated as failed during the recreate window because immediate HTTP probes returned connection resets. The container later showed `ExitCode=137` with `OOMKilled=false` after rollback had begun; it did not provide application-error logs.
 - **Root cause:** bad release orchestration — Compose had no API healthcheck or startup grace period, so the rollout procedure could not distinguish startup from a real application failure.
 - **Rule for next time:** add an in-container `/api/health` healthcheck with a bounded start period, wait for it before declaring a candidate unhealthy, and preserve diagnostic containers by using `--no-deps` for a single-service rollback where possible.
+
+## [2026-12-01] Production secret contract must be staged explicitly
+
+- **What happened:** staging had historically run the bind-mounted development command. The immutable production image failed fast before listening because `JWT_REFRESH_SECRET` was absent from the staging secret contract.
+- **Rule for next time:** production staging must supply distinct access and refresh JWT secrets, test the production entrypoint in an isolated smoke container, and keep fail-fast startup validation with a non-zero exit.
