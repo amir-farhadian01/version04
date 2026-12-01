@@ -26,6 +26,8 @@ services:
     image: neighborly_staging-web-app:${RELEASE_TAG:?RELEASE_TAG must be set}
     build:
       target: production
+      args:
+        GIT_SHA: ${GIT_SHA:?GIT_SHA must be set}
     container_name: neighborly_staging_api
     env_file: !override
       - path: .env.staging

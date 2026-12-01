@@ -36,6 +36,8 @@ RUN npm run build:admin
 # ─── Production stage ────────────────────────────────────────────────────────
 FROM node:22.14.0-alpine AS production
 WORKDIR /app
+ARG GIT_SHA
+ENV GIT_SHA=${GIT_SHA}
 ENV NODE_ENV=production
 
 RUN apk add --no-cache openssl
