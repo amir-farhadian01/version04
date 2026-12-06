@@ -5,6 +5,14 @@ Updated: 2026-10-25. Status words: READY, IN_PROGRESS, NEEDS_REVISION, BLOCKED, 
 | ID | State | Owner | Outcome / dependency |
 | --- | --- | --- | --- |
 | GOV-001 | ACCEPTED_STATIC | Codex coordinator | central/project operating entry, map, roster and history created; procedural controls, not enforcement |
+| GOV-002 | IN_PROGRESS | Company Gateway peer owners | [Local governance and tool rollout](gateway/IMPLEMENTATION.md); Gateway static checks, isolated fixture and runtime safety review tracked separately. |
+| GOV-002-CRM | ACCEPTED_STATIC | Codex Desktop executor; Dot independent reviewer | [Executor record](gateway/CRM-PILOT-2026-12-06.md) and [independent review](reviews/GOV-002-CRM-2026-12-06.md); CRM policy reconciled, runtime unverified. |
+| GOV-003 | ACCEPTED_STATIC | Company Orchestrator executor; Dot independent reviewer | [Four circles and nine seats](gateway/agents/OPERATING-STRUCTURE.md); [independent review](reviews/GOV-003-2026-12-06.md). No runtime activation. |
+| GOV-003-HANDOFF | ACCEPTED_STATIC | Dot author; Codex Desktop independent reviewer | [Handoff map](gateway/agents/HANDOFF-MAP.md); existing 4 circles and 9 seats preserved, ownership, on-demand routes and approval boundaries checked. No automation or app test. |
+| APP-ORDERS-REFRESH | BOUNDED_WIDGET_PASS | MobileGate / Codex Desktop; independent Dot | [Local review](reviews/APP-ORDERS-REFRESH-2026-12-06.md): 7/7 synthetic widget tests, device and E2E unverified. |
+| APP-ANDROID-BUILD-001 | BOUNDED_DEBUG_BUILD_PASS | MobileGate / Codex Desktop; independent Dot | [Offline APK evidence](reviews/APP-ANDROID-BUILD-001-2026-12-06.md); device and backend target unverified. |
+| BACKEND-PILOT-001 | BOUNDED_CONTRACT_TEST_PASS | APIShield / Codex Desktop; independent Dot | [Independent review](reviews/BACKEND-PILOT-001-2026-12-06.md): 110/110 focused checks, approved isolated PostgreSQL and native evidence pending. |
+| BACKEND-PILOT-PG-001 | BOUNDED_POSTGRES_PASS | APIShield + ReleaseGuard / Codex Desktop; independent Dot evidence review | [Evidence review](reviews/BACKEND-PILOT-PG-001-2026-12-06.md): 2/2, persisted selection and both API reads verified; request creation, eligibility and native pending. |
 | R01 | ACCEPTED_STATIC | ReleaseGuard; Codex reviewed | docs/R01-STATIC-STARTUP-AUDIT.md with coordinator clarifications; runtime cause unresolved |
 | R02 | ACCEPTED_STATIC | DashboardProbe | complete per-role route/API/action/permission inventory; no app launch required |
 | R03 | ACCEPTED_STATIC | MobileGate | inspect Flutter bootstrap/config and document loading hypotheses; no runtime execution authorized |

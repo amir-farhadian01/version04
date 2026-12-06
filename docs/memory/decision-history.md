@@ -171,3 +171,8 @@ Append-only log. Never delete entries; supersede them.
 
 - **Decision:** imageهای API و frontend باید `GIT_SHA` build-arg را به‌صورت `ENV` در image نهایی نگه دارند و Compose staging همان SHA را برای هر دو build تزریق کند.
 - **Rationale:** نسخهٔ runtime تنها وقتی قابل پذیرش است که هر دو artifact مستقل به HEAD یکسان نگاشت شوند؛ برچسب image یا SHA محلی به‌تنهایی این انطباق را اثبات نمی‌کند.
+
+
+## 2026-12-06 - GOV-003: Four circles and nine accountable seats
+
+Amir approved four peer circles and nine accountable seats. This replaces the earlier proposed seven-team grouping, not the specialist catalog. Existing roles and skills remain available on demand; no runtime activation or new permissions follow. See the [canonical operating structure](../control/gateway/agents/OPERATING-STRUCTURE.md) and [independent review](../control/reviews/GOV-003-2026-12-06.md).

@@ -19,6 +19,8 @@ Updated: 2026-11-23. Accountable coordinator: Codex; final authority: Amir.
 
 ---
 
+The [Company Gateway](gateway/README.md) is the portable entry for shared vision, circular team governance, skills, tools and environment boundaries.
+
 ## Operating navigation and authority boundaries
 
 This file is the operating navigation index for active project work. It does

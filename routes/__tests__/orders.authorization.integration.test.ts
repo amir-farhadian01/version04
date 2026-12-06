@@ -8,7 +8,7 @@ import { OrderStatus, MatchAttemptStatus } from '@prisma/client';
 const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn() },
   order: { findUnique: vi.fn() },
-  offerMatchAttempt: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  offerMatchAttempt: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   service: { groupBy: vi.fn() },
   auditLog: { create: vi.fn() },
   $transaction: vi.fn(),
@@ -53,6 +53,7 @@ beforeEach(() => {
   });
   db.order.findUnique.mockResolvedValue(order);
   db.offerMatchAttempt.findMany.mockResolvedValue([]);
+  db.offerMatchAttempt.findUnique.mockResolvedValue(null);
   db.service.groupBy.mockResolvedValue([]);
   db.$transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => callback(db));
   db.offerMatchAttempt.findFirst.mockImplementation(async ({ where }: { where: { providerId: string } }) =>
@@ -113,5 +114,52 @@ describe('order authorization regressions (real router and authenticate middlewa
     expect(invited.body).toMatchObject({ success: true, attemptId: 'attempt-1' });
     expect(unrelated.status).toBe(404);
     expect(unrelated.body.error).toContain('No active invitation');
+  });
+
+  it.each([{}, { attemptId: '' }, { attemptId: 42 }])(
+    'rejects an invalid selection body %j before order access',
+    async (body) => {
+      const response = await request(app)
+        .post(`/api/orders/${order.id}/select-provider`)
+        .set('Authorization', `Bearer ${tokenFor('customer-a', 'customer')}`)
+        .send(body);
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toBe('attemptId is required');
+      expect(db.order.findUnique).not.toHaveBeenCalled();
+      expect(db.$transaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects selection after the order has already been contracted', async () => {
+    db.order.findUnique.mockResolvedValueOnce({ ...order, status: OrderStatus.contracted });
+    const response = await request(app)
+      .post(`/api/orders/${order.id}/select-provider`)
+      .set('Authorization', `Bearer ${tokenFor('customer-a', 'customer')}`)
+      .send({ attemptId: 'attempt-1' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe('Order is not in matching status');
+    expect(db.offerMatchAttempt.findUnique).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['missing', null],
+    ['another order', { offerId: 'order-other', status: MatchAttemptStatus.accepted }],
+    ['invited only', { offerId: order.id, status: MatchAttemptStatus.invited }],
+    ['declined', { offerId: order.id, status: MatchAttemptStatus.declined }],
+  ])('rejects a %s candidate without mutating the order', async (_label, candidate) => {
+    db.offerMatchAttempt.findUnique.mockResolvedValueOnce(candidate);
+    const response = await request(app)
+      .post(`/api/orders/${order.id}/select-provider`)
+      .set('Authorization', `Bearer ${tokenFor('customer-a', 'customer')}`)
+      .send({ attemptId: 'attempt-1' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe('Chosen attempt must be an accepted candidate for this order');
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(db.offerMatchAttempt.update).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
   });
 });

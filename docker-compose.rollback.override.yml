@@ -1,0 +1,5 @@
+services:
+  web-app:
+    image: neighborly_staging-web-app:rollback-20261130
+  frontend:
+    image: neighborly_staging-frontend:rollback-20261130

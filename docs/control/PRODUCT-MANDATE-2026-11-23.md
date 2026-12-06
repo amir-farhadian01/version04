@@ -63,6 +63,23 @@ deals and group buying are NOT owner-confirmed pillars.
 
 ---
 
+### CRM eligibility — owner decision, 2026-12-06
+
+CRM access is limited to people who add their own business account, solo
+sellers of their own products or services, and authorized staff or members
+of another business. An ordinary user without a qualifying business role
+has no CRM access. Staff and member permissions are restricted to their
+authorized role within that business.
+
+This decision supersedes the earlier interpretation of personal CRM for
+every user. The exact account, membership and workspace model remains open.
+Current release scope is governed by Section C.
+
+Documentation execution and pending review are recorded in the
+[CRM pilot](gateway/CRM-PILOT-2026-12-06.md).
+
+---
+
 ## B. Proposals and open decisions (NOT to treat as confirmed)
 
 The following items have been proposed or discussed but are NOT owner-decided:

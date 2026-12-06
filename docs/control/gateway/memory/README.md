@@ -1,0 +1,8 @@
+# Vision, memory and token budget
+
+Source ownership: [Product Mandate](../../PRODUCT-MANDATE-2026-11-23.md) and explicit owner amendments describe intent; [roadmap](../../../ROADMAP.md) sequences it; [board](../../BOARD.md) tracks current work; [decision history](../../../memory/decision-history.md) preserves approvals and supersessions; current code and dated results establish implementation. A summary is a navigation aid and never grants authority.
+
+## Context contract
+Every handoff loads the short Gateway README, the applicable policy/environment and the task record. Retrieve only relevant vision, role, decision and evidence excerpts. Keep full originals linked, not copied. Do not load entire chats or archives. Never include secrets, live credentials, customer/CRM records or personal location. Keep public guidance separate from restricted evidence; do not paste restricted material into an external model.
+
+Use [the portable handoff template](CONTEXT-PACK.md) in Codex, Cline, Antigravity or Perplexity. Default suggested input allocation: 500 tokens for invariants and vision, 1,000 for task and decisions, 1,500 for cited evidence; reserve at least 25% of the model context for output/tools. These are handoff targets, not claims about provider limits. Pin approval scope and data handling before summarizing. Recover after compaction from source links and record revision/date, not recollection. Do not silently trim mandatory rules if the budget is exhausted; narrow the task or mark it blocked. Track input/output tokens and cost when actually observable; otherwise record UNKNOWN. No secret values or customer data in telemetry.

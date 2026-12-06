@@ -7,7 +7,14 @@ import '../../l10n/order_localizations.dart';
 /// Orders screen with Active and Completed tabs.
 ///
 class CustomerOrdersScreen extends StatefulWidget {
-  const CustomerOrdersScreen({super.key});
+  final Future<Map<String, dynamic>> Function()? loadActiveOrders;
+  final Future<Map<String, dynamic>> Function()? loadCompletedOrders;
+
+  const CustomerOrdersScreen({
+    super.key,
+    this.loadActiveOrders,
+    this.loadCompletedOrders,
+  });
 
   @override
   State<CustomerOrdersScreen> createState() => _CustomerOrdersScreenState();
@@ -43,8 +50,8 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen>
     });
     try {
       final lists = await Future.wait([
-        _api.getActiveOrders(),
-        _api.getCompletedOrders(),
+        (widget.loadActiveOrders ?? _api.getActiveOrders)(),
+        (widget.loadCompletedOrders ?? _api.getCompletedOrders)(),
       ]);
       final active = (lists[0]['items'] as List).cast<Map<String, dynamic>>();
       final completed = (lists[1]['items'] as List)
@@ -186,8 +193,15 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen>
     final date = order['scheduledDate'] as String?;
 
     return GestureDetector(
-      onTap: () =>
-          Navigator.pushNamed(context, '/customer/order-detail', arguments: id),
+      onTap: () async {
+        await Navigator.pushNamed(
+          context,
+          '/customer/order-detail',
+          arguments: id,
+        );
+        if (!mounted) return;
+        await _loadOrders();
+      },
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
