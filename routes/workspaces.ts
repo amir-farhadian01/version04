@@ -39,6 +39,7 @@ import {
   assertBookingModeAllowedForCatalog,
   assertWorkspaceMember,
   assertWorkspaceCrmAccess,
+  assertInvoiceTargetsInWorkspace,
   listMyWorkspaces,
   workspaceCrmCustomerScope,
   WorkspaceAccessError,
@@ -253,7 +254,7 @@ router.get('/:id/members', async (req: AuthRequest, res: Response) => {
 router.get('/:id/finance', async (req: AuthRequest, res: Response) => {
   try {
     const workspaceId = req.params.id;
-    await assertWorkspaceMember(req.user!.userId, workspaceId);
+    await assertWorkspaceCrmAccess(req.user!.userId, workspaceId);
     const payload = await buildProviderWorkspaceFinance(workspaceId);
     res.json(payload);
   } catch (err: unknown) {
@@ -268,7 +269,7 @@ router.get('/:id/finance', async (req: AuthRequest, res: Response) => {
 router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) => {
   try {
     const workspaceId = req.params.id;
-    await assertWorkspaceMember(req.user!.userId, workspaceId);
+    await assertWorkspaceCrmAccess(req.user!.userId, workspaceId);
 
     const pendingStatuses: OrderStatus[] = [
       OrderStatus.submitted,
@@ -527,7 +528,7 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
 
 async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     await expireStaleAttemptsForWorkspaceInbox(req.params.id);
     const statuses = parseMatchAttemptStatusArray(req.query);
     const { page, pageSize, skip } = parseInboxPage(req);
@@ -651,7 +652,7 @@ router.get('/:id/inbox-attempts', getWorkspaceInboxAttemptsList);
 
 router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const initial = await prisma.offerMatchAttempt.findFirst({
       where: { id: req.params.attemptId, workspaceId: req.params.id },
       select: { offerId: true },
@@ -792,7 +793,7 @@ function currentInboxMatch(attempt: {
 
 router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const attempt = await prisma.offerMatchAttempt.findFirst({
       where: { id: req.params.attemptId, workspaceId: req.params.id },
     });
@@ -880,7 +881,7 @@ router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: R
 
 router.post('/:id/inbox/:attemptId/accept', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const attempt = await prisma.offerMatchAttempt.findFirst({
       where: { id: req.params.attemptId, workspaceId: req.params.id },
     });
@@ -939,7 +940,7 @@ router.post('/:id/inbox/:attemptId/accept', async (req: AuthRequest, res: Respon
 
 router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const reason = typeof (req.body as { reason?: unknown })?.reason === 'string'
       ? String((req.body as { reason: string }).reason).trim()
       : '';
@@ -1068,7 +1069,7 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
 
 router.post('/:id/inbox/:attemptId/lost-feedback', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const attempt = await prisma.offerMatchAttempt.findFirst({
       where: { id: req.params.attemptId, workspaceId: req.params.id },
     });
@@ -2383,18 +2384,7 @@ router.post('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ error: 'customerId, lineItems, subtotal, and total are required' });
     }
     // Only this workspace's own customers and orders can be invoiced.
-    const customer = await prisma.user.findFirst({
-      where: { AND: [{ id: customerId }, workspaceCrmCustomerScope(req.params.id)] },
-      select: { id: true },
-    });
-    if (!customer) return res.status(404).json({ error: 'Customer not found in this workspace' });
-    if (orderId) {
-      const order = await prisma.order.findFirst({
-        where: { id: orderId, matchedWorkspaceId: req.params.id, customerId },
-        select: { id: true },
-      });
-      if (!order) return res.status(404).json({ error: 'Order not found in this workspace' });
-    }
+    await assertInvoiceTargetsInWorkspace(req.params.id, customerId, orderId);
 
     const invoice = await prisma.invoice.create({
       data: {

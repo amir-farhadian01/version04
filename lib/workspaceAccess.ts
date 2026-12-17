@@ -70,6 +70,31 @@ export async function assertWorkspaceCrmAccess(
 }
 
 /**
+ * An invoice may only name a customer who has ordered from this workspace and an
+ * order matched to it (and, when both are given, that customer's order).
+ */
+export async function assertInvoiceTargetsInWorkspace(
+  workspaceId: string,
+  customerId?: string | null,
+  orderId?: string | null,
+): Promise<void> {
+  if (customerId) {
+    const customer = await prisma.user.findFirst({
+      where: { AND: [{ id: customerId }, workspaceCrmCustomerScope(workspaceId)] },
+      select: { id: true },
+    });
+    if (!customer) throw new WorkspaceAccessError(404, 'Customer not found in this workspace');
+  }
+  if (orderId) {
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, matchedWorkspaceId: workspaceId, ...(customerId ? { customerId } : {}) },
+      select: { id: true },
+    });
+    if (!order) throw new WorkspaceAccessError(404, 'Order not found in this workspace');
+  }
+}
+
+/**
  * Returns the list of workspaces (companies) the user can switch to:
  * the company they own + every CompanyUser membership.
  */

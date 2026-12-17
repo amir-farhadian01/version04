@@ -111,3 +111,19 @@ Verdict on arrival: **FAIL** — CRM data was still reachable by `client` member
 | `reserveSlot` (unused) not atomic | Low | Open; no production caller |
 
 After fixes: backend 644 passed; T2 14/14 on a throwaway PostgreSQL. A fresh independent re-review is still required before T4 can be marked PASS.
+
+## T4 confirmation review (second independent pass)
+
+Verdict on arrival: **FAIL** — the same data was still served under `/api/workspaces/:id` (finance, dashboard overview, offer inbox with customer contact details), and `POST /api/workspace/:id/invoices` plus the invoice PDF accepted another workspace's customer or order.
+
+| Finding | Outcome |
+|---|---|
+| `/api/workspaces/:id/finance`, `/dashboard/overview`, inbox list/detail/accept/decline/acknowledge/lost-feedback open to client members | **Fixed**: CRM role gate; T2 proves 403 |
+| `invoices.ts` create accepted foreign customer/order; PDF rendered foreign order | **Fixed**: shared `assertInvoiceTargetsInWorkspace`; PDF renders order details only for this workspace's order |
+| Passkey checks | Confirmed fixed |
+| Unknown-role normalization | Confirmed safe; run a one-off check for non-standard role values before release |
+| Order, quote, chat, contract and payment routes show the order's customer to any member | **Open, owner decision**: may client members see orders? |
+| `customOrdersAndForms.ts` lines 168, 430, 516 have no role check | Open, same decision |
+| `login-options` reveals whether an email has an account | Open (Low) |
+
+After fixes: backend full suite passing; T2 14/14 on a throwaway PostgreSQL. T4 status: **PASS_WITH_FINDINGS pending a third independent confirmation**; remaining items are owner decisions or Low.

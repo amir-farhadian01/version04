@@ -94,6 +94,14 @@ describePostgres('INTEGRATION-20261217 T2 (PostgreSQL, disposable target only)',
     const foreign = await request(ws).post(`/api/workspaces/${workspace.id}/crm/invoices`).set('Authorization', bearer(owner.id, 'provider'))
       .send({ customerId: outsider.id, lineItems: [], subtotal: 1, total: 1 });
     expect(foreign.status).toBe(404);
+    const foreignViaInvoices = await request(sibling).post(`/api/workspace/${workspace.id}/invoices`).set('Authorization', bearer(owner.id, 'provider'))
+      .send({ customerId: outsider.id, lineItems: [{ description: 'x', quantity: 1, unitPrice: 1 }] });
+    expect(foreignViaInvoices.status).toBe(404);
+
+    for (const route of ['finance', 'dashboard/overview', 'inbox-attempts']) {
+      const asClient = await request(ws).get(`/api/workspaces/${workspace.id}/${route}`).set('Authorization', bearer(client.id, 'customer'));
+      expect([route, asClient.status]).toEqual([route, 403]);
+    }
   });
 
   it('Sign-in: register, log in with a differently-cased email, and refuse Google linking to that password account', async () => {
