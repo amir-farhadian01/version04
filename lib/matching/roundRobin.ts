@@ -4,6 +4,7 @@ import { publish } from '../bus.js';
 import { phaseFromStatus } from '../orderPhase.js';
 import {
   findEligibleNegotiationPackagesForOffer,
+  type EligibilityQueryOptions,
   type ScoreWeightMultipliers,
 } from './eligibility.js';
 
@@ -47,6 +48,7 @@ export function parseOrderPriorityWeights(
  */
 export async function roundRobinInviteOffer(
   orderId: string,
+  options?: EligibilityQueryOptions,
 ): Promise<{ invitedCount: number; attemptIds: string[] }> {
   const now = new Date();
   const order = await prisma.order.findUnique({
@@ -74,7 +76,7 @@ export async function roundRobinInviteOffer(
     select: { packageId: true },
   });
   const attempted = [...new Set(attemptedRows.map((r) => r.packageId))];
-  const eligible = await findEligibleNegotiationPackagesForOffer(orderId, attempted, weightMultipliers);
+  const eligible = await findEligibleNegotiationPackagesForOffer(orderId, attempted, weightMultipliers, options);
   const pool = Number.isFinite(POOL_SIZE) && POOL_SIZE > 0 ? POOL_SIZE : 5;
   const picked = eligible.slice(0, pool);
 

@@ -313,6 +313,57 @@ async function resolveWizardSchema(order: {
   return { schema: null, staleSnapshot: true };
 }
 
+type LastSubmitMatchOutcome = 'no_eligible_providers' | 'match_error' | 'capacity_exceeded';
+
+function customerLastSubmitMatchOutcome(order: {
+  status: OrderStatus;
+  matchedProviderId?: string | null;
+  lastSubmitMatchOutcome?: string | null;
+}): LastSubmitMatchOutcome | null {
+  if (order.status !== OrderStatus.submitted || order.matchedProviderId) return null;
+  const result = order.lastSubmitMatchOutcome;
+  return result === 'no_eligible_providers' || result === 'match_error' || result === 'capacity_exceeded'
+    ? result
+    : null;
+}
+
+type SubmitReceiptOrder = Parameters<typeof orderToCustomerJson>[0] & { lastSubmitMatchOutcome?: string | null };
+
+async function replySavedSubmit(res: Response, order: SubmitReceiptOrder, outcome = customerLastSubmitMatchOutcome(order)) {
+  const capacityExceeded = outcome === 'capacity_exceeded';
+  res.status(409).json({
+    code: capacityExceeded ? 'CAPACITY_EXCEEDED' : 'ALREADY_SUBMITTED',
+    ...(capacityExceeded
+      ? { message: 'No eligible providers have booking capacity for this time or date.' }
+      : { error: 'Already submitted' }),
+    orderSaved: true,
+    order: { ...(await orderToCustomerJson(order)), lastSubmitMatchOutcome: outcome },
+  });
+}
+
+async function recordSubmitMatchOutcome(
+  submitted: { id: string; submittedAt: Date | null },
+  userId: string,
+  lastSubmitMatchOutcome: LastSubmitMatchOutcome,
+) {
+  if (!submitted.submittedAt) return;
+  try {
+    await prisma.order.updateMany({
+      where: {
+        id: submitted.id,
+        customerId: userId,
+        submittedAt: submitted.submittedAt,
+        status: OrderStatus.submitted,
+        matchedProviderId: null,
+      },
+      data: { lastSubmitMatchOutcome },
+    });
+  } catch {
+    // The order is already saved. A missing durable outcome remains unknown.
+    console.error('Could not record the submit matching outcome');
+  }
+}
+
 /**
  * Shared draft → submitted transition (questionnaire validation, audit, NATS, matching).
  * Caller must not send a response after this returns (all paths call `res.*`).
@@ -322,6 +373,7 @@ async function runSubmitDraftOrderFlow(
   userId: string,
   id: string,
   body: Record<string, unknown>,
+  wizardPicks?: Prisma.InputJsonValue,
 ): Promise<void> {
   try {
     const order = await prisma.order.findFirst({ where: { id, customerId: userId } });
@@ -330,11 +382,8 @@ async function runSubmitDraftOrderFlow(
       return;
     }
     if (order.status !== OrderStatus.draft) {
-      if (order.status === OrderStatus.submitted) {
-        res.status(409).json({
-          error: 'Already submitted',
-          order: await orderToCustomerJson(order),
-        });
+      if (order.status === OrderStatus.submitted || order.submittedAt) {
+        await replySavedSubmit(res, order);
         return;
       }
       res.status(400).json({ error: 'Order is not a draft' });
@@ -482,11 +531,6 @@ async function runSubmitDraftOrderFlow(
       jobRecord: null,
     }) as unknown as Prisma.InputJsonValue;
 
-    // Cache order location in Redis before submitting
-    if (locationLat != null && locationLng != null) {
-      await setOrderLocation(id, locationLat, locationLng, address);
-    }
-
     // Set matchingExpiresAt based on urgency
     const now = new Date();
     let matchingExpiresAt: Date | null = null;
@@ -500,9 +544,10 @@ async function runSubmitDraftOrderFlow(
 
     const submitted = await prisma.$transaction(async (tx) => {
       const o = await tx.order.update({
-        where: { id },
+        where: { id, customerId: userId, status: OrderStatus.draft },
         data: {
           answers: answersToJson(answers),
+          ...(wizardPicks === undefined ? {} : { customerPicks: wizardPicks }),
           photos: photosJson,
           description,
           descriptionAiAssisted,
@@ -515,13 +560,18 @@ async function runSubmitDraftOrderFlow(
           status: OrderStatus.submitted,
           phase: phaseFromStatus(OrderStatus.submitted),
           submittedAt: new Date(),
+          lastSubmitMatchOutcome: null,
           urgency,
           matchingExpiresAt,
           ...(budget !== undefined ? { budget } : {}),
           ...(budgetMin !== undefined ? { budgetMin } : {}),
           ...(budgetMax !== undefined ? { budgetMax } : {}),
         },
+      }).catch((error: unknown) => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return null;
+        throw error;
       });
+      if (!o) return null;
       await tx.auditLog.create({
         data: {
           actorId: userId,
@@ -533,6 +583,17 @@ async function runSubmitDraftOrderFlow(
       return o;
     });
 
+    if (!submitted) {
+      const existing = await prisma.order.findFirst({ where: { id, customerId: userId } });
+      if (!existing) res.status(404).json({ error: 'Draft not found' });
+      else if (existing.status === OrderStatus.submitted || existing.submittedAt) await replySavedSubmit(res, existing);
+      else res.status(409).json({ error: 'Draft changed before submission' });
+      return;
+    }
+
+    if (locationLat != null && locationLng != null) {
+      await setOrderLocation(id, locationLat, locationLng, address);
+    }
     await publish('orders.submitted', {
       orderId: submitted.id,
       customerId: submitted.customerId,
@@ -562,15 +623,14 @@ async function runSubmitDraftOrderFlow(
     let matchOutcome: SubmitMatchOutcome = { mode: 'no_eligible_providers', reason: 'not_evaluated' };
 
     try {
-      const pre = await findEligiblePackagesForOffer(submitted.id);
+      const searchOptions = { propagateErrors: true };
+      const pre = await findEligiblePackagesForOffer(submitted.id, [], searchOptions);
       if (pre.length > 0) {
         // ── Capacity validation (G1/G15) ──────────────────────────────
         const capacityResult = await checkPackageCapacity(pre, submitted.scheduledAt);
         if (capacityResult.allOverCapacity) {
-          res.status(409).json({
-            code: 'CAPACITY_EXCEEDED',
-            message: 'All eligible providers have reached their maximum daily bookings for this date.',
-          });
+          await recordSubmitMatchOutcome(submitted, userId, 'capacity_exceeded');
+          await replySavedSubmit(res, submitted, 'capacity_exceeded');
           return;
         }
 
@@ -579,14 +639,18 @@ async function runSubmitDraftOrderFlow(
         const filteredPre = pre.filter((ep) => underCapacityIds.has(ep.package.id));
 
         if (filteredPre.length === 0) {
-          // All packages were filtered out — treat as no eligible providers
-          matchOutcome = {
-            mode: 'no_eligible_providers',
-            reason: 'all_eligible_packages_over_capacity',
-            windowExpiresAt: null,
-          };
+          await recordSubmitMatchOutcome(submitted, userId, 'capacity_exceeded');
+          await replySavedSubmit(res, submitted, 'capacity_exceeded');
+          return;
         } else {
-          const mo = await autoMatchOffer(submitted.id, { depth: 0 });
+          // The matcher re-queries eligibility; carry the capacity exclusions into that query.
+          const excludePackageIds = pre.filter(ep => !underCapacityIds.has(ep.package.id)).map(ep => ep.package.id);
+          const mo = await autoMatchOffer(submitted.id, { depth: 0, ...searchOptions, excludePackageIds });
+          if (!mo.matched && mo.reason === 'capacity_exceeded') {
+            await recordSubmitMatchOutcome(submitted, userId, 'capacity_exceeded');
+            await replySavedSubmit(res, submitted, 'capacity_exceeded');
+            return;
+          }
           if (mo.matched) {
             const snap = await prisma.order.findUnique({
               where: { id: submitted.id },
@@ -615,7 +679,7 @@ async function runSubmitDraftOrderFlow(
               windowExpiresAt: snap?.matchingExpiresAt?.toISOString() ?? null,
             };
           } else {
-            const rr = await roundRobinInviteOffer(submitted.id);
+            const rr = await roundRobinInviteOffer(submitted.id, searchOptions);
             const snap = await prisma.order.findUnique({
               where: { id: submitted.id },
               select: { matchingExpiresAt: true },
@@ -637,7 +701,7 @@ async function runSubmitDraftOrderFlow(
           }
         }
       } else {
-        const rr = await roundRobinInviteOffer(submitted.id);
+        const rr = await roundRobinInviteOffer(submitted.id, searchOptions);
         const snap = await prisma.order.findUnique({
           where: { id: submitted.id },
           select: { matchingExpiresAt: true },
@@ -669,6 +733,16 @@ async function runSubmitDraftOrderFlow(
       console.error(matchErr);
       matchOutcome = { mode: 'no_eligible_providers', reason: 'match_error' };
     }
+
+    const lastSubmitMatchOutcome: LastSubmitMatchOutcome | null =
+      matchOutcome.mode === 'no_eligible_providers'
+        ? matchOutcome.reason === 'match_error'
+          ? 'match_error'
+          : matchOutcome.reason === 'no_negotiation_eligible_packages'
+            ? 'no_eligible_providers'
+            : null
+        : null;
+    if (lastSubmitMatchOutcome) await recordSubmitMatchOutcome(submitted, userId, lastSubmitMatchOutcome);
 
     const finalOrder = await prisma.order.findUnique({
       where: { id: submitted.id },
@@ -799,8 +873,27 @@ router.post('/walk-in', async (req: AuthRequest, res: Response) => {
       });
     }
 
-    // Create the order in a transaction: order + contract + audit log + NATS events
+    // ADR-0065: walk-ins enforce the daily limit, not a reserved minute.
+    // Join the direct-booking lock because these orders count against the same provider.
     const result = await prisma.$transaction(async (tx) => {
+      const lockKey = JSON.stringify(['direct-booking', providerId]);
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      const dayStart = new Date(scheduledAt);
+      dayStart.setHours(0, 0, 0, 0);
+      const dayEnd = new Date(dayStart);
+      dayEnd.setDate(dayEnd.getDate() + 1);
+      const dailyCount = await tx.order.count({
+        where: {
+          matchedProviderId: providerId,
+          scheduledAt: { gte: dayStart, lt: dayEnd },
+          status: { in: [
+            OrderStatus.matched, OrderStatus.contracted, OrderStatus.paid,
+            OrderStatus.in_progress, OrderStatus.completed, OrderStatus.disputed, OrderStatus.closed,
+          ] },
+        },
+      });
+      if (dailyCount >= providerPackage.maxDailyBookings) return null;
+
       const order = await tx.order.create({
         data: {
           customerId: userId,
@@ -867,7 +960,13 @@ router.post('/walk-in', async (req: AuthRequest, res: Response) => {
       });
 
       return order;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+    if (!result) {
+      return res.status(409).json({
+        code: 'CAPACITY_EXCEEDED',
+        message: 'Provider has reached their maximum daily bookings for today.',
+      });
+    }
 
     // Publish NATS events (outside transaction — NATS is optional)
     await publish('order.created', {
@@ -1138,6 +1237,7 @@ router.post('/:id/submit', async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ error: 'Draft not found' });
     }
     if (order.status !== OrderStatus.draft) {
+      if (order.status === OrderStatus.submitted || order.submittedAt) return await replySavedSubmit(res, order);
       return res.status(400).json({ error: 'Order is not a draft' });
     }
 
@@ -1233,22 +1333,14 @@ router.post('/:id/submit', async (req: AuthRequest, res: Response) => {
       }
     }
 
-    await prisma.order.update({
-      where: { id },
-      data: {
-        description: desc,
-        address,
-        scheduledAt,
-        scheduleFlexibility: scheduleFlex,
-        photos: photosJson,
-        customerPicks: answersToJson(customerPicks),
-        ...(budgetPayload.budget !== undefined ? { budget: budgetPayload.budget as number } : {}),
-        ...(budgetPayload.budgetMin !== undefined ? { budgetMin: budgetPayload.budgetMin as number } : {}),
-        ...(budgetPayload.budgetMax !== undefined ? { budgetMax: budgetPayload.budgetMax as number } : {}),
-      },
-    });
-
-    await runSubmitDraftOrderFlow(res, userId, id, budgetPayload);
+    await runSubmitDraftOrderFlow(res, userId, id, {
+      ...budgetPayload,
+      description: desc,
+      address,
+      scheduledAt: scheduledAt?.toISOString() ?? null,
+      scheduleFlexibility: scheduleFlex,
+      photos: photosJson,
+    }, answersToJson(customerPicks));
   } catch (err: unknown) {
     console.error(err);
     res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
@@ -1455,6 +1547,7 @@ router.get('/:id/status', async (req: AuthRequest, res: Response, next) => {
         completedAt: order.jobRecord?.completedAt?.toISOString() ?? null,
         cancelledAt: order.cancelledAt?.toISOString() ?? null,
         budget: order.budget ?? null,
+        lastSubmitMatchOutcome: customerLastSubmitMatchOutcome(order),
         timeEstimate: {
           remainingMs: timeResult.remainingMs,
           totalMs: timeResult.totalMs,
@@ -2209,6 +2302,9 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
     const base = await orderToCustomerJson(order);
     res.json({
       ...withOrderTraceIds(base, order),
+      ...(order.customerId === userId
+        ? { lastSubmitMatchOutcome: customerLastSubmitMatchOutcome(order) }
+        : {}),
       schema: resolved.schema,
       staleSnapshot: resolved.staleSnapshot,
       payment,
@@ -2337,6 +2433,9 @@ router.get('/:id/candidates', async (req: AuthRequest, res: Response) => {
   }
 });
 
+class ProviderSelectionConflict extends Error {}
+class ProviderSelectionCapacityExceeded extends Error {}
+
 router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.userId;
@@ -2350,13 +2449,13 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
         : null;
     if (!attemptId) return res.status(400).json({ error: 'attemptId is required' });
 
-    await expireStaleAttempts(id);
     const order = await prisma.order.findUnique({ where: { id } });
     if (!order) return res.status(404).json({ error: 'Order not found' });
     if (order.customerId !== userId) return res.status(403).json({ error: 'Forbidden' });
     if (order.status !== OrderStatus.matching) {
       return res.status(400).json({ error: 'Order is not in matching status' });
     }
+    await expireStaleAttempts(id);
     const chosen = await prisma.offerMatchAttempt.findUnique({ where: { id: attemptId } });
     if (!chosen || chosen.offerId !== id || chosen.status !== MatchAttemptStatus.accepted) {
       return res.status(400).json({ error: 'Chosen attempt must be an accepted candidate for this order' });
@@ -2364,6 +2463,59 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
 
     const now = new Date();
     const supersededAttemptIds = await prisma.$transaction(async (tx) => {
+      if (order.scheduleFlexibility === 'specific' && order.scheduledAt) {
+        // Share the durable provider guard with direct bookings and walk-ins.
+        const lockKey = JSON.stringify(['direct-booking', chosen.providerId]);
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+        const currentPackage = await tx.providerServicePackage.findFirst({
+          where: { id: chosen.packageId, providerId: chosen.providerId, isActive: true, archivedAt: null },
+          select: { maxDailyBookings: true },
+        });
+        if (!currentPackage) throw new ProviderSelectionConflict();
+
+        const dayStart = new Date(order.scheduledAt);
+        dayStart.setHours(0, 0, 0, 0);
+        const dayEnd = new Date(dayStart);
+        dayEnd.setDate(dayEnd.getDate() + 1);
+        const slotStart = new Date(Math.floor(order.scheduledAt.getTime() / 60_000) * 60_000);
+        const slotEnd = new Date(slotStart.getTime() + 60_000);
+        const confirmed = {
+          matchedProviderId: chosen.providerId,
+          id: { not: id },
+          status: { in: [
+            OrderStatus.matched, OrderStatus.contracted, OrderStatus.paid,
+            OrderStatus.in_progress, OrderStatus.completed, OrderStatus.disputed, OrderStatus.closed,
+          ] },
+        };
+        const dailyCount = await tx.order.count({
+          where: { ...confirmed, scheduledAt: { gte: dayStart, lt: dayEnd } },
+        });
+        if (dailyCount >= currentPackage.maxDailyBookings || await tx.order.findFirst({
+          where: { ...confirmed, scheduledAt: { gte: slotStart, lt: slotEnd } },
+          select: { id: true },
+        })) throw new ProviderSelectionCapacityExceeded();
+      }
+
+      const claimed = await tx.order.updateMany({
+        where: {
+          id, customerId: userId, status: OrderStatus.matching,
+          scheduledAt: order.scheduledAt, scheduleFlexibility: order.scheduleFlexibility,
+        },
+        data: {
+          matchedPackageId: chosen.packageId,
+          matchedProviderId: chosen.providerId,
+          matchedWorkspaceId: chosen.workspaceId,
+          status: OrderStatus.contracted,
+          phase: phaseFromStatus(OrderStatus.contracted),
+          matchingExpiresAt: null,
+        },
+      });
+      if (claimed.count !== 1) return null;
+      const accepted = await tx.offerMatchAttempt.updateMany({
+        where: { id: chosen.id, offerId: id, status: MatchAttemptStatus.accepted },
+        data: { status: MatchAttemptStatus.matched, matchedAt: now },
+      });
+      if (accepted.count !== 1) throw new ProviderSelectionConflict();
       const toSupersede = await tx.offerMatchAttempt.findMany({
         where: {
           offerId: id,
@@ -2373,10 +2525,6 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
         select: { id: true },
       });
       const ids = toSupersede.map((r) => r.id);
-      await tx.offerMatchAttempt.update({
-        where: { id: chosen.id },
-        data: { status: MatchAttemptStatus.matched, matchedAt: now },
-      });
       await tx.offerMatchAttempt.updateMany({
         where: {
           offerId: id,
@@ -2384,17 +2532,6 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
           status: { in: [MatchAttemptStatus.accepted, MatchAttemptStatus.invited] },
         },
         data: { status: MatchAttemptStatus.superseded, supersededAt: now },
-      });
-      await tx.order.update({
-        where: { id },
-        data: {
-          matchedPackageId: chosen.packageId,
-          matchedProviderId: chosen.providerId,
-          matchedWorkspaceId: chosen.workspaceId,
-          status: OrderStatus.contracted,
-          phase: phaseFromStatus(OrderStatus.contracted),
-          matchingExpiresAt: null,
-        },
       });
       await tx.jobRecord.upsert({
         where: { orderId: id },
@@ -2435,7 +2572,10 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
         },
       });
       return ids;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+    if (supersededAttemptIds === null) {
+      return res.status(409).json({ error: 'The order changed before provider selection' });
+    }
     await publish('orders.customer_selected_provider', {
       orderId: id,
       attemptId: chosen.id,
@@ -2450,6 +2590,15 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
       supersededCount: supersededAttemptIds.length,
     });
   } catch (err: unknown) {
+    if (err instanceof ProviderSelectionCapacityExceeded) {
+      return res.status(409).json({
+        code: 'CAPACITY_EXCEEDED',
+        message: 'This provider has no booking capacity for the requested time or date.',
+      });
+    }
+    if (err instanceof ProviderSelectionConflict) {
+      return res.status(409).json({ error: 'The candidate changed before provider selection' });
+    }
     console.error(err);
     res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
   }
@@ -2486,44 +2635,51 @@ router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {
     await expireStaleAttempts(id);
 
     const attempt = await prisma.offerMatchAttempt.findFirst({
-      where: {
-        offerId: id,
-        providerId: userId,
-        status: MatchAttemptStatus.invited,
-      },
-      include: {
-        package: {
-          select: { providerId: true },
-        },
-      },
+      where: { offerId: id, providerId: userId, status: MatchAttemptStatus.invited },
+      select: { id: true, packageId: true },
     });
     if (!attempt) {
       return res.status(404).json({ error: 'No active invitation found for this provider on this order' });
     }
 
     const now = new Date();
+    // The initial read is not a claim: only one response may leave invited status.
+    const responded = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.offerMatchAttempt.updateMany({
+        where: {
+          id: attempt.id,
+          offerId: id,
+          providerId: userId,
+          status: MatchAttemptStatus.invited,
+          offer: { status: OrderStatus.matching },
+          OR: [{ expiresAt: null }, { expiresAt: { gte: now } }],
+        },
+        data: accepted
+          ? { status: MatchAttemptStatus.accepted, respondedAt: now }
+          : { status: MatchAttemptStatus.declined, respondedAt: now, declineReason: declineReason ?? null },
+      });
+      if (claimed.count !== 1) return false;
+
+      await tx.auditLog.create({
+        data: {
+          actorId: userId,
+          action: accepted ? 'ORDER_PROVIDER_ACCEPTED_INVITE' : 'ORDER_PROVIDER_DECLINED_INVITE',
+          resourceType: 'order',
+          resourceId: id,
+          metadata: {
+            attemptId: attempt.id,
+            packageId: attempt.packageId,
+            ...(!accepted ? { declineReason: declineReason ?? null } : {}),
+          } as Prisma.InputJsonValue,
+        },
+      });
+      return true;
+    });
+    if (!responded) {
+      return res.status(409).json({ error: 'The invitation changed before the response was saved' });
+    }
 
     if (accepted) {
-      await prisma.$transaction(async (tx) => {
-        await tx.offerMatchAttempt.update({
-          where: { id: attempt.id },
-          data: {
-            status: MatchAttemptStatus.accepted,
-            respondedAt: now,
-          },
-        });
-
-        await tx.auditLog.create({
-          data: {
-            actorId: userId,
-            action: 'ORDER_PROVIDER_ACCEPTED_INVITE',
-            resourceType: 'order',
-            resourceId: id,
-            metadata: { attemptId: attempt.id, packageId: attempt.packageId } as Prisma.InputJsonValue,
-          },
-        });
-      });
-
       try {
         await publish('orders.invite_accepted', {
           orderId: id,
@@ -2541,31 +2697,6 @@ router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {
         attemptId: attempt.id,
       });
     } else {
-      await prisma.$transaction(async (tx) => {
-        await tx.offerMatchAttempt.update({
-          where: { id: attempt.id },
-          data: {
-            status: MatchAttemptStatus.declined,
-            respondedAt: now,
-            declineReason: declineReason ?? null,
-          },
-        });
-
-        await tx.auditLog.create({
-          data: {
-            actorId: userId,
-            action: 'ORDER_PROVIDER_DECLINED_INVITE',
-            resourceType: 'order',
-            resourceId: id,
-            metadata: {
-              attemptId: attempt.id,
-              packageId: attempt.packageId,
-              declineReason: declineReason ?? null,
-            } as Prisma.InputJsonValue,
-          },
-        });
-      });
-
       try {
         await expireStaleAttempts(id);
       } catch {
@@ -2655,6 +2786,8 @@ router.post('/:id/dispute', async (req: AuthRequest, res: Response) => {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
   }
 });
+
+class OrderCancellationConflict extends Error {}
 
 router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
   try {
@@ -2748,7 +2881,11 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
       }
 
       const o = await tx.order.update({
-        where: { id },
+        // A stale unpaid request must not overwrite a newer state. Paid
+        // cancellation/refund handling is unchanged and reviewed separately.
+        where: order.status === OrderStatus.paid
+          ? { id }
+          : { id, customerId: userId, status: order.status },
         data: {
           status: OrderStatus.cancelled,
           phase: phaseFromStatus(OrderStatus.cancelled, order.phase),
@@ -2756,6 +2893,16 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
           cancelledAt: now,
           ...clearMatchedFields,
         },
+      }).catch((error: unknown) => {
+        if (
+          order.status !== OrderStatus.paid &&
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2025'
+        ) {
+          // Throw so any prior contract writes roll back with the lost claim.
+          throw new OrderCancellationConflict();
+        }
+        throw error;
       });
       await tx.auditLog.create({
         data: {
@@ -2804,6 +2951,9 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
 
     res.json(await orderToCustomerJson(updated));
   } catch (err: unknown) {
+    if (err instanceof OrderCancellationConflict) {
+      return res.status(409).json({ error: 'The order changed before cancellation' });
+    }
     console.error(err);
     res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
   }

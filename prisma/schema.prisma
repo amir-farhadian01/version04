@@ -727,6 +727,7 @@ model Order {
   assignedStaffId       String?         @map("assigned_staff_id")
   assignedStaff         User?           @relation("OrderAssignedStaff", fields: [assignedStaffId], references: [id])
   autoMatchExhausted    Boolean         @default(false)
+  lastSubmitMatchOutcome String?        @map("last_submit_match_outcome")
   matchingExpiresAt     DateTime?
   customerPicks         Json?
   broadcastList         String[]        @default([])
