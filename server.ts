@@ -28,6 +28,7 @@ import serviceRoutes from "./routes/services.js";
 import requestRoutes from "./routes/requests.js";
 import contractRoutes from "./routes/contracts.js";
 import ticketRoutes from "./routes/tickets.js";
+import { mountPilotSupportRoutes } from "./routes/pilotSupport.js";
 import notificationRoutes from "./routes/notifications.js";
 import companyRoutes from "./routes/companies.js";
 import postRoutes from "./routes/posts.js";
@@ -116,6 +117,7 @@ function mountApiRoutes(app: Express) {
   app.use("/api/requests", requestRoutes);
   app.use("/api/contracts", contractRoutes);
   app.use("/api/tickets", ticketRoutes);
+  mountPilotSupportRoutes(app);
   app.use("/api/notifications", notificationRoutes);
   app.use("/api/companies", companyRoutes);
   app.use("/api/posts", postRoutes);
