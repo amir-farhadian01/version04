@@ -217,3 +217,10 @@ Setareh approved, in the project thread, the items left open by the entry above:
 - **Not approved:** merge, deploy, or touching the staging containers and ports.
 - **CRM:** the backend review found that `client` members could use CRM routes; fixed on this branch with a CRM role gate (owner, admin, staff, member).
 Amir remains the product owner; this entry records Setareh's approval as given.
+
+## 2026-12-17 - Team meeting after draft PR #28
+
+At Setareh's request the Company Orchestrator held a team allocation; outcome and owners per task are in [TEAM-MEETING-2026-12-17](../control/gateway/memory/TEAM-MEETING-2026-12-17.md).
+- Done the same day: Redis slot index (no `KEYS` in the hot path), auth hardening (refresh rotation, no auto-link by email), one place for sign-in client IDs.
+- Open owner decisions: password-reset email provider; meaning of `isVerified`; proxy hop count for rate limits.
+- Unchanged: no merge, deploy or staging migration without approval.
