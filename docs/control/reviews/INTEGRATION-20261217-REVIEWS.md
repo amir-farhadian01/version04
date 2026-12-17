@@ -72,23 +72,24 @@ business rules or the protected `lib/matching` path.
 - Pilot support adds production DDL for a test-only feature.
 - Merge target `release/staging-20261130`; order docs → CRM → booking → Flutter → auth → docs.
 
-## Gate status (at 724e6f1)
+## Gate status (updated 2026-12-17 after approval)
+
+Setareh approved the lib/matching exception, a disposable database with both migrations, `prisma generate`,
+the booking split, push and a draft PR (see decision history). The booking commit is now three commits:
+`fix(redis)`, `feat(booking)` and `feat(pilot)`; the resulting tree is byte-identical to before the split.
+The CRM finding is fixed (`assertWorkspaceCrmAccess`, client role refused).
 
 | Test | Status | Evidence |
 |---|---|---|
-| T1 unit | **PASS** (mocked) | backend 61 files / 633 passed, 2 skipped; web 41 files / 244 passed; Flutter 97 passed; `flutter analyze` 2 infos in a booking test |
-| Typecheck | **2 errors, environment** | `routes/orders.ts` uses `lastSubmitMatchOutcome`; the shared generated Prisma client predates the schema change. Needs `prisma generate` (writes to the shared `node_modules`) |
-| Lint | Clean on changed code | backend 1 pre-existing warning in protected `routes/chat.ts`; web 2 pre-existing warnings |
-| T2 integration (real DB) | **BLOCKED** | needs an approved disposable PostgreSQL and the two migrations |
-| T3 end-to-end / UI / native | **PARTIAL** | auth page screenshots only; live API, Google/Apple keys and devices needed |
-| T4 security | **FAIL → partly fixed** | static review above; open items listed |
-| T5 performance / reliability | **BLOCKED** | no runner or environment |
+| T1 unit | **PASS** (mocked) | backend 62 files / 639 passed (5 opt-in skipped); web 41 files / 244 passed; Flutter 97 passed |
+| Typecheck / lint | **PASS** | backend `tsc` 0 errors after `prisma generate`; lint clean on changed files (pre-existing warnings only) |
+| T2 integration (real DB) | **PASS** | throwaway `postgres:16.8-alpine` on 127.0.0.1 (not staging): all 70 migrations applied, `prisma migrate diff` no drift; `orders.persistence.postgres` 2/2; new `integration.t2.postgres` 3/3 (CRM owner/staff 200, client/outsider 403; register, case-insensitive login, Google refused on password account, new Google account; pilot support raw SQL open/repeat/advance) |
+| T3 end-to-end / UI / native | **PARTIAL** | auth page screenshots only; live Google/Apple keys and devices still needed |
+| T4 security | **PARTIAL** | high findings fixed (social linking, CRM client role); open items listed above |
+| T5 performance / reliability | **PARTIAL, one FAIL-risk** | throwaway Redis 7.4.2 + DB, `scripts/integrationT5.ts`: capacity race 5/50 with cap 5 PASS; same-slot race 1/50 PASS; login timing parity ratio 1.10 PASS. **Risk:** `reserveSlotAtomic` p50 0.4 ms → 87 ms with 200k unrelated keys, because the Lua script runs `KEYS` (blocks Redis). Needs a key-set or counter design before scale. Redis-down fallback not measured. |
 
-## Needs owner approval
-1. Amir: allow or reject the `lib/matching` edits (one-time, file-bounded exception via ADR) and the coordinate behaviour change.
-2. Disposable database plus the two migrations, for T2.
-3. Running `prisma generate` against the shared `node_modules`.
-4. Splitting the booking commit (history rewrite).
-5. Push and PR to `release/staging-20261130`.
-6. Google and Apple client IDs, Apple entitlements; an email transport for password reset.
-7. Rotating the leaked keys.
+## Still needs owner action
+1. Merge, deploy, and applying the migrations to staging (not approved).
+2. Redesign of the Redis slot count (`KEYS` in Lua) before real load.
+3. Google and Apple client IDs, Apple entitlements; an email transport for password reset.
+4. Revoking the leaked AWS key in the AWS console; rotating the leaked Postgres credential.
