@@ -207,3 +207,13 @@ without changing its reviewed bytes. No current pilot/release gate changes.
 At Setareh's request, the previously uncommitted work on release/staging-20261130 was preserved unchanged as local commits on `integration/booking-auth-20261217`, with AUTH-SIGNIN-001 added as its own commit. Nothing was pushed, merged, migrated or deployed.
 - **Needs Amir's decision:** the booking commit changes `lib/matching/` (eligibility, orchestrator, roundRobin), which `.agents/AGENTS.md` lists as a protected path. The 2026-12-07/08 booking decisions change matching behaviour but do not explicitly authorize editing that path. Confirm or reject before merge.
 - **Needs approval before use:** migrations `20261206153000_add_order_submit_match_outcome` and `20261208182000_add_pilot_support_case` (not applied anywhere).
+
+## 2026-12-17 - Owner approval: lib/matching exception, migrations and draft PR (approved by Setareh)
+
+Setareh approved, in the project thread, the items left open by the entry above:
+- **lib/matching:** a one-time, file-bounded exception for `lib/matching/eligibility.ts`, `orchestrator.ts` and `roundRobin.ts` as carried in the booking commit, including the change that drops workspaces without valid coordinates from matching. The protected-path rule in `.agents/AGENTS.md` is unchanged for all other work. Rollback: revert the booking commit.
+- **Migrations:** `20261206153000_add_order_submit_match_outcome` and `20261208182000_add_pilot_support_case` may be applied to a disposable test database only. Staging and production are not approved.
+- **Also approved:** `prisma generate`, splitting the booking commit into Redis, booking and pilot-support commits, pushing `integration/booking-auth-20261217`, and opening a draft PR into `release/staging-20261130`.
+- **Not approved:** merge, deploy, or touching the staging containers and ports.
+- **CRM:** the backend review found that `client` members could use CRM routes; fixed on this branch with a CRM role gate (owner, admin, staff, member).
+Amir remains the product owner; this entry records Setareh's approval as given.
