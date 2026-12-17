@@ -24,7 +24,7 @@ export default function Login() {
 
   function goOn() {
     const from = (location.state as { from?: string } | null)?.from
-    const next = safeNextPath(params.get('next')) ?? safeNextPath(from)
+    const next = safeNextPath(params.get('next')) ?? safeNextPath(params.get('returnTo')) ?? safeNextPath(from)
     const user = useAuthStore.getState().user
     navigate(next ?? resolveRedirect(user?.roles, user?.companyId), { replace: true })
   }

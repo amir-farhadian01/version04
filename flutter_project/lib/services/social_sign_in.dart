@@ -53,8 +53,14 @@ class SocialSignIn {
 
   GoogleSignIn? _google;
 
-  bool get googleConfigured =>
-      kIsWeb ? _clientId.isNotEmpty : _serverClientId.isNotEmpty;
+  /// iOS also needs its own client ID; without it the native SDK throws.
+  bool get googleConfigured {
+    if (kIsWeb) return _clientId.isNotEmpty;
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return _serverClientId.isNotEmpty && _clientId.isNotEmpty;
+    }
+    return _serverClientId.isNotEmpty;
+  }
 
   /// Apple's native sheet exists on iOS and macOS only.
   bool get appleAvailable =>
@@ -116,7 +122,8 @@ class SocialSignIn {
   /// Also clears the Google account picker so the next sign-in can switch accounts.
   Future<void> signOut() async {
     try {
-      await _google?.signOut();
+      // After an app restart _google is null but the SDK still remembers the account.
+      if (googleConfigured) await _googleClient().signOut();
     } catch (_) {
       // Best effort only.
     }

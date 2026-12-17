@@ -62,7 +62,7 @@ export function AuthShell({ title, subtitle, children, footer }: {
           </ul>
         </div>
 
-        <p className="relative text-xs text-nh-text-muted">© {new Date().getFullYear()} Neighborly · <Link to="/terms" className="hover:text-nh-text-secondary">Terms</Link> · <Link to="/privacy" className="hover:text-nh-text-secondary">Privacy</Link></p>
+        <p className="relative text-xs text-nh-text-secondary">© {new Date().getFullYear()} Neighborly · <Link to="/terms" className="hover:text-nh-text-secondary">Terms</Link> · <Link to="/privacy" className="hover:text-nh-text-secondary">Privacy</Link></p>
       </aside>
 
       {/* Form panel */}

@@ -149,10 +149,20 @@ describe('sign-in and sign-up flows', () => {
     expect(mocks.userUpdate).not.toHaveBeenCalled();
   });
 
-  it('links a verified Google email to the existing account', async () => {
-    mocks.verifyIdToken.mockResolvedValue({ getPayload: () => ({ sub: 'g-1', email: 'Sara@example.test', email_verified: true, name: 'Sara K' }) });
+  it('does not link a Google identity to an email+password account', async () => {
+    mocks.verifyIdToken.mockResolvedValue({ getPayload: () => ({ sub: 'g-1', email: 'Sara@example.test', email_verified: true }) });
     mocks.userFindUnique.mockImplementation(async ({ where }: { where: Record<string, string> }) =>
       where.normalizedEmail ? existingUser : null);
+    const res = await request(app()).post('/api/auth/google').send({ idToken: 'token' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('PASSWORD_ACCOUNT_EXISTS');
+    expect(mocks.userUpdate).not.toHaveBeenCalled();
+  });
+
+  it('links a verified Google email to an existing passwordless account', async () => {
+    mocks.verifyIdToken.mockResolvedValue({ getPayload: () => ({ sub: 'g-1', email: 'Sara@example.test', email_verified: true, name: 'Sara K' }) });
+    mocks.userFindUnique.mockImplementation(async ({ where }: { where: Record<string, string> }) =>
+      where.normalizedEmail ? { ...existingUser, password: null, appleId: 'a-9' } : null);
     const res = await request(app()).post('/api/auth/google').send({ idToken: 'token' });
     expect(res.status).toBe(200);
     expect(mocks.userUpdate).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'existing-1' }, data: expect.objectContaining({ googleId: 'g-1' }) }));

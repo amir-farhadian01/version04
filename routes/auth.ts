@@ -126,6 +126,12 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
 const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Hash of a random throwaway value, compared against when no account matches. */
+let timingDummyHash: Promise<string> | null = null;
+function dummyPasswordHash(): Promise<string> {
+  timingDummyHash ??= bcrypt.hash(randomBytes(16).toString('hex'), 12);
+  return timingDummyHash;
+}
 const INVALID_CREDENTIALS = { error: 'Email or password is incorrect.', code: 'INVALID_CREDENTIALS' } as const;
 
 /** Comma-separated env list (e.g. web + iOS + Android client IDs). */
@@ -250,6 +256,12 @@ async function findOrCreateSocialUser(req: Request, identity: SocialIdentity): P
       const currentLink = provider === 'google' ? existing.googleId : existing.appleId;
       if (currentLink && currentLink !== subject) {
         throw new SocialSignInError(409, 'PROVIDER_ALREADY_LINKED', 'This email is already linked to a different account. Sign in with your password instead.');
+      }
+      // An email+password account never proved it owns this address, so linking it
+      // here would let whoever registered the address first keep access. The owner
+      // signs in with the password and links the provider from their settings.
+      if (existing.password) {
+        throw new SocialSignInError(409, 'PASSWORD_ACCOUNT_EXISTS', 'An account with this email already exists. Sign in with your password, then connect your provider in settings.');
       }
       const updated = await prisma.user.update({
         where: { id: existing.id },
@@ -439,9 +451,9 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
 
     // One generic answer for unknown accounts, social-only accounts and wrong
     // passwords, so the endpoint cannot be used to discover who is registered.
-    if (!user || !user.password) return res.status(401).json(INVALID_CREDENTIALS);
-    const valid = await bcrypt.compare(password, user.password);
-    if (!valid) return res.status(401).json(INVALID_CREDENTIALS);
+    // Always pay for one bcrypt compare so response time does not reveal which accounts exist.
+    const valid = await bcrypt.compare(password, user?.password ?? (await dummyPasswordHash()));
+    if (!user || !user.password || !valid) return res.status(401).json(INVALID_CREDENTIALS);
 
     return issueSession(req, res, user);
   } catch (err: unknown) {

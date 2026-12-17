@@ -154,13 +154,15 @@ class _AuthScreenState extends State<AuthScreen>
       if (!mounted) return;
       _navigateAfterLogin(result);
     } on ApiException catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.message;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = 'Connection failed. Is the backend running?';
+        _errorMessage = 'Could not connect. Check your internet and try again.';
         _isLoading = false;
       });
     }
@@ -207,13 +209,16 @@ class _AuthScreenState extends State<AuthScreen>
       if (!mounted) return;
       _navigateAfterLogin(result);
     } on ApiException catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.message;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = 'Registration failed. Is the backend running?';
+        _errorMessage =
+            'Could not create your account. Check your internet and try again.';
         _isLoading = false;
       });
     }
@@ -516,6 +521,7 @@ class _AuthScreenState extends State<AuthScreen>
           prefixIcon: Icons.lock_outline,
           obscureText: _obscureLoginPassword,
           suffixIcon: IconButton(
+            tooltip: _obscureLoginPassword ? 'Show password' : 'Hide password',
             icon: Icon(
               _obscureLoginPassword
                   ? Icons.visibility_off_outlined
@@ -642,6 +648,7 @@ class _AuthScreenState extends State<AuthScreen>
           prefixIcon: Icons.lock_outline,
           obscureText: _obscureSignupPassword,
           suffixIcon: IconButton(
+            tooltip: _obscureSignupPassword ? 'Show password' : 'Hide password',
             icon: Icon(
               _obscureSignupPassword
                   ? Icons.visibility_off_outlined

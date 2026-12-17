@@ -32,9 +32,9 @@ export function AuthField({ label, icon, hint, error, trailing, id, ...input }: 
         {trailing}
       </div>
       {error ? (
-        <p id={`${inputId}-error`} className="mt-1.5 text-[13px] text-nh-danger">{error}</p>
+        <p id={`${inputId}-error`} role="alert" className="mt-1.5 text-[13px] text-nh-danger">{error}</p>
       ) : hint ? (
-        <div id={`${inputId}-hint`} className="mt-1.5 text-[12px] text-nh-text-muted">{hint}</div>
+        <div id={`${inputId}-hint`} className="mt-1.5 text-[12px] text-nh-text-secondary">{hint}</div>
       ) : null}
     </div>
   )
