@@ -135,18 +135,32 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.fromLTRB(12, 2, 16, 2),
             decoration: BoxDecoration(
               color: bg,
               border: Border(bottom: BorderSide(color: border)),
             ),
             child: Row(
               children: [
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Icon(Icons.arrow_back, size: 20, color: text3),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  icon: const Icon(Icons.arrow_back, size: 20),
+                  style:
+                      IconButton.styleFrom(
+                        foregroundColor: text3,
+                        minimumSize: const Size.square(36),
+                        fixedSize: const Size.square(36),
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ).copyWith(
+                        side: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.focused)
+                              ? BorderSide(color: text, width: 2)
+                              : BorderSide.none,
+                        ),
+                      ),
                 ),
-                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     _order?['serviceName'] as String? ?? strings.orderDetail,
@@ -192,13 +206,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
                 ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(strings.orderUnavailable),
-                        TextButton(
-                          onPressed: _loadOrder,
-                          child: Text(strings.retry),
-                        ),
-                      ],
+                      children: [Text(strings.orderUnavailable)],
                     ),
                   )
                 : _orderError
@@ -231,22 +239,48 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
   Widget _buildDetailsTab() {
     if (_order == null) return const SizedBox();
     final o = _order!;
+    final strings = OrderLocalizations.of(context);
+    final status = o['status'] as String? ?? 'pending';
+    final matchedSummary = o['matchedSummary'];
+    final legacyTotal = o['total'];
+    final useLegacyDetails =
+        matchedSummary == null &&
+        (o['serviceName'] is String ||
+            o['providerName'] is String ||
+            legacyTotal is num);
+    final showSelectedSummary =
+        o['status'] == 'contracted' ||
+        o['matchedWorkspaceId'] != null ||
+        matchedSummary is Map;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Status badge
-          _statusBadge(o['status'] as String? ?? 'pending'),
+          _statusBadge(status),
           const SizedBox(height: 16),
-          // Service info
-          _infoRow('Service', o['serviceName']?.toString() ?? '—'),
-          _infoRow('Provider', o['providerName']?.toString() ?? '—'),
-          _infoRow('Status', (o['status'] as String? ?? '').toUpperCase()),
-          _infoRow(
-            'Total',
-            '\$${((o['total'] ?? 0) as num).toStringAsFixed(0)}',
-          ),
+          if (showSelectedSummary && !useLegacyDetails) ...[
+            _infoRow(
+              strings.selectedProvider,
+              _matchedName(matchedSummary, 'workspace') ??
+                  strings.detailUnavailable,
+            ),
+            _infoRow(
+              strings.selectedPackage,
+              _matchedName(matchedSummary, 'package') ??
+                  strings.detailUnavailable,
+            ),
+            // The current package price and payment summary are not an
+            // immutable accepted quote amount.
+            _infoRow(strings.selectedPrice, strings.detailUnavailable),
+          ] else ...[
+            _infoRow('Service', o['serviceName']?.toString() ?? '—'),
+            _infoRow('Provider', o['providerName']?.toString() ?? '—'),
+          ],
+          _infoRow(strings.status, strings.orderStatusLabel(status)),
+          if ((!showSelectedSummary || useLegacyDetails) && legacyTotal is num)
+            _infoRow('Total', '\$${legacyTotal.toStringAsFixed(0)}'),
           if (o['scheduledDate'] != null) ...[
             _infoRow('Scheduled', o['scheduledDate'].toString()),
           ],
@@ -321,6 +355,12 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
     );
   }
 
+  String? _matchedName(Object? summary, String key) {
+    final entry = summary is Map ? summary[key] : null;
+    final name = entry is Map ? entry['name'] : null;
+    return name is String && name.trim().isNotEmpty ? name.trim() : null;
+  }
+
   Widget _buildOffers() {
     final strings = OrderLocalizations.of(context);
     return Column(
@@ -368,15 +408,25 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
   }
 
   Widget _buildContractTab() {
+    final strings = OrderLocalizations.of(context);
+    final contract = _order?['customerContract'];
+    final version = contract is Map ? contract['currentVersion'] : null;
+    final versionStatus = version is Map ? version['status'] : null;
+    final statusLabel = version == null
+        ? strings.noContractVersion
+        : strings.contractVersionStatusLabel(versionStatus);
+    final captionColor = Theme.of(context).brightness == Brightness.dark
+        ? AppColors.text2
+        : AppColors.text3;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.description, size: 48, color: AppColors.text3),
           const SizedBox(height: 12),
-          const Text(
-            'Contract Details',
-            style: TextStyle(
+          Text(
+            strings.contractDetails,
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
               color: AppColors.text,
@@ -384,9 +434,9 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Contract will be available once the order is confirmed.',
-            style: TextStyle(fontSize: 12, color: AppColors.text3),
+          Text(
+            statusLabel,
+            style: TextStyle(fontSize: 12, color: captionColor),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
@@ -478,7 +528,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
-        status.toUpperCase(),
+        OrderLocalizations.of(context).orderStatusLabel(status),
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,

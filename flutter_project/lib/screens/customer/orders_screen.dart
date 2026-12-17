@@ -82,18 +82,32 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen>
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.fromLTRB(12, 2, 16, 2),
             decoration: BoxDecoration(
               color: bg,
               border: Border(bottom: BorderSide(color: border)),
             ),
             child: Row(
               children: [
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Icon(Icons.arrow_back, size: 20, color: text3),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  icon: const Icon(Icons.arrow_back, size: 20),
+                  style:
+                      IconButton.styleFrom(
+                        foregroundColor: text3,
+                        minimumSize: const Size.square(36),
+                        fixedSize: const Size.square(36),
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ).copyWith(
+                        side: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.focused)
+                              ? BorderSide(color: text, width: 2)
+                              : BorderSide.none,
+                        ),
+                      ),
                 ),
-                const SizedBox(width: 12),
                 Text(
                   strings.orders,
                   style: TextStyle(
@@ -182,6 +196,7 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen>
   }
 
   Widget _orderCard(Map<String, dynamic> order) {
+    final strings = OrderLocalizations.of(context);
     final id = order['id'] as String? ?? '';
     final service =
         order['serviceName'] as String? ??
@@ -189,27 +204,49 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen>
         'Service';
     final provider = order['providerName'] as String? ?? '';
     final status = order['status'] as String? ?? 'pending';
-    final total = order['total'] ?? order['price'] ?? 0;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final badgeBackground = status == 'contracted'
+        ? (isDark ? AppColors.bg3 : AppColorsLight.bg3)
+        : _statusBg(status);
+    final badgeText = status == 'contracted'
+        ? (isDark ? AppColors.text : AppColorsLight.text)
+        : _statusColor(status);
+    // The list API does not publish an agreed amount. Keep an explicit
+    // legacy total only; price, budget and package pricing are not a total.
+    final total = order['total'];
+    final displayTotal = total is num && total.isFinite && total >= 0
+        ? total.toStringAsFixed(total % 1 == 0 ? 0 : 2)
+        : null;
     final date = order['scheduledDate'] as String?;
 
-    return GestureDetector(
-      onTap: () async {
-        await Navigator.pushNamed(
-          context,
-          '/customer/order-detail',
-          arguments: id,
-        );
-        if (!mounted) return;
-        await _loadOrders();
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextButton(
+        onPressed: () async {
+          await Navigator.pushNamed(
+            context,
+            '/customer/order-detail',
+            arguments: id,
+          );
+          if (!mounted) return;
+          await _loadOrders();
+        },
+        style:
+            TextButton.styleFrom(
+              backgroundColor: AppColors.card,
+              padding: const EdgeInsets.all(14),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ).copyWith(
+              side: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.focused)
+                    ? const BorderSide(color: AppColors.text, width: 2)
+                    : const BorderSide(color: AppColors.border),
+              ),
+            ),
         child: Row(
           children: [
             Container(
@@ -264,31 +301,33 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen>
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  '\$${(total as num).toStringAsFixed(0)}',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                    fontFamily: 'Space Grotesk',
+                if (displayTotal != null) ...[
+                  Text(
+                    '\$$displayTotal',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                      fontFamily: 'Space Grotesk',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
+                  const SizedBox(height: 4),
+                ],
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: _statusBg(status),
+                    color: badgeBackground,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    status.toUpperCase(),
+                    strings.orderStatusLabel(status),
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
-                      color: _statusColor(status),
+                      color: badgeText,
                     ),
                   ),
                 ),

@@ -1,12 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:neighborly_app/l10n/order_localizations.dart';
+import 'package:neighborly_app/screens/customer/order_detail_screen.dart';
 import 'package:neighborly_app/screens/customer/orders_screen.dart';
 import 'package:neighborly_app/services/api_service.dart';
 
 class _FakeOrdersApi {
   String status = 'matching';
+  Map<String, dynamic> activeFields = const <String, dynamic>{};
   int activeCalls = 0;
   int completedCalls = 0;
   bool failNext = false;
@@ -14,7 +19,12 @@ class _FakeOrdersApi {
 
   Map<String, dynamic> activeResponse() => {
     'items': [
-      {'id': 'order-a', 'serviceName': 'Synthetic service', 'status': status},
+      {
+        'id': 'order-a',
+        'serviceName': 'Synthetic service',
+        'status': status,
+        ...activeFields,
+      },
     ],
   };
 
@@ -43,9 +53,73 @@ class _FakeOrdersApi {
   }
 }
 
-Widget _app(_FakeOrdersApi api, GlobalKey<NavigatorState> navigatorKey) {
+class _KeyboardDetailApi implements OrderJourneyApi {
+  _KeyboardDetailApi(this.orders);
+  final _FakeOrdersApi orders;
+  final requestedOrderIds = <String>[];
+
+  @override
+  Future<Map<String, dynamic>> getOrderDetail(String orderId) async {
+    requestedOrderIds.add(orderId);
+    orders.status = 'contracted';
+    return {'id': orderId, 'status': 'contracted', 'customerContract': null};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getOrderCandidates(String orderId) async =>
+      const [];
+
+  @override
+  Future<void> selectOrderProvider(String orderId, String attemptId) async {}
+}
+
+Future<void> _tabToButton(WidgetTester tester, Finder button) async {
+  final target = tester.element(button);
+  bool isFocused() {
+    var found = false;
+    FocusManager.instance.primaryFocus?.context?.visitAncestorElements((node) {
+      found = identical(node, target);
+      return !found;
+    });
+    return found;
+  }
+
+  for (var i = 0; i < 12 && !isFocused(); i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+  }
+  expect(isFocused(), isTrue);
+
+  final focusedMaterials = tester
+      .widgetList<Material>(
+        find.descendant(of: button, matching: find.byType(Material)),
+      )
+      .where((widget) {
+        final shape = widget.shape;
+        return shape is OutlinedBorder &&
+            shape.side.style == BorderStyle.solid &&
+            shape.side.width == 2;
+      });
+  expect(focusedMaterials, isNotEmpty);
+}
+
+Widget _app(
+  _FakeOrdersApi api,
+  GlobalKey<NavigatorState> navigatorKey, {
+  Locale locale = const Locale('en'),
+  Brightness brightness = Brightness.light,
+}) {
   return MaterialApp(
     navigatorKey: navigatorKey,
+    theme: ThemeData(brightness: brightness),
+    locale: locale,
+    supportedLocales: OrderLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+      OrderLocalizations.delegate,
+    ],
     home: Scaffold(
       body: CustomerOrdersScreen(
         loadActiveOrders: api.getActiveOrders,
@@ -77,6 +151,109 @@ Future<void> _openDetail(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('keyboard opens the actual order, returns and refreshes', (
+    tester,
+  ) async {
+    final orders = _FakeOrdersApi();
+    final details = _KeyboardDetailApi(orders);
+    final routeIds = <Object?>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    body: CustomerOrdersScreen(
+                      loadActiveOrders: orders.getActiveOrders,
+                      loadCompletedOrders: orders.getCompletedOrders,
+                    ),
+                  ),
+                ),
+              ),
+              child: const Text('Open orders'),
+            ),
+          ),
+        ),
+        onGenerateRoute: (settings) {
+          expect(settings.name, '/customer/order-detail');
+          routeIds.add(settings.arguments);
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => Scaffold(
+              body: CustomerOrderDetailScreen(
+                orderId: settings.arguments! as String,
+                api: details,
+                loadCurrentUserId: () async => 'customer-a',
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    await tester.tap(find.text('Open orders'));
+    await tester.pumpAndSettle();
+
+    final card = find.widgetWithText(TextButton, 'Synthetic service');
+    expect(card, findsOneWidget);
+    await _tabToButton(tester, card);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomerOrderDetailScreen), findsOneWidget);
+    expect(routeIds, ['order-a']);
+    expect(details.requestedOrderIds, ['order-a']);
+
+    final back = find.widgetWithIcon(IconButton, Icons.arrow_back);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    await _tabToButton(tester, back);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomerOrdersScreen), findsOneWidget);
+    expect(orders.activeCalls, 2);
+    expect(orders.completedCalls, 2);
+    expect(find.text('Booking confirmed'), findsOneWidget);
+
+    expect(find.byTooltip('Back'), findsOneWidget);
+    await _tabToButton(tester, back);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(find.text('Open orders'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('booking badge contrast meets 4.5:1 in ${brightness.name}', (
+      tester,
+    ) async {
+      final api = _FakeOrdersApi()..status = 'contracted';
+      await tester.pumpWidget(
+        _app(api, GlobalKey<NavigatorState>(), brightness: brightness),
+      );
+      await tester.pumpAndSettle();
+
+      final label = find.text('Booking confirmed');
+      final text = tester.widget<Text>(label);
+      final badge = tester
+          .element(label)
+          .findAncestorWidgetOfExactType<Container>()!;
+      final background = (badge.decoration! as BoxDecoration).color!;
+      final foreground = text.style!.color!;
+      expect(background.a, 1.0);
+      expect(foreground.a, 1.0);
+      final bgLum = background.computeLuminance();
+      final fgLum = foreground.computeLuminance();
+      final ratio = (bgLum < fgLum)
+          ? (fgLum + 0.05) / (bgLum + 0.05)
+          : (bgLum + 0.05) / (fgLum + 0.05);
+      debugPrint(
+        'BOOKING_BADGE_${brightness.name} ${ratio.toStringAsFixed(5)}',
+      );
+      expect(ratio, greaterThanOrEqualTo(4.5));
+    });
+  }
+
   testWidgets('returning from detail refreshes active and completed orders', (
     tester,
   ) async {
@@ -87,8 +264,10 @@ void main() {
     await _openDetail(tester);
     await tester.tap(find.text('Return from detail'));
     await tester.pumpAndSettle();
-    expect(find.text('CONTRACTED'), findsOneWidget);
+    expect(find.text('Booking confirmed'), findsOneWidget);
+    expect(find.text('CONTRACTED'), findsNothing);
     expect(find.text('MATCHING'), findsNothing);
+    expect(find.text(r'$0'), findsNothing);
     expect(api.activeCalls, 2);
     expect(api.completedCalls, 2);
     await tester.tap(find.text('Completed'));
@@ -108,10 +287,58 @@ void main() {
     expect(find.text('Could not load orders.'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('CONTRACTED'), findsOneWidget);
+    expect(find.text('Booking confirmed'), findsOneWidget);
+    expect(find.text('CONTRACTED'), findsNothing);
     expect(api.activeCalls, 3);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('French booked card does not show catalog or budget as price', (
+    tester,
+  ) async {
+    final api = _FakeOrdersApi()
+      ..status = 'contracted'
+      ..activeFields = <String, dynamic>{
+        'budget': 250,
+        'price': 99,
+        'matchedSummary': <String, dynamic>{
+          'package': <String, dynamic>{'finalPrice': 125, 'currency': 'CAD'},
+        },
+      };
+    await tester.pumpWidget(
+      _app(api, GlobalKey<NavigatorState>(), locale: const Locale('fr')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Réservation confirmée'), findsOneWidget);
+    expect(find.text('CONTRACTED'), findsNothing);
+    expect(find.text('Contrat approuvé'), findsNothing);
+    expect(find.textContaining(r'$'), findsNothing);
+  });
+
+  for (final (total, display) in <(Object, String?)>[
+    (0, r'$0'),
+    (12.25, r'$12.25'),
+    ('42', null),
+    (double.nan, null),
+  ]) {
+    testWidgets('only valid explicit order total renders: $total', (
+      tester,
+    ) async {
+      final api = _FakeOrdersApi()
+        ..status = 'contracted'
+        ..activeFields = <String, dynamic>{'total': total};
+      await tester.pumpWidget(_app(api, GlobalKey<NavigatorState>()));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      if (display == null) {
+        expect(find.textContaining(r'$'), findsNothing);
+      } else {
+        expect(find.text(display), findsOneWidget);
+      }
+    });
+  }
 
   testWidgets('returning after list disposal does not reload or setState', (
     tester,
