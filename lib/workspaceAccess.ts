@@ -12,7 +12,8 @@ const MEMBER_ROLES: ReadonlySet<string> = new Set(['owner', 'admin', 'member', '
 
 function normalizeMemberRole(r: string): WorkspaceMemberRole {
   if (MEMBER_ROLES.has(r)) return r as WorkspaceMemberRole;
-  return 'member';
+  // Unrecognised roles get the least access rather than business-member rights.
+  return 'client';
 }
 
 export class WorkspaceAccessError extends Error {

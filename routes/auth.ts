@@ -1053,7 +1053,7 @@ router.post('/verify-registration', authenticate, async (req: AuthRequest, res: 
 });
 
 // ─── WebAuthn Login Options ───────────────────────────────────────────────────
-router.post('/login-options', async (req: Request, res: Response) => {
+router.post('/login-options', authLimiter, async (req: Request, res: Response) => {
   const { email } = req.body;
   const rpID = (req as any).rpID;
   if (!email) return res.status(400).json({ error: 'Missing email' });
@@ -1089,7 +1089,7 @@ router.post('/login-options', async (req: Request, res: Response) => {
 });
 
 // ─── WebAuthn Verify Login ────────────────────────────────────────────────────
-router.post('/verify-login', async (req: Request, res: Response) => {
+router.post('/verify-login', authLimiter, async (req: Request, res: Response) => {
   const { body } = req.body;
   const expectedChallenge = req.cookies.authenticationChallenge;
   const rpID = (req as any).rpID;
@@ -1133,6 +1133,7 @@ router.post('/verify-login', async (req: Request, res: Response) => {
 
       const user = await prisma.user.findUnique({ where: { id: challenge.userId } });
       if (!user) return res.status(404).json({ error: 'User not found' });
+      if (user.status === 'suspended') return res.status(403).json({ error: 'Account suspended', code: 'ACCOUNT_SUSPENDED' });
 
       const tokens = generateTokenPair({ userId: user.id, email: user.email, role: user.role });
       await prisma.user.update({ where: { id: user.id }, data: { refreshToken: tokens.refreshToken } });

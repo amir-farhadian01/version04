@@ -27,6 +27,11 @@ describe('assertWorkspaceCrmAccess', () => {
     await expect(assertWorkspaceCrmAccess('u1', 'w1')).rejects.toMatchObject({ statusCode: 403 });
   });
 
+  it.each(['Client', 'customer', 'viewer'])('treats unknown role %j as a client and refuses it', async (role) => {
+    mocks.memberFind.mockResolvedValue({ role });
+    await expect(assertWorkspaceCrmAccess('u1', 'w1')).rejects.toMatchObject({ statusCode: 403 });
+  });
+
   it('refuses a non-member and an unknown workspace', async () => {
     mocks.memberFind.mockResolvedValue(null);
     await expect(assertWorkspaceCrmAccess('u1', 'w1')).rejects.toMatchObject({ statusCode: 403 });

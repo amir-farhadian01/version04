@@ -74,6 +74,26 @@ describePostgres('INTEGRATION-20261217 T2 (PostgreSQL, disposable target only)',
     expect((await request(app).get(path).set('Authorization', bearer(staff.id, 'provider'))).status).toBe(200);
     expect((await request(app).get(path).set('Authorization', bearer(client.id, 'customer'))).status).toBe(403);
     expect((await request(app).get(path).set('Authorization', bearer(outsider.id, 'customer'))).status).toBe(403);
+
+    // Sibling routes that expose the same customer data.
+    const { default: invoiceRoutes } = await import('../invoices.js');
+    const { default: financeRoutes } = await import('../workspaceFinance.js');
+    const { default: dashboardRoutes } = await import('../workspaceDashboard.js');
+    const sibling = express().use(express.json()).use('/api/workspace', invoiceRoutes, financeRoutes, dashboardRoutes);
+    for (const route of ['invoices', 'finance/summary', 'dashboard']) {
+      const url = `/api/workspace/${workspace.id}/${route}`;
+      const asClient = await request(sibling).get(url).set('Authorization', bearer(client.id, 'customer'));
+      const asOwner = await request(sibling).get(url).set('Authorization', bearer(owner.id, 'provider'));
+      expect([route, asClient.status]).toEqual([route, 403]);
+      expect([route, asOwner.status === 403]).toEqual([route, false]);
+    }
+
+    // Invoices can only name this workspace's customers.
+    const { default: workspaceRoutes } = await import('../workspaces.js');
+    const ws = express().use(express.json()).use('/api/workspaces', workspaceRoutes);
+    const foreign = await request(ws).post(`/api/workspaces/${workspace.id}/crm/invoices`).set('Authorization', bearer(owner.id, 'provider'))
+      .send({ customerId: outsider.id, lineItems: [], subtotal: 1, total: 1 });
+    expect(foreign.status).toBe(404);
   });
 
   it('Sign-in: register, log in with a differently-cased email, and refuse Google linking to that password account', async () => {

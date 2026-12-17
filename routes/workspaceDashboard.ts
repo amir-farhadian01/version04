@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
-import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import { buildProviderWorkspaceFinance } from '../lib/buildProviderWorkspaceFinance.js';
 
 const router = Router();
@@ -14,7 +14,7 @@ router.get('/:workspaceId/dashboard', authenticate, async (req: AuthRequest, res
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
@@ -291,7 +291,7 @@ router.get('/:workspaceId/finance', authenticate, async (req: AuthRequest, res: 
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });

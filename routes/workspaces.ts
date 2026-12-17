@@ -2382,6 +2382,19 @@ router.post('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
     if (!customerId || !lineItems || subtotal === undefined || total === undefined) {
       return res.status(400).json({ error: 'customerId, lineItems, subtotal, and total are required' });
     }
+    // Only this workspace's own customers and orders can be invoiced.
+    const customer = await prisma.user.findFirst({
+      where: { AND: [{ id: customerId }, workspaceCrmCustomerScope(req.params.id)] },
+      select: { id: true },
+    });
+    if (!customer) return res.status(404).json({ error: 'Customer not found in this workspace' });
+    if (orderId) {
+      const order = await prisma.order.findFirst({
+        where: { id: orderId, matchedWorkspaceId: req.params.id, customerId },
+        select: { id: true },
+      });
+      if (!order) return res.status(404).json({ error: 'Order not found in this workspace' });
+    }
 
     const invoice = await prisma.invoice.create({
       data: {
