@@ -93,3 +93,21 @@ The CRM finding is fixed (`assertWorkspaceCrmAccess`, client role refused).
 2. Redesign of the Redis slot count (`KEYS` in Lua) before real load.
 3. Google and Apple client IDs, Apple entitlements; an email transport for password reset.
 4. Revoking the leaked AWS key in the AWS console; rotating the leaked Postgres credential.
+
+## T4 re-review (2026-12-17, independent security seat)
+
+Verdict on arrival: **FAIL** — CRM data was still reachable by `client` members through invoices, finance and dashboard routes. Auth changes held up.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| Client members read invoices/finance/dashboard data | High | **Fixed**: CRM role gate on all three route files; T2 test proves 403 |
+| Unknown role strings treated as `member` | Medium | **Fixed**: treated as `client`; staff routes validate roles |
+| `update-profile` sets `isVerified: true` | Medium | **Open, owner decision** (AUTH-VERIFY-001): matching eligibility reads `isVerified` |
+| Invoice create accepted any customer/order | Medium | **Fixed**: scoped to this workspace |
+| Passkey login skipped suspension and rate limit | Medium | **Fixed**; `login-options` still answers 404 for unknown emails (enumeration, open) |
+| `/me/email` and `/google/link` need no re-authentication | Low | Open |
+| No refresh reuse detection; single refresh slot per user | Low | Open |
+| `X-Forwarded-For` trusted for recorded IP; `trust proxy` unknown | Low | Open (AUTH-PROXY-001) |
+| `reserveSlot` (unused) not atomic | Low | Open; no production caller |
+
+After fixes: backend 644 passed; T2 14/14 on a throwaway PostgreSQL. A fresh independent re-review is still required before T4 can be marked PASS.
