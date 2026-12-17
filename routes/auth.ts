@@ -11,7 +11,7 @@ import {
 } from '@simplewebauthn/server';
 import type { RegistrationResponseJSON, AuthenticationResponseJSON } from '@simplewebauthn/types';
 import prisma from '../lib/db.js';
-import { generateTokenPair, verifyRefreshToken, signAccessToken } from '../lib/jwt.js';
+import { generateTokenPair, verifyRefreshToken } from '../lib/jwt.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { publish } from '../lib/bus.js';
 import { authLimiter } from '../lib/rateLimiter.js';
@@ -124,6 +124,14 @@ function consumeWebAuthnChallenge(
 // ─── Shared sign-in helpers ─────────────────────────────────────────────────
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MIN_PASSWORD_LENGTH = 8;
+/** Returns an error message when a new password is unacceptable, else null. */
+function newPasswordProblem(value: unknown): string | null {
+  if (typeof value !== 'string') return 'Password is required.';
+  if (value.length < MIN_PASSWORD_LENGTH || value.length > MAX_PASSWORD_LENGTH) {
+    return `Password must be ${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} characters.`;
+  }
+  return null;
+}
 const MAX_PASSWORD_LENGTH = 128;
 const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Hash of a random throwaway value, compared against when no account matches. */
@@ -236,7 +244,7 @@ interface SocialIdentity {
 /**
  * Resolve a verified Google/Apple identity to a Neighborly account:
  * 1. an account already linked to this provider subject;
- * 2. an existing account with the same *verified* email (linked now);
+ * 2. an existing account with the same email is refused (409), never auto-linked;
  * 3. otherwise a new customer account with a generated username.
  */
 async function findOrCreateSocialUser(req: Request, identity: SocialIdentity): Promise<{ user: User; created: boolean }> {
@@ -257,20 +265,13 @@ async function findOrCreateSocialUser(req: Request, identity: SocialIdentity): P
       if (currentLink && currentLink !== subject) {
         throw new SocialSignInError(409, 'PROVIDER_ALREADY_LINKED', 'This email is already linked to a different account. Sign in with your password instead.');
       }
-      // An email+password account never proved it owns this address, so linking it
-      // here would let whoever registered the address first keep access. The owner
-      // signs in with the password and links the provider from their settings.
+      // Neither a password sign-up nor an email change proves the account owns this
+      // address, so linking here would let whoever claimed it first keep access.
+      // The owner signs in the usual way and connects the provider in settings.
       if (existing.password) {
         throw new SocialSignInError(409, 'PASSWORD_ACCOUNT_EXISTS', 'An account with this email already exists. Sign in with your password, then connect your provider in settings.');
       }
-      const updated = await prisma.user.update({
-        where: { id: existing.id },
-        data: {
-          ...linkedWhere,
-          ...(existing.avatarUrl || !identity.avatarUrl ? {} : { avatarUrl: identity.avatarUrl }),
-        },
-      });
-      return { user: updated, created: false };
+      throw new SocialSignInError(409, 'ACCOUNT_EXISTS', 'An account with this email already exists. Sign in the way you did before, then connect this provider in settings.');
     }
   }
 
@@ -336,7 +337,7 @@ router.post('/update-profile', authenticate, async (req: AuthRequest, res: Respo
       },
     });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -482,16 +483,15 @@ router.post('/forgot-password', authLimiter, async (req: Request, res: Response)
 
     res.json({ success: true });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Forgot password failed' });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
 router.post('/reset-password', authLimiter, async (req: Request, res: Response) => {
-  const { token, newPassword } = req.body as { token?: string; newPassword?: string };
-  if (!token || !newPassword) return res.status(400).json({ error: 'Token and newPassword are required' });
-  if (newPassword.length < 8) {
-    return res.status(400).json({ error: 'New password must be at least 8 characters' });
-  }
+  const { token, newPassword } = req.body as { token?: unknown; newPassword?: unknown };
+  if (typeof token !== 'string' || !token) return res.status(400).json({ error: 'Token and newPassword are required' });
+  const problem = newPasswordProblem(newPassword);
+  if (problem) return res.status(400).json({ error: problem, code: 'WEAK_PASSWORD' });
 
   try {
     const result = await consumePasswordResetToken(token);
@@ -502,7 +502,7 @@ router.post('/reset-password', authLimiter, async (req: Request, res: Response) 
       });
     }
 
-    const hashed = await bcrypt.hash(newPassword, 12);
+    const hashed = await bcrypt.hash(newPassword as string, 12);
     await prisma.user.update({
       where: { id: result.userId },
       data: { password: hashed, refreshToken: null },
@@ -510,7 +510,7 @@ router.post('/reset-password', authLimiter, async (req: Request, res: Response) 
 
     res.json({ success: true });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Reset password failed' });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -643,7 +643,7 @@ router.post('/onboarding', authenticate, async (req: AuthRequest, res: Response)
     res.json({ data: user });
   } catch (err: any) {
     console.error('Onboarding error:', err);
-    res.status(500).json({ error: err.message || 'Onboarding failed', code: 'ONBOARDING_FAILED' });
+    res.status(500).json({ error: 'Onboarding failed', code: 'ONBOARDING_FAILED' });
   }
 });
 
@@ -759,12 +759,12 @@ router.post('/google/link', authenticate, async (req: AuthRequest, res: Response
     });
     res.json({ success: true, googleLinked: true });
   } catch (err: any) {
-    res.status(400).json({ error: err?.message || 'Google link failed' });
+    res.status(400).json({ error: 'Google link failed' });
   }
 });
 
 // ─── Refresh Token ────────────────────────────────────────────────────────────
-router.post('/refresh', async (req: Request, res: Response) => {
+router.post('/refresh', authLimiter, async (req: Request, res: Response) => {
   const token = req.cookies?.refreshToken;
   if (!token) return res.status(401).json({ error: 'No refresh token' });
 
@@ -773,9 +773,22 @@ router.post('/refresh', async (req: Request, res: Response) => {
     const user = await prisma.user.findUnique({ where: { id: payload.userId } });
     if (!user || user.refreshToken !== token) return res.status(401).json({ error: 'Invalid refresh token' });
 
-    const newAccessToken = signAccessToken({ userId: user.id, email: user.email, role: user.role });
+    if (user.status === 'suspended') return res.status(403).json({ error: 'Account suspended', code: 'ACCOUNT_SUSPENDED' });
+    // Rotate: the old refresh token stops working as soon as a new one is issued.
+    const tokens = generateTokenPair({ userId: user.id, email: user.email, role: user.role, username: user.username ?? undefined });
+    const rotated = await prisma.user.updateMany({
+      where: { id: user.id, refreshToken: token },
+      data: { refreshToken: tokens.refreshToken },
+    });
+    if (rotated.count !== 1) return res.status(401).json({ error: 'Invalid refresh token' });
     await touchUserSessionOnAuth(req, user.id);
-    res.json({ accessToken: newAccessToken });
+    res.cookie('refreshToken', tokens.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: REFRESH_COOKIE_MAX_AGE_MS,
+    });
+    res.json({ accessToken: tokens.accessToken });
   } catch {
     res.status(401).json({ error: 'Invalid or expired refresh token' });
   }
@@ -817,7 +830,7 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response) => {
     const { googleId, ...rest } = user;
     res.json({ ...rest, googleLinked: !!googleId });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -853,7 +866,7 @@ router.put('/me', authenticate, async (req: AuthRequest, res: Response) => {
     });
     res.json(user);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -875,7 +888,7 @@ router.put('/me/phone', authenticate, async (req: AuthRequest, res: Response) =>
     });
     res.json(user);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -898,13 +911,14 @@ router.put('/me/email', authenticate, async (req: AuthRequest, res: Response) =>
     }
     const user = await prisma.user.update({
       where: { id: req.user!.userId },
-      data: { email: newEmail, normalizedEmail },
+      // A new address is unproven until it is verified again.
+      data: { email: newEmail, normalizedEmail, ...(existing?.id === req.user!.userId ? {} : { isVerified: false }) },
       select: { email: true },
     });
     res.json(user);
 
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -915,12 +929,11 @@ router.put('/me/password', authenticate, async (req: AuthRequest, res: Response)
       currentPassword?: string;
       newPassword?: string;
     };
-    if (!currentPassword || !newPassword) {
+    if (typeof currentPassword !== 'string' || !currentPassword) {
       return res.status(400).json({ error: 'currentPassword and newPassword are required' });
     }
-    if (newPassword.length < 8) {
-      return res.status(400).json({ error: 'New password must be at least 8 characters' });
-    }
+    const problem = newPasswordProblem(newPassword);
+    if (problem) return res.status(400).json({ error: problem, code: 'WEAK_PASSWORD' });
     const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
     if (!user || !user.password) {
       return res.status(400).json({ error: 'Cannot change password for OAuth-only accounts' });
@@ -929,14 +942,14 @@ router.put('/me/password', authenticate, async (req: AuthRequest, res: Response)
     if (!valid) {
       return res.status(401).json({ error: 'Current password is incorrect' });
     }
-    const hashed = await bcrypt.hash(newPassword, 12);
+    const hashed = await bcrypt.hash(newPassword as string, 12);
     await prisma.user.update({
       where: { id: user.id },
       data: { password: hashed, refreshToken: null },
     });
     res.json({ success: true, message: 'Password changed successfully. Please log in again.' });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -954,7 +967,7 @@ router.put('/me/mfa', authenticate, async (req: AuthRequest, res: Response) => {
     });
     res.json(user);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -991,7 +1004,7 @@ router.post('/register-options', authenticate, async (req: AuthRequest, res: Res
     });
     res.json(options);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -1034,8 +1047,8 @@ router.post('/verify-registration', authenticate, async (req: AuthRequest, res: 
     } else {
       res.status(400).json({ verified: false });
     }
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
+  } catch {
+    res.status(400).json({ verified: false });
   }
 });
 
@@ -1071,7 +1084,7 @@ router.post('/login-options', async (req: Request, res: Response) => {
     });
     res.json(options);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -1137,8 +1150,8 @@ router.post('/verify-login', async (req: Request, res: Response) => {
     } else {
       res.status(400).json({ verified: false });
     }
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
+  } catch {
+    res.status(400).json({ verified: false });
   }
 });
 

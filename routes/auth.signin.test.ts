@@ -13,24 +13,27 @@ const mocks = vi.hoisted(() => ({
   usernameCreate: vi.fn(),
   verifyIdToken: vi.fn(),
   verifyApple: vi.fn(),
+  userUpdateMany: vi.fn(),
+  verifyRefresh: vi.fn(),
+  consumeReset: vi.fn(),
 }));
 
 vi.mock('bcrypt', () => ({ default: { hash: vi.fn().mockResolvedValue('password-hash'), compare: mocks.passwordCompare } }));
 vi.mock('google-auth-library', () => ({ OAuth2Client: class { verifyIdToken = mocks.verifyIdToken; } }));
 vi.mock('../lib/db.js', () => ({ default: {
-  user: { findUnique: mocks.userFindUnique, findFirst: mocks.userFindFirst, create: mocks.userCreate, update: mocks.userUpdate },
+  user: { findUnique: mocks.userFindUnique, findFirst: mocks.userFindFirst, create: mocks.userCreate, update: mocks.userUpdate, updateMany: mocks.userUpdateMany },
   usernameHistory: { findUnique: mocks.usernameFindUnique, create: mocks.usernameCreate },
 } }));
 vi.mock('../lib/jwt.js', () => ({
   generateTokenPair: () => ({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token' }),
-  verifyRefreshToken: vi.fn(),
+  verifyRefreshToken: mocks.verifyRefresh,
   signAccessToken: vi.fn(),
   verifyAccessToken: vi.fn(),
 }));
 vi.mock('../lib/bus.js', () => ({ publish: vi.fn() }));
 vi.mock('../lib/rateLimiter.js', () => ({ authLimiter: (_req: Request, _res: Response, next: NextFunction) => next() }));
 vi.mock('../lib/tokenBlacklist.js', () => ({ blacklistToken: vi.fn(), isTokenBlacklisted: vi.fn().mockResolvedValue(false) }));
-vi.mock('../lib/passwordReset.js', () => ({ createPasswordResetToken: vi.fn(), consumePasswordResetToken: vi.fn() }));
+vi.mock('../lib/passwordReset.js', () => ({ createPasswordResetToken: vi.fn(), consumePasswordResetToken: mocks.consumeReset }));
 vi.mock('../lib/appleIdentityToken.js', () => ({ verifyAppleIdentityToken: mocks.verifyApple }));
 
 import authRouter from './auth.js';
@@ -159,15 +162,37 @@ describe('sign-in and sign-up flows', () => {
     expect(mocks.userUpdate).not.toHaveBeenCalled();
   });
 
-  it('links a verified Google email to an existing passwordless account', async () => {
+  it('never auto-links a Google identity to an existing account by email', async () => {
     mocks.verifyIdToken.mockResolvedValue({ getPayload: () => ({ sub: 'g-1', email: 'Sara@example.test', email_verified: true, name: 'Sara K' }) });
     mocks.userFindUnique.mockImplementation(async ({ where }: { where: Record<string, string> }) =>
       where.normalizedEmail ? { ...existingUser, password: null, appleId: 'a-9' } : null);
     const res = await request(app()).post('/api/auth/google').send({ idToken: 'token' });
-    expect(res.status).toBe(200);
-    expect(mocks.userUpdate).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'existing-1' }, data: expect.objectContaining({ googleId: 'g-1' }) }));
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('ACCOUNT_EXISTS');
+    expect(mocks.userUpdate).not.toHaveBeenCalled();
     expect(mocks.userCreate).not.toHaveBeenCalled();
-    expect(res.body.needsOnboarding).toBe(false);
+  });
+
+  it('rotates the refresh token and refuses the old one afterwards', async () => {
+    mocks.verifyRefresh.mockReturnValue({ userId: 'existing-1' });
+    mocks.userFindUnique.mockResolvedValue({ ...existingUser, refreshToken: 'old-refresh' });
+    mocks.userUpdateMany.mockResolvedValue({ count: 1 });
+    const res = await request(app()).post('/api/auth/refresh').set('Cookie', 'refreshToken=old-refresh');
+    expect(res.status).toBe(200);
+    expect(mocks.userUpdateMany).toHaveBeenCalledWith({ where: { id: 'existing-1', refreshToken: 'old-refresh' }, data: { refreshToken: 'test-refresh-token' } });
+    expect(String(res.headers['set-cookie'])).toContain('refreshToken=test-refresh-token');
+
+    mocks.userFindUnique.mockResolvedValue({ ...existingUser, refreshToken: 'test-refresh-token' });
+    const replay = await request(app()).post('/api/auth/refresh').set('Cookie', 'refreshToken=old-refresh');
+    expect(replay.status).toBe(401);
+  });
+
+  it('checks the new password type and length on reset', async () => {
+    const notString = await request(app()).post('/api/auth/reset-password').send({ token: 't', newPassword: { a: 1 } });
+    const tooLong = await request(app()).post('/api/auth/reset-password').send({ token: 't', newPassword: 'x'.repeat(129) });
+    expect(notString.status).toBe(400);
+    expect(tooLong.body.code).toBe('WEAK_PASSWORD');
+    expect(mocks.consumeReset).not.toHaveBeenCalled();
   });
 
   it('creates a new Google account with a generated username', async () => {
