@@ -1,0 +1,133 @@
+{
+  "kind": "AA5_FINITE_BUILD_PROPOSAL_NOT_A_BUILD_OR_RELEASE_MANIFEST",
+  "date": "2026-12-10",
+  "status": "DOCUMENTARY_PROPOSAL / PROVISIONAL_BLOCKED",
+  "scope": "HP/WSL local metadata and static dependency evidence only. No network, Docker, build, test, DB, migration, Stripe, AA2, source/config mutation, CI, Git write, or private/sensitive-data read.",
+  "fixed_inputs": {
+    "local_384_classification": {
+      "path": "docs/control/reviews/AA5-LOCAL-384-CLASSIFICATION-2026-12-10.json",
+      "sha256": "5d041c6c41a09234d60d8fd11db673979e8d18939af4f14bd5c004a5fe5f8ee2"
+    },
+    "independent_classification_qa": {
+      "path": "docs/control/reviews/AA5-LOCAL-384-CLASSIFICATION-2026-12-10-QA.md",
+      "sha256": "5d2f0196ae1c32adad767988ec7be2424547ae491d7cc9dbe3d0612aaed0b2e3"
+    },
+    "dockerfile_reconciliation": {
+      "path": "docs/control/reviews/AA5-DOCKERFILE-ALLOWLIST-RECONCILIATION-2026-12-10.md",
+      "sha256": "dad961d4855ab552fe437e3ef436497ae839399d4201fa0a27a4c43de3a42d36"
+    },
+    "inventory": {
+      "path": "docs/control/gateway/memory/AB-AA5-INPUTS-2026-12-09.json",
+      "sha256": "0366141fd6cbf9345b04cfe71d4e8c6026b2e9a1dac543499917e30fba733ace",
+      "entry_count": 553
+    }
+  },
+  "proposal_rules": {
+    "meaning_of_proposed": "A static candidate set, not authorization to COPY, ADD, package, generate, build, deploy, migrate, or release.",
+    "finite_reference": "Every source path is owned by an exact item ID in the fixed 384-classification input; this proposal deliberately does not duplicate the 384 entries.",
+    "sensitive_boundary": "No backups, uploads, logs, secrets, private data, or absent generated output is proposed as a present input."
+  },
+  "backend_build_runtime": {
+    "status": "BLOCKED_NO_BACKEND_INCLUDE",
+    "source_reference": {
+      "ids": "SRC-001 through SRC-165",
+      "prior_detail_path": "docs/control/reviews/AA5-LOCAL-384-CLASSIFICATION-2026-12-10.json"
+    },
+    "counts": {
+      "source_inventory": 165,
+      "proposed_include": 0,
+      "explicit_exclude": 5,
+      "unresolved": 160
+    },
+    "explicit_exclude": [
+      {"id": "SRC-063", "path": "lib/paintingResidentialQuestionnaire.ts", "reason": "Backend Contracts static pilot-boundary exclusion."},
+      {"id": "SRC-075", "path": "lib/serviceQuestionnaireBuilderValidate.ts", "reason": "Backend Contracts static pilot-boundary exclusion."},
+      {"id": "SRC-085", "path": "routes/__", "reason": "Route-test directory, not runtime input."},
+      {"id": "SRC-140", "path": "routes/quotes.ts", "reason": "Backend Contracts static pilot-boundary exclusion."},
+      {"id": "SRC-155", "path": "routes/transport.ts", "reason": "Backend Contracts static pilot-boundary exclusion."}
+    ],
+    "blocker": "server.ts mounted/imported surface admits Stripe/payment and other non-pilot routes; static import closure cannot select a non-payment pilot runtime safely. Dynamic imports, invoice/pdfkit, scheduler scripts, Prisma generated client, runtime uploads/dist and tsconfig aliases remain unresolved.",
+    "required_owner": "Amir decides the pilot entrypoint/route boundary; then Backend Contracts and named CI/staging-context owner produce and independently review a finite closure."
+  },
+  "frontend_build": {
+    "status": "PROPOSED_SOURCE_SET_PENDING_CONFIG_AND_ASSET_CLOSURE",
+    "source_reference": {
+      "ids": "SRC-166 through SRC-311",
+      "prior_detail_path": "docs/control/reviews/AA5-LOCAL-384-CLASSIFICATION-2026-12-10.json"
+    },
+    "counts": {
+      "source_inventory": 146,
+      "proposed_candidate_sources": 146,
+      "excluded_from_backend": 146,
+      "web_static_entry_reachable": 92,
+      "admin_static_entry_reachable": 28,
+      "tsconfig_included_not_entry_reachable": 26,
+      "build_ready_include": 0
+    },
+    "reason": "The 146 paths are independently identified as frontend-build candidates only (117 web and 29 admin); they are not backend inputs. Missing admin package/lock and unresolved index, assets, config/lock closure prevent a finite executable frontend build list.",
+    "required_owner": "Named frontend/admin packaging owner decides the missing admin package/lock and finite frontend context; ReleaseGuard then reconciles staged paths without broad COPY."
+  },
+  "migration": {
+    "status": "BLOCKED_OWNER_MEMBERSHIP_DECISION",
+    "source_reference": {
+      "ids": "MIG-001 through MIG-070",
+      "prior_detail_path": "docs/control/reviews/AA5-LOCAL-384-CLASSIFICATION-2026-12-10.json"
+    },
+    "counts": {
+      "local_ordered_migration_sql": 70,
+      "release_manifest_declared": 68,
+      "delta": 2,
+      "proposed_include": 0,
+      "explicit_exclude": 0,
+      "unresolved": 70
+    },
+    "two_local_additions": [
+      {"id": "MIG-069", "path": "prisma/migrations/20261206153000_add_order_submit_match_outcome/migration.sql", "role": "submit-match-outcome", "status": "OWNER_DECISION_REQUIRED"},
+      {"id": "MIG-070", "path": "prisma/migrations/20261208182000_add_pilot_support_case/migration.sql", "role": "default-off support", "status": "OWNER_DECISION_REQUIRED"}
+    ],
+    "options_not_approved": ["exact pinned 68", "exact pinned 70 with default-off support"],
+    "rollback": "BLOCKED: no accepted-prior artifact plus schema/recovery proof is evidenced; no rollback proposal is approval or execution.",
+    "required_owner": "Amir decides 68 versus coherent 70 membership, including MIG-070 support boundary; a later separately authorized ReleaseGuard freeze may record, but not make, that decision."
+  },
+  "generated_missing_and_config_metadata": {
+    "status": "EVIDENTIAL_ONLY_NOT_CONTEXT_ALLOWLIST",
+    "present_safe_metadata_inputs": [
+      {"path": "Dockerfile", "sha256": "4edcd7daf0a550306096d6ef8752000fe8386a992d9cee719056b3c5c569e7f0", "reason": "current root COPY evidence"},
+      {"path": ".dockerignore", "sha256": "623b2d5d880d379aa7266507742ba3b8997dbef2a8d52fc0110c3eadfc56ab42", "reason": "current root context exclusion evidence"},
+      {"path": "package.json", "sha256": "9b9a1d0bc4a7cd100d98cbd03039dbac071e82a8e833a000ab8951d6be12540b", "reason": "root script/dependency metadata"},
+      {"path": "package-lock.json", "sha256": "2f79e56838765745e720ade0d92757d7353bd21f98686913487799f79d9ddc0b", "reason": "root dependency-lock metadata"},
+      {"path": "tsconfig.json", "sha256": "60661e041259a62df427dc5345213478be0841d534f0fed5eeac034187691c0b", "reason": "root alias/compiler metadata"},
+      {"path": "server.ts", "sha256": "b2542ec9d375734a6001c853815656cbf4d8e8dad2b49684a781d52d84a83eca", "reason": "mounted-route boundary evidence; dirty input"},
+      {"path": "frontend/Dockerfile", "sha256": "b4df3fe31c5e0e5c1283f703ef26a2920525f4a1dbc1a2ba858d8b5fdfdd3b6e", "reason": "current frontend COPY evidence"},
+      {"path": "frontend/package.json", "sha256": "aae01873f2f035834ce967849155475bd2d6d4ed0b7fb561fb52f377428a4a19", "reason": "frontend build metadata"},
+      {"path": "frontend/package-lock.json", "sha256": "7c7b75b1616443bebba6bcef1a90c375fb46376cd57daea249cae59211fd5369", "reason": "frontend dependency-lock metadata"},
+      {"path": "frontend/tsconfig.json", "sha256": "4f53b9184839b681f6e827527f535fe653ea2e5bc72d61bc0aedb77d1c30f71e", "reason": "frontend compiler metadata"},
+      {"path": "frontend/tsconfig.node.json", "sha256": "bb9fd8592a9e364641441219f10d84daae9ba2ca5cc85db798efad6913bb8257", "reason": "frontend tooling compiler metadata"},
+      {"path": "frontend/vite.config.ts", "sha256": "392d9a44c7e0c2e6da5cc6f274fd7bea700e71113e2fce13f291f30638b4e9a2", "reason": "frontend build metadata"},
+      {"path": "prisma/schema.prisma", "sha256": "a9cbfe9c0ba72b0cc9f8b3d4e866b1df97a8eda2486152c3f146a22f442391b2", "reason": "dirty schema membership evidence only"},
+      {"path": "release-manifest.json", "sha256": "d689df6ccbd5b3cbb79b73dad5215443f54c2302426d270c0eebf88ab6bacafd", "reason": "68-migration declaration evidence"}
+    ],
+    "missing_or_derived": [
+      {"id": "GEN-001", "path": "frontend/admin/package.json", "decision": "BLOCKED", "reason": "missing configuration; no evidenced supported generation command"},
+      {"id": "GEN-002", "path": "frontend/dist", "decision": "EXCLUDE", "reason": "derived build output; not present input"},
+      {"id": "GEN-003", "path": "frontend/node_modules", "decision": "EXCLUDE", "reason": "derived dependency output; not present input"}
+    ],
+    "future_design_only": "Replace each broad COPY . . with separately generated, reviewed finite staged contexts for root backend, frontend and any chosen migration set; then copy only declared staged outputs. Current Dockerfiles remain unchanged."
+  },
+  "only_real_owner_decisions": [
+    {"decision": "non-payment pilot entrypoint and mounted-route boundary", "owner": "Amir", "effect": "unblocks finite backend source closure only after independent review"},
+    {"decision": "exact migration span: 68 or coherent 70 including MIG-070 default-off support", "owner": "Amir", "effect": "unblocks a later pinned migration proposal; does not authorize execution"},
+    {"decision": "CI/staging context ownership and frontend-admin packaging", "owner": "named CI/staging owner plus named frontend/admin packaging owner", "effect": "unblocks config/asset/lock provenance and staged-context reconciliation"}
+  ],
+  "summary_counts": {
+    "actually_proposed_build_ready_paths": 0,
+    "frontend_candidate_sources_pending_closure": 146,
+    "backend_explicitly_excluded": 5,
+    "backend_unresolved": 160,
+    "migration_unresolved": 70,
+    "missing_config_blocked": 1,
+    "derived_outputs_excluded": 2,
+    "metadata_only_paths_listed": 14
+  },
+  "conclusion": "DOCUMENTARY ONLY. This is a finite decision proposal, not an accepted build-input manifest, build, candidate, release, rollback, schema decision, or environment-readiness claim. Independent QA must validate this exact file hash before any documentary acceptance."
+}

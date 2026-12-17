@@ -176,3 +176,28 @@ Append-only log. Never delete entries; supersede them.
 ## 2026-12-06 - GOV-003: Four circles and nine accountable seats
 
 Amir approved four peer circles and nine accountable seats. This replaces the earlier proposed seven-team grouping, not the specialist catalog. Existing roles and skills remain available on demand; no runtime activation or new permissions follow. See the [canonical operating structure](../control/gateway/agents/OPERATING-STRUCTURE.md) and [independent review](../control/reviews/GOV-003-2026-12-06.md).
+
+- 2026-12-06 **BACKEND-PILOT-008:** PostgreSQL order is the authoritative atomic claim for scheduled direct auto-match. No cross-store rollback or new schema; existing saved-order capacity receipt. See [ADR-0086](../adr/ADR-0086-scheduled-auto-booking-atomic-claim.md). Bounded evidence only.
+
+## 2026-12-07 - Company Gateway required for all tasks
+
+Amir directed that all Neighborly work, including growth, design, engineering, QA, and subtasks, go through the [Company Gateway](../control/gateway/README.md) for standards compliance before execution and acceptance. This rule does not grant new capabilities, permissions, or release authority.
+
+## 2026-12-08 - Booking eligibility-loss rule, Ontario Legal gate, and research-only security tracks
+
+- **Booking decision (Amir):** If a provider loses eligibility after accepting an invite and before booking, reject only that offer for booking; keep the order and valid options open and leave prior bookings unchanged. This is a product decision only, not legal approval; legal review and an independent test plan precede backend verification and real frontend connection. Stripe remains out of scope.
+- **Ontario Legal & Compliance:** Added read-only specialist role `.agents/ontario-legal-compliance.md` (reusing `casl-compliance` and `trust-safety-verification` without duplicating them). Real app behavior and policy texts require licensed Ontario counsel review before release (and separate review for other provinces/countries).
+- **Research-only tracks:** Chat E2EE + selective reporting, separate audited support channel, Matrix licensing, Passkey Flutter/device test plan (real device unverified), and staged PQC evaluation are recorded in [Lane AC](../control/tasks/SPECIALIST-CYCLE-001.md#lane-ac--planning-legal-gate--research-intake-2026-12-08) as research-only, not active features.
+
+
+## 2026-12-09 - Owner decision: separate CRM and Booking modules
+
+Amir confirmed CRM and Booking must be separate modules. For the current
+modular backend this is a domain boundary, not two deployments, a DB split,
+or an immediate refactor. Booking owns order/offer, capacity and reservation
+state; CRM owns business-scoped customer relationships and permissions.
+Keep existing product eligibility and transactional guarantees. Any necessary
+cross-module access goes through an explicit scoped interface; its precise
+contract and data ownership details belong in a later Gateway task.
+This refines the Services grouping in [ADR-0087](../adr/ADR-0087-social-growth-architecture.md)
+without changing its reviewed bytes. No current pilot/release gate changes.

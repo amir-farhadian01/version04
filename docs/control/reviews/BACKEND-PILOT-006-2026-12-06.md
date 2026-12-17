@@ -1,0 +1,9 @@
+# BACKEND-PILOT-006: capacity and local order rerun
+
+2026-12-06. Local working tree, baseline e859e93. Capacity checking computed the under-capacity subset but the second direct match query discarded that information. Pass already-known full package IDs through the existing excludePackageIds option so the matcher does not select those packages when it re-queries. No changes to protected matching files during this slice. Does not prove slot reservation behavior if capacity changes concurrently or a new package appears between checks.
+
+Regression red before implementation: 1 failed, 11 passed in orders.submit-outcome; green after implementation: 146/146 across six focused route and matching files. npm run typecheck and git diff --check exited 0.
+
+Real API/PostgreSQL: two enabled integration tests passed, zero skipped. Fresh local PostgreSQL 16.14 (cycle_backend_pilot_006, 127.0.0.1:55680; isolated WSL network namespace, test-only identity verified, inactive after run). Initialized baseline Prisma schema then applied only the new nullable outcome migration on that fresh target. Verified negative owner access and duplicate selection behavior with the expected functional contract, real request draft/submit, invite to only the near provider (far provider excluded), accept, select, and persisted contracted order visible to customer and provider. The synthetic quote path and direct capacity regression are separate evidence. Redis/NATS not tested; production-sized concurrency and last-slot reservation are not certified. No staging/live, Docker, shared database, commit, push or deploy.
+
+Remaining: last-slot contention under real isolated Redis/PostgreSQL before certifying direct bookings; pilot UI integration/native and release gates; CRM role/workspace coverage and wider logistics roadmap remain separately unverified.

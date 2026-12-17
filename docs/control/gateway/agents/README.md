@@ -16,3 +16,7 @@ Each task has one accountable owner, an identified executor and a different
 independent reviewer. Its receipt records the actual role, skill/version,
 revision, environment, evidence and unresolved checks. Dot coordinates or
 reviews when suitable, and Amir retains owner approvals outside the nine seats.
+
+## Home discovery
+
+[Local Discovery & Home Growth](../../../../.agents/local-discovery-home-growth.md) is an on-demand Home specialist under Product & UX. [HOME-DISCOVERY-001](../../tasks/HOME-DISCOVERY-001.md) records the first brief and independent review route.

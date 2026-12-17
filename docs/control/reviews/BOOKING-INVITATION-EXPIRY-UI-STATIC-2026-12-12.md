@@ -1,0 +1,5 @@
+# Booking invitation expiry — MobileGate static handoff
+
+Current Flutter and React order detail have no runtime consumer that treats autoMatchExhausted alone as terminal. Flutter order_detail_screen.dart around 63–104 and 364–382 gates on order/status, fetches eligible accepted candidates and shows neutral waiting with refresh. React frontend/src/pages/order/OrderDetail.tsx around 75–84 and 158–168 independently distinguishes waiting, error and ready states. Backend routes/orders.ts around 2344–2412 sends accepted candidates; pending invitations are intentionally not in that array.
+
+When wiring this exact backend: matching + exhaustion flag + live window + zero accepted candidates must remain refreshable and unbooked; later accepted offer becomes selectable on the same order without automatic selection. Empty list, local countdown, or the flag alone is not authoritative terminal evidence. Keep error separate from empty and assert both supported locales; no confirmed booking display without backend confirmation. Static source review only, no product edits, tests or wiring.
