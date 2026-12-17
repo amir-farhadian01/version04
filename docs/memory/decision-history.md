@@ -201,3 +201,9 @@ cross-module access goes through an explicit scoped interface; its precise
 contract and data ownership details belong in a later Gateway task.
 This refines the Services grouping in [ADR-0087](../adr/ADR-0087-social-growth-architecture.md)
 without changing its reviewed bytes. No current pilot/release gate changes.
+
+## 2026-12-17 - Integration branch and protected-path flag (pending owner decision)
+
+At Setareh's request, the previously uncommitted work on release/staging-20261130 was preserved unchanged as local commits on `integration/booking-auth-20261217`, with AUTH-SIGNIN-001 added as its own commit. Nothing was pushed, merged, migrated or deployed.
+- **Needs Amir's decision:** the booking commit changes `lib/matching/` (eligibility, orchestrator, roundRobin), which `.agents/AGENTS.md` lists as a protected path. The 2026-12-07/08 booking decisions change matching behaviour but do not explicitly authorize editing that path. Confirm or reject before merge.
+- **Needs approval before use:** migrations `20261206153000_add_order_submit_match_outcome` and `20261208182000_add_pilot_support_case` (not applied anywhere).

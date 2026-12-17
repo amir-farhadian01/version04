@@ -383,3 +383,7 @@ Market, provider capacity and customer demand are research required. The pilot p
 | BOOKING-CLEAN-API-READINESS-MAP-001 | INDEPENDENT_STATIC_GAP_MAP / NOT_RELEASE_READY | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-READINESS-MAP-001-2026-12-12.md). Bounded integration evidence mapped to exact remaining acceptance; no runtime or release claim. |
 
 | BOOKING-CLEAN-API-SOLE-DECLINE-001 | INDEPENDENT_BOUNDED_T2_PASS / OPEN_WINDOW_ONLY | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-SOLE-DECLINE-001-2026-12-12.md). Sole provider declined; same order remained open, with no candidate, booking or payment. |
+
+| AUTH-SIGNIN-001 | IMPLEMENTED_PENDING_QA | APIShield; executor Claude; independent QA Acceptance, security (T4), MobileGate, DashboardProbe | [Task brief](tasks/AUTH-SIGNIN-001.md). Email, Google and Apple sign-in on backend, web and Flutter. Outside current release scope; no schema change. Google/Apple client IDs and a reset-email transport are owner actions. |
+
+| INTEGRATION-20261217 | LOCAL_ONLY / PENDING_OWNER_APPROVAL | Company Orchestrator; ReleaseGuard | Local branch `integration/booking-auth-20261217` preserves the previously uncommitted booking, CRM, Flutter orders and documentation work as separate commits, plus AUTH-SIGNIN-001. Not pushed or merged. `lib/matching` changes await Amir's confirmation; two migrations not applied. |
