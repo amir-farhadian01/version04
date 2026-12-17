@@ -6,7 +6,7 @@
 import { performance } from 'node:perf_hooks';
 import bcrypt from 'bcrypt';
 import prisma from '../lib/db.js';
-import { getRedis, pingRedis, reserveSlotAtomic } from '../lib/redis.js';
+import { getRedis, getReservedSlots, pingRedis, releaseSlot, reserveSlotAtomic } from '../lib/redis.js';
 import type Redis from 'ioredis';
 
 const results: string[] = [];
@@ -63,6 +63,25 @@ async function redisChecks() {
   }
   const large = await timeReserve('large');
   results.push(`INFO reserveSlotAtomic latency: small keyspace ${small}; with ${filler} extra keys ${large}`);
+  const p50 = (line: string) => Number(/p50 ([\d.]+)/.exec(line)?.[1]);
+  record(p50(large) < 5, `reservation p50 stays under 5ms with ${filler} extra keys (${p50(large)}ms)`);
+
+  // 4. Release frees capacity and the read path agrees with the index.
+  await releaseSlot(`${run}-cap`, '2026-12-20', capacity.findIndex((r) => r.success) >= 0
+    ? `staff:${String(capacity.findIndex((r) => r.success)).padStart(2, '0')}:00` : 'none');
+  const afterRelease = await getReservedSlots(`${run}-cap`, '2026-12-20');
+  const again = await reserveSlotAtomic(`${run}-cap`, '2026-12-20', 'staff:99:00', 600, 5);
+  record(afterRelease.length === 4 && again.success, `release frees one place (${afterRelease.length} left, re-reserve ${again.success})`);
+
+  // 5. Rollout window: reservations written before the index are still counted.
+  await redis.set(`slot:${run}-legacy:2026-12-20:staff:11:00`, '1', 'EX', 600);
+  process.env.REDIS_SLOT_LEGACY_SCAN_UNTIL = new Date(Date.now() + 60_000).toISOString();
+  const legacySame = await reserveSlotAtomic(`${run}-legacy`, '2026-12-20', 'staff:11:00', 600, 5);
+  const legacyCap = await reserveSlotAtomic(`${run}-legacy`, '2026-12-20', 'staff:12:00', 600, 1);
+  const legacyRead = await getReservedSlots(`${run}-legacy`, '2026-12-20');
+  delete process.env.REDIS_SLOT_LEGACY_SCAN_UNTIL;
+  record(legacySame.code === 'SLOT_ALREADY_RESERVED' && legacyCap.code === 'CAPACITY_EXCEEDED' && legacyRead.includes('staff:11:00'),
+    `rollout window counts pre-index reservations (${legacySame.code}, ${legacyCap.code}, read ${legacyRead.length})`);
   await redis.flushdb();
 }
 
