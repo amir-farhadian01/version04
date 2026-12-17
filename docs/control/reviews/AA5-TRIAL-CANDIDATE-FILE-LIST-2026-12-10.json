@@ -1,0 +1,68 @@
+{
+  "kind": "AA5_PROPOSED_FINITE_TRIAL_CANDIDATE_FILE_LIST_NOT_BUILD_INPUT_MANIFEST",
+  "date": "2026-12-10",
+  "status": "PROVISIONAL_BLOCKED",
+  "scope": "Metadata-only proposed inputs for a no-payment trial candidate; no build, runtime, staging, Docker, DB, API, Stripe, AA2, support, Git, or release action occurred.",
+  "basis": {
+    "reconciliation": {
+      "path": "docs/control/reviews/AA5-DOCKERFILE-ALLOWLIST-RECONCILIATION-2026-12-10.md",
+      "sha256": "dad961d4855ab552fe437e3ef436497ae839399d4201fa0a27a4c43de3a42d36"
+    },
+    "input_inventory": {
+      "path": "docs/control/gateway/memory/AB-AA5-INPUTS-2026-12-09.json",
+      "sha256": "0366141fd6cbf9345b04cfe71d4e8c6026b2e9a1dac543499917e30fba733ace",
+      "note": "553-entry documentary snapshot, not a release manifest or a complete Docker context."
+    },
+    "dockerfile_fingerprints": {
+      "Dockerfile": "4edcd7daf0a550306096d6ef8752000fe8386a992d9cee719056b3c5c569e7f0",
+      "frontend/Dockerfile": "b4df3fe31c5e0e5c1283f703ef26a2920525f4a1dbc1a2ba858d8b5fdfdd3b6e"
+    }
+  },
+  "allowlisted_files": [
+    {"path":"Dockerfile","stage":"root-build","sha256":"4edcd7daf0a550306096d6ef8752000fe8386a992d9cee719056b3c5c569e7f0","origin":"current regular file; root Dockerfile metadata","required_reason":"Candidate build recipe identity; not copied into its own image stage."},
+    {"path":".dockerignore","stage":"root-build","sha256":"623b2d5d880d379aa7266507742ba3b8997dbef2a8d52fc0110c3eadfc56ab42","origin":"current regular file; root context metadata","required_reason":"Current root context exclusion policy, recorded for review only."},
+    {"path":"package.json","stage":"root-build","sha256":"9b9a1d0bc4a7cd100d98cbd03039dbac071e82a8e833a000ab8951d6be12540b","origin":"current regular file; explicit root COPY package*.json","required_reason":"Root dependency graph and build commands."},
+    {"path":"package-lock.json","stage":"root-build","sha256":"2f79e56838765745e720ade0d92757d7353bd21f98686913487799f79d9ddc0b","origin":"current regular file; explicit root COPY package*.json","required_reason":"Locked root dependency graph for npm ci."},
+    {"path":"prisma/schema.prisma","stage":"root-build","sha256":"a9cbfe9c0ba72b0cc9f8b3d4e866b1df97a8eda2486152c3f146a22f442391b2","origin":"current regular file; root Prisma generate requirement","required_reason":"Known schema input for prisma generate; migration membership is separately blocked."},
+    {"path":"server.ts","stage":"runtime","sha256":"b2542ec9d375734a6001c853815656cbf4d8e8dad2b49684a781d52d84a83eca","origin":"current regular file; root production CMD metadata","required_reason":"Named TypeScript entrypoint used by the current production CMD."},
+    {"path":"tsconfig.json","stage":"runtime","sha256":"60661e041259a62df427dc5345213478be0841d534f0fed5eeac034187691c0b","origin":"current regular file; TypeScript runtime configuration metadata","required_reason":"Potential tsx resolution input; runtime necessity must be rechecked with a staged context."},
+    {"path":"frontend/Dockerfile","stage":"frontend-build","sha256":"b4df3fe31c5e0e5c1283f703ef26a2920525f4a1dbc1a2ba858d8b5fdfdd3b6e","origin":"current regular file; frontend build recipe metadata","required_reason":"Candidate frontend build recipe identity; not copied into its own image stage."},
+    {"path":"frontend/.dockerignore","stage":"frontend-build","sha256":"7a6016e40fa5cba50ffaa993d256d9aa78dabbebb57d5bf2eeacbdd11a8049f9","origin":"current regular file; frontend context metadata","required_reason":"Current frontend context exclusion policy, recorded for review only."},
+    {"path":"frontend/package.json","stage":"frontend-build","sha256":"aae01873f2f035834ce967849155475bd2d6d4ed0b7fb561fb52f377428a4a19","origin":"current regular file; explicit frontend COPY package*.json","required_reason":"Frontend dependency graph and build commands."},
+    {"path":"frontend/package-lock.json","stage":"frontend-build","sha256":"7c7b75b1616443bebba6bcef1a90c375fb46376cd57daea249cae59211fd5369","origin":"current regular file; explicit frontend COPY package*.json","required_reason":"Locked frontend dependency graph for npm ci."},
+    {"path":"frontend/tsconfig.json","stage":"frontend-build","sha256":"4f53b9184839b681f6e827527f535fe653ea2e5bc72d61bc0aedb77d1c30f71e","origin":"current regular file; frontend package build metadata","required_reason":"Referenced by frontend TypeScript build configuration."},
+    {"path":"frontend/tsconfig.node.json","stage":"frontend-build","sha256":"bb9fd8592a9e364641441219f10d84daae9ba2ca5cc85db798efad6913bb8257","origin":"current regular file; frontend Vite configuration metadata","required_reason":"Node-side TypeScript configuration for the frontend build."},
+    {"path":"frontend/vite.config.ts","stage":"frontend-build","sha256":"392d9a44c7e0c2e6da5cc6f274fd7bea700e71113e2fce13f291f30638b4e9a2","origin":"current regular file; frontend package build metadata","required_reason":"Named Vite build configuration."},
+    {"path":"frontend/postcss.config.js","stage":"frontend-build","sha256":"190c877db466995bf1482f4a16abd06e04a89ede3119341e2a86ff96e1737b27","origin":"current regular file; frontend configuration metadata","required_reason":"Potential CSS-transform configuration; retain only after staged build owner confirms use."},
+    {"path":"frontend/tailwind.config.ts","stage":"frontend-build","sha256":"9f7f3b944732650a242225b3e99e35ead751953b4f0fe02672777dd2f0ca7d18","origin":"current regular file; frontend configuration metadata","required_reason":"Potential CSS-transform configuration; retain only after staged build owner confirms use."},
+    {"path":"frontend/admin/index.html","stage":"frontend-build","sha256":"8645b49b011324933a2b48dc7f71a0a21aa2e3e1c958ffa778f49eb7aa74e61b","origin":"current regular file; admin Vite entry metadata","required_reason":"Named static entry for the admin build route."},
+    {"path":"frontend/admin/tsconfig.json","stage":"frontend-build","sha256":"35e5886dc4332a35a1bdd1afbed78aa71e9e4c36e22c3f34e51aed3351ce56b2","origin":"current regular file; admin build metadata","required_reason":"Named TypeScript configuration for npm run build:admin."},
+    {"path":"frontend/admin/vite.config.ts","stage":"frontend-build","sha256":"851f1a0502fee5a35b4b2211c3f633508c7d2604c3c2475d71b0755e18777f38","origin":"current regular file; admin build metadata","required_reason":"Named Vite configuration for npm run build:admin."}
+  ],
+  "blocked_not_allowlisted": [
+    {"classification":"SOURCE_CLOSURE_UNRESOLVED","count":311,"scope":"non-test files beneath lib/, routes/, frontend/src/, and frontend/admin/src/ present in the inventory","reason":"Current COPY . . receives them broadly. No independently approved, finite source closure maps their direct/transitive need to this pilot; they must not be inferred from directory membership."},
+    {"classification":"PRISMA_MIGRATION_RUNTIME_MEMBERSHIP_OWNER_DECISION","count":70,"scope":"prisma/migrations/*/migration.sql","reason":"68 manifest migrations plus two local migrations; image build/runtime inclusion and pilot membership are undecided. No migration file is allowlisted."},
+    {"classification":"MISSING_OR_GENERATED_OUTPUT","count":3,"scope":"frontend/admin/package.json is missing; frontend dist and node_modules are generated/derived","reason":"Missing/generated paths are not present inputs and are not allowlisted."},
+    {"classification":"SENSITIVE_OR_OPERATIONAL_EXCLUDED_METADATA_ONLY","scope":"docs/, backups/, uploads/, private-uploads/, logs/, .env, .env.*, .agent-credentials/, keys, certificates, secret exports","reason":"Excluded; contents and hashes were not read."},
+    {"classification":"UNDECLARED_OR_FUTURE_PATH","scope":"every other path including caches, test output, coverage, node_modules, and any symlink","reason":"Fail closed. No symlink is allowlisted; no path-resolution escape may be accepted."}
+  ],
+  "review_acceptance": {
+    "accept_only_if": [
+      "The reviewer recomputes each listed SHA-256 from the exact regular file and verifies no listed path is a symlink.",
+      "Every COPY or ADD source in both current Dockerfiles has either an explicit finite path entry or a documented BLOCKED result; broad COPY . . cannot be accepted as coverage.",
+      "The reviewer finds no duplicate allowlisted path, no path outside its stated stage, and no excluded/sensitive/generated path in allowlisted_files.",
+      "The reviewer retains PROVISIONAL_BLOCKED until an authorized staging owner supplies a complete source closure and resolves Prisma migration/runtime membership."
+    ],
+    "reject_if": [
+      "A reviewer treats this as a build manifest, release approval, or proof that the current Dockerfiles are bounded.",
+      "Any broad COPY . . is deemed covered by a directory, glob, an inventory category, or a denylist.",
+      "A missing, generated, sensitive, operational, symlinked, or owner-decision path is inserted without explicit metadata and approval."
+    ]
+  },
+  "result": {
+    "allowlisted_path_count": 19,
+    "release_verdict": "BLOCKED",
+    "tests_or_builds_executed": 0,
+    "next_owner": "ReleaseGuard plus named CI/staging-context owner after separately authorized staged-context work; QA Acceptance may review this JSON only."
+  }
+}

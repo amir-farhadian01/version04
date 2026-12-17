@@ -81,7 +81,7 @@ async function loadAppleKeys(fetcher: JwksFetcher, forceRefresh: boolean): Promi
 
 export async function verifyAppleIdentityToken(
   identityToken: string,
-  audience: string,
+  audience: string | string[],
   fetcher: JwksFetcher = globalThis.fetch as JwksFetcher,
 ): Promise<AppleIdentityClaims> {
   const decoded = jwt.decode(identityToken, { complete: true });
@@ -103,7 +103,8 @@ export async function verifyAppleIdentityToken(
     const payload = jwt.verify(identityToken, key, {
       algorithms: ['RS256'],
       issuer: APPLE_ISSUER,
-      audience,
+      // Web uses a Services ID, iOS uses the bundle ID: accept any configured one.
+      audience: (Array.isArray(audience) ? audience : [audience]) as [string, ...string[]],
     });
     if (typeof payload === 'string' || typeof payload.sub !== 'string' || payload.sub.length === 0) {
       throw new AppleIdentityTokenError('INVALID_TOKEN', 'Apple identity token subject is invalid');

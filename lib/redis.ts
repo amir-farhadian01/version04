@@ -167,11 +167,26 @@ function buildSlotKey(providerId: string, date: string, sk: string): string {
 }
 
 /**
- * Build a slot key pattern for KEYS/SCAN.
- * Format: neighborly:slot:{providerId}:{date}:*
+ * Build the physical key prefix for pattern queries.
+ * Format: neighborly:slot:{providerId}:{date}:
  */
-function buildSlotPattern(providerId: string, date: string): string {
-  return `slot:${providerId}:${date}:*`;
+function buildSlotIndexKey(providerId: string, date: string): string {
+  return `slotidx:${providerId}:${date}`;
+}
+
+/**
+ * Before the per-day index existed, reservations lived only as individual keys.
+ * While REDIS_SLOT_LEGACY_SCAN_UNTIL (ISO time) is in the future, those keys are
+ * also counted, at the cost of a keyspace scan. Set it at deploy time to cover the
+ * longest slot TTL (24h) and leave it unset afterwards.
+ */
+function legacySlotScanActive(): boolean {
+  const until = Date.parse(process.env.REDIS_SLOT_LEGACY_SCAN_UNTIL ?? '');
+  return Number.isFinite(until) && until > Date.now();
+}
+
+function buildSlotPrefix(providerId: string, date: string): string {
+  return `${DEFAULT_CONFIG.keyPrefix}slot:${providerId}:${date}:`;
 }
 
 // ─── Slot reservation functions ─────────────────────────────────────────
@@ -196,8 +211,16 @@ export async function reserveSlot(
   // If it's a real Redis client, use SET NX EX
   if ('set' in r && typeof r.set === 'function' && redisAvailable) {
     return safeRedisCall(async () => {
-      const result = await (r as Redis).set(key, '1', 'EX', ttlSecs, 'NX');
-      return result === 'OK';
+      const redis = r as Redis;
+      const result = await redis.set(key, '1', 'EX', ttlSecs, 'NX');
+      if (result !== 'OK') return false;
+      const indexKey = buildSlotIndexKey(providerId, date);
+      await redis.multi()
+        .zadd(indexKey, Math.floor(Date.now() / 1000) + ttlSecs, slotKey)
+        .expire(indexKey, ttlSecs, 'GT')
+        .expire(indexKey, ttlSecs, 'NX')
+        .exec();
+      return true;
     }, false);
   }
 
@@ -218,7 +241,7 @@ export async function releaseSlot(
 
   if ('del' in r && typeof r.del === 'function' && redisAvailable) {
     await safeRedisCall(async () => {
-      await (r as Redis).del(key);
+      await (r as Redis).multi().del(key).zrem(buildSlotIndexKey(providerId, date), slotKey).exec();
     }, undefined);
     return;
   }
@@ -237,14 +260,28 @@ export async function getReservedSlots(
   date: string,
 ): Promise<string[]> {
   const r = getRedis();
-  const pattern = buildSlotPattern(providerId, date);
+  const prefix = buildSlotPrefix(providerId, date);
 
   if ('keys' in r && typeof r.keys === 'function' && redisAvailable) {
     return safeRedisCall(async () => {
-      const fullKeys = await (r as Redis).keys(pattern);
-      // Strip the keyPrefix + "slot:{providerId}:{date}:" prefix to get just the slotKey
-      const prefix = `neighborly:slot:${providerId}:${date}:`;
-      return fullKeys.map((k: string) => k.startsWith(prefix) ? k.slice(prefix.length) : k);
+      const redis = r as Redis;
+      const nowSecs = Math.floor(Date.now() / 1000);
+      const slots = new Set<string>(
+        await redis.zrangebyscore(buildSlotIndexKey(providerId, date), `(${nowSecs}`, '+inf'),
+      );
+      if (!legacySlotScanActive()) return [...slots];
+      // ioredis prefixes real key arguments, not patterns or command replies.
+      for (const namespace of [prefix, DEFAULT_CONFIG.keyPrefix + prefix]) {
+        let cursor = '0';
+        do {
+          const [next, keys] = await redis.scan(cursor, 'MATCH', namespace + '*', 'COUNT', 100);
+          for (const key of keys) {
+            if (key.startsWith(namespace)) slots.add(key.slice(namespace.length));
+          }
+          cursor = next;
+        } while (cursor !== '0');
+      }
+      return [...slots];
     }, []);
   }
 
@@ -272,41 +309,70 @@ export async function reserveSlotAtomic(
 ): Promise<{ success: boolean; code?: string }> {
   const r = getRedis();
   const key = buildSlotKey(providerId, date, slotKey);
-  const pattern = buildSlotPattern(providerId, date);
+  const prefix = buildSlotPrefix(providerId, date);
 
   if ('eval' in r && typeof r.eval === 'function' && redisAvailable) {
     return safeRedisCall(async () => {
+      // O(log n) per call: a per-provider-day sorted set (member = slot, score = expiry)
+      // replaces the KEYS scan, which blocked Redis as the keyspace grew.
       const luaScript = `
         local slotKey = KEYS[1]
-        local pattern = KEYS[2]
-        local maxDaily = tonumber(ARGV[1])
-        local ttl = tonumber(ARGV[2])
+        local indexKey = KEYS[2]
+        local prefix = ARGV[1]
+        local legacyPrefix = ARGV[2]
+        local maxDaily = tonumber(ARGV[3])
+        local ttl = tonumber(ARGV[4])
+        local member = ARGV[5]
+        local scanLegacy = ARGV[6] == '1'
+        local now = tonumber(redis.call('TIME')[1])
 
-        -- Count existing reserved slots
-        local keys = redis.call('KEYS', pattern)
-        local count = #keys
+        redis.call('ZREMRANGEBYSCORE', indexKey, '-inf', now)
+        local seen, count = {}, redis.call('ZCARD', indexKey)
+        if redis.call('ZSCORE', indexKey, member) then
+          return {0, "SLOT_ALREADY_RESERVED"}
+        end
 
-        -- Check capacity
+        -- Only during the rollout window: count reservations made before the index.
+        if scanLegacy then
+          for _, ns in ipairs({prefix, legacyPrefix}) do
+            for _, key in ipairs(redis.call('KEYS', ns .. '*')) do
+              local suffix = string.sub(key, #ns + 1)
+              if not seen[suffix] and not redis.call('ZSCORE', indexKey, suffix) then
+                seen[suffix], count = true, count + 1
+              end
+            end
+          end
+          if seen[member] then
+            return {0, "SLOT_ALREADY_RESERVED"}
+          end
+        end
+
         if count >= maxDaily then
           return {0, "CAPACITY_EXCEEDED"}
         end
 
-        -- Try to reserve the slot
         local result = redis.call('SET', slotKey, '1', 'NX', 'EX', ttl)
         if result == false or result == nil then
           return {0, "SLOT_ALREADY_RESERVED"}
         end
-
+        redis.call('ZADD', indexKey, now + ttl, member)
+        if redis.call('TTL', indexKey) < ttl then
+          redis.call('EXPIRE', indexKey, ttl)
+        end
         return {1, "OK"}
       `;
 
       const result = await (r as Redis).eval(
         luaScript,
-        2, // number of keys
-        `neighborly:${key}`,
-        `neighborly:${pattern}`,
+        2, // ioredis applies the configured prefix to both keys.
+        key,
+        buildSlotIndexKey(providerId, date),
+        prefix,
+        DEFAULT_CONFIG.keyPrefix + prefix,
         maxDailyBookings.toString(),
         ttlSecs.toString(),
+        slotKey,
+        legacySlotScanActive() ? '1' : '0',
       );
 
       if (Array.isArray(result) && result.length === 2) {

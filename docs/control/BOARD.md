@@ -13,6 +13,48 @@ Updated: 2026-10-25. Status words: READY, IN_PROGRESS, NEEDS_REVISION, BLOCKED, 
 | APP-ANDROID-BUILD-001 | BOUNDED_DEBUG_BUILD_PASS | MobileGate / Codex Desktop; independent Dot | [Offline APK evidence](reviews/APP-ANDROID-BUILD-001-2026-12-06.md); device and backend target unverified. |
 | BACKEND-PILOT-001 | BOUNDED_CONTRACT_TEST_PASS | APIShield / Codex Desktop; independent Dot | [Independent review](reviews/BACKEND-PILOT-001-2026-12-06.md): 110/110 focused checks, approved isolated PostgreSQL and native evidence pending. |
 | BACKEND-PILOT-PG-001 | BOUNDED_POSTGRES_PASS | APIShield + ReleaseGuard / Codex Desktop; independent Dot evidence review | [Evidence review](reviews/BACKEND-PILOT-PG-001-2026-12-06.md): 2/2, persisted selection and both API reads verified; request creation, eligibility and native pending. |
+| BACKEND-PILOT-004 | BOUNDED_BACKEND_PASS | Dot implementation; independent API/data and consumer design reviews | [Outcome contract and checks](reviews/BACKEND-PILOT-004-2026-12-06.md); 143 focused tests and isolated migration smoke passed. Client UI and deployment pending. |
+| BACKEND-PILOT-005 | BOUNDED_BACKEND_PASS | Dot implementation; API/data design review | [Capacity and retry](reviews/BACKEND-PILOT-005-2026-12-06.md); 145 focused tests and isolated Prisma concurrency proof. Client support pending. |
+| BACKEND-PILOT-006 | BOUNDED_BACKEND_PASS | API/data | [Capacity eligibility and real DB replay](reviews/BACKEND-PILOT-006-2026-12-06.md); 146 focused + 2 PostgreSQL tests passed; slot concurrency, CRM and release pending. |
+| BACKEND-PILOT-007 | FAIL_LAST_SLOT_GATE | API/data and Product/QA review | [Concurrent capacity report](reviews/BACKEND-PILOT-007-2026-12-06.md): 2 matched orders, 1 reservation; block scheduled direct booking launch. |
+| BACKEND-PILOT-008 | BOUNDED_DIRECT_LAST_SLOT_PASS | APIShield / distinct API data and Product UX static review | [Evidence](reviews/BACKEND-PILOT-008-2026-12-06.md): one 200, one saved 409, durable owner reads and retry. CRM/privacy, other booking writers, contention and frontend/release acceptance remain open. |
+| BACKEND-PILOT-009 | BOUNDED_CRM_WORKSPACE_PASS | APIShield / independent static peer | [CRM boundary evidence](reviews/BACKEND-PILOT-009-2026-12-06.md): scoped customer contact/history and notes; synthetic PostgreSQL 4/4. Existing role rules and manual billing remain separate. |
+| BACKEND-PILOT-010 | BOUNDED_REDIS_SLOT_PASS | APIShield | [Evidence](reviews/BACKEND-PILOT-010-2026-12-06.md): namespace repair and 4/4 isolated Redis/PostgreSQL tests. Shared capacity, legacy rollout and release checks remain open. |
+| BACKEND-PILOT-011 | BOUNDED_SELECTION_RACE_PASS | APIShield / independent static peer | [Evidence](reviews/BACKEND-PILOT-011-2026-12-06.md): two simultaneous owner choices, one selection/audit/event and one 409; all-writer lifecycle work remains open. |
+| BACKEND-PILOT-012 | IMPLEMENTED_PENDING_QA | APIShield executor | [Evidence](reviews/BACKEND-PILOT-012-2026-12-06.md): one provider reply/audit/event; 593 backend and 6 isolated tests passed; independent and cross-writer gates open. |
+| BACKEND-PILOT-013 | IMPLEMENTED_PENDING_QA | APIShield executor | [Evidence](reviews/BACKEND-PILOT-013-2026-12-06.md): workspace and order invite writers preserve one reply; 9 isolated tests; independent acceptance open. |
+| BACKEND-PILOT-014 | IMPLEMENTED_PENDING_QA | APIShield executor | [Evidence](reviews/BACKEND-PILOT-014-2026-12-06.md): matched inbox order and attempt stay coherent under concurrent replies; 10 isolated checks; independent acceptance open. |
+| BACKEND-PILOT-015 | BOUNDED_MIGRATED_API_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-015-2026-12-06.md): full clean migration replay, no Prisma schema drift, 10 isolated API tests; independent acceptance open. |
+| BACKEND-PILOT-016 | IMPLEMENTED_PENDING_QA | APIShield executor | [Evidence](reviews/BACKEND-PILOT-016-2026-12-06.md): walk-in and direct share a daily guard; 11 isolated checks passed, quote policy and independent review open. |
+| BACKEND-PILOT-017 | BLOCKED_PARTIAL | Gateway coordinator | [Gate handoff](reviews/BACKEND-PILOT-017-2026-12-06.md): quote policy requires owner decision; continue CRM and isolated reliability checks. |
+| BACKEND-PILOT-018 | BOUNDED_QUERY_PLAN_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-018-2026-12-06.md): scoped synthetic capacity query comparison supports index review; no migration or independent T5 acceptance. |
+| BACKEND-PILOT-019 | BOUNDED_CURRENT_CRM_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-019-2026-12-06.md): 4/4 current CRM HTTP/Prisma regressions on clean migrated PostgreSQL; independent gates remain open. |
+| BACKEND-PILOT-020 | BOUNDED_REDIS_UNAVAILABLE_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-020-2026-12-07.md): one persisted confirmation across direct/walk-in with cold Redis absent; independent T5 and other failure modes remain open. |
+| BACKEND-PILOT-021 | BOUNDED_CURRENT_T1_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-021-2026-12-07.md): 593 backend tests passed, 2 skipped, typecheck/lint exit 0; exact current fingerprint, not release acceptance. |
+| BACKEND-PILOT-022 | BOUNDED_READINESS_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-022-2026-12-07.md): correct readiness for absent, empty and migrated PostgreSQL; independent and client gates remain open. |
+| BACKEND-PILOT-023 | BOUNDED_CURRENT_FLUTTER_HTTP_PASS | MobileGate / APIShield executor | [Evidence](reviews/BACKEND-PILOT-023-2026-12-07.md): real Flutter HTTP client login, scoped read and durable selection in isolated Chrome/API/PostgreSQL; UI and independent QA not accepted. |
+| BACKEND-PILOT-024 | BLOCKED_TEST_HARNESS | MobileGate / APIShield executor | [Evidence](reviews/BACKEND-PILOT-024-2026-12-07.md): browser harness reused the singleton token across personas; current T3 visual gate remains open. |
+| BACKEND-PILOT-025 | BOUNDED_NATS_UNAVAILABLE_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-025-2026-12-07.md): real provider reply and customer selection persisted without NATS; 40 warm reads passed; independent T5 remains open. |
+| BACKEND-PILOT-026 | BOUNDED_UNPAID_CANCEL_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-026-2026-12-07.md): owner cancel persists, sequential retry rejected, one audit and no ledger rows. Independent review open. |
+| BACKEND-PILOT-027 | BOUNDED_CANCEL_RELEASE_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-027-2026-12-07.md): cancellation released the Redis slot and a later walk-in persisted on the same daily cap. Independent review open. |
+| BACKEND-PILOT-028 | IMPLEMENTED_PENDING_QA | APIShield executor | [Evidence](reviews/BACKEND-PILOT-028-2026-12-07.md): guarded unpaid cancellation, one focused mocked conflict and two disposable positive replays; 594 backend checks passed. |
+| BACKEND-PILOT-029 | BOUNDED_CANCEL_CONTRACT_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-029-2026-12-07.md): unpaid cancellation superseded the current contract version, cleared its pointer, and made no ledger entry. |
+| BACKEND-PILOT-030 | BOUNDED_READINESS_RECOVERY_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-030-2026-12-07.md): initial PostgreSQL readiness recovered in the same API process after schema migration; independent acceptance open. |
+| BACKEND-PILOT-031 | BLOCKED_PARTIAL | Gateway coordinator | [Independent QA handoff](reviews/BACKEND-PILOT-031-2026-12-07.md): current backend test fingerprint confirmed; exact client, independent verification and fixed-time quote policy remain open. |
+| BACKEND-PILOT-032 | BOUNDED_CURRENT_NATS_UNAVAILABLE_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-032-2026-12-07.md): current offer selection persisted with NATS absent; 40 warm reads passed at p95 16.89 ms. Independent acceptance open. |
+| BACKEND-PILOT-033 | BOUNDED_CURRENT_FLUTTER_HTTP_PASS | MobileGate / APIShield executor | [Evidence](reviews/BACKEND-PILOT-033-2026-12-07.md): real Flutter HTTP consumer verified on current order route; visual and independent gates remain open. |
+| BACKEND-PILOT-034 | IMPLEMENTED_PENDING_QA | APIShield executor | [Evidence](reviews/BACKEND-PILOT-034-2026-12-07.md): owner-approved fixed-time quote capacity guard, 596 backend tests and isolated durable 409/200; independent QA open. |
+| BACKEND-PILOT-035 | BOUNDED_QUOTE_DAILY_CAP_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-035-2026-12-07.md): a free minute on a full provider day returned 409 and left quote/order open. |
+| BACKEND-PILOT-036 | BOUNDED_MIXED_QUOTE_WALK_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-036-2026-12-07.md): concurrent fixed quote and walk-in used only one daily place in the observed ordering. |
+| BACKEND-PILOT-037 | BOUNDED_CURRENT_FLUTTER_PASS | MobileGate / APIShield executor | [Evidence](reviews/BACKEND-PILOT-037-2026-12-07.md): exact-current real HTTP test and seven browser widget tests with mocked API; integrated visual and independent gates open. |
+| BACKEND-PILOT-038 | BOUNDED_DIRECT_FIXED_QUOTE_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-038-2026-12-07.md): 2/2 isolated HTTP cases, one durable confirmation each; quote-first parallel and direct-first ordered outcomes. Integrated client 409 and independent gate remain open. |
+| BACKEND-PILOT-039 | BOUNDED_FLUTTER_CAPACITY_RECOVERY_PASS | MobileGate / APIShield executor | [Evidence](reviews/BACKEND-PILOT-039-2026-12-07.md): real HTTP 409 shown in Chrome widget; both offers remained selectable; alternative 200 and contracted SQL. No screenshot/native or independent verdict. |
+| BACKEND-PILOT-040 | BOUNDED_CURRENT_WEB_BUILD_PASS | MobileGate executor | [Evidence](reviews/BACKEND-PILOT-040-2026-12-07.md): current Flutter web app compiled with a disposable loopback target; packaged browser/runtime and independent acceptance still open. |
+| BACKEND-PILOT-041 | PACKAGED_LOGIN_PASS_ORDERS_UNVERIFIED | MobileGate executor | [Evidence](reviews/BACKEND-PILOT-041-2026-12-07.md): compiled web client logged in and rendered Orders loading; two list reads 200, but navigation harness never opened detail. Independent review remains open. |
+| BACKEND-PILOT-042 | BOUNDED_PACKAGED_VISUAL_RECOVERY_PASS | MobileGate / APIShield executor | [Evidence](reviews/BACKEND-PILOT-042-2026-12-07.md): compiled web login/Orders/detail, 409 visible, alternate 200 and contracted SQL. Mobile viewport screenshots; native and independent gates remain open. |
+| BACKEND-PILOT-043 | SPECIALIST_QA_BOUNDED / EXECUTION_OPEN | Company Orchestrator and separate peer roles | [Plans, results and executor queue](reviews/BACKEND-PILOT-043-2026-12-07.md): independent focused passes, internal growth/sales plans, lifecycle and reliability handed off; no release. |
+| BACKEND-PILOT-044 | BOUNDED_FRESH_INTAKE_PASS | APIShield lifecycle executor | [Evidence](reviews/BACKEND-PILOT-044-2026-12-07.md): actual draft-to-provider-to-fixed selection, bilateral reopen, no eligible path; distinct QA reviewed hashes and normal workflow evidence. |
+| BACKEND-PILOT-045 | BOUNDED_REDIS_DOWN_INTAKE_PASS | APIShield executor | [Evidence](reviews/BACKEND-PILOT-045-2026-12-07.md): real draft, invite, select and bilateral persistence with Redis absent. No midflight outage, release or support acceptance. |
 | R01 | ACCEPTED_STATIC | ReleaseGuard; Codex reviewed | docs/R01-STATIC-STARTUP-AUDIT.md with coordinator clarifications; runtime cause unresolved |
 | R02 | ACCEPTED_STATIC | DashboardProbe | complete per-role route/API/action/permission inventory; no app launch required |
 | R03 | ACCEPTED_STATIC | MobileGate | inspect Flutter bootstrap/config and document loading hypotheses; no runtime execution authorized |
@@ -237,3 +279,115 @@ Market, provider capacity and customer demand are research required. The pilot p
 | V1 local candidate 2026-11-11 | PACKAGED_FOR_TEST | Codex | React and admin builds, Flutter web and Android offline debug build. Backend 550, admin 33, Flutter 55 and React suite passed. Browser CMS and synthetic customer-to-business offer selection verified across React and Flutter web. SHA-256 manifest stored with local artifacts. Device, iOS and full release gates pending. |
 
 | V1 load and device checks 2026-11-12 | COLD FAIL / WARM LOCAL READ PASS | Codex | 50 simultaneous requests per wave over 30 seconds. Cold 500/500 HTTP 200 with p95 up to 257.72 ms. Warm 500/500 HTTP 200 with p95 up to 181.70 ms. APK v2 signature verified. ADB saw no device, no installed emulator/AVD in the local SDK, and Xcode unavailable. Native and full release acceptance remain open. |
+
+| SPECIALIST-CYCLE-001 | IN_PROGRESS | Orchestrator → Advertising/Product Marketing/Sales → Backend/UX/Flutter → independent QA | [Round-one specialist routing and receipts](tasks/SPECIALIST-CYCLE-001.md). Repeat from validated gaps; scoped Flutter change and test acceptance tracked independently. |
+
+| SPECIALIST-CYCLE-001 C | BOUNDED_EXPIRY_READ_PASS | Backend Contracts; independent Acceptance QA | [Scoped evidence](tasks/SPECIALIST-CYCLE-001.md#lane-c--expiry-hourly-2026-12-07-2243z): ordinary read expired the aged synthetic invitation without booking; scheduler and customer UI still unverified. |
+
+| SPECIALIST-CYCLE-001 D | BOUNDED_WARM_CACHE_INTERRUPTION_PASS | Backend Contracts; independent Acceptance QA | [Scoped evidence](tasks/SPECIALIST-CYCLE-001.md#lane-d--warm-redis-interruption-hourly-2343z): real fixed-time selection and bilateral reopen after disposable Redis stopped between requests. |
+
+| SPECIALIST-CYCLE-001 E | BOUNDED_REPLACEMENT_PASS | Backend Contracts; independent Acceptance QA | [Scoped evidence](tasks/SPECIALIST-CYCLE-001.md#lane-e--replacement-invite-after-normal-decline-hourly-0043z): normal decline produced one eligible replacement in supported one-at-a-time test config. |
+
+| SPECIALIST-CYCLE-001 F | STATIC_CONFIRMED / RUNTIME_BLOCKED | Backend Contracts; independent Acceptance QA | [Scoped evidence](tasks/SPECIALIST-CYCLE-001.md#lane-f--completion-evidence-hourly-0143z): current completion requires valid paid progression; no approved no-payment run. |
+
+| SPECIALIST-CYCLE-001 G | ACCEPTED_STATIC / PILOT_SUPPORT_BLOCKED | Backend Contracts; independent Acceptance QA | [Decision handoff](tasks/SPECIALIST-CYCLE-001.md#lane-g--stalled-order-support-decision-hourly-0243z): proposed support owner and permission policy ready for owner decision. No runtime or pilot approval. |
+
+| SPECIALIST-CYCLE-001 H | ACCEPTED_STATIC / PROVENANCE_PARTIAL | Backend Contracts; independent Acceptance QA | [Evidence freshness](tasks/SPECIALIST-CYCLE-001.md#lane-h--backend-evidence-freshness-hourly-0343z): all 224 listed backend inputs match; migration and runtime provenance remain partial. |
+
+| SPECIALIST-CYCLE-001 I | BOUNDED_PINNED_CAPACITY_PASS | Backend Contracts; independent Acceptance QA | [Fresh capacity evidence](tasks/SPECIALIST-CYCLE-001.md#lane-i--current-capacity-regression-with-pinned-inputs-hourly-0443z): current isolated 409 preserves order and offer; distinct free control works. Exact migration/current input evidence, not pilot acceptance. |
+
+| SPECIALIST-CYCLE-001 J | BOUNDED_FIXED_QUOTE_CANCEL_RECOVERY_PASS | Backend Contracts; independent Acceptance QA | [Evidence](tasks/SPECIALIST-CYCLE-001.md#lane-j--fixed-quote-capacity-after-ordinary-unpaid-cancellation): after an unpaid cancellation, the previously blocked order booked the same provider/minute exactly once. No paid or live testing. |
+
+| SPECIALIST-CYCLE-001 K | STATIC_CONFIRMED / PAYMENT_RUNTIME_BLOCKED | APIShield; independent Acceptance QA | [Payment readiness](tasks/SPECIALIST-CYCLE-001.md#lane-k--payment-test-readiness-read-only): no approved current sandbox recorded; no offline ordinary provider or runtime proof. |
+
+| SPECIALIST-CYCLE-001 L/M | LIMITED_OWNER_APPROVAL / EXECUTION_BLOCKED | Backend Contracts / APIShield; independent Acceptance QA | [Support](tasks/SPECIALIST-CYCLE-001.md#lane-l--owner-approved-limited-support-visibility): own status only, designated operator status changes only. [Payment](tasks/SPECIALIST-CYCLE-001.md#lane-m--stripe-test-only-owner-approval-identity-pending): test-only approval, environment identity pending. Neither lane authorizes activation or production. |
+
+| SPECIALIST-CYCLE-001 N/O | BOUNDED_POLICY_T1_PASS / STRIPE_SIGN_IN_NEEDED | Backend Contracts; independent Acceptance QA; coordinator | [Support scope](tasks/SPECIALIST-CYCLE-001.md#lane-n--local-pilot-support-policy-component) passed focused tests; storage and route integration are open. [Stripe access](tasks/SPECIALIST-CYCLE-001.md#lane-o--stripe-sandbox-access-only) awaiting sign-in. |
+
+| SPECIALIST-CYCLE-001 P | ACCEPTED_STATIC / SUPPORT_STORAGE_HELD | Backend Contracts; independent Acceptance QA | [Support persistence fit](tasks/SPECIALIST-CYCLE-001.md#lane-p--support-persistence-fit-hourly-0643z): separate order-linked case recommended; no legacy ticket or dispute changes. Intake, duplicate/reopening and assignment policy still open. |
+
+| SPECIALIST-CYCLE-001 Q | BOUNDED_GRACEFUL_RESTART_PASS | Backend Contracts; independent Acceptance QA | [API restart proof](tasks/SPECIALIST-CYCLE-001.md#lane-q--booking-durability-through-clean-api-restart-hourly-0743z): independent evidence confirms booking persisted across a graceful isolated process restart. |
+
+| SPECIALIST-CYCLE-001 R | ACCEPTED_STATIC / IN_APP_RECEIPT_UNIMPLEMENTED | APIShield; independent Acceptance QA | [Receipt dependency](tasks/SPECIALIST-CYCLE-001.md#lane-r--local-in-app-booking-notification-dependency-hourly-0843z): booking is durable, but selection has no in-app receipt consumer. No product change. |
+
+| SPECIALIST-CYCLE-001 S | BOUNDED_T2_BOOKING_VS_CONTRACT_PASS | Backend Contracts; independent Acceptance QA | [Booking and formal contract](tasks/SPECIALIST-CYCLE-001.md#lane-s--booked-order-versus-formal-contract-version-hourly-0943z): selection confirms booking/job; no formal contract/version automatically created. |
+
+| SPECIALIST-CYCLE-001 T | BOUNDED_MANUAL_CONTRACT_T2_PASS | Backend Contracts; independent Acceptance QA | [Manual contract proof](tasks/SPECIALIST-CYCLE-001.md#lane-t--ordinary-manual-contract-sequence-hourly-1043z): provider drafted/sent, customer approved, both reopened same version. No payments or external delivery. |
+
+| SPECIALIST-CYCLE-001 U | HISTORICAL_T2_CRM_EVIDENCE_REVIEWED | independent Acceptance QA | [CRM evidence](tasks/SPECIALIST-CYCLE-001.md#lane-u--independent-crm-evidence-freshness-hourly-1143z): independent review confirms 019 bounded isolation evidence for four matching inputs; no rerun or broader clearance. |
+
+| SPECIALIST-CYCLE-001 V | V1_STATIC_V2_V4_T1_V3_SCRATCH_V5_T3_PASS_V6_V7_T1_PASS_V8_T3_PASS | Product Marketing; Flutter; Backend Contracts; independent Acceptance QA | [Non-payment round](tasks/SPECIALIST-CYCLE-001.md#lane-v--non-payment-completion-round-owner-2026-12-08): approved bounded evidence; order detail and list packaged check passed; contrast and packaged keyboard checks independently verified; not release acceptance. |
+
+| SPECIALIST-CYCLE-001 W | HISTORICAL_BOUNDED_CAPACITY_EVIDENCE_REVIEWED | independent Acceptance QA | [Scoped evidence](tasks/SPECIALIST-CYCLE-001.md#lane-w--evidence-reconciliation-for-the-approved-daily-capacity-rule-1543z): daily cap at a vacant minute and quote-winning mixed-writer evidence reconciled; no rerun or broader acceptance. |
+
+| SPECIALIST-CYCLE-001 X | BOUNDED_NORMAL_SELECTION_RETRY_T2_PASS | Backend Contracts; independent Acceptance QA | [Scoped evidence](tasks/SPECIALIST-CYCLE-001.md#lane-x--normal-selection-retry-after-confirmation-1643z): retry did not duplicate a successful booking; both parties reopened the same result, retry response 400. |
+
+| SPECIALIST-CYCLE-001 Y | BOUNDED_INDEPENDENT_BROAD_T1_PASS | independent Acceptance QA | [Scoped evidence](tasks/SPECIALIST-CYCLE-001.md#lane-y--current-independent-full-backend-unit-gate-1743z): 555 passed, 2 opt-in skipped, 8 files excluded; not unrestricted or release acceptance. |
+
+| SPECIALIST-CYCLE-001 Z | ACCEPTED_STATIC_BACKEND_COUNCIL | Company Orchestrator; specialist team leads; distinct Acceptance QA | [Priorities and handoff](tasks/SPECIALIST-CYCLE-001.md#lane-z--cross-team-backend-council-owner-2026-12-08): unpaid booking contract first; real-cohort support/supply and paid-only Stripe separately gated. No frontend start or readiness claim. |
+
+| SPECIALIST-CYCLE-001 AA | PARTIAL_LOCAL_SUPPORT_T2 / STATIC_UX / ELIGIBILITY_DECISION_PENDING | Backend Contracts, APIShield, Product/UX, MobileGate, ReleaseGuard, independent Acceptance QA | [Non-Stripe work and parallel UX](tasks/SPECIALIST-CYCLE-001.md#lane-aa--non-stripe-backend-completion-and-parallel-ux-concept-owner-2026-12-08): bounded test-only support evidence and delivered mockup; eligibility, live support and rollback gates open. No Stripe or frontend implementation. |
+
+| SPECIALIST-CYCLE-001 AB | BOUNDED_T1_T3_PREVIEW_AND_CONTRAST_PASS / BACKEND_HOLDS | MobileGate/DashboardProbe, ReleaseGuard, distinct Acceptance QA | [Parallel tracks](tasks/SPECIALIST-CYCLE-001.md#lane-ab--parallel-frontend-preview-and-backend-recovery-preflight): independently reviewed compact preview and warning contrast passed; real connection follows backend acceptance; no Stripe. |
+
+| SPECIALIST-CYCLE-001 AC | ACCEPTED_STATIC_PLAN_ONLY / LEGAL_AND_AA2_HELD | Company Orchestrator → Ontario Legal & Compliance, APIShield, Product & UX, QA Acceptance | [2026-12-08 Lane AC](tasks/SPECIALIST-CYCLE-001.md#lane-ac--planning-legal-gate--research-intake-2026-12-08): review fixes applied (`19cc8e80...` & `70682a61...`); 3 independent static re-reviews passed **`ACCEPTED_STATIC`** (`Product & UX`, `APIShield`, `QA Acceptance`; **0 tests executed**); legal gate (owner facts + licensed Ontario lawyer) & `AA2` code/test execution remain **OPEN / BLOCKED**; E2EE/Matrix/Passkey/PQC research-only; no code/DB/Stripe/service/push changes. Bounded current §8 amendment independently accepted static (95855b2a); API and counsel still open. |
+
+| HOME-DISCOVERY-001 | SOURCE-RECORD COMPLETE / CARD BLOCKED | Growth Operations (`content-seo`); independent Market Strategy | [Task and VPL evidence](tasks/HOME-DISCOVERY-001.md): brief and one responding official VPL source record are complete; the sole sample card is not eligible because rights, maintenance cadence, and required source metadata remain absent. Docs only; no publication, API, preview, or implementation; not on tonight's release path. |
+
+| REDIS-RESILIENCE-001 | ACCEPTED_STATIC_PLAN / RUNTIME_HELD | DevOps (ReleaseGuard); Backend/APIShield if needed; independent QA Acceptance | [Failover and restore plan](reviews/REDIS-RESILIENCE-001-FAILOVER-RESTORE-PLAN-2026-12-11.md) accepted statically; no runtime, deployment or current service changes. |
+
+| BACKEND-EVENING-2026-12-11 | ROUND_COMPLETE / BACKEND_BLOCKED | Backend Contracts; ReleaseGuard; independent QA Acceptance | [Gateway receipt](gateway/memory/BACKEND-EVENING-2026-12-11-RECEIPT.md) and [independent QA](reviews/BACKEND-EVENING-2026-12-11-INDEPENDENT-QA.md). Next: freeze a narrow route/test manifest with captured output before separate isolated acceptance. |
+
+| SUBMIT-OUTCOME-ISOLATED-001 | BOUNDED_POSTGRESQL_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/SUBMIT-OUTCOME-ISOLATED-001-2026-12-11.md). Persisted no-eligible result without duplicate order; full booking and publication not accepted. |
+
+| BOOKING-POSITIVE-ISOLATED-001 | BOUNDED_POSTGRESQL_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-POSITIVE-ISOLATED-001-2026-12-11.md). Ordinary non-payment booking and bilateral reopen; no capacity/failover acceptance. |
+
+| BOOKING-SCENARIO-MATRIX-001 | BOUNDED_2_CASE_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-SCENARIO-MATRIX-001-2026-12-11.md). Quote choice, retry and direct capacity; quote-refusal recovery and cancellation still open. |
+
+| BOOKING-RECOVERY-ISOLATED-001 | BOUNDED_RECOVERY_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-RECOVERY-ISOLATED-001-2026-12-11.md). Quote capacity refusal, alternative, and same-slot recovery after unpaid cancellation. No release acceptance. |
+
+| BOOKING-SAME-MINUTE-ISOLATED-001 | BOUNDED_CONCURRENT_HTTP_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-SAME-MINUTE-ISOLATED-001-2026-12-12.md). One booking from two overlapping HTTP requests for the same provider and minute; losing order retained both offers. |
+
+| BOOKING-INVITATION-EXPIRY-ISOLATED-001 | BOUNDED_EXPIRY_RECOVERY_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-INVITATION-EXPIRY-ISOLATED-001-2026-12-12.md). Expired invite rejected without closing order; valid option booked. Exhaustion flag alone is not terminal. |
+
+| BOOKING-LAST-DAILY-SLOT-ISOLATED-001 | BOUNDED_DAILY_CAP_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-LAST-DAILY-SLOT-ISOLATED-001-2026-12-12.md). Two different vacant times contested the last daily place; exactly one new booking, losing order stays open. |
+
+| BOOKING-MIXED-LAST-SLOT-ISOLATED-001 | BOUNDED_MIXED_CAPACITY_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-MIXED-LAST-SLOT-ISOLATED-001-2026-12-12.md). Fixed quote won the shared slot; direct submit saved capacity refusal without a duplicate booking. |
+
+| DEVOPS-AA5-RECOVERY-001 | ASSIGNED / LOCAL_ONLY | DevOps / ReleaseGuard; independent QA Acceptance | [Scope and prompt](tasks/DEVOPS-AA5-RECOVERY-001.md). Fixed local artifact and rollback proof; Redis runtime separately held. |
+
+| BOOKING-REPRODUCIBLE-SOURCE-001 | INDEPENDENT_SOURCE_RECONSTRUCTION_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-REPRODUCIBLE-SOURCE-001-2026-12-12.md). Tested unpaid booking source reconstructed from exact pinned base; executable and rollback not established by this proof. |
+
+| DEVOPS-AA5-RECOVERY-001 | LOCAL_CACHE_CONFIRMED / ROLLBACK_HELD | DevOps / ReleaseGuard | [Local provenance](reviews/DEVOPS-AA5-RECOVERY-001-LOCAL-PROVENANCE-2026-12-12.md). Historical image cached; accepted release and migration lineage not bound. |
+
+| BOOKING-CLEAN-API-ENTRYPOINT-001 | BOUNDED_REGULAR_ENTRYPOINT_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-ENTRYPOINT-001-2026-12-12.md). Clean offline install, real API and ordinary unpaid booking passed; full exact-artifact gates and rollback remain open. |
+
+| DEVOPS-AA5-RECOVERY-001 | FIRST_BASELINE_OPTION_DOCUMENTED / ROLLBACK_HELD | DevOps / ReleaseGuard | [Option](reviews/DEVOPS-AA5-RECOVERY-001-BASELINE-OPTION-2026-12-12.md). Ordered migration bytes verified; immutable local API package and independent acceptance still separate. |
+
+| BOOKING-INVITATION-EXPIRY-UI | STATIC_HANDOFF_ONLY | MobileGate | [Evidence](reviews/BOOKING-INVITATION-EXPIRY-UI-STATIC-2026-12-12.md). Current detail does not use the flag as terminal; exact future client test recorded. |
+
+| BOOKING-CLEAN-API-CAPACITY-RECOVERY-001 | INDEPENDENT_BOUNDED_CAPACITY_RECOVERY_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-CAPACITY-RECOVERY-001-2026-12-12.md). Clean regular API refused full slot, preserved original order and booked the alternate. |
+
+| BOOKING-CLEAN-API-EXPIRY-001 | INDEPENDENT_BOUNDED_EXPIRY_SCENARIO_PASS / WRAPPER_NOT_PASS | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-EXPIRY-001-2026-12-12.md). Regular API preserved valid alternative despite one expired invite; Windows wrapper status remains separate. |
+
+| BOOKING-CLEAN-API-NO-ELIGIBLE-001 | INDEPENDENT_BOUNDED_NO_ELIGIBLE_PASS / NOT_MERGED | Backend specialist; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-NO-ELIGIBLE-001-2026-12-12.md). Normal API saved the no-provider outcome and rejected repeat without duplication. |
+
+| BOOKING-CLEAN-API-CANCELLATION-001 | INDEPENDENT_BOUNDED_T2_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-CANCELLATION-001-2026-12-12.md). Unpaid cancellation freed the same time for the original waiting order; no duplicate or payment. |
+
+| BOOKING-CLEAN-API-LAST-DAILY-001 | INDEPENDENT_BOUNDED_T2_PASS / NOT_MERGED | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-LAST-DAILY-001-2026-12-12.md). One booking at the last daily place; losing order and both offers stayed open. |
+
+| BOOKING-CLEAN-API-MIXED-LAST-SLOT-001 | INDEPENDENT_BOUNDED_T2_PASS / QUOTE_WINS_ONLY | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-MIXED-LAST-SLOT-001-2026-12-12.md). One quote booking; direct capacity refusal kept the saved order. |
+
+| BOOKING-CLEAN-API-DIRECT-OCCUPIES-001 | INDEPENDENT_BOUNDED_T2_PASS / SEQUENTIAL_ONLY | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-DIRECT-OCCUPIES-001-2026-12-12.md). Direct match used the slot; quote refused without losing the order or options. |
+
+| BOOKING-CLEAN-API-READINESS-MAP-001 | INDEPENDENT_STATIC_GAP_MAP / NOT_RELEASE_READY | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-READINESS-MAP-001-2026-12-12.md). Bounded integration evidence mapped to exact remaining acceptance; no runtime or release claim. |
+
+| BOOKING-CLEAN-API-SOLE-DECLINE-001 | INDEPENDENT_BOUNDED_T2_PASS / OPEN_WINDOW_ONLY | Backend Contracts; independent QA Acceptance | [Evidence](reviews/BOOKING-CLEAN-API-SOLE-DECLINE-001-2026-12-12.md). Sole provider declined; same order remained open, with no candidate, booking or payment. |
+
+| AUTH-SIGNIN-001 | IMPLEMENTED_PENDING_QA | APIShield; executor Claude; independent QA Acceptance, security (T4), MobileGate, DashboardProbe | [Task brief](tasks/AUTH-SIGNIN-001.md). Email, Google and Apple sign-in on backend, web and Flutter. Outside current release scope; no schema change. Google/Apple client IDs and a reset-email transport are owner actions. 2026-12-17: five independent static reviews recorded in [INTEGRATION-20261217-REVIEWS](reviews/INTEGRATION-20261217-REVIEWS.md); auth findings fixed in 724e6f1; T1 PASS (mocked), T2/T5 BLOCKED, T3 partial, T4 open items remain. |
+
+| INTEGRATION-20261217 | LOCAL_ONLY / PENDING_OWNER_APPROVAL | Company Orchestrator; ReleaseGuard | Local branch `integration/booking-auth-20261217` preserves the previously uncommitted booking, CRM, Flutter orders and documentation work as separate commits, plus AUTH-SIGNIN-001. Not pushed or merged. `lib/matching` changes await Amir's confirmation; two migrations not applied. Architecture/QA verdict NEEDS_REVISION; CRM commit FAIL (client members not denied). See [reviews](reviews/INTEGRATION-20261217-REVIEWS.md). |
+| REDIS-SLOT-002 | IMPLEMENTED_PENDING_QA | APIShield; reviewer QA Acceptance (performance) | Slot reservations counted from a per-provider-day sorted set instead of `KEYS`. Throwaway-Redis T5: p50 0.3 ms with 200k keys; races pass. [Meeting](gateway/memory/TEAM-MEETING-2026-12-17.md). |
+| AUTH-HARDEN-002 | IMPLEMENTED_PENDING_QA | APIShield; reviewer security (T4) | `/refresh` rate limit + rotation, password checks, email change clears verification, no auto-link by email, generic 500s. |
+| AUTH-KEYS-001 | READY_FOR_KEYS | ReleaseGuard; reviewer APIShield | [AUTH-T3-SETUP-001](tasks/AUTH-T3-SETUP-001.md): where each Google/Apple client ID goes. |
+| AUTH-MAIL-001 | BLOCKED_OWNER_DECISION | APIShield; reviewer QA Acceptance | Password-reset email provider not chosen. |

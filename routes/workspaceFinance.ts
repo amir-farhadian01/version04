@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
-import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 
 const router = Router();
 
@@ -47,7 +47,7 @@ router.get('/:workspaceId/finance/transactions', authenticate, async (req: AuthR
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -166,7 +166,7 @@ router.get('/:workspaceId/finance/summary', authenticate, async (req: AuthReques
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -277,7 +277,7 @@ router.get('/:workspaceId/finance/settings', authenticate, async (req: AuthReque
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -321,7 +321,7 @@ router.put('/:workspaceId/finance/settings/payment', authenticate, async (req: A
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -373,7 +373,7 @@ router.post('/:workspaceId/finance/stripe-connect', authenticate, async (req: Au
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -409,7 +409,7 @@ router.get('/:workspaceId/finance/stripe-status', authenticate, async (req: Auth
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });

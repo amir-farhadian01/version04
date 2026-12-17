@@ -38,7 +38,10 @@ import { computePackageMargin } from '../lib/packageMargin.js';
 import {
   assertBookingModeAllowedForCatalog,
   assertWorkspaceMember,
+  assertWorkspaceCrmAccess,
+  assertInvoiceTargetsInWorkspace,
   listMyWorkspaces,
+  workspaceCrmCustomerScope,
   WorkspaceAccessError,
 } from '../lib/workspaceAccess.js';
 import { buildProviderWorkspaceFinance } from '../lib/buildProviderWorkspaceFinance.js';
@@ -251,7 +254,7 @@ router.get('/:id/members', async (req: AuthRequest, res: Response) => {
 router.get('/:id/finance', async (req: AuthRequest, res: Response) => {
   try {
     const workspaceId = req.params.id;
-    await assertWorkspaceMember(req.user!.userId, workspaceId);
+    await assertWorkspaceCrmAccess(req.user!.userId, workspaceId);
     const payload = await buildProviderWorkspaceFinance(workspaceId);
     res.json(payload);
   } catch (err: unknown) {
@@ -266,7 +269,7 @@ router.get('/:id/finance', async (req: AuthRequest, res: Response) => {
 router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) => {
   try {
     const workspaceId = req.params.id;
-    await assertWorkspaceMember(req.user!.userId, workspaceId);
+    await assertWorkspaceCrmAccess(req.user!.userId, workspaceId);
 
     const pendingStatuses: OrderStatus[] = [
       OrderStatus.submitted,
@@ -525,7 +528,7 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
 
 async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     await expireStaleAttemptsForWorkspaceInbox(req.params.id);
     const statuses = parseMatchAttemptStatusArray(req.query);
     const { page, pageSize, skip } = parseInboxPage(req);
@@ -649,7 +652,7 @@ router.get('/:id/inbox-attempts', getWorkspaceInboxAttemptsList);
 
 router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const initial = await prisma.offerMatchAttempt.findFirst({
       where: { id: req.params.attemptId, workspaceId: req.params.id },
       select: { offerId: true },
@@ -760,9 +763,37 @@ router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
   }
 });
 
+// Workspace and order invite replies must both claim the same still-open row.
+function openWorkspaceInvite(attemptId: string, workspaceId: string, now: Date): Prisma.OfferMatchAttemptWhereInput {
+  return {
+    id: attemptId,
+    workspaceId,
+    status: MatchAttemptStatus.invited,
+    offer: { status: OrderStatus.matching },
+    OR: [{ expiresAt: null }, { expiresAt: { gte: now } }],
+  };
+}
+
+class MatchedInboxReplyConflict extends Error {}
+
+function currentInboxMatch(attempt: {
+  offerId: string;
+  providerId: string;
+  packageId: string;
+  workspaceId: string;
+}): Prisma.OrderWhereInput {
+  return {
+    id: attempt.offerId,
+    status: OrderStatus.matched,
+    matchedProviderId: attempt.providerId,
+    matchedPackageId: attempt.packageId,
+    matchedWorkspaceId: attempt.workspaceId,
+  };
+}
+
 router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const attempt = await prisma.offerMatchAttempt.findFirst({
       where: { id: req.params.attemptId, workspaceId: req.params.id },
     });
@@ -779,10 +810,13 @@ router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: R
         return res.status(400).json({ error: 'Attempt is no longer open for acknowledgment' });
       }
       const now = new Date();
-      await prisma.offerMatchAttempt.update({
-        where: { id: fresh.id },
+      const claimed = await prisma.offerMatchAttempt.updateMany({
+        where: openWorkspaceInvite(fresh.id, req.params.id, now),
         data: { status: MatchAttemptStatus.accepted, respondedAt: now },
       });
+      if (claimed.count !== 1) {
+        return res.status(409).json({ error: 'The invitation changed before the response was saved' });
+      }
       try {
         await publish('attempts.accepted', {
           attemptId: fresh.id,
@@ -800,17 +834,20 @@ router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: R
     }
     const now = new Date();
     await prisma.$transaction(async (tx) => {
-      await tx.offerMatchAttempt.update({
-        where: { id: attempt.id },
-        data: { status: MatchAttemptStatus.accepted, respondedAt: now },
-      });
-      await tx.order.update({
-        where: { id: attempt.offerId },
+      // Claim the order before its attempt, consistently with selection.
+      const order = await tx.order.updateMany({
+        where: currentInboxMatch(attempt),
         data: {
           status: OrderStatus.contracted,
           phase: phaseFromStatus(OrderStatus.contracted),
         },
       });
+      if (order.count !== 1) throw new MatchedInboxReplyConflict();
+      const reply = await tx.offerMatchAttempt.updateMany({
+        where: { id: attempt.id, workspaceId: req.params.id, status: MatchAttemptStatus.matched },
+        data: { status: MatchAttemptStatus.accepted, respondedAt: now },
+      });
+      if (reply.count !== 1) throw new MatchedInboxReplyConflict();
       await tx.auditLog.create({
         data: {
           actorId: req.user!.userId,
@@ -831,6 +868,9 @@ router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: R
     }
     res.json({ success: true, orderId: attempt.offerId });
   } catch (err: unknown) {
+    if (err instanceof MatchedInboxReplyConflict) {
+      return res.status(409).json({ error: 'The matched order changed before the response was saved' });
+    }
     if (isWorkspaceAccessError(err)) {
       return res.status(err.statusCode).json(err.body ?? { error: err.message });
     }
@@ -841,7 +881,7 @@ router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: R
 
 router.post('/:id/inbox/:attemptId/accept', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const attempt = await prisma.offerMatchAttempt.findFirst({
       where: { id: req.params.attemptId, workspaceId: req.params.id },
     });
@@ -855,10 +895,13 @@ router.post('/:id/inbox/:attemptId/accept', async (req: AuthRequest, res: Respon
       return res.status(400).json({ error: 'Only invited attempts can be accepted' });
     }
     const now = new Date();
-    await prisma.offerMatchAttempt.update({
-      where: { id: fresh.id },
+    const claimed = await prisma.offerMatchAttempt.updateMany({
+      where: openWorkspaceInvite(fresh.id, req.params.id, now),
       data: { status: MatchAttemptStatus.accepted, respondedAt: now },
     });
+    if (claimed.count !== 1) {
+      return res.status(409).json({ error: 'The invitation changed before the response was saved' });
+    }
     const updated = await prisma.offerMatchAttempt.findUnique({
       where: { id: fresh.id },
       include: {
@@ -897,7 +940,7 @@ router.post('/:id/inbox/:attemptId/accept', async (req: AuthRequest, res: Respon
 
 router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const reason = typeof (req.body as { reason?: unknown })?.reason === 'string'
       ? String((req.body as { reason: string }).reason).trim()
       : '';
@@ -925,18 +968,21 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
     const meta = currentAttempt.metadata as { rematchDepth?: number } | null;
     const nextDepth = (meta?.rematchDepth ?? 0) + 1;
 
-    await prisma.$transaction(async (tx) => {
-      await tx.offerMatchAttempt.update({
-        where: { id: currentAttempt.id },
-        data: {
-          status: MatchAttemptStatus.declined,
-          declineReason: reason,
-          respondedAt: now,
-        },
-      });
-      if (currentAttempt.status === MatchAttemptStatus.matched) {
-        await tx.order.update({
-          where: { id: currentAttempt.offerId },
+    const responded = await prisma.$transaction(async (tx) => {
+      const data = {
+        status: MatchAttemptStatus.declined,
+        declineReason: reason,
+        respondedAt: now,
+      };
+      if (currentAttempt.status === MatchAttemptStatus.invited) {
+        const claimed = await tx.offerMatchAttempt.updateMany({
+          where: openWorkspaceInvite(currentAttempt.id, req.params.id, now),
+          data,
+        });
+        if (claimed.count !== 1) return false;
+      } else {
+        const order = await tx.order.updateMany({
+          where: currentInboxMatch(currentAttempt),
           data: {
             status: OrderStatus.matching,
             phase: phaseFromStatus(OrderStatus.matching),
@@ -945,6 +991,12 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
             matchedWorkspaceId: null,
           },
         });
+        if (order.count !== 1) throw new MatchedInboxReplyConflict();
+        const reply = await tx.offerMatchAttempt.updateMany({
+          where: { id: currentAttempt.id, workspaceId: req.params.id, status: MatchAttemptStatus.matched },
+          data,
+        });
+        if (reply.count !== 1) throw new MatchedInboxReplyConflict();
       }
       await tx.auditLog.create({
         data: {
@@ -955,7 +1007,11 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
           metadata: { attemptId: currentAttempt.id, reason } as Prisma.InputJsonValue,
         },
       });
+      return true;
     });
+    if (!responded) {
+      return res.status(409).json({ error: 'The invitation changed before the response was saved' });
+    }
 
     let rematch: { matched: boolean; attemptId?: string; reason?: string } = { matched: false };
     if (currentAttempt.status === MatchAttemptStatus.matched) {
@@ -1000,6 +1056,9 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
       ...(rematch.reason != null ? { reason: rematch.reason } : {}),
     });
   } catch (err: unknown) {
+    if (err instanceof MatchedInboxReplyConflict) {
+      return res.status(409).json({ error: 'The matched order changed before the response was saved' });
+    }
     if (isWorkspaceAccessError(err)) {
       return res.status(err.statusCode).json(err.body ?? { error: err.message });
     }
@@ -1010,7 +1069,7 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
 
 router.post('/:id/inbox/:attemptId/lost-feedback', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const attempt = await prisma.offerMatchAttempt.findFirst({
       where: { id: req.params.attemptId, workspaceId: req.params.id },
     });
@@ -2155,12 +2214,12 @@ router.delete('/:id/service-packages/:pkgId/bom/:lineId', async (req: AuthReques
 // GET /:id/crm/clients — list customers who have ordered from this workspace
 router.get('/:id/crm/clients', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(String(req.query.pageSize ?? '20'), 10) || 20));
     const search = req.query.search as string | undefined;
 
-    const customerWhere: Record<string, unknown> = {};
+    const customerWhere = workspaceCrmCustomerScope(req.params.id);
     if (search) {
       customerWhere.OR = [
         { displayName: { contains: search, mode: 'insensitive' } },
@@ -2172,7 +2231,6 @@ router.get('/:id/crm/clients', async (req: AuthRequest, res: Response) => {
     const orders = await prisma.order.findMany({
       where: {
         matchedWorkspaceId: req.params.id,
-        customerId: { not: null },
       },
       select: { customerId: true },
       distinct: ['customerId'],
@@ -2232,10 +2290,10 @@ router.get('/:id/crm/clients', async (req: AuthRequest, res: Response) => {
 // GET /:id/crm/clients/:customerId — single client detail with order history
 router.get('/:id/crm/clients/:customerId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
 
-    const customer = await prisma.user.findUnique({
-      where: { id: req.params.customerId },
+    const customer = await prisma.user.findFirst({
+      where: { id: req.params.customerId, ...workspaceCrmCustomerScope(req.params.id) },
       select: { id: true, displayName: true, email: true, avatarUrl: true, phone: true, createdAt: true },
     });
 
@@ -2247,15 +2305,20 @@ router.get('/:id/crm/clients/:customerId', async (req: AuthRequest, res: Respons
       where: { matchedWorkspaceId: req.params.id, customerId: req.params.customerId },
       include: {
         serviceCatalog: { select: { id: true, name: true } },
-        invoice: { select: { id: true, status: true, total: true, createdAt: true } },
+        invoice: { select: { id: true, status: true, total: true, createdAt: true, workspaceId: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    // Use invoice totals for spent calculation since Order has no totalAmount
-    const totalSpent = orders.reduce((sum, o) => sum + (o.invoice?.total ?? 0), 0);
+    const scopedOrders = orders.map(({ invoice, ...order }) => ({
+      ...order,
+      invoice: invoice?.workspaceId === req.params.id
+        ? { id: invoice.id, status: invoice.status, total: invoice.total, createdAt: invoice.createdAt }
+        : null,
+    }));
+    const totalSpent = scopedOrders.reduce((sum, o) => sum + (o.invoice?.total ?? 0), 0);
 
-    res.json({ data: { ...customer, orders, totalSpent } });
+    res.json({ data: { ...customer, orders: scopedOrders, totalSpent } });
   } catch (err: unknown) {
     if (isWorkspaceAccessError(err)) {
       return res.status(err.statusCode).json(err.body ?? { error: err.message });
@@ -2270,7 +2333,7 @@ router.get('/:id/crm/clients/:customerId', async (req: AuthRequest, res: Respons
 // GET /:id/crm/invoices — list invoices for this workspace
 router.get('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(String(req.query.pageSize ?? '20'), 10) || 20));
     const status = req.query.status as string | undefined;
@@ -2305,7 +2368,7 @@ router.get('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
 // POST /:id/crm/invoices — create a manual invoice
 router.post('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const { customerId, orderId, lineItems, subtotal, tax, total, dueDate, notes } = req.body as {
       customerId?: string;
       orderId?: string;
@@ -2320,6 +2383,8 @@ router.post('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
     if (!customerId || !lineItems || subtotal === undefined || total === undefined) {
       return res.status(400).json({ error: 'customerId, lineItems, subtotal, and total are required' });
     }
+    // Only this workspace's own customers and orders can be invoiced.
+    await assertInvoiceTargetsInWorkspace(req.params.id, customerId, orderId);
 
     const invoice = await prisma.invoice.create({
       data: {
@@ -2349,7 +2414,7 @@ router.post('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
 // PUT /:id/crm/invoices/:invoiceId — update invoice (only if DRAFT)
 router.put('/:id/crm/invoices/:invoiceId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
 
     const existing = await prisma.invoice.findUnique({ where: { id: req.params.invoiceId } });
     if (!existing || existing.workspaceId !== req.params.id) {
@@ -2393,7 +2458,7 @@ router.put('/:id/crm/invoices/:invoiceId', async (req: AuthRequest, res: Respons
 // POST /:id/crm/invoices/:invoiceId/send — mark invoice as sent
 router.post('/:id/crm/invoices/:invoiceId/send', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
 
     const existing = await prisma.invoice.findUnique({ where: { id: req.params.invoiceId } });
     if (!existing || existing.workspaceId !== req.params.id) {
@@ -2421,7 +2486,7 @@ router.post('/:id/crm/invoices/:invoiceId/send', async (req: AuthRequest, res: R
 // POST /:id/crm/invoices/:invoiceId/pay — mark invoice as paid
 router.post('/:id/crm/invoices/:invoiceId/pay', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
 
     const existing = await prisma.invoice.findUnique({ where: { id: req.params.invoiceId } });
     if (!existing || existing.workspaceId !== req.params.id) {
@@ -2449,7 +2514,7 @@ router.post('/:id/crm/invoices/:invoiceId/pay', async (req: AuthRequest, res: Re
 // POST /:id/crm/invoices/:invoiceId/archive — soft-delete invoice
 router.post('/:id/crm/invoices/:invoiceId/archive', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
 
     const existing = await prisma.invoice.findUnique({ where: { id: req.params.invoiceId } });
     if (!existing || existing.workspaceId !== req.params.id) {

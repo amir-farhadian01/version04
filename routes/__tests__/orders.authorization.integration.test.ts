@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import express from 'express';
-import { OrderStatus, MatchAttemptStatus } from '@prisma/client';
+import { OrderStatus, MatchAttemptStatus, Prisma } from '@prisma/client';
 
 // This is intentionally a router + real authenticate middleware test. The
 // persistence and message-bus edges are synthetic so it remains disposable.
 const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn() },
-  order: { findUnique: vi.fn() },
-  offerMatchAttempt: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  order: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
+  providerServicePackage: { findFirst: vi.fn() },
+  $queryRaw: vi.fn(),
+  offerMatchAttempt: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   service: { groupBy: vi.fn() },
   auditLog: { create: vi.fn() },
   $transaction: vi.fn(),
@@ -30,6 +32,7 @@ vi.mock('../../lib/matching/roundRobin.js', () => ({
 
 import ordersRoutes from '../orders.js';
 import { signAccessToken } from '../../lib/jwt.js';
+import { publish } from '../../lib/bus.js';
 
 const app = express();
 app.use(express.json());
@@ -53,6 +56,7 @@ beforeEach(() => {
   });
   db.order.findUnique.mockResolvedValue(order);
   db.offerMatchAttempt.findMany.mockResolvedValue([]);
+  db.offerMatchAttempt.updateMany.mockResolvedValue({ count: 1 });
   db.offerMatchAttempt.findUnique.mockResolvedValue(null);
   db.service.groupBy.mockResolvedValue([]);
   db.$transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => callback(db));
@@ -116,6 +120,17 @@ describe('order authorization regressions (real router and authenticate middlewa
     expect(unrelated.body.error).toContain('No active invitation');
   });
 
+  it('records no audit when the invitation response loses its conditional claim', async () => {
+    db.offerMatchAttempt.updateMany.mockResolvedValueOnce({ count: 0 });
+    const response = await request(app)
+      .post('/api/orders/' + order.id + '/accept-invite')
+      .set('Authorization', 'Bearer ' + tokenFor('provider-a', 'provider'))
+      .send({ accepted: true });
+
+    expect(response.status).toBe(409);
+    expect(db.auditLog.create).not.toHaveBeenCalled();
+  });
+
   it.each([{}, { attemptId: '' }, { attemptId: 42 }])(
     'rejects an invalid selection body %j before order access',
     async (body) => {
@@ -145,6 +160,35 @@ describe('order authorization regressions (real router and authenticate middlewa
   });
 
   it.each([
+    ['daily maximum', 2, null],
+    ['occupied minute', 1, { id: 'confirmed-booking' }],
+  ])('keeps a fixed-time quote open at the %s', async (_label, dailyCount, slot) => {
+    db.order.findUnique.mockResolvedValueOnce({
+      ...order, scheduleFlexibility: 'specific', scheduledAt: new Date('2030-06-10T15:00:00Z'),
+    });
+    db.offerMatchAttempt.findUnique.mockResolvedValueOnce({
+      id: 'attempt-1', offerId: order.id, providerId: 'provider-a', packageId: 'package-1',
+      status: MatchAttemptStatus.accepted,
+    });
+    db.providerServicePackage.findFirst.mockResolvedValueOnce({ maxDailyBookings: 2 });
+    db.order.count.mockResolvedValueOnce(dailyCount);
+    if (slot) db.order.findFirst.mockResolvedValueOnce(slot);
+
+    const response = await request(app)
+      .post(`/api/orders/${order.id}/select-provider`)
+      .set('Authorization', `Bearer ${tokenFor('customer-a', 'customer')}`)
+      .send({ attemptId: 'attempt-1' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('CAPACITY_EXCEEDED');
+    expect(db.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(db.order.updateMany).not.toHaveBeenCalled();
+    expect(db.offerMatchAttempt.updateMany).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ['missing', null],
     ['another order', { offerId: 'order-other', status: MatchAttemptStatus.accepted }],
     ['invited only', { offerId: order.id, status: MatchAttemptStatus.invited }],
@@ -159,7 +203,29 @@ describe('order authorization regressions (real router and authenticate middlewa
     expect(response.status).toBe(400);
     expect(response.body.error).toBe('Chosen attempt must be an accepted candidate for this order');
     expect(db.$transaction).not.toHaveBeenCalled();
-    expect(db.offerMatchAttempt.update).not.toHaveBeenCalled();
+    expect(db.offerMatchAttempt.updateMany).not.toHaveBeenCalled();
     expect(db.auditLog.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('unpaid cancellation transition (mock persistence)', () => {
+  it('returns a conflict without audit or publication when the expected state changes', async () => {
+    db.order.findFirst.mockResolvedValueOnce(order);
+    db.order.update.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError(
+      'Expected order state did not match',
+      { code: 'P2025', clientVersion: '5' },
+    ));
+
+    const response = await request(app)
+      .post(`/api/orders/${order.id}/cancel`)
+      .set('Authorization', `Bearer ${tokenFor('customer-a', 'customer')}`)
+      .send({ reason: 'Synthetic cancellation' });
+
+    expect(db.order.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: order.id, customerId: order.customerId, status: OrderStatus.matching },
+    }));
+    expect(response.status).toBe(409);
+    expect(db.auditLog.create).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
   });
 });

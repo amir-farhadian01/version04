@@ -1,0 +1,5 @@
+# DEVOPS-AA5-RECOVERY-001 — local rollback provenance — 2026-12-12 UTC
+
+ReleaseGuard verified that historical image ca3c5c3c9591540a6695f2582996b5fc07a3f389d88a715ab3878d4509da600f exists in the local Docker cache. Its metadata carries neither an exact source revision nor the ordered migration lineage. No acceptance receipt was found in targeted local records. The separate newer NPB runner is a test-only image and is not a prior accepted backend release. Cache presence is not rollback acceptance or a verified external retrieval path.
+
+Status: LOCAL_CACHE_CONFIRMED / ROLLBACK_HELD. Need a prior independent acceptance record binding immutable image ID, recoverable location, and its ordered migration manifest before permitting a disposable compatibility/rollback drill. If no prior release record exists, establish a new accepted baseline rather than assuming this image is safe to restore. No services or images modified; no layer export, external queries, credentials or deployment. Redis runtime and session changes stay on hold.

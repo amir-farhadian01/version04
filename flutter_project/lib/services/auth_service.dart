@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
+import 'social_sign_in.dart';
 
 /// Handles authentication via the backend API.
 /// Supports email+password login/register with optional phone.
@@ -59,13 +60,19 @@ class AuthService {
     return response;
   }
 
-  /// Login with Google identity token.
-  /// Calls POST /auth/google with the idToken.
-  Future<Map<String, dynamic>> loginWithGoogle(String idToken) async {
-    final response = await _api.post(
-      '/auth/google',
-      body: {'idToken': idToken},
-    );
+  /// Login with Google. Sends the ID token when the platform provides one
+  /// (Android/iOS), otherwise the OAuth access token (web). The server checks
+  /// either against its own Google client IDs.
+  Future<Map<String, dynamic>> loginWithGoogle(
+    String? idToken, {
+    String? accessToken,
+  }) async {
+    final body = <String, dynamic>{
+      if ((idToken ?? '').isNotEmpty) 'idToken': idToken,
+      if ((idToken ?? '').isEmpty && (accessToken ?? '').isNotEmpty)
+        'accessToken': accessToken,
+    };
+    final response = await _api.post('/auth/google', body: body);
 
     if (response.containsKey('accessToken')) {
       final token = response['accessToken'] as String;
@@ -200,6 +207,7 @@ class AuthService {
     } catch (_) {
       // Best-effort server-side logout
     }
+    await SocialSignIn.instance.signOut();
     await _clearAuth();
   }
 }

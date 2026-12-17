@@ -1,9 +1,9 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../widgets/status_bar.dart';
 import '../services/auth_service.dart';
 import '../services/api_service.dart';
+import '../services/social_sign_in.dart';
 
 /// Auth screen with Instagram-style design:
 /// - Top: Logo + welcome text
@@ -39,8 +39,8 @@ class _AuthScreenState extends State<AuthScreen>
 
   final AuthService _authService = AuthService();
 
-  // Only show Apple button on iOS/macOS (not on web)
-  bool get _showAppleButton => !kIsWeb;
+  // Apple's native sheet exists on iOS/macOS only.
+  bool get _showAppleButton => SocialSignIn.instance.appleAvailable;
 
   @override
   void initState() {
@@ -67,90 +67,59 @@ class _AuthScreenState extends State<AuthScreen>
     super.dispose();
   }
 
-  // ── Google Sign-In ──
-  Future<void> _handleGoogleSignIn() async {
+  // ── Google / Apple Sign-In ──
+  Future<void> _runSocialSignIn(
+    String provider,
+    Future<Map<String, dynamic>> Function() signIn,
+  ) async {
+    if (_isOAuthLoading || _isLoading) return;
     setState(() {
       _isOAuthLoading = true;
       _errorMessage = null;
     });
-
     try {
-      // On web/mobile, use google_sign_in package for native flow
-      // For now, this is a placeholder — the actual Google Sign-In flow
-      // will be wired when google_sign_in package is configured with
-      // client ID in native projects (ios/Runner/Info.plist, android/app/build.gradle)
-      //
-      // In development mode with Flutter web, users use email/password
-      // until native OAuth is configured.
-      //
-      // When configured, the flow would be:
-      //   1. GoogleSignIn _googleSignIn = GoogleSignIn();
-      //   2. GoogleSignInAccount? account = await _googleSignIn.signIn();
-      //   3. GoogleSignInAuthentication auth = await account!.authentication;
-      //   4. result = await _authService.loginWithGoogle(auth.idToken!);
-      //
-      // For now, we show the buttons but they'll need native setup.
+      final result = await signIn();
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Google Sign-In requires native project configuration.\nPlease use email login for now.',
-          ),
-          duration: Duration(seconds: 4),
-        ),
+      _navigateAfterLogin(result);
+    } on SocialSignInCancelled {
+      // The person closed the sheet; nothing to report.
+    } on SocialSignInNotConfigured catch (e) {
+      if (!mounted) return;
+      setState(() => _errorMessage = e.message);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _errorMessage = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(
+        () => _errorMessage =
+            '$provider sign-in failed. Please try again or use email.',
       );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = 'Google Sign-In failed. Please try email login.';
-      });
     } finally {
-      if (mounted) {
-        setState(() => _isOAuthLoading = false);
-      }
+      if (mounted) setState(() => _isOAuthLoading = false);
     }
   }
 
-  // ── Apple Sign-In ──
-  Future<void> _handleAppleSignIn() async {
-    setState(() {
-      _isOAuthLoading = true;
-      _errorMessage = null;
-    });
+  Future<void> _handleGoogleSignIn() => _runSocialSignIn('Google', () async {
+    final tokens = await SocialSignIn.instance.google();
+    return _authService.loginWithGoogle(
+      tokens.idToken,
+      accessToken: tokens.accessToken,
+    );
+  });
 
-    try {
-      // Apple Sign-In requires native project configuration:
-      // - Xcode: Add "Sign in with Apple" capability
-      // - The sign_in_with_apple package handles the native flow
-      //
-      // When configured, the flow would be:
-      //   1. AuthorizationCredentialAppleID credential = await SignInWithApple.getAppleIDCredential(...)
-      //   2. result = await _authService.loginWithApple(
-      //        credential.identityToken!,
-      //        fullName: { 'givenName': credential.givenName, 'familyName': credential.familyName },
-      //      );
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Apple Sign-In requires native project configuration.\nPlease use email login for now.',
-          ),
-          duration: Duration(seconds: 4),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = 'Apple Sign-In failed. Please try email login.';
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _isOAuthLoading = false);
-      }
-    }
-  }
+  Future<void> _handleAppleSignIn() => _runSocialSignIn('Apple', () async {
+    final tokens = await SocialSignIn.instance.apple();
+    final fullName = <String, String>{
+      if ((tokens.givenName ?? '').isNotEmpty) 'givenName': tokens.givenName!,
+      if ((tokens.familyName ?? '').isNotEmpty)
+        'familyName': tokens.familyName!,
+    };
+    return _authService.loginWithApple(
+      tokens.identityToken,
+      fullName: fullName.isEmpty ? null : fullName,
+    );
+  });
 
   // ── Navigate after successful login (checks onboarding status) ──
   void _navigateAfterLogin(Map<String, dynamic> result) {
@@ -185,13 +154,15 @@ class _AuthScreenState extends State<AuthScreen>
       if (!mounted) return;
       _navigateAfterLogin(result);
     } on ApiException catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.message;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = 'Connection failed. Is the backend running?';
+        _errorMessage = 'Could not connect. Check your internet and try again.';
         _isLoading = false;
       });
     }
@@ -204,12 +175,12 @@ class _AuthScreenState extends State<AuthScreen>
     final password = _signupPasswordController.text;
     final displayName = _signupDisplayNameController.text.trim();
 
-    if (email.isEmpty && phone.isEmpty) {
-      setState(() => _errorMessage = 'Please enter an email or phone number');
+    if (email.isEmpty) {
+      setState(() => _errorMessage = 'Please enter your email address');
       return;
     }
-    if (password.isEmpty || password.length < 6) {
-      setState(() => _errorMessage = 'Password must be at least 6 characters');
+    if (password.length < 8) {
+      setState(() => _errorMessage = 'Password must be at least 8 characters');
       return;
     }
     if (displayName.isEmpty || displayName.length < 2) {
@@ -218,7 +189,7 @@ class _AuthScreenState extends State<AuthScreen>
       );
       return;
     }
-    if (email.isNotEmpty && !_isValidEmail(email)) {
+    if (!_isValidEmail(email)) {
       setState(() => _errorMessage = 'Please enter a valid email address');
       return;
     }
@@ -230,7 +201,7 @@ class _AuthScreenState extends State<AuthScreen>
 
     try {
       final result = await _authService.register(
-        email: email.isNotEmpty ? email : '$displayName@neighborly.local',
+        email: email,
         password: password,
         displayName: displayName,
         phone: phone.isNotEmpty ? phone : null,
@@ -238,13 +209,16 @@ class _AuthScreenState extends State<AuthScreen>
       if (!mounted) return;
       _navigateAfterLogin(result);
     } on ApiException catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.message;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = 'Registration failed. Is the backend running?';
+        _errorMessage =
+            'Could not create your account. Check your internet and try again.';
         _isLoading = false;
       });
     }
@@ -547,6 +521,7 @@ class _AuthScreenState extends State<AuthScreen>
           prefixIcon: Icons.lock_outline,
           obscureText: _obscureLoginPassword,
           suffixIcon: IconButton(
+            tooltip: _obscureLoginPassword ? 'Show password' : 'Hide password',
             icon: Icon(
               _obscureLoginPassword
                   ? Icons.visibility_off_outlined
@@ -599,12 +574,8 @@ class _AuthScreenState extends State<AuthScreen>
   }
 
   Widget _buildSignUpForm() {
-    final hasEmailOrPhone =
-        _signupEmailController.text.trim().isNotEmpty ||
-        _signupPhoneController.text.trim().isNotEmpty;
-    final hasPassword =
-        _signupPasswordController.text.isNotEmpty &&
-        _signupPasswordController.text.length >= 6;
+    final hasEmailOrPhone = _signupEmailController.text.trim().isNotEmpty;
+    final hasPassword = _signupPasswordController.text.length >= 8;
     final hasDisplayName = _signupDisplayNameController.text.trim().length >= 2;
     final canSubmit =
         hasEmailOrPhone && hasPassword && hasDisplayName && !_isLoading;
@@ -630,7 +601,7 @@ class _AuthScreenState extends State<AuthScreen>
         ),
         const SizedBox(height: 12),
         const Text(
-          'PHONE (OPTIONAL — MUST BE UNIQUE)',
+          'PHONE (OPTIONAL)',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -673,10 +644,11 @@ class _AuthScreenState extends State<AuthScreen>
         const SizedBox(height: 6),
         _buildTextField(
           controller: _signupPasswordController,
-          hintText: 'At least 6 characters',
+          hintText: 'At least 8 characters',
           prefixIcon: Icons.lock_outline,
           obscureText: _obscureSignupPassword,
           suffixIcon: IconButton(
+            tooltip: _obscureSignupPassword ? 'Show password' : 'Hide password',
             icon: Icon(
               _obscureSignupPassword
                   ? Icons.visibility_off_outlined

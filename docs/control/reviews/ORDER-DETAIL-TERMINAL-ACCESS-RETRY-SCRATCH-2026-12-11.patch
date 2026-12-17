@@ -1,0 +1,108 @@
+--- a/flutter_project/lib/screens/customer/order_detail_screen.dart
++++ b/flutter_project/lib/screens/customer/order_detail_screen.dart
+@@ -206,13 +206,7 @@
+                 ? Center(
+                     child: Column(
+                       mainAxisSize: MainAxisSize.min,
+-                      children: [
+-                        Text(strings.orderUnavailable),
+-                        TextButton(
+-                          onPressed: _loadOrder,
+-                          child: Text(strings.retry),
+-                        ),
+-                      ],
++                      children: [Text(strings.orderUnavailable)],
+                     ),
+                   )
+                 : _orderError
+--- a/flutter_project/test/customer_order_detail_test.dart
++++ b/flutter_project/test/customer_order_detail_test.dart
+@@ -22,6 +22,7 @@
+   final Completer<void>? selectCompleter;
+   final Map<String, dynamic>? selectedOrder;
+   int selectCalls = 0;
++  int detailCalls = 0;
+ 
+   @override
+   Future<List<Map<String, dynamic>>> getOrderCandidates(String orderId) async =>
+@@ -29,6 +30,7 @@
+ 
+   @override
+   Future<Map<String, dynamic>> getOrderDetail(String orderId) async {
++    detailCalls++;
+     if (orderError != null) throw orderError!;
+     return order;
+   }
+@@ -46,6 +48,7 @@
+   Widget child, {
+   Locale locale = const Locale('en'),
+   Brightness brightness = Brightness.light,
++  TextScaler? textScaler,
+ }) {
+   return MaterialApp(
+     locale: locale,
+@@ -57,6 +60,12 @@
+       GlobalCupertinoLocalizations.delegate,
+       OrderLocalizations.delegate,
+     ],
++    builder: (context, child) => textScaler == null
++        ? child!
++        : MediaQuery(
++            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
++            child: child!,
++          ),
+     home: Scaffold(body: child),
+   );
+ }
+@@ -377,6 +386,51 @@
+     expect(find.text('Provider offers'), findsNothing);
+   });
+ 
++  testWidgets(
++    'terminal access denial keeps Back but omits Retry at compact 2x text in EN and fr-CA',
++    (tester) async {
++      await tester.binding.setSurfaceSize(const Size(320, 568));
++      addTearDown(() => tester.binding.setSurfaceSize(null));
++
++      for (final scenario in <({Locale locale, String unavailable})>[
++        (
++          locale: const Locale('en'),
++          unavailable: 'This order is not available to this account.',
++        ),
++        (
++          locale: const Locale('fr', 'CA'),
++          unavailable: 'Cette commande n’est pas accessible avec ce compte.',
++        ),
++      ]) {
++        await tester.pumpWidget(const SizedBox.shrink());
++        await tester.pump();
++        final api = _FakeOrderApi(
++          order: _matchingOrder(),
++          orderError: ApiException(statusCode: 403, message: 'Forbidden'),
++        );
++        await tester.pumpWidget(
++          _app(
++            CustomerOrderDetailScreen(
++              orderId: 'order-a',
++              api: api,
++              loadCurrentUserId: () async => 'customer-a',
++            ),
++            locale: scenario.locale,
++            textScaler: TextScaler.linear(2),
++          ),
++        );
++        await tester.pumpAndSettle();
++
++        expect(find.text(scenario.unavailable), findsOneWidget);
++        expect(find.byIcon(Icons.arrow_back), findsOneWidget);
++        expect(find.text('Retry'), findsNothing);
++        expect(find.text('Réessayer'), findsNothing);
++        expect(api.detailCalls, 1);
++        expect(tester.takeException(), isNull);
++      }
++    },
++  );
++
+   testWidgets('French order-flow labels come from the locale resource', (
+     tester,
+   ) async {

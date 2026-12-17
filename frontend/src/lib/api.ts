@@ -27,7 +27,7 @@ let failedQueue: Array<{
  * exhausted the 10/min auth rate limiter (observed ~50 POSTs per expiry).
  */
 export function isAuthEndpoint(url?: string): boolean {
-  return typeof url === 'string' && /\/auth\/(login|register|refresh|logout)\/?$/.test(url)
+  return typeof url === 'string' && /\/auth\/(login|register|refresh|logout|google|apple|forgot-password|reset-password)\/?$/.test(url)
 }
 
 function processQueue(error: unknown, token: string | null = null) {
