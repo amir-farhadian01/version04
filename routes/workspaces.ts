@@ -39,6 +39,7 @@ import {
   assertBookingModeAllowedForCatalog,
   assertWorkspaceMember,
   listMyWorkspaces,
+  workspaceCrmCustomerScope,
   WorkspaceAccessError,
 } from '../lib/workspaceAccess.js';
 import { buildProviderWorkspaceFinance } from '../lib/buildProviderWorkspaceFinance.js';
@@ -760,6 +761,34 @@ router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
   }
 });
 
+// Workspace and order invite replies must both claim the same still-open row.
+function openWorkspaceInvite(attemptId: string, workspaceId: string, now: Date): Prisma.OfferMatchAttemptWhereInput {
+  return {
+    id: attemptId,
+    workspaceId,
+    status: MatchAttemptStatus.invited,
+    offer: { status: OrderStatus.matching },
+    OR: [{ expiresAt: null }, { expiresAt: { gte: now } }],
+  };
+}
+
+class MatchedInboxReplyConflict extends Error {}
+
+function currentInboxMatch(attempt: {
+  offerId: string;
+  providerId: string;
+  packageId: string;
+  workspaceId: string;
+}): Prisma.OrderWhereInput {
+  return {
+    id: attempt.offerId,
+    status: OrderStatus.matched,
+    matchedProviderId: attempt.providerId,
+    matchedPackageId: attempt.packageId,
+    matchedWorkspaceId: attempt.workspaceId,
+  };
+}
+
 router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: Response) => {
   try {
     await assertWorkspaceMember(req.user!.userId, req.params.id);
@@ -779,10 +808,13 @@ router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: R
         return res.status(400).json({ error: 'Attempt is no longer open for acknowledgment' });
       }
       const now = new Date();
-      await prisma.offerMatchAttempt.update({
-        where: { id: fresh.id },
+      const claimed = await prisma.offerMatchAttempt.updateMany({
+        where: openWorkspaceInvite(fresh.id, req.params.id, now),
         data: { status: MatchAttemptStatus.accepted, respondedAt: now },
       });
+      if (claimed.count !== 1) {
+        return res.status(409).json({ error: 'The invitation changed before the response was saved' });
+      }
       try {
         await publish('attempts.accepted', {
           attemptId: fresh.id,
@@ -800,17 +832,20 @@ router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: R
     }
     const now = new Date();
     await prisma.$transaction(async (tx) => {
-      await tx.offerMatchAttempt.update({
-        where: { id: attempt.id },
-        data: { status: MatchAttemptStatus.accepted, respondedAt: now },
-      });
-      await tx.order.update({
-        where: { id: attempt.offerId },
+      // Claim the order before its attempt, consistently with selection.
+      const order = await tx.order.updateMany({
+        where: currentInboxMatch(attempt),
         data: {
           status: OrderStatus.contracted,
           phase: phaseFromStatus(OrderStatus.contracted),
         },
       });
+      if (order.count !== 1) throw new MatchedInboxReplyConflict();
+      const reply = await tx.offerMatchAttempt.updateMany({
+        where: { id: attempt.id, workspaceId: req.params.id, status: MatchAttemptStatus.matched },
+        data: { status: MatchAttemptStatus.accepted, respondedAt: now },
+      });
+      if (reply.count !== 1) throw new MatchedInboxReplyConflict();
       await tx.auditLog.create({
         data: {
           actorId: req.user!.userId,
@@ -831,6 +866,9 @@ router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: R
     }
     res.json({ success: true, orderId: attempt.offerId });
   } catch (err: unknown) {
+    if (err instanceof MatchedInboxReplyConflict) {
+      return res.status(409).json({ error: 'The matched order changed before the response was saved' });
+    }
     if (isWorkspaceAccessError(err)) {
       return res.status(err.statusCode).json(err.body ?? { error: err.message });
     }
@@ -855,10 +893,13 @@ router.post('/:id/inbox/:attemptId/accept', async (req: AuthRequest, res: Respon
       return res.status(400).json({ error: 'Only invited attempts can be accepted' });
     }
     const now = new Date();
-    await prisma.offerMatchAttempt.update({
-      where: { id: fresh.id },
+    const claimed = await prisma.offerMatchAttempt.updateMany({
+      where: openWorkspaceInvite(fresh.id, req.params.id, now),
       data: { status: MatchAttemptStatus.accepted, respondedAt: now },
     });
+    if (claimed.count !== 1) {
+      return res.status(409).json({ error: 'The invitation changed before the response was saved' });
+    }
     const updated = await prisma.offerMatchAttempt.findUnique({
       where: { id: fresh.id },
       include: {
@@ -925,18 +966,21 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
     const meta = currentAttempt.metadata as { rematchDepth?: number } | null;
     const nextDepth = (meta?.rematchDepth ?? 0) + 1;
 
-    await prisma.$transaction(async (tx) => {
-      await tx.offerMatchAttempt.update({
-        where: { id: currentAttempt.id },
-        data: {
-          status: MatchAttemptStatus.declined,
-          declineReason: reason,
-          respondedAt: now,
-        },
-      });
-      if (currentAttempt.status === MatchAttemptStatus.matched) {
-        await tx.order.update({
-          where: { id: currentAttempt.offerId },
+    const responded = await prisma.$transaction(async (tx) => {
+      const data = {
+        status: MatchAttemptStatus.declined,
+        declineReason: reason,
+        respondedAt: now,
+      };
+      if (currentAttempt.status === MatchAttemptStatus.invited) {
+        const claimed = await tx.offerMatchAttempt.updateMany({
+          where: openWorkspaceInvite(currentAttempt.id, req.params.id, now),
+          data,
+        });
+        if (claimed.count !== 1) return false;
+      } else {
+        const order = await tx.order.updateMany({
+          where: currentInboxMatch(currentAttempt),
           data: {
             status: OrderStatus.matching,
             phase: phaseFromStatus(OrderStatus.matching),
@@ -945,6 +989,12 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
             matchedWorkspaceId: null,
           },
         });
+        if (order.count !== 1) throw new MatchedInboxReplyConflict();
+        const reply = await tx.offerMatchAttempt.updateMany({
+          where: { id: currentAttempt.id, workspaceId: req.params.id, status: MatchAttemptStatus.matched },
+          data,
+        });
+        if (reply.count !== 1) throw new MatchedInboxReplyConflict();
       }
       await tx.auditLog.create({
         data: {
@@ -955,7 +1005,11 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
           metadata: { attemptId: currentAttempt.id, reason } as Prisma.InputJsonValue,
         },
       });
+      return true;
     });
+    if (!responded) {
+      return res.status(409).json({ error: 'The invitation changed before the response was saved' });
+    }
 
     let rematch: { matched: boolean; attemptId?: string; reason?: string } = { matched: false };
     if (currentAttempt.status === MatchAttemptStatus.matched) {
@@ -1000,6 +1054,9 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
       ...(rematch.reason != null ? { reason: rematch.reason } : {}),
     });
   } catch (err: unknown) {
+    if (err instanceof MatchedInboxReplyConflict) {
+      return res.status(409).json({ error: 'The matched order changed before the response was saved' });
+    }
     if (isWorkspaceAccessError(err)) {
       return res.status(err.statusCode).json(err.body ?? { error: err.message });
     }
@@ -2160,7 +2217,7 @@ router.get('/:id/crm/clients', async (req: AuthRequest, res: Response) => {
     const pageSize = Math.min(100, Math.max(1, parseInt(String(req.query.pageSize ?? '20'), 10) || 20));
     const search = req.query.search as string | undefined;
 
-    const customerWhere: Record<string, unknown> = {};
+    const customerWhere = workspaceCrmCustomerScope(req.params.id);
     if (search) {
       customerWhere.OR = [
         { displayName: { contains: search, mode: 'insensitive' } },
@@ -2172,7 +2229,6 @@ router.get('/:id/crm/clients', async (req: AuthRequest, res: Response) => {
     const orders = await prisma.order.findMany({
       where: {
         matchedWorkspaceId: req.params.id,
-        customerId: { not: null },
       },
       select: { customerId: true },
       distinct: ['customerId'],
@@ -2234,8 +2290,8 @@ router.get('/:id/crm/clients/:customerId', async (req: AuthRequest, res: Respons
   try {
     await assertWorkspaceMember(req.user!.userId, req.params.id);
 
-    const customer = await prisma.user.findUnique({
-      where: { id: req.params.customerId },
+    const customer = await prisma.user.findFirst({
+      where: { id: req.params.customerId, ...workspaceCrmCustomerScope(req.params.id) },
       select: { id: true, displayName: true, email: true, avatarUrl: true, phone: true, createdAt: true },
     });
 
@@ -2247,15 +2303,20 @@ router.get('/:id/crm/clients/:customerId', async (req: AuthRequest, res: Respons
       where: { matchedWorkspaceId: req.params.id, customerId: req.params.customerId },
       include: {
         serviceCatalog: { select: { id: true, name: true } },
-        invoice: { select: { id: true, status: true, total: true, createdAt: true } },
+        invoice: { select: { id: true, status: true, total: true, createdAt: true, workspaceId: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    // Use invoice totals for spent calculation since Order has no totalAmount
-    const totalSpent = orders.reduce((sum, o) => sum + (o.invoice?.total ?? 0), 0);
+    const scopedOrders = orders.map(({ invoice, ...order }) => ({
+      ...order,
+      invoice: invoice?.workspaceId === req.params.id
+        ? { id: invoice.id, status: invoice.status, total: invoice.total, createdAt: invoice.createdAt }
+        : null,
+    }));
+    const totalSpent = scopedOrders.reduce((sum, o) => sum + (o.invoice?.total ?? 0), 0);
 
-    res.json({ data: { ...customer, orders, totalSpent } });
+    res.json({ data: { ...customer, orders: scopedOrders, totalSpent } });
   } catch (err: unknown) {
     if (isWorkspaceAccessError(err)) {
       return res.status(err.statusCode).json(err.body ?? { error: err.message });

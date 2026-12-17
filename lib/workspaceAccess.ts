@@ -1,5 +1,10 @@
-import { BookingMode } from '@prisma/client';
+import { BookingMode, type Prisma } from '@prisma/client';
 import prisma from './db.js';
+
+// CRM customer relationship matches the workspace's existing customer-list rule.
+export function workspaceCrmCustomerScope(workspaceId: string): Prisma.UserWhereInput {
+  return { ordersAsCustomer: { some: { matchedWorkspaceId: workspaceId } } };
+}
 
 export type WorkspaceMemberRole = 'owner' | 'admin' | 'member' | 'staff' | 'client';
 
