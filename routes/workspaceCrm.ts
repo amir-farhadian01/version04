@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { Router, Response } from 'express';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
-import { assertWorkspaceMember, workspaceCrmCustomerScope, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { assertWorkspaceCrmAccess, workspaceCrmCustomerScope, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 
 const router = Router();
 
@@ -22,7 +22,7 @@ router.get('/:workspaceId/crm/customers', authenticate, async (req: AuthRequest,
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
@@ -127,7 +127,7 @@ router.get('/:workspaceId/crm/customers/:customerId', authenticate, async (req: 
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
@@ -207,7 +207,7 @@ router.post('/:workspaceId/crm/customers/:customerId/notes', authenticate, async
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
@@ -247,7 +247,7 @@ router.get('/:workspaceId/crm/customers/:customerId/notes', authenticate, async 
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
@@ -282,7 +282,7 @@ router.put('/:workspaceId/crm/notes/:noteId', authenticate, async (req: AuthRequ
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
@@ -320,7 +320,7 @@ router.delete('/:workspaceId/crm/notes/:noteId', authenticate, async (req: AuthR
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });

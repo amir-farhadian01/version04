@@ -38,6 +38,7 @@ import { computePackageMargin } from '../lib/packageMargin.js';
 import {
   assertBookingModeAllowedForCatalog,
   assertWorkspaceMember,
+  assertWorkspaceCrmAccess,
   listMyWorkspaces,
   workspaceCrmCustomerScope,
   WorkspaceAccessError,
@@ -2212,7 +2213,7 @@ router.delete('/:id/service-packages/:pkgId/bom/:lineId', async (req: AuthReques
 // GET /:id/crm/clients — list customers who have ordered from this workspace
 router.get('/:id/crm/clients', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(String(req.query.pageSize ?? '20'), 10) || 20));
     const search = req.query.search as string | undefined;
@@ -2288,7 +2289,7 @@ router.get('/:id/crm/clients', async (req: AuthRequest, res: Response) => {
 // GET /:id/crm/clients/:customerId — single client detail with order history
 router.get('/:id/crm/clients/:customerId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
 
     const customer = await prisma.user.findFirst({
       where: { id: req.params.customerId, ...workspaceCrmCustomerScope(req.params.id) },
@@ -2331,7 +2332,7 @@ router.get('/:id/crm/clients/:customerId', async (req: AuthRequest, res: Respons
 // GET /:id/crm/invoices — list invoices for this workspace
 router.get('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(String(req.query.pageSize ?? '20'), 10) || 20));
     const status = req.query.status as string | undefined;
@@ -2366,7 +2367,7 @@ router.get('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
 // POST /:id/crm/invoices — create a manual invoice
 router.post('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const { customerId, orderId, lineItems, subtotal, tax, total, dueDate, notes } = req.body as {
       customerId?: string;
       orderId?: string;
@@ -2410,7 +2411,7 @@ router.post('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
 // PUT /:id/crm/invoices/:invoiceId — update invoice (only if DRAFT)
 router.put('/:id/crm/invoices/:invoiceId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
 
     const existing = await prisma.invoice.findUnique({ where: { id: req.params.invoiceId } });
     if (!existing || existing.workspaceId !== req.params.id) {
@@ -2454,7 +2455,7 @@ router.put('/:id/crm/invoices/:invoiceId', async (req: AuthRequest, res: Respons
 // POST /:id/crm/invoices/:invoiceId/send — mark invoice as sent
 router.post('/:id/crm/invoices/:invoiceId/send', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
 
     const existing = await prisma.invoice.findUnique({ where: { id: req.params.invoiceId } });
     if (!existing || existing.workspaceId !== req.params.id) {
@@ -2482,7 +2483,7 @@ router.post('/:id/crm/invoices/:invoiceId/send', async (req: AuthRequest, res: R
 // POST /:id/crm/invoices/:invoiceId/pay — mark invoice as paid
 router.post('/:id/crm/invoices/:invoiceId/pay', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
 
     const existing = await prisma.invoice.findUnique({ where: { id: req.params.invoiceId } });
     if (!existing || existing.workspaceId !== req.params.id) {
@@ -2510,7 +2511,7 @@ router.post('/:id/crm/invoices/:invoiceId/pay', async (req: AuthRequest, res: Re
 // POST /:id/crm/invoices/:invoiceId/archive — soft-delete invoice
 router.post('/:id/crm/invoices/:invoiceId/archive', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
 
     const existing = await prisma.invoice.findUnique({ where: { id: req.params.invoiceId } });
     if (!existing || existing.workspaceId !== req.params.id) {

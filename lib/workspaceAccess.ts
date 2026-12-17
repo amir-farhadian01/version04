@@ -50,6 +50,24 @@ export async function assertWorkspaceMember(
   return { role: normalizeMemberRole(membership.role) };
 }
 
+const CRM_ROLES: ReadonlySet<WorkspaceMemberRole> = new Set(['owner', 'admin', 'staff', 'member']);
+
+/**
+ * CRM holds customer contact details, notes and invoices: only the owner and
+ * business-side members may use it. A `client` membership is refused (owner
+ * decision 2026-12-06).
+ */
+export async function assertWorkspaceCrmAccess(
+  userId: string,
+  workspaceId: string,
+): Promise<{ role: WorkspaceMemberRole }> {
+  const access = await assertWorkspaceMember(userId, workspaceId);
+  if (!CRM_ROLES.has(access.role)) {
+    throw new WorkspaceAccessError(403, 'Forbidden: CRM is not available for this workspace role');
+  }
+  return access;
+}
+
 /**
  * Returns the list of workspaces (companies) the user can switch to:
  * the company they own + every CompanyUser membership.
