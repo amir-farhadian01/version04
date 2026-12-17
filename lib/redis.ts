@@ -167,11 +167,11 @@ function buildSlotKey(providerId: string, date: string, sk: string): string {
 }
 
 /**
- * Build a slot key pattern for KEYS/SCAN.
- * Format: neighborly:slot:{providerId}:{date}:*
+ * Build the physical key prefix for pattern queries.
+ * Format: neighborly:slot:{providerId}:{date}:
  */
-function buildSlotPattern(providerId: string, date: string): string {
-  return `slot:${providerId}:${date}:*`;
+function buildSlotPrefix(providerId: string, date: string): string {
+  return `${DEFAULT_CONFIG.keyPrefix}slot:${providerId}:${date}:`;
 }
 
 // ─── Slot reservation functions ─────────────────────────────────────────
@@ -237,14 +237,24 @@ export async function getReservedSlots(
   date: string,
 ): Promise<string[]> {
   const r = getRedis();
-  const pattern = buildSlotPattern(providerId, date);
+  const prefix = buildSlotPrefix(providerId, date);
 
   if ('keys' in r && typeof r.keys === 'function' && redisAvailable) {
     return safeRedisCall(async () => {
-      const fullKeys = await (r as Redis).keys(pattern);
-      // Strip the keyPrefix + "slot:{providerId}:{date}:" prefix to get just the slotKey
-      const prefix = `neighborly:slot:${providerId}:${date}:`;
-      return fullKeys.map((k: string) => k.startsWith(prefix) ? k.slice(prefix.length) : k);
+      // ioredis prefixes real key arguments, not patterns or command replies.
+      const redis = r as Redis;
+      const slots = new Set<string>();
+      for (const namespace of [prefix, DEFAULT_CONFIG.keyPrefix + prefix]) {
+        let cursor = '0';
+        do {
+          const [next, keys] = await redis.scan(cursor, 'MATCH', namespace + '*', 'COUNT', 100);
+          for (const key of keys) {
+            if (key.startsWith(namespace)) slots.add(key.slice(namespace.length));
+          }
+          cursor = next;
+        } while (cursor !== '0');
+      }
+      return [...slots];
     }, []);
   }
 
@@ -272,26 +282,38 @@ export async function reserveSlotAtomic(
 ): Promise<{ success: boolean; code?: string }> {
   const r = getRedis();
   const key = buildSlotKey(providerId, date, slotKey);
-  const pattern = buildSlotPattern(providerId, date);
+  const prefix = buildSlotPrefix(providerId, date);
 
   if ('eval' in r && typeof r.eval === 'function' && redisAvailable) {
     return safeRedisCall(async () => {
       const luaScript = `
         local slotKey = KEYS[1]
-        local pattern = KEYS[2]
-        local maxDaily = tonumber(ARGV[1])
-        local ttl = tonumber(ARGV[2])
+        local prefix = ARGV[1]
+        local legacyPrefix = ARGV[2]
+        local maxDaily = tonumber(ARGV[3])
+        local ttl = tonumber(ARGV[4])
 
-        -- Count existing reserved slots
-        local keys = redis.call('KEYS', pattern)
-        local count = #keys
+        -- Reservations from old workers can still be active during rollout.
+        local seen, count = {}, 0
+        for _, ns in ipairs({prefix, legacyPrefix}) do
+          for _, key in ipairs(redis.call('KEYS', ns .. '*')) do
+            local suffix = string.sub(key, #ns + 1)
+            if not seen[suffix] then
+              seen[suffix], count = true, count + 1
+            end
+          end
+        end
 
         -- Check capacity
         if count >= maxDaily then
           return {0, "CAPACITY_EXCEEDED"}
         end
 
-        -- Try to reserve the slot
+        if seen[string.sub(slotKey, #prefix + 1)] then
+          return {0, "SLOT_ALREADY_RESERVED"}
+        end
+
+        -- Try to reserve the canonical slot key.
         local result = redis.call('SET', slotKey, '1', 'NX', 'EX', ttl)
         if result == false or result == nil then
           return {0, "SLOT_ALREADY_RESERVED"}
@@ -302,9 +324,10 @@ export async function reserveSlotAtomic(
 
       const result = await (r as Redis).eval(
         luaScript,
-        2, // number of keys
-        `neighborly:${key}`,
-        `neighborly:${pattern}`,
+        1, // ioredis applies the configured prefix to this key.
+        key,
+        prefix,
+        DEFAULT_CONFIG.keyPrefix + prefix,
         maxDailyBookings.toString(),
         ttlSecs.toString(),
       );
