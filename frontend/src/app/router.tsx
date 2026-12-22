@@ -6,6 +6,7 @@ import { PublicLayout } from '../components/layout/PublicLayout'
 import { CustomerLayout } from '../components/layout/CustomerLayout'
 import { BusinessLayout } from '../components/layout/BusinessLayout'
 import { SimpleLayout } from '../components/layout/SimpleLayout'
+import { AuthLayout } from '../components/layout/AuthLayout.js'
 
 const HomePage = lazy(() => import('../pages/home/HomePage'))
 const Explore = lazy(() => import('../pages/public/Explore'))
@@ -13,6 +14,8 @@ const ServiceDetail = lazy(() => import('../pages/public/ServiceDetail'))
 const BusinessPage = lazy(() => import('../pages/public/BusinessPage'))
 const Login = lazy(() => import('../pages/auth/Login'))
 const Register = lazy(() => import('../pages/auth/Register.js'))
+const ForgotPassword = lazy(() => import('../pages/auth/ForgotPassword.js'))
+const ResetPassword = lazy(() => import('../pages/auth/ResetPassword.js'))
 const InformationPage = lazy(() => import('../pages/public/InformationPage.js'))
 const Activity = lazy(() => import('../pages/customer/Activity'))
 const Profile = lazy(() => import('../pages/customer/Profile'))
@@ -84,12 +87,23 @@ export const router = createBrowserRouter([
       { path: '/post/:id', element: <PostDetailPage /> },
     ],
   },
+  // Sign-in pages — full screen, their own responsive layout
+  {
+    element: <AuthLayout />,
+    errorElement: <ErrorBoundary />,
+    children: [
+      { path: '/auth', element: <Login /> },
+      { path: '/auth/login', element: <Login /> },
+      { path: '/auth/register', element: <Register /> },
+      { path: '/auth/forgot-password', element: <ForgotPassword /> },
+      { path: '/auth/reset-password', element: <ResetPassword /> },
+    ],
+  },
   // Standalone routes — no AppShell (no bottom nav, no avatar header)
   {
     element: <SimpleLayout />,
     errorElement: <ErrorBoundary />,
     children: [
-      { path: '/auth', element: <Login /> },
       { path: '/about', element: <InformationPage slug="about" /> },
       { path: '/about-us', element: <InformationPage slug="about" /> },
       { path: '/contact', element: <InformationPage slug="contact" /> },
@@ -97,8 +111,6 @@ export const router = createBrowserRouter([
       { path: '/terms', element: <InformationPage slug="terms" /> },
       { path: '/terms-and-conditions', element: <InformationPage slug="terms" /> },
       { path: '/privacy', element: <InformationPage slug="privacy" /> },
-      { path: '/auth/login', element: <Login /> },
-      { path: '/auth/register', element: <Register /> },
       { path: '/order/new', element: <OrderWizard /> },
       { path: '/orders/:id', element: <OrderDetail /> },
     ],

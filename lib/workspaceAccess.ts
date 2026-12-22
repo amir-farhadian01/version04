@@ -1,5 +1,10 @@
-import { BookingMode } from '@prisma/client';
+import { BookingMode, type Prisma } from '@prisma/client';
 import prisma from './db.js';
+
+// CRM customer relationship matches the workspace's existing customer-list rule.
+export function workspaceCrmCustomerScope(workspaceId: string): Prisma.UserWhereInput {
+  return { ordersAsCustomer: { some: { matchedWorkspaceId: workspaceId } } };
+}
 
 export type WorkspaceMemberRole = 'owner' | 'admin' | 'member' | 'staff' | 'client';
 
@@ -7,7 +12,8 @@ const MEMBER_ROLES: ReadonlySet<string> = new Set(['owner', 'admin', 'member', '
 
 function normalizeMemberRole(r: string): WorkspaceMemberRole {
   if (MEMBER_ROLES.has(r)) return r as WorkspaceMemberRole;
-  return 'member';
+  // Unrecognised roles get the least access rather than business-member rights.
+  return 'client';
 }
 
 export class WorkspaceAccessError extends Error {
@@ -43,6 +49,49 @@ export async function assertWorkspaceMember(
     throw new WorkspaceAccessError(403, 'Forbidden: not a member of this workspace');
   }
   return { role: normalizeMemberRole(membership.role) };
+}
+
+const CRM_ROLES: ReadonlySet<WorkspaceMemberRole> = new Set(['owner', 'admin', 'staff', 'member']);
+
+/**
+ * CRM holds customer contact details, notes and invoices: only the owner and
+ * business-side members may use it. A `client` membership is refused (owner
+ * decision 2026-12-06).
+ */
+export async function assertWorkspaceCrmAccess(
+  userId: string,
+  workspaceId: string,
+): Promise<{ role: WorkspaceMemberRole }> {
+  const access = await assertWorkspaceMember(userId, workspaceId);
+  if (!CRM_ROLES.has(access.role)) {
+    throw new WorkspaceAccessError(403, 'Forbidden: CRM is not available for this workspace role');
+  }
+  return access;
+}
+
+/**
+ * An invoice may only name a customer who has ordered from this workspace and an
+ * order matched to it (and, when both are given, that customer's order).
+ */
+export async function assertInvoiceTargetsInWorkspace(
+  workspaceId: string,
+  customerId?: string | null,
+  orderId?: string | null,
+): Promise<void> {
+  if (customerId) {
+    const customer = await prisma.user.findFirst({
+      where: { AND: [{ id: customerId }, workspaceCrmCustomerScope(workspaceId)] },
+      select: { id: true },
+    });
+    if (!customer) throw new WorkspaceAccessError(404, 'Customer not found in this workspace');
+  }
+  if (orderId) {
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, matchedWorkspaceId: workspaceId, ...(customerId ? { customerId } : {}) },
+      select: { id: true },
+    });
+    if (!order) throw new WorkspaceAccessError(404, 'Order not found in this workspace');
+  }
 }
 
 /**

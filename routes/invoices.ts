@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
-import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { assertInvoiceTargetsInWorkspace, assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 
 const router = Router();
 
@@ -86,7 +86,7 @@ router.get('/:workspaceId/invoices', authenticate, async (req: AuthRequest, res:
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -151,7 +151,7 @@ router.post('/:workspaceId/invoices', authenticate, async (req: AuthRequest, res
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -160,6 +160,12 @@ router.post('/:workspaceId/invoices', authenticate, async (req: AuthRequest, res
     }
 
     const input = createInvoiceSchema.parse(req.body);
+    try {
+      await assertInvoiceTargetsInWorkspace(workspaceId, input.customerId, input.orderId);
+    } catch (e) {
+      if (e instanceof WorkspaceAccessError) return res.status(404).json({ code: 'NOT_FOUND', message: e.message });
+      throw e;
+    }
     const subtotal = computeSubtotal(input.lineItems);
     const total = subtotal + input.tax;
 
@@ -198,7 +204,7 @@ router.get('/:workspaceId/invoices/:id', authenticate, async (req: AuthRequest, 
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -233,7 +239,7 @@ router.put('/:workspaceId/invoices/:id', authenticate, async (req: AuthRequest, 
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -293,7 +299,7 @@ router.post('/:workspaceId/invoices/:id/send', authenticate, async (req: AuthReq
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -338,7 +344,7 @@ router.put('/:workspaceId/invoices/:id/mark-paid', authenticate, async (req: Aut
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -380,7 +386,7 @@ router.delete('/:workspaceId/invoices/:id', authenticate, async (req: AuthReques
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -415,7 +421,7 @@ router.get('/:workspaceId/invoices/:id/pdf', authenticate, async (req: AuthReque
     const userId = req.user!.userId;
 
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Not a workspace member' });
@@ -441,8 +447,12 @@ router.get('/:workspaceId/invoices/:id/pdf', authenticate, async (req: AuthReque
     let pdfBuffer: Buffer;
     try {
       // If invoice has an order, use the order-based generator
-      if (invoice.orderId) {
-        pdfBuffer = await generateInvoicePdf(invoice.orderId);
+      // Only render order details for an order that belongs to this workspace.
+      const ownOrder = invoice.orderId
+        ? await prisma.order.findFirst({ where: { id: invoice.orderId, matchedWorkspaceId: workspaceId }, select: { id: true } })
+        : null;
+      if (ownOrder) {
+        pdfBuffer = await generateInvoicePdf(ownOrder.id);
       } else {
         // For standalone invoices, generate a simple PDF
         pdfBuffer = await generateStandaloneInvoicePdf(invoice);

@@ -54,6 +54,72 @@ The nine growth definitions are grouped across the two growth seats. Their
 role cards retain their procedures and limits. Market Strategy uses Analytics & Experiments for experiment design and measurement definitions. Growth Operations uses that shared expertise to operate and measure approved experiments and is accountable for the resulting evidence. Growth orchestration operates
 within the current task's accountability and approvals.
 
+## Cross-circle journey accountability (documentation model)
+
+This allocation is a documentation-only operating model for the next bounded
+journeys. It assigns one existing accountable seat to each task; it does not
+create a seat, assign a person/operator/backup, activate a runtime, or grant
+production authority. Actual personnel, operator and backup for every row are
+**UNASSIGNED**.
+
+The complete, documentation-only capability allocation is in the single
+[GOV-003 capability matrix and circular map](GOV-003-CAPABILITY-MATRIX-2026-12-11.md).
+It is a companion to this structure, not a new hierarchy, hiring plan, or
+operating authorization.
+
+| Task | One accountable existing seat | Explicit peer allocation | Boundary |
+| --- | --- | --- | --- |
+| Booking-to-Support (pilot) | APIShield | Product & UX specifies the customer/support states; QA Acceptance independently checks the evidence; ReleaseGuard records only approved environment/provenance and recovery evidence; Company Orchestrator maintains the bounded receipt. | Synthetic pilot journey only; no payment, release, production, or support activation claim. |
+| CRM | APIShield | Product & UX owns the access-flow criteria; Growth Operations supplies approved lifecycle/process evidence; QA Acceptance independently checks access/privacy evidence; Company Orchestrator records owner decisions. | CRM is for eligible business owners, solo sellers, and authorized business staff/members only, and remains separate from Booking. Stripe and carrier tracking are later, separately approved work. |
+| Social | Product & UX | Market Strategy supplies evidence and hypotheses; Growth Operations operates only separately approved lifecycle/content work; MobileGate/APIShield contribute only when a scoped client/contract task exists; QA Acceptance independently reviews any acceptance evidence. | No launch, publishing, outreach, or product-runtime claim follows from this allocation. |
+
+### Pilot support, incident, and trust boundaries
+
+- **Support case triage and escalation:** Product & UX defines the
+  order-linked support intake/template and escalation states; APIShield owns a
+  scoped contract only when separately tasked. Triage does not itself decide
+  remediation, communicate externally, or authorize a booking/payment action.
+- **Incident work is deliberately split:** ReleaseGuard coordinates an
+  approved incident record and evidence; the affected Engineering seat
+  (APIShield or MobileGate) remediates its scoped technical defect; Company
+  Orchestrator coordinates approved stakeholder communication; ReleaseGuard
+  owns any rollback *exercise* record. A rollback exercise is not a runtime
+  request or a permission to change an environment.
+- **Trust, safety, and privacy intake:** QA Acceptance routes an independent
+  QA check and requires counsel approval where policy, privacy, legal or
+  regulated-category advice is implicated. No intake is a safety decision,
+  legal approval, suspension, or disclosure authorization.
+
+### First Booking-to-Support exercise
+
+The first end-to-end Booking-to-Support exercise is **NOT RUN**. The proposed
+documentation-only metrics are: one order-linked case identifier, time from
+intake to triage, escalation reason/category, owner/seat acknowledgement, and
+evidence completeness. Proposed escalation is: unresolved authorization,
+privacy/trust, duplicate-selection, payment, or environment/DB provenance
+issues go to the accountable seat and independent QA; legal/privacy questions
+also require counsel approval; a release or production decision remains with
+Amir. These are proposed measures and routes, not a test request, runtime
+instruction, staffed support process, or acceptance result.
+
+### Minimal role-guidance adaptations
+
+Within the existing routes above, apply only these owner-approved
+documentation adaptations when a separately authorized task calls for them:
+
+- Product & UX uses an **order-linked support template** for the pilot case
+  context; it is not a new support system or an instruction to collect extra
+  personal data.
+- MobileGate's accessibility handoff includes a **TalkBack/VoiceOver
+  checklist**; it is documentation guidance, not device/assistive-technology
+  evidence.
+- ReleaseGuard's pre-teardown handoff records a **contemporaneous
+  environment/DB marker and sanitized evidence before teardown**; it does not
+  authorize environment creation, teardown, secrets access, or runtime work.
+
+Any legacy hierarchy or manager/subordinate wording in historical material is
+historical context only. It does not replace this four-peer-circle model.
+
 [Cline](../../../../.agents/cline-glm-executor.md) is an eligible executor
 only after live access and authority are verified for the exact task. A
 handoff file or installed extension alone supplies neither condition.

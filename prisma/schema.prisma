@@ -339,6 +339,7 @@ model User {
   kyc                 KYC?
   ticketsCreated      Ticket[]    @relation("TicketCreator")
   ticketsReceived     Ticket[]    @relation("TicketRecipient")
+  assignedPilotSupportCases PilotSupportCase[]
   posts               Post[]
   postLikes           PostLike[]
   postSaves           PostSave[]
@@ -727,6 +728,7 @@ model Order {
   assignedStaffId       String?         @map("assigned_staff_id")
   assignedStaff         User?           @relation("OrderAssignedStaff", fields: [assignedStaffId], references: [id])
   autoMatchExhausted    Boolean         @default(false)
+  lastSubmitMatchOutcome String?        @map("last_submit_match_outcome")
   matchingExpiresAt     DateTime?
   customerPicks         Json?
   broadcastList         String[]        @default([])
@@ -768,6 +770,7 @@ model Order {
   overallEndAt          DateTime?       @map("overall_end_at")
   intakeAnswers         Json?           @map("intake_answers")
   lineItems             OrderLineItem[]
+  pilotSupportCase      PilotSupportCase?
 
   @@index([customerId])
   @@index([status])
@@ -1377,6 +1380,22 @@ model KycReviewAuditLog {
   createdAt      DateTime          @default(now())
 
   @@index([submissionType, submissionId])
+}
+
+enum PilotSupportStatus {
+  open
+  in_review
+  resolved
+}
+
+model PilotSupportCase {
+  orderId            String             @id @map("order_id")
+  order              Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  assignedOperatorId String?            @map("assigned_operator_id")
+  assignedOperator   User?              @relation(fields: [assignedOperatorId], references: [id], onDelete: SetNull)
+  status             PilotSupportStatus @default(open)
+
+  @@map("pilot_support_cases")
 }
 
 model Ticket {

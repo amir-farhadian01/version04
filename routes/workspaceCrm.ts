@@ -1,9 +1,18 @@
+import { Prisma } from '@prisma/client';
 import { Router, Response } from 'express';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
-import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { assertWorkspaceCrmAccess, workspaceCrmCustomerScope, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 
 const router = Router();
+
+function activeCrmNotes(workspaceId: string): Prisma.WorkspaceCustomerNoteWhereInput {
+  return { workspaceId, archivedAt: null, customer: workspaceCrmCustomerScope(workspaceId) };
+}
+
+function customerNotFound(res: Response) {
+  return res.status(404).json({ error: 'Customer not found' });
+}
 
 // GET /api/workspace/:workspaceId/crm/customers — List customers with order aggregation
 router.get('/:workspaceId/crm/customers', authenticate, async (req: AuthRequest, res: Response) => {
@@ -13,7 +22,7 @@ router.get('/:workspaceId/crm/customers', authenticate, async (req: AuthRequest,
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
@@ -26,11 +35,7 @@ router.get('/:workspaceId/crm/customers', authenticate, async (req: AuthRequest,
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
     // Find all distinct customers who have orders with this workspace
-    const customerWhere: any = {
-      ordersAsCustomer: {
-        some: { matchedWorkspaceId: workspaceId },
-      },
-    };
+    const customerWhere = workspaceCrmCustomerScope(workspaceId);
 
     if (search) {
       customerWhere.OR = [
@@ -110,8 +115,7 @@ router.get('/:workspaceId/crm/customers', authenticate, async (req: AuthRequest,
 
     res.json({ data: customerRows, total, page, pageSize });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: 'CRM request failed' });
   }
 });
 
@@ -123,7 +127,7 @@ router.get('/:workspaceId/crm/customers/:customerId', authenticate, async (req: 
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
@@ -131,20 +135,22 @@ router.get('/:workspaceId/crm/customers/:customerId', authenticate, async (req: 
       throw e;
     }
 
-    const [customer, orders, notes] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: customerId },
-        select: {
-          id: true,
-          displayName: true,
-          firstName: true,
-          lastName: true,
-          email: true,
-          avatarUrl: true,
-          phone: true,
-          createdAt: true,
-        },
-      }),
+    const customer = await prisma.user.findFirst({
+      where: { id: customerId, ...workspaceCrmCustomerScope(workspaceId) },
+      select: {
+        id: true,
+        displayName: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        avatarUrl: true,
+        phone: true,
+        createdAt: true,
+      },
+    });
+    if (!customer) return customerNotFound(res);
+
+    const [orders, notes] = await Promise.all([
       prisma.order.findMany({
         where: { customerId, matchedWorkspaceId: workspaceId },
         include: {
@@ -160,17 +166,13 @@ router.get('/:workspaceId/crm/customers/:customerId', authenticate, async (req: 
         orderBy: { createdAt: 'desc' },
       }),
       prisma.workspaceCustomerNote.findMany({
-        where: { workspaceId, customerId, archivedAt: null },
+        where: { ...activeCrmNotes(workspaceId), customerId },
         include: {
           author: { select: { id: true, displayName: true, avatarUrl: true } },
         },
         orderBy: { createdAt: 'desc' },
       }),
     ]);
-
-    if (!customer) {
-      return res.status(404).json({ error: 'Customer not found' });
-    }
 
     const orderSummaries = orders.map((o) => ({
       id: o.id,
@@ -193,8 +195,7 @@ router.get('/:workspaceId/crm/customers/:customerId', authenticate, async (req: 
       notes,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: 'CRM request failed' });
   }
 });
 
@@ -206,7 +207,7 @@ router.post('/:workspaceId/crm/customers/:customerId/notes', authenticate, async
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
@@ -219,22 +220,22 @@ router.post('/:workspaceId/crm/customers/:customerId/notes', authenticate, async
       return res.status(400).json({ error: 'content is required' });
     }
 
-    const note = await prisma.workspaceCustomerNote.create({
-      data: {
-        workspaceId,
-        customerId,
-        authorId: userId,
-        content: content.trim(),
-      },
-      include: {
-        author: { select: { id: true, displayName: true, avatarUrl: true } },
-      },
-    });
+    const note = await prisma.$transaction(async (tx) => {
+      const customer = await tx.user.findFirst({
+        where: { id: customerId, ...workspaceCrmCustomerScope(workspaceId) },
+        select: { id: true },
+      });
+      if (!customer) return null;
+      return tx.workspaceCustomerNote.create({
+        data: { workspaceId, customerId: customer.id, authorId: userId, content: content.trim() },
+        include: { author: { select: { id: true, displayName: true, avatarUrl: true } } },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    if (!note) return customerNotFound(res);
 
     res.status(201).json(note);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: 'CRM request failed' });
   }
 });
 
@@ -246,7 +247,7 @@ router.get('/:workspaceId/crm/customers/:customerId/notes', authenticate, async 
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
@@ -254,8 +255,13 @@ router.get('/:workspaceId/crm/customers/:customerId/notes', authenticate, async 
       throw e;
     }
 
+    const customer = await prisma.user.findFirst({
+      where: { id: customerId, ...workspaceCrmCustomerScope(workspaceId) },
+      select: { id: true },
+    });
+    if (!customer) return customerNotFound(res);
     const notes = await prisma.workspaceCustomerNote.findMany({
-      where: { workspaceId, customerId, archivedAt: null },
+      where: { ...activeCrmNotes(workspaceId), customerId },
       include: {
         author: { select: { id: true, displayName: true, avatarUrl: true } },
       },
@@ -264,8 +270,7 @@ router.get('/:workspaceId/crm/customers/:customerId/notes', authenticate, async 
 
     res.json({ data: notes });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: 'CRM request failed' });
   }
 });
 
@@ -277,17 +282,12 @@ router.put('/:workspaceId/crm/notes/:noteId', authenticate, async (req: AuthRequ
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
       }
       throw e;
-    }
-
-    const note = await prisma.workspaceCustomerNote.findUnique({ where: { id: noteId } });
-    if (!note || note.workspaceId !== workspaceId) {
-      return res.status(404).json({ error: 'Note not found' });
     }
 
     const { content } = req.body as { content?: string };
@@ -296,7 +296,7 @@ router.put('/:workspaceId/crm/notes/:noteId', authenticate, async (req: AuthRequ
     }
 
     const updated = await prisma.workspaceCustomerNote.update({
-      where: { id: noteId },
+      where: { ...activeCrmNotes(workspaceId), id: noteId },
       data: { content: content.trim() },
       include: {
         author: { select: { id: true, displayName: true, avatarUrl: true } },
@@ -305,8 +305,10 @@ router.put('/:workspaceId/crm/notes/:noteId', authenticate, async (req: AuthRequ
 
     res.json(updated);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ error: message });
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
+      return res.status(404).json({ error: 'Note not found' });
+    }
+    res.status(500).json({ error: 'CRM request failed' });
   }
 });
 
@@ -318,7 +320,7 @@ router.delete('/:workspaceId/crm/notes/:noteId', authenticate, async (req: AuthR
 
     // Verify workspace membership
     try {
-      await assertWorkspaceMember(userId, workspaceId);
+      await assertWorkspaceCrmAccess(userId, workspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Not a workspace member' });
@@ -326,20 +328,15 @@ router.delete('/:workspaceId/crm/notes/:noteId', authenticate, async (req: AuthR
       throw e;
     }
 
-    const note = await prisma.workspaceCustomerNote.findUnique({ where: { id: noteId } });
-    if (!note || note.workspaceId !== workspaceId) {
-      return res.status(404).json({ error: 'Note not found' });
-    }
-
-    await prisma.workspaceCustomerNote.update({
-      where: { id: noteId },
+    const archived = await prisma.workspaceCustomerNote.updateMany({
+      where: { ...activeCrmNotes(workspaceId), id: noteId },
       data: { archivedAt: new Date() },
     });
+    if (archived.count === 0) return res.status(404).json({ error: 'Note not found' });
 
     res.json({ success: true });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: 'CRM request failed' });
   }
 });
 

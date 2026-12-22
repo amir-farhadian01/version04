@@ -5,6 +5,7 @@ import { phaseFromStatus } from '../orderPhase.js';
 import {
   findEligiblePackagesForOffer,
   scoreProviderPackageForOrder,
+  type EligibilityQueryOptions,
 } from './eligibility.js';
 
 async function markOrderAutoMatchExhausted(orderId: string, depth: number): Promise<void> {
@@ -30,7 +31,7 @@ async function markOrderAutoMatchExhausted(orderId: string, depth: number): Prom
 
 export async function autoMatchOffer(
   orderId: string,
-  options?: { excludePackageIds?: string[]; depth?: number },
+  options?: EligibilityQueryOptions & { excludePackageIds?: string[]; depth?: number },
 ): Promise<{ matched: boolean; attemptId?: string; reason?: string }> {
   try {
     const depth = options?.depth ?? 0;
@@ -49,93 +50,165 @@ export async function autoMatchOffer(
       return { matched: false, reason: 'already_has_active_match' };
     }
 
-    const eligible = await findEligiblePackagesForOffer(orderId, options?.excludePackageIds ?? []);
+    const eligible = await findEligiblePackagesForOffer(orderId, options?.excludePackageIds ?? [], options);
     if (eligible.length === 0) {
       await markOrderAutoMatchExhausted(orderId, depth);
       return { matched: false, reason: 'no_eligible' };
     }
 
-    const best = eligible[0]!;
-    const pkg = best.package;
     const now = new Date();
-    const metadata = {
-      ...best.breakdown,
-      rematchDepth: depth,
-    } as Prisma.InputJsonValue;
+    let capacityRejections = 0;
+    for (const best of eligible) {
+      const pkg = best.package;
+      const metadata = {
+        ...best.breakdown,
+        rematchDepth: depth,
+      } as Prisma.InputJsonValue;
 
-    const attempt = await prisma.$transaction(async (tx) => {
-      await tx.offerMatchAttempt.updateMany({
-        where: {
-          offerId: orderId,
-          status: { in: [MatchAttemptStatus.matched, MatchAttemptStatus.invited] },
-        },
-        data: { status: MatchAttemptStatus.superseded, supersededAt: now },
-      });
+      const attempt = await prisma.$transaction(async (tx) => {
+        const order = await tx.order.findUnique({
+          where: { id: orderId },
+          select: { status: true, scheduledAt: true, matchedProviderId: true },
+        });
+        if (!order || order.matchedProviderId ||
+            (order.status !== OrderStatus.submitted && order.status !== OrderStatus.matching)) {
+          return { kind: 'order_changed' } as const;
+        }
 
-      const att = await tx.offerMatchAttempt.create({
-        data: {
-          offerId: orderId,
-          packageId: pkg.id,
-          providerId: pkg.providerId,
-          workspaceId: pkg.workspaceId,
-          status: MatchAttemptStatus.matched,
-          score: best.score,
-          distanceKm: best.distanceKm,
-          invitedAt: now,
-          matchedAt: now,
-          metadata,
-        },
-      });
+        if (order.scheduledAt) {
+          // Preserve the calendar-day and minute semantics of the slot precheck.
+          // The matched order itself is the durable claim; Redis is not authoritative.
+          const dayStart = new Date(order.scheduledAt);
+          dayStart.setHours(0, 0, 0, 0);
+          const dayEnd = new Date(dayStart);
+          dayEnd.setDate(dayEnd.getDate() + 1);
+          const slotStart = new Date(Math.floor(order.scheduledAt.getTime() / 60_000) * 60_000);
+          const slotEnd = new Date(slotStart.getTime() + 60_000);
+          // All workers share the lock even if their local timezone differs.
+          // Local daily-window policy remains unchanged from the precheck.
+          const lockKey = JSON.stringify(['direct-booking', pkg.providerId]);
+          await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
 
-      await tx.order.update({
-        where: { id: orderId },
-        data: {
-          status: OrderStatus.matched,
-          phase: phaseFromStatus(OrderStatus.matched),
-          matchedPackageId: pkg.id,
-          matchedProviderId: pkg.providerId,
-          matchedWorkspaceId: pkg.workspaceId,
-          autoMatchExhausted: false,
-        },
-      });
+          const currentPackage = await tx.providerServicePackage.findFirst({
+            where: { id: pkg.id, providerId: pkg.providerId, isActive: true, archivedAt: null },
+            select: { maxDailyBookings: true },
+          });
+          if (!currentPackage) return { kind: 'package_unavailable' } as const;
 
-      await tx.auditLog.create({
-        data: {
-          action: 'ORDER_AUTO_MATCHED',
-          resourceType: 'order',
-          resourceId: orderId,
-          metadata: {
-            attemptId: att.id,
+          const confirmed = {
+            matchedProviderId: pkg.providerId,
+            id: { not: orderId },
+            status: { in: [
+              OrderStatus.matched, OrderStatus.contracted, OrderStatus.paid,
+              OrderStatus.in_progress, OrderStatus.completed, OrderStatus.disputed, OrderStatus.closed,
+            ] },
+          };
+          const dailyCount = await tx.order.count({
+            where: { ...confirmed, scheduledAt: { gte: dayStart, lt: dayEnd } },
+          });
+          if (dailyCount >= currentPackage.maxDailyBookings || await tx.order.findFirst({
+            where: { ...confirmed, scheduledAt: { gte: slotStart, lt: slotEnd } },
+            select: { id: true },
+          })) {
+            return { kind: 'capacity_conflict' } as const;
+          }
+        }
+
+        const claimed = await tx.order.updateMany({
+          where: {
+            id: orderId,
+            status: order.status,
+            matchedProviderId: null,
+            scheduledAt: order.scheduledAt,
+          },
+          data: {
+            status: OrderStatus.matched,
+            phase: phaseFromStatus(OrderStatus.matched),
+            matchedPackageId: pkg.id,
+            matchedProviderId: pkg.providerId,
+            matchedWorkspaceId: pkg.workspaceId,
+            autoMatchExhausted: false,
+          },
+        });
+        if (claimed.count !== 1) return { kind: 'order_changed' } as const;
+
+        await tx.offerMatchAttempt.updateMany({
+          where: {
+            offerId: orderId,
+            status: { in: [MatchAttemptStatus.matched, MatchAttemptStatus.invited] },
+          },
+          data: { status: MatchAttemptStatus.superseded, supersededAt: now },
+        });
+
+        const att = await tx.offerMatchAttempt.create({
+          data: {
+            offerId: orderId,
             packageId: pkg.id,
             providerId: pkg.providerId,
             workspaceId: pkg.workspaceId,
+            status: MatchAttemptStatus.matched,
             score: best.score,
-            breakdown: best.breakdown,
             distanceKm: best.distanceKm,
-          } as Prisma.InputJsonValue,
-        },
-      });
+            invitedAt: now,
+            matchedAt: now,
+            metadata,
+          },
+        });
 
-      return att;
-    });
+        await tx.auditLog.create({
+          data: {
+            action: 'ORDER_AUTO_MATCHED',
+            resourceType: 'order',
+            resourceId: orderId,
+            metadata: {
+              attemptId: att.id,
+              packageId: pkg.id,
+              providerId: pkg.providerId,
+              workspaceId: pkg.workspaceId,
+              score: best.score,
+              breakdown: best.breakdown,
+              distanceKm: best.distanceKm,
+            } as Prisma.InputJsonValue,
+          },
+        });
 
-    const matchedPayload = {
-      orderId,
-      attemptId: attempt.id,
-      packageId: pkg.id,
-      providerId: pkg.providerId,
-      workspaceId: pkg.workspaceId,
-      score: best.score,
-    };
-    try {
-      await publish('orders.auto_matched', matchedPayload);
-      await publish('orders.matched', matchedPayload);
-    } catch {
-      /* optional NATS */
+        return { kind: 'matched', id: att.id } as const;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+
+      if (attempt.kind === 'capacity_conflict') {
+        capacityRejections++;
+        continue;
+      }
+      if (attempt.kind === 'package_unavailable') continue;
+      if (attempt.kind === 'order_changed') {
+        if (options?.propagateErrors) throw new Error('Order changed before direct booking was confirmed');
+        return { matched: false, reason: 'order_changed' };
+      }
+
+      const matchedPayload = {
+        orderId,
+        attemptId: attempt.id,
+        packageId: pkg.id,
+        providerId: pkg.providerId,
+        workspaceId: pkg.workspaceId,
+        score: best.score,
+      };
+      try {
+        await publish('orders.auto_matched', matchedPayload);
+        await publish('orders.matched', matchedPayload);
+      } catch {
+        /* optional NATS */
+      }
+      return { matched: true, attemptId: attempt.id };
     }
 
-    return { matched: true, attemptId: attempt.id };
+    if (capacityRejections === eligible.length) {
+      return { matched: false, reason: 'capacity_exceeded' };
+    }
+    if (options?.propagateErrors) throw new Error('Direct booking packages changed during matching');
+    return { matched: false, reason: 'package_unavailable' };
   } catch (err) {
+    if (options?.propagateErrors) throw err;
     console.error('autoMatchOffer', err);
     return { matched: false, reason: err instanceof Error ? err.message : 'error' };
   }

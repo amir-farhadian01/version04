@@ -104,6 +104,11 @@ authorization/persistence boundaries, Flutter parity/build evidence, and
 trustworthy failure states. This is NOT a whole-product or launch-ready
 assertion.
 
+Owner decision, 2026-12-07 (pilot): when capacity is full for a selected
+fixed-time quote, do not book it. Keep the order and offers open so the
+customer can choose another option. See [034](reviews/BACKEND-PILOT-034-2026-12-07.md)
+for implementation scope and outstanding verification.
+
 Vision, release scope, implementation status and test evidence are four
 separate things. Do not delete long-term goals because the first release is
 small. Do not present future capabilities as already existing.

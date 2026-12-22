@@ -30,6 +30,10 @@ interface RegisterPayload {
   username?: string
 }
 
+type SocialPayload =
+  | { idToken?: string; accessToken?: string }
+  | { identityToken: string; fullName?: { givenName?: string; familyName?: string } }
+
 interface AuthState {
   token: string | null
   refreshToken: string | null
@@ -39,6 +43,7 @@ interface AuthState {
   setAuth: (token: string, refreshToken: string, user: User) => void
   login: (payload: LoginPayload) => Promise<void>
   register: (payload: RegisterPayload) => Promise<void>
+  socialLogin: (provider: 'google' | 'apple', payload: SocialPayload) => Promise<{ needsOnboarding: boolean }>
   refresh: () => Promise<boolean>
   refreshUser: () => Promise<void>
   logout: () => void
@@ -138,6 +143,8 @@ export const useAuthStore = create<AuthState>()(
             email: payload.email,
             password: payload.password,
             displayName: `${payload.firstName} ${payload.lastName}`.trim(),
+            firstName: payload.firstName,
+            lastName: payload.lastName,
             phone: payload.phone || undefined,
             username: payload.username || undefined,
           })
@@ -151,6 +158,22 @@ export const useAuthStore = create<AuthState>()(
         } catch (err: unknown) {
           const message = apiErrorMessage(err, 'Registration failed')
           set({ isLoading: false, error: message })
+          throw err
+        }
+      },
+
+      socialLogin: async (provider, payload) => {
+        set({ isLoading: true, error: null })
+        try {
+          const { data } = await api.post<{
+            accessToken: string
+            needsOnboarding?: boolean
+            user: Parameters<typeof mapBackendUser>[0]
+          }>(`/auth/${provider}`, payload)
+          set({ token: data.accessToken, user: mapBackendUser(data.user), isLoading: false })
+          return { needsOnboarding: !!data.needsOnboarding }
+        } catch (err: unknown) {
+          set({ isLoading: false, error: apiErrorMessage(err, 'Sign-in failed') })
           throw err
         }
       },

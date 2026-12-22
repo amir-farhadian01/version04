@@ -1,0 +1,80 @@
+%% ARCH-001: one parseable Mermaid flowchart; static source map, not runtime proof.
+%% FOW=frontend/src/pages/order/OrderWizard.tsx 2c17ab4d77e3d9a3623db7d25cb432a97d97b2ed7801a5afede29f8160fc4b46.
+flowchart TB
+  subgraph Overview[Overview - source connections]
+    Customer[Customer]
+    Provider[Provider / Workspace]
+    Admin[Platform admin]
+    Web[React/Vite client<br/>CURRENT: F, FO, FD, FOW]
+    Mobile[Flutter client<br/>CURRENT: M]
+    API[Node 22 + Express<br/>CURRENT: S]
+    Orders[Orders router + matching calls<br/>CURRENT: O]
+    PG[(PostgreSQL via Prisma<br/>CURRENT source contract: P)]
+    Redis[(Redis / in-memory fallback<br/>CURRENT source capability: RI)]
+    NATS[(NATS event bus<br/>CURRENT source capability: BU)]
+    Media[(Media metadata DB<br/>CURRENT source/config: S, C)]
+    Uploads[Local uploads directory<br/>CURRENT: S]
+    Stripe[Stripe API / webhook<br/>PILOT source integration: ST]
+    Compose[Compose declared services<br/>UNKNOWN runtime: C]
+    Customer -->|browser UI; CURRENT F| Web
+    Customer -->|mobile UI; CURRENT M| Mobile
+    Provider -->|authenticated HTTP; CURRENT O,S| API
+    Admin -->|admin-only Express app; CURRENT S| API
+    Web -->|/api/orders via client services; CURRENT FO,FD| API
+    Mobile -->|/orders API client; CURRENT M| API
+    API -->|mount /api/orders; CURRENT S| Orders
+    Orders -->|Prisma order/audit/job records; CURRENT O,P| PG
+    API -->|ping/cache fallback stated in source; CURRENT S,RI| Redis
+    API -->|publish/consumers attempted; CURRENT S,BU| NATS
+    API -->|ensure media schema; CURRENT S,C| Media
+    API -->|static /uploads; CURRENT S| Uploads
+    API -.->|secret-gated test-mode source integration; PILOT ST| Stripe
+    Compose -.->|declares services only; UNKNOWN runtime| API
+  end
+  subgraph OrderFlow[Order to offer to reservation - source connections]
+    Client[Web OrderWizard / Flutter order screens<br/>CURRENT: FOW, M]
+    Draft[POST /orders/draft<br/>CURRENT: O:1007]
+    Submit[POST /orders/draft/:id/submit<br/>CURRENT: O:1209]
+    Validate[validate + transactional Order update + AuditLog<br/>CURRENT: O]
+    Match[eligible package search + auto/round-robin matching<br/>CURRENT: O]
+    Candidates[GET /orders/:id/candidates<br/>CURRENT: O:2344]
+    Select[POST /orders/:id/select-provider<br/>CURRENT: O:2439]
+    Reserve[transactional capacity recheck + provider selection<br/>CURRENT: O]
+    Job[JobRecord upsert<br/>CURRENT: O]
+    Store[(Order, attempts, AuditLog, JobRecord<br/>CURRENT schema: P)]
+    Held[AA2 eligibility-loss behaviour<br/>HELD: no execution acceptance]
+    Client -->|create draft; CURRENT FO,FD| Draft
+    Draft -->|persist draft; CURRENT O,P| Store
+    Client -->|submit; CURRENT FO,M| Submit
+    Submit --> Validate
+    Validate -->|submitted order + audit; CURRENT O| Store
+    Validate -->|publish then matching; CURRENT O| Match
+    Match -->|candidate/attempt state; CURRENT O,P| Store
+    Client -->|read offers; CURRENT Flutter ApiService + O| Candidates
+    Candidates -->|read candidate state; CURRENT O| Store
+    Client -->|attempt selection; CURRENT Flutter ApiService + O| Select
+    Select --> Reserve
+    Reserve -->|sets contracted, updates attempts/audit; CURRENT O| Store
+    Reserve -->|upserts scheduled JobRecord; CURRENT O| Job
+    Job --> Store
+    Held -.->|proposed eligibility-loss contract only; AA2 HELD| Select
+  end
+  subgraph Boundary[Data and external-service boundary - source/config evidence]
+    App[Express process<br/>CURRENT: S]
+    DB[(Postgres<br/>CURRENT configuration source: C)]
+    Cache[(Redis<br/>CURRENT configuration source: C)]
+    Bus[(NATS<br/>CURRENT configuration source: C)]
+    ObjectStore[(MinIO<br/>PROPOSED/UNKNOWN application wiring)]
+    MediaDB[(postgres-media<br/>CURRENT configuration source: C)]
+    Pay[Stripe<br/>PILOT source integration: ST]
+    Observability[Operational instrumentation<br/>CURRENT source: OB]
+    Runtime[Actual running topology<br/>UNKNOWN: no runtime inspection]
+    App -->|DATABASE_URL in Compose; CURRENT config, runtime UNKNOWN| DB
+    App -->|REDIS_HOST in Compose; CURRENT config, runtime UNKNOWN| Cache
+    App -->|NATS_URL in Compose; CURRENT config, runtime UNKNOWN| Bus
+    App -.->|Compose service only; source wiring not established| ObjectStore
+    App -->|MEDIA_DATABASE_URL + ensureMediaSchema; CURRENT config/source| MediaDB
+    App -.->|secret-gated test mode; PILOT, configuration UNKNOWN| Pay
+    App -->|instrumentation in source; sink UNKNOWN| Observability
+    Runtime -.->|requires separate read-only runtime evidence| App
+  end

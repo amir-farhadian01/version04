@@ -33,6 +33,8 @@ vi.mock('../lib/auth.middleware.js', () => ({
 
 vi.mock('../lib/workspaceAccess.js', () => ({
   assertWorkspaceMember: vi.fn().mockResolvedValue(undefined),
+  assertWorkspaceCrmAccess: vi.fn().mockResolvedValue({ role: 'owner' }),
+  assertInvoiceTargetsInWorkspace: vi.fn().mockResolvedValue(undefined),
   isWorkspaceAccessError: vi.fn(() => false),
   WorkspaceAccessError: class extends Error {},
 }));

@@ -32,6 +32,31 @@ class OrderLocalizations {
       _isFrench ? 'Détails de la commande' : 'Order Detail';
   String get details => _isFrench ? 'Détails' : 'Details';
   String get contract => _isFrench ? 'Contrat' : 'Contract';
+  String get contractDetails =>
+      _isFrench ? 'Détails du contrat' : 'Contract details';
+  String get status => _isFrench ? 'Statut' : 'Status';
+  String orderStatusLabel(String status) => status == 'contracted'
+      ? (_isFrench ? 'Réservation confirmée' : 'Booking confirmed')
+      : status.toUpperCase();
+  String get noContractVersion => _isFrench
+      ? 'Aucun contrat n’est encore disponible.'
+      : 'No contract is available yet.';
+  String contractVersionStatusLabel(Object? status) => switch (status) {
+    'draft' =>
+      _isFrench ? 'Contrat pas encore envoyé' : 'Contract not sent yet',
+    'sent' =>
+      _isFrench
+          ? 'En attente de l’approbation du client'
+          : 'Awaiting customer approval',
+    'approved' => _isFrench ? 'Contrat approuvé' : 'Contract approved',
+    'rejected' => _isFrench ? 'Contrat refusé' : 'Contract declined',
+    'superseded' =>
+      _isFrench ? 'Version du contrat remplacée' : 'Contract version replaced',
+    _ =>
+      _isFrench
+          ? 'Statut du contrat indisponible'
+          : 'Contract status unavailable',
+  };
   String get retry => _isFrench ? 'Réessayer' : 'Retry';
   String get couldNotLoadOrder => _isFrench
       ? 'Impossible de charger cette commande.'
@@ -39,6 +64,10 @@ class OrderLocalizations {
   String get orderUnavailable => _isFrench
       ? 'Cette commande n’est pas accessible avec ce compte.'
       : 'This order is not available to this account.';
+  String get selectedProvider => _isFrench ? 'Prestataire' : 'Provider';
+  String get selectedPackage => _isFrench ? 'Forfait' : 'Package';
+  String get selectedPrice => _isFrench ? 'Prix' : 'Price';
+  String get detailUnavailable => _isFrench ? 'Indisponible' : 'Unavailable';
   String get providerOffers =>
       _isFrench ? 'Offres des prestataires' : 'Provider offers';
   String get couldNotLoadOffers => _isFrench

@@ -1,0 +1,3901 @@
+{
+  "kind": "AA5_DOCUMENTARY_DECISION_INPUT_SNAPSHOT_NOT_RELEASE_MANIFEST",
+  "date": "2026-12-09",
+  "workspace": "/home/amir/version04",
+  "branch": "release/staging-20261130",
+  "head": "e859e93e094a77a69ba95c912267b334c24cd63c",
+  "secretInputsRead": false,
+  "runtimeCommandsExecuted": false,
+  "buildContextComplete": false,
+  "proposedExecutableFrozen": false,
+  "entryCount": 553,
+  "manifestDatabase": {
+    "migrationsDirectory": "prisma/migrations",
+    "migrationCount": 68,
+    "latestMigration": "20261126120000_add_custom_intake_forms_and_order_line_items",
+    "note": "Count/latest are asserted against the repository by release:manifest-check."
+  },
+  "localMigrationSqlCount": 70,
+  "additionalLocalMigrationSql": [
+    "prisma/migrations/20261206153000_add_order_submit_match_outcome/migration.sql",
+    "prisma/migrations/20261208182000_add_pilot_support_case/migration.sql"
+  ],
+  "missingOptionalOrExpectedPaths": [
+    "frontend/vite.config.admin.ts"
+  ],
+  "snapshotStability": "all listed raw file hashes stable before/after enumeration; no proof about unknown outside writers",
+  "selectionRules": "All regular files under lib, routes, prisma, frontend/src, frontend/admin/src, frontend/public, plus explicit build/config/evidence and generated-client metadata paths. .env, credentials, uploads, node_modules broadly and unreviewed context not read. This is not complete Docker COPY . context or an inclusion approval.",
+  "entries": [
+    {
+      "path": ".agents/devops-release-agent.md",
+      "sha256": "5f1c842ac9d380a732ed4bcee7be8bb09370a069460a1312042bf43a411afe09",
+      "bytes": 1687,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": ".dockerignore",
+      "sha256": "623b2d5d880d379aa7266507742ba3b8997dbef2a8d52fc0110c3eadfc56ab42",
+      "bytes": 140,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": ".github/workflows/code-quality.yml",
+      "sha256": "dde7ab3aa719b31be8f4f27ea371a853195415c77902c5d3a338df8da2b88ac8",
+      "bytes": 4182,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": ".github/workflows/pr-validation.yml",
+      "sha256": "b7c09ed2cfe83267c92afe522f2bc12db9366ec08c7086684b237a264e331add",
+      "bytes": 7221,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": ".github/workflows/release-to-neighborly.yml",
+      "sha256": "dc79fe3ba88463a7c7e57ee129ba892a59bf0dc60e3da0e8ee817457769b8722",
+      "bytes": 5413,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "Dockerfile",
+      "sha256": "4edcd7daf0a550306096d6ef8752000fe8386a992d9cee719056b3c5c569e7f0",
+      "bytes": 1754,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "config/ports.env",
+      "sha256": "048229e2f72a3b824753201a4ed3e8f511fa5390f8cf35c1bc7254a995167ae6",
+      "bytes": 6144,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "docker-compose.development.yml",
+      "sha256": "fb7e9a355e25ab037af51bca2423ed799e0d4d13a3954f7563cf7d2a1645de3c",
+      "bytes": 2093,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "docker-compose.staging.yml",
+      "sha256": "2ed6f19f1936299443b36f3e4fd1c399d224bbcea290344028459c0aaefb06d3",
+      "bytes": 4014,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "docker-compose.yml",
+      "sha256": "f949cd8cfc186b80bade18bd2e00edb2894405823a741543c0d3528c496bec68",
+      "bytes": 15026,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "docs/control/PRODUCT-MANDATE-2026-11-23.md",
+      "sha256": "ec7b1021fbdd87596a1d7d35486bd60a31ab99dce4c1ab90c364d1253c532b63",
+      "bytes": 10165,
+      "origin": "tracked_dirty",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "docs/control/gateway/ENVIRONMENTS.md",
+      "sha256": "e5f085e80fbde49e2e16dba6e0cf68fa1c8f01e0da360d0614618489cf5d2b3f",
+      "bytes": 3782,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "docs/control/gateway/README.md",
+      "sha256": "d921c59d3547d74502a140429eecc349b73232c98b2680a8b03d2685243273be",
+      "bytes": 1935,
+      "origin": "tracked_dirty",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "docs/control/gateway/agents/HANDOFF-MAP.md",
+      "sha256": "14f81b0fc7138b529986c1f17ee3a45f998d01403639778f8bcf57128ed7dd39",
+      "bytes": 6399,
+      "origin": "tracked_dirty",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "docs/control/tasks/SPECIALIST-CYCLE-001.md",
+      "sha256": "ad9096f402003db22c2267b38c56d91333a2399c922a7fc296a3e00a7c5842c8",
+      "bytes": 131417,
+      "origin": "untracked_local",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "docs/launch/release-ledger.json",
+      "sha256": "b648bd49954d983ea762b9783d9f2457fe7b2cc110be86536b13a2135145ce1c",
+      "bytes": 6746,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "frontend/Dockerfile",
+      "sha256": "b4df3fe31c5e0e5c1283f703ef26a2920525f4a1dbc1a2ba858d8b5fdfdd3b6e",
+      "bytes": 463,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/index.html",
+      "sha256": "8645b49b011324933a2b48dc7f71a0a21aa2e3e1c958ffa778f49eb7aa74e61b",
+      "bytes": 304,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/App.tsx",
+      "sha256": "8ecdc5ca2b5f1d6f334605f9967739476d5b3761dd58bb0c35752b9eaf74b554",
+      "bytes": 155,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/components/AccountAvatarBadge.tsx",
+      "sha256": "93c420489774ca0abbdb0e9a8a55b90429eb84971d64094cb6b863a8532de4cd",
+      "bytes": 1956,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/components/AdminLayout.tsx",
+      "sha256": "2333d1b7d3b3c9df87459671aa8aa9975c85e7c43f350b17ef8f230386a19e37",
+      "bytes": 10505,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/index.css",
+      "sha256": "c3ab30f71123935fb46b069b8c7fdca6cef663ccf057974aa879845f00e2c64b",
+      "bytes": 10136,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/lib/api.ts",
+      "sha256": "c58df5fb56036df228b8799f74f99bcd35c46be95726532f8111b8c2e44f9933",
+      "bytes": 1536,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/lib/cn.ts",
+      "sha256": "e46429536f43f5910f5b2b0c50bb2769b510a4558bb4b5d20a3b0a9091dbf7c3",
+      "bytes": 166,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/main.tsx",
+      "sha256": "c6066c3d287a8ccdaf77fca7a4aaf826c0e297637ff807c506e32d40a4d92d9c",
+      "bytes": 236,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Analytics.tsx",
+      "sha256": "edeca4a3a6e879afc5c4da7d674050d3abbd47aa5203fa5e380dffaaa9161d09",
+      "bytes": 21464,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/ContentModeration.tsx",
+      "sha256": "49e0a11203d16d96a7062e358f97689a59428703bc4d008162fcc2ab70e92b7b",
+      "bytes": 16266,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Contracts.tsx",
+      "sha256": "d477ee8519b17f5933d9fd7d280e7d65565c231b8cff307dbe27521188ab6027",
+      "bytes": 6293,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Dashboard.test.tsx",
+      "sha256": "4dca75db6fdcdd135e04f894a30695bafef3119f0cf0772b7663e979a3d2eb09",
+      "bytes": 4189,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Dashboard.tsx",
+      "sha256": "22b474b62243056aa30db8d1bc82e7e484645847b113792da49d4ddeb387e18d",
+      "bytes": 12659,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/FormBuilder.tsx",
+      "sha256": "07081883a9d6412da17bae330d3e60ce72d84ac1d4a5be2015ef6d44307dda95",
+      "bytes": 38794,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/HomeContent.test.ts",
+      "sha256": "fa7d6604ea37617cf7e0536f4d9dd5451f98e7e1722034c9e3918d448512e8b3",
+      "bytes": 7304,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/admin/src/pages/HomeContent.tsx",
+      "sha256": "a108a609c200faaaa6ff873dcbb6a85e7c4e4d511dcbb1ec5c94c569f760bb6e",
+      "bytes": 44417,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Kyc.contract.test.ts",
+      "sha256": "6318ffaac76a36141b6aca968b15031cb30d1a5cc8b8c73f8fee736370cd032c",
+      "bytes": 721,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/admin/src/pages/Kyc.personal.component.test.tsx",
+      "sha256": "445e95271b42a1d583bb0e8ac4c1baff68cafe499973b610c15dbcd3f26f15e6",
+      "bytes": 6055,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Kyc.personal.test.ts",
+      "sha256": "a2f3229d85478555f10d7a85cd43c4855fea29ba102f37acdf4cc7edc1dc6c04",
+      "bytes": 1701,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/admin/src/pages/Kyc.tsx",
+      "sha256": "82f9e8805bd096a812511d8a2091a4661c8826261e4dac7c91cb11b563997477",
+      "bytes": 66249,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Login.tsx",
+      "sha256": "ceef6664c0177f40fae763c96af73a2aafd02d59c87f48b8b6d3b6f08368ee3d",
+      "bytes": 4388,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Media.tsx",
+      "sha256": "0fcc496ea61fa8a422419e40039d9633d20444c89c7e56c2ecc2536286c6ee75",
+      "bytes": 9858,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Moderation.tsx",
+      "sha256": "41c848020495a97ec157634a81733ed5f8cb85c600ce67d32028f49f0a4b6cca",
+      "bytes": 27926,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Orders.tsx",
+      "sha256": "131db47bc31fef7b32f0286b0665456611f54bbe3cfe56087aa5b6e308dce53b",
+      "bytes": 6671,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Payments.tsx",
+      "sha256": "c33384c23bfc75529ba85e867353f28a75d1a61694d1384a629d34158a4e6bcf",
+      "bytes": 7185,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/PublicPages.test.tsx",
+      "sha256": "0b8c5f9f9aa0031a2f8f8e771b5a1ba4618b387b522f1223ed845a87d6a57bdf",
+      "bytes": 1671,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/PublicPages.tsx",
+      "sha256": "b3f39bd23f35f2c36aa715b49630d14468c984529c542d9e2affdb11a22133c5",
+      "bytes": 5555,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Settings.tsx",
+      "sha256": "b63ee97285d4175a7ce730df316be6244d8cf6cc129b1e705fd5a85340037ee8",
+      "bytes": 9791,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/UserDetail.tsx",
+      "sha256": "9361ee5726b4941d194fa024b8dfdaa0823de80d9e130958dd9b6fecc37381a5",
+      "bytes": 37058,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/Users.tsx",
+      "sha256": "ed6c852dbb3dc9a2ca230837b713f471cc4a67de9d22ed515ae001152c70446f",
+      "bytes": 10171,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/UtilityLinks.tsx",
+      "sha256": "eb52f3d35825cf250e5d5936a85c63848861b623c5cdf9ac14a187ce11347572",
+      "bytes": 16468,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/homeContent/Banners.tsx",
+      "sha256": "85fbee45495cdc9b290755ce915a5e9dfda734947bc62c165b83c81995d9e7fd",
+      "bytes": 7900,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/homeContent/News.tsx",
+      "sha256": "189eec4545d160234235a488fede84cfe7fd9c5d324e55db6801e1db0ab56e67",
+      "bytes": 8146,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/pages/homeContent/UtilityLinks.tsx",
+      "sha256": "4a36215c5c26aa9f894a8597c1522bcc1e863f80686c517f063fb7c0f3347c09",
+      "bytes": 8554,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/router.tsx",
+      "sha256": "8eae8a888f433a797f0bd6718becb0d651f4e6994595d554c098e1c5def99457",
+      "bytes": 2989,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/src/store/authStore.test.ts",
+      "sha256": "92c57402419ed6130dd11cf7c34e11e02eb36ade3ae1cff8bdb682f880380b66",
+      "bytes": 4739,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/admin/src/store/authStore.ts",
+      "sha256": "3a0d85e4a9079b34e36dadea3bfc8db30f7d9614c4f5e63c3313c699a3655f21",
+      "bytes": 4945,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/tsconfig.json",
+      "sha256": "35e5886dc4332a35a1bdd1afbed78aa71e9e4c36e22c3f34e51aed3351ce56b2",
+      "bytes": 586,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/admin/vite.config.ts",
+      "sha256": "851f1a0502fee5a35b4b2211c3f633508c7d2604c3c2475d71b0755e18777f38",
+      "bytes": 352,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/index.html",
+      "sha256": "9927006de43dee2292e66ad88490c615a77a177c6934ec37604b562044f2af8d",
+      "bytes": 297,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/package-lock.json",
+      "sha256": "7c7b75b1616443bebba6bcef1a90c375fb46376cd57daea249cae59211fd5369",
+      "bytes": 204078,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/package.json",
+      "sha256": "aae01873f2f035834ce967849155475bd2d6d4ed0b7fb561fb52f377428a4a19",
+      "bytes": 1654,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/app/App.tsx",
+      "sha256": "abcfbecf3c2fb2db906ace5b8a685f72ba435250e6bf7764050018375afc8fd9",
+      "bytes": 363,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/app/RequireAuth.tsx",
+      "sha256": "29369b0f4c9b0cc1646ffc8523916a43b2a086eb8c432bcdaa2ae26643454dca",
+      "bytes": 669,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/app/__tests__/RequireAuth.test.tsx",
+      "sha256": "ae8543d29819142163f911a8fe06c123425da9b1c5e17820646084ff7d318b66",
+      "bytes": 1917,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/app/providers.tsx",
+      "sha256": "5ccec441928527bc0064e524490d23dfdf38d2b7ced64c8c5a4a1183704ab93b",
+      "bytes": 1407,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/app/router.tsx",
+      "sha256": "bab3437917a7e2e9bf821b5edb280922bc8dcdbe94bdd37d034542a323cbf4a0",
+      "bytes": 7876,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/business/StaffIdentityCard.tsx",
+      "sha256": "5b31501bce3f0d309d7ed9c45bad9da5def62d86f29a5aae3ed9e3d46afce5c4",
+      "bytes": 4088,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/chat/ModerationWarning.tsx",
+      "sha256": "85c162c93f464f0726f9503176882ddede457dbd13b2d12451a8da43451dc2aa",
+      "bytes": 3364,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/home/NeighbourhoodBanner.test.tsx",
+      "sha256": "52e57308888cc493721b670c1d4e687a3fd8c290862bb0452523c0e3ae2e1af6",
+      "bytes": 1626,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/home/NeighbourhoodBanner.tsx",
+      "sha256": "2afa2504fe955738440efac085620ed33e6a3e2621909d2f2214dc901e41a9fa",
+      "bytes": 8552,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/home/NewsFeed.tsx",
+      "sha256": "9f3b5aaf30c78087d130eac45453b4c1903550a4c77f28e67f86c0303905cbd3",
+      "bytes": 7172,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/home/PublishedHomeBanner.tsx",
+      "sha256": "5643284bbf1807ca94f6709bf848b2cfb74e7af9f23adaae394a86688570d613",
+      "bytes": 1650,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/home/SearchBox.tsx",
+      "sha256": "1c2198d64bd9ebb0a06432e03127b688a823ac06cd78690fafa883859972984b",
+      "bytes": 9463,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/home/UtilityIconsRow.test.tsx",
+      "sha256": "de3142061b9e26ad0ae5093b04b8adb83827e90f404c126d92592d1d0ec67377",
+      "bytes": 1914,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/home/UtilityIconsRow.tsx",
+      "sha256": "a63b9325a2f60467bce4d614adfda5e1007e6f0ef9e76c9fd31ea51491c3cfc9",
+      "bytes": 5753,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/layout/AdminLayout.tsx",
+      "sha256": "e462cea3af4331590b993ef239dcf1eaedf1d3cf08ac88c439a82a8b27c57c49",
+      "bytes": 8740,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/layout/AppShell.tsx",
+      "sha256": "0385b8c659a7dc2b1504514832adbc5d85070028833ab69b7861c63fa8b798fd",
+      "bytes": 5421,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/layout/BusinessLayout.tsx",
+      "sha256": "e1ae701c33463a21a9cbae14a0472f7c24fbc13a014a058f24dadac375c857c4",
+      "bytes": 98,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/layout/CustomerLayout.tsx",
+      "sha256": "1418277ede1e9a867776b6890e1863e06405bcd4cdf3c73d6185404c0a59a80c",
+      "bytes": 98,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/layout/PageHeader.tsx",
+      "sha256": "b0ead7c1fb99b650733848cdfac17f691e799ba0a1fbb85825ebf9e540defaef",
+      "bytes": 1726,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/layout/PublicLayout.tsx",
+      "sha256": "06623ff21c9d5b72fd9fb71a3a486b9fe377ccaabe1e3adceb67ddae35b886c5",
+      "bytes": 96,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/layout/SimpleLayout.tsx",
+      "sha256": "e7a1039c28163895f23443a207d8c2a1c3701691e4b5f3ed30460ece50f38d60",
+      "bytes": 2340,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/layout/__tests__/AppShell.nav.test.tsx",
+      "sha256": "8acc2c6a0b19a24683bb8dbfb008dbf584ff22c19f2487a7890c1c4a204f5242",
+      "bytes": 10356,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/components/layout/__tests__/BusinessLayout.test.tsx",
+      "sha256": "2a941cc67747bc0d97742698fb22bf76582ac32da75869eca678164db1473148",
+      "bytes": 1249,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/components/layout/__tests__/CustomerLayout.test.tsx",
+      "sha256": "5525ca24341fbe186647002a1217b5e225dddc75a639ed61b09ee4edeab61837",
+      "bytes": 1177,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/components/layout/__tests__/PublicLayout.test.tsx",
+      "sha256": "06cdefd0834aef8f009c8db94a841fa11c5ac6d10554378bc91092e2106ba52c",
+      "bytes": 1592,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/components/social/CommentsSheet.tsx",
+      "sha256": "b53ccdcac6b98f492fa0e9dfdb3d18c2a04de674ce6b5871f4d66dd0245e54ec",
+      "bytes": 13141,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/social/CreatePostModal.tsx",
+      "sha256": "f59c048aaa16c5a894b2aa8aa964151ca31a22f0ba44c50b68486fb3ecfdd0fa",
+      "bytes": 10933,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/social/FeedFilters.tsx",
+      "sha256": "eeb20009d3c2db985cd11631846368d370f1cdb06f0205f1e59c492972fa4023",
+      "bytes": 4437,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/social/FollowButton.tsx",
+      "sha256": "359900676e446b09f6dc559ff5c66cadc3022286973970f567c32b93c7fb7a97",
+      "bytes": 2711,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/social/FollowCount.tsx",
+      "sha256": "19299e6712e3b40ddad4a2284d1c1e7811f61d8f6033015de4a6e1e7c2cd38eb",
+      "bytes": 1595,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/social/PostCard.tsx",
+      "sha256": "dd958a6eab20239c07339183b5b54800c40190a33d6092c3057d9958c317c88d",
+      "bytes": 13500,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/social/SocialDialogs.test.tsx",
+      "sha256": "353642a94ed75601e61cfde6b48d407b0e040e75c8c8533a8e292a879d12cc51",
+      "bytes": 4071,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/social/StoriesRow.tsx",
+      "sha256": "a316dfaa88edb654d5babe3f97220c3dbcd77a749373f3caf43a20e8045891b3",
+      "bytes": 3679,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/social/StoryViewer.tsx",
+      "sha256": "cd9245b8cfa4bb82fc1f91353a6bac3ead7f4a9e81f31ce573643a42ec948f22",
+      "bytes": 5740,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/AccountAvatarBadge.tsx",
+      "sha256": "32182e0b0954cd8cd547d13cde5042aa21e316a7cbf6fa967d53b710200b5226",
+      "bytes": 1925,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/AsyncState.test.tsx",
+      "sha256": "4a61a22632d58a3ee575e1b95b77eeea6ede897743e5d17b61464d21a2ff3b0c",
+      "bytes": 3062,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/AsyncState.tsx",
+      "sha256": "af7c040c80905c4317340fcd7f1b78eabc23e5d264925247c2f6341497cb54ce",
+      "bytes": 2095,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/FormAccessibility.test.tsx",
+      "sha256": "1db596af5156ebe6a9a7f2a89e00ef506a46f8e30aaba5f80d8b5aec4a5409ae",
+      "bytes": 2732,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/NHBadge.tsx",
+      "sha256": "dafaaf25a063de97fcddba8cedb87319c484154660c355f229f2ba1809ad5d71",
+      "bytes": 1070,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/NHButton.tsx",
+      "sha256": "ad06e3d8ff76366291128a4f2d7087d80b1d52b3d1a64dc9422ee6377ae3abcc",
+      "bytes": 1908,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/NHCard.tsx",
+      "sha256": "e262cb2b75330b742f6e88c18ff514b5af7e54ee1a6b1821f3ac70b9dece3268",
+      "bytes": 838,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/NHInput.tsx",
+      "sha256": "ce18e15fe208a39bb19368ba9faac48997358272ce5ef7d158af8c6d549112e4",
+      "bytes": 1926,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/PublicInfoLinks.tsx",
+      "sha256": "a96b0a1a80c582d3ad0eecc2fb0eb60b12a88eda728f09094f00cb9f49d2e016",
+      "bytes": 601,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/ThemeToggle.tsx",
+      "sha256": "c32966d057c81c33e538bbbdf4883d46eae1c098da0e994270b02102fa36b9b1",
+      "bytes": 1258,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/dialog/Dialog.test.tsx",
+      "sha256": "30530fa336d0efb640926972350f23d9623d054ce6f923f973fee55a7aa8a967",
+      "bytes": 4583,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/dialog/Dialog.tsx",
+      "sha256": "35692db5eb0d67590fd7cfc522137b289cd80556be2a9fa77c6655830fe78521",
+      "bytes": 5365,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/index.ts",
+      "sha256": "a4f369c48907b7bea509c81cb992c3daa1335e5a8eb4a77bae957dc5ad1c513d",
+      "bytes": 143,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/phone/BottomNav.tsx",
+      "sha256": "21ae5e174a613aa9e22f5620a04959f08364cd1c1cb94b47dab1670fdfe42a18",
+      "bytes": 6419,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/phone/PhoneContainer.tsx",
+      "sha256": "8453fdcb0f8a5470d99cd310f8be5c4af4588a90749b0ebbf1e9fd9b2e8d431b",
+      "bytes": 568,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/phone/StatusBar.tsx",
+      "sha256": "b67f4ba657cad0feec25b014cc9cadfd21d87d276f5024cc58470f961d3277c7",
+      "bytes": 1658,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/components/ui/phone/__tests__/BottomNav.test.tsx",
+      "sha256": "87f91543528d5ba9060d737b2515f3d88752c5edf9d203bf65029835cae04aff",
+      "bytes": 3778,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/components/ui/phone/__tests__/PhoneContainer.test.tsx",
+      "sha256": "6bd6bba2c9e4ee31b599a069ff63efa5d69132cdc1a70a2a860862fb2034d9be",
+      "bytes": 1736,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/components/ui/phone/__tests__/StatusBar.test.tsx",
+      "sha256": "67bc7a957ffa859a0663b24ae38a6ae1c4500b071bb01313e012ecddd3aeb42e",
+      "bytes": 2174,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/hooks/useAuth.ts",
+      "sha256": "6ac18a8f2a9efad54f5b3401708c4810477ea37e78f0f89023717420f2ea7d04",
+      "bytes": 265,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/hooks/useLocationFilter.ts",
+      "sha256": "56fa2c798952be49cb6a434a694dfc6c45e26471367d06bb5a8c936e944cf6d9",
+      "bytes": 413,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/hooks/useVisibilityAwarePolling.ts",
+      "sha256": "8a42053fc45a05d93ecc93a0ea65157ed557e993964c613149a7eac84569cf7b",
+      "bytes": 880,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/index.css",
+      "sha256": "3f89f60a94c966a69869d2ad4354f8eb5ec82edc0619227f0a405b474660b845",
+      "bytes": 3222,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/lib/api.test.ts",
+      "sha256": "1998ab09f37f77fe6ef6d7d8c2aafa63a9fb2e519b8a925e93469033f3d73815",
+      "bytes": 2681,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/lib/api.ts",
+      "sha256": "04e36f471fbfbb2fb94784bdf5de883fca0170913f63381b25518ba1d9853eaa",
+      "bytes": 2645,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/lib/apiError.ts",
+      "sha256": "c8ee24ce045a42c695fbff3b116f06992bd4ddb88c746b5998d67200386c47a5",
+      "bytes": 455,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/lib/cn.ts",
+      "sha256": "e46429536f43f5910f5b2b0c50bb2769b510a4558bb4b5d20a3b0a9091dbf7c3",
+      "bytes": 166,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/main.tsx",
+      "sha256": "d8a9c10cc1ec5ce9de8350aa5853f8ab7b805882279304b3eb1e49451b606492",
+      "bytes": 314,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminContracts.tsx",
+      "sha256": "0583caac7ca5737d1ba3c396164883d312fa25ffd8ce7817c3d0bf8f81ffda39",
+      "bytes": 6002,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminDashboard.tsx",
+      "sha256": "84ba18c0ef8ff2974c7090f90273bfaa2ed2b77845b843dea2ec177b88013406",
+      "bytes": 11970,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminKyc.tsx",
+      "sha256": "7f17fc7456f6a7ad6b8a5457ecbddf4c0de4508cfa6cf6648c23e3194e853d94",
+      "bytes": 10503,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminMedia.tsx",
+      "sha256": "fa6a96bd1b197c429b46de3fd98477b1ce562bcc0aef5db7b866f89c93cfe3be",
+      "bytes": 9402,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminOrders.tsx",
+      "sha256": "c109578d7ec47e292b3085bb9b4f39e3b8945abbd728bf611f24e600d0456201",
+      "bytes": 6324,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminPayments.tsx",
+      "sha256": "101d068f7901e882f60fffb3d96afc714c7caffede06e5893f6c131c0ce74142",
+      "bytes": 6828,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminSettings.tsx",
+      "sha256": "e5bf1164d0c4eb6a6e98040ca7a25cfd0754b87f4c3d44e8c79611bd155218d1",
+      "bytes": 5529,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminUserDetail.tsx",
+      "sha256": "79d3b0a2bb8f72af0e3464e864ac875c07bdd4d8d404f4449bca36472245d576",
+      "bytes": 35767,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminUsers.tsx",
+      "sha256": "a259b1352755452563dc44d6138cda8172ccabd70bc1ab01e2c3a6fac2d08174",
+      "bytes": 9625,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/auth/Login.tsx",
+      "sha256": "1f3c9dafd4c3c99d59e4c2faef204f13de185c3b5a64185122c70baf999cf9ef",
+      "bytes": 5660,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/auth/Register.test.tsx",
+      "sha256": "79308ca2c487c2243f3ec6d8ad8f673b326113a2333302e9d26549a08304f624",
+      "bytes": 2372,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/auth/Register.tsx",
+      "sha256": "cfa60783816ba4ef32a9eeeb7494c10d0f3a5d1122a9f3c2734d245a09440d53",
+      "bytes": 3326,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/BusinessDashboard.tsx",
+      "sha256": "7d45c8b0e033fa1b2e307687028a032ecff14b5174eddb845c744f8f647d73a2",
+      "bytes": 30862,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/BusinessMessages.tsx",
+      "sha256": "8dac74eea496f906b11eded4a10c8f72dd45e9de67d5dfd2d8b43464f708f3b6",
+      "bytes": 10193,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/CRMPage.tsx",
+      "sha256": "f0e4187521f960fc1aa1c8a7fc46ca3e9ce0d8c6cc00f3576bfbdc76ca9aca22",
+      "bytes": 13399,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/CalendarManager.tsx",
+      "sha256": "5e24a80d327c12e2c71ebfa7700320836451fb813278a2ce620fec48838f20f8",
+      "bytes": 15455,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/ClientDetail.tsx",
+      "sha256": "c3b0e49ad86f0b88c4da34cfbb1377b7d05e2585eb5aea5a7bf3c56fd5b833e2",
+      "bytes": 14190,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/Clients.tsx",
+      "sha256": "a030d755a7f6e447af614c867a166bd28c0941bd6abd3e422464698c43bf6912",
+      "bytes": 7542,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/Finance.tsx",
+      "sha256": "e64c92d8df3d3b3171dc5fc8a18c5eb4a096f77545edf5b9c1bcb18c8435d1b0",
+      "bytes": 11561,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/InventoryPage.tsx",
+      "sha256": "c9ca360fde952c42be1f028cd37d8cb3735becb7af0ee758dea9dffb3e84fca6",
+      "bytes": 16830,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/Invoices.tsx",
+      "sha256": "e24f3afdcb978f503cb48ece4698526ac2a5e372841028fa1de4475bf81014f9",
+      "bytes": 13604,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/MyPackagesPage.tsx",
+      "sha256": "fe62f21d7bb06e61dd1def05c63c3b271002c2ebc633c778eb1f4d4b33151dcf",
+      "bytes": 17487,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/MyServicesPage.tsx",
+      "sha256": "c0a2ba903ea7dc44de6498daa99e2cad6e395a19b9f948cac6a2969c3525160f",
+      "bytes": 14138,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/OnboardingWizard.tsx",
+      "sha256": "846fb99a053710e94119d8484e055e66157baf0f764b78f7139c4632efae8b35",
+      "bytes": 49177,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/SocialMediaManager.test.tsx",
+      "sha256": "3b050271a881837b9ed31236d17392a76a8ac5bb320750583958aee9b9ebea6e",
+      "bytes": 880,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/SocialMediaManager.tsx",
+      "sha256": "64497d9a03c2ad456027d735d2e8b3bab2f878160dcbec77e89517363096c516",
+      "bytes": 19525,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/StaffManagement.tsx",
+      "sha256": "6a5edbffe9a1cd01db2edbc4a652edaefac47737539f2579058363cef4773bbc",
+      "bytes": 9109,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/StaffScheduling.tsx",
+      "sha256": "6f7fc4ed8a4e09fe2cd7d144df28a6f8474adc4661a2a3e35ba795aba1d53cad",
+      "bytes": 15906,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/__tests__/BusinessMenuOperability.test.tsx",
+      "sha256": "079568b60fa4fa11e9394a8f25ab3a89cf6816a114840bfec0be2569af0c1044",
+      "bytes": 7154,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/pages/business/__tests__/BusinessMessages.test.tsx",
+      "sha256": "bbab672422655e6c9be3dcc1742580ee5939446c0cbdff91cf339724f690c021",
+      "bytes": 2508,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/pages/business/__tests__/DashboardRecovery.test.tsx",
+      "sha256": "f8fa6c92ddd1e0620e071fd5427803dd234041091ac1c61b2050196e7bd89464",
+      "bytes": 3569,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/pages/business/__tests__/OnboardingWizard.catalog.test.tsx",
+      "sha256": "94fe5031ef3c66cfda664976f1d232e75548fdb0e5e3e1f85eb9f85546f2a895",
+      "bytes": 8623,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/pages/business/__tests__/OnboardingWizard.hours.test.tsx",
+      "sha256": "4b406a889697701766a712ce204042420ace39d3a512fcc6f65fb18fb5ea58b1",
+      "bytes": 3841,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/pages/business/__tests__/OnboardingWizard.payment.test.tsx",
+      "sha256": "647aef3013baebe0b29625ccf42711baf44b679d3e0cff8e44e45c66ac7dfd68",
+      "bytes": 27271,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/pages/business/tabs/ActiveOffersTab.tsx",
+      "sha256": "2167d4740f01e390b3668d6526288635a160188f8fda4cb6b0778f60854c6a14",
+      "bytes": 14534,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/tabs/CompletedOrdersTab.tsx",
+      "sha256": "25558c0cadb3fc69bb5471ab8e8eb601bd2e9209f4029ea0bbf8325ba6163256",
+      "bytes": 7600,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/business/tabs/OffersHistoryTab.tsx",
+      "sha256": "43f1002c453d40f776de80d18922e3fc6a274ca8efec48f38895e3ee5bda5407",
+      "bytes": 5434,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/customer/Activity.test.tsx",
+      "sha256": "d038d0cb42119b582a2afc8ce2a1ea381f93dc9a100929290781b7eb89bd1419",
+      "bytes": 5027,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/customer/Activity.tsx",
+      "sha256": "3b5a96d860549663c021642590bce78db5cf97ad8a57e7aa3d48d384ba8327ca",
+      "bytes": 9189,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/customer/Dashboard.tsx",
+      "sha256": "2cc3331b2b90c9c7b5a8ab90162f8da2c6f630b0773b94b5e3f5aeddf7e309cc",
+      "bytes": 14065,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/customer/Profile.test.tsx",
+      "sha256": "54da29217739794ee97ea7796e3f1de4a25b1a080ce8229375a0cef8aa4db673",
+      "bytes": 3111,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/customer/Profile.tsx",
+      "sha256": "23961fb291e75db90035249185e2fb525b8edccd1fbfbbb644a8b16aac17af78",
+      "bytes": 60266,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/customer/ProfileDialogs.test.tsx",
+      "sha256": "bc6a7168ab667050090656820ed6cbfbe0e89068c10c0813d00f76aa2cd38d35",
+      "bytes": 3820,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/customer/__tests__/Dashboard.test.tsx",
+      "sha256": "c997ba26bf44141de8838ef6209c9cecbbd487020c48db94f52383f9938ec520",
+      "bytes": 10540,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/pages/home/HomePage.tsx",
+      "sha256": "25dde00604fbdb486688d7669cccda83458adc4469ae67a46a66fe8f3a23372e",
+      "bytes": 3237,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/home/MyPostsTab.tsx",
+      "sha256": "6eeeedb8fbe5034cee25dbcb7e5bde1e3e7e676cef086978cdb65576ecad86ba",
+      "bytes": 9057,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/home/NewsArticlePage.tsx",
+      "sha256": "99e2985f0db43c08ded10691dbab42d368ab4c712bdf274089b53cebdd531d4b",
+      "bytes": 5030,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/OrderDetail.tsx",
+      "sha256": "882e98dcf55e448669ef034625478c528270207810536801268e09c7e651c61c",
+      "bytes": 9082,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/OrderWizard.tsx",
+      "sha256": "2c17ab4d77e3d9a3623db7d25cb432a97d97b2ed7801a5afede29f8160fc4b46",
+      "bytes": 12759,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/__tests__/OrderDetail.selection.test.tsx",
+      "sha256": "7429d7ae44216a686f7a3f104c1452623b6886754753c8bb43c0cbe6bf39ab27",
+      "bytes": 3773,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/pages/order/__tests__/OrderWizard.test.tsx",
+      "sha256": "e33f62e71079e0dc6aa9d4526430a004a97750dd28476af7f6c0140c3d87603b",
+      "bytes": 2046,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/pages/order/steps/CategoryStep.test.tsx",
+      "sha256": "91aab74154a3e720ae93fc3ce69f89fac5696bbfe196332d97e0fd67639d12d2",
+      "bytes": 716,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/steps/CategoryStep.tsx",
+      "sha256": "1d1a762d1e11594f5c0180c1674f6f645dd38a60eb322fb8996bd25ed714999b",
+      "bytes": 5059,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/steps/DetailsStep.tsx",
+      "sha256": "daa6536d2fa3d2d08f772fa3c482a32201ad23fe2626342a0f8302f8885bcb4b",
+      "bytes": 15866,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/steps/LocationStep.tsx",
+      "sha256": "cce95591b8f8b053d4f66db41327f03f0e982b7adb94441b0d512f63848980b7",
+      "bytes": 4755,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/steps/ReviewStep.fixture.test.tsx",
+      "sha256": "668af5d84a4598e2acd2b31fb8c2a1bdda13c57ffbb1dec91d95e8e91facbb03",
+      "bytes": 2166,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/steps/ReviewStep.tsx",
+      "sha256": "dcb013ab315e9ce9fdd5c80eac1a19fa43b748c09f80062094dd4d70114cda48",
+      "bytes": 9726,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/tabs/OrderChatTab.tsx",
+      "sha256": "06bcf959adfa77a990a2fc9caabaef72665489cbc801c9e7768cc921682e4f14",
+      "bytes": 8164,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/tabs/OrderContractTab.fixture.test.tsx",
+      "sha256": "13bdcf85c330fdbd4192c6bf4c3ba8163def9c5d1e41538202950c7129f8a203",
+      "bytes": 2057,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/tabs/OrderContractTab.tsx",
+      "sha256": "fa183ff1fbca27d3a402774d898004fed30c7c02b18099b99cb6692a44989a10",
+      "bytes": 7277,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/order/tabs/OrderDetailsTab.tsx",
+      "sha256": "2d83c02694a8d427e59130a9a734835886b1bf76dfeffc0d4448b63703b9adf6",
+      "bytes": 8664,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/profile/KycVerification.tsx",
+      "sha256": "019b8275418d291d7786c5eaf66b098e2ead9f94960b9f2f402d2c11fbd14d1b",
+      "bytes": 10824,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/profile/MyPostsPage.tsx",
+      "sha256": "2385dcf1c42e1824d27e848d5aba4fdf0ec5094aafb356670b94fbed7013eb7b",
+      "bytes": 9084,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/profile/UpgradeToBusiness.tsx",
+      "sha256": "dc64648d2edcea2d694ea42b5a48b82fe56b4b4b30baeab1072d82b8b94747e9",
+      "bytes": 21919,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/public/BusinessPage.test.tsx",
+      "sha256": "2bd3e68af797fcc56c835efaaf0f5c41d910724cfa4b638797438a6c548379d9",
+      "bytes": 3192,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/public/BusinessPage.tsx",
+      "sha256": "3c40e4e722af21e8f96d7abb62c917298f53b22b6526f6e0600efa066edf7f86",
+      "bytes": 19955,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/public/Explore.tsx",
+      "sha256": "a339db01d1bd7d82af8260ee7e52b772958aa77f0e6552ca2068f4be3acdcc6f",
+      "bytes": 15523,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/public/HomeScreen.tsx",
+      "sha256": "23e7cf9c9c2547418b68d94fffdc4a595c50e888784d125fc7cea0b3b47a242d",
+      "bytes": 21200,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/public/InformationPage.test.tsx",
+      "sha256": "6f7b1c5672a7f4a723c21a0fcbbfdf897dbc12d64cfd2f138585f9e5873a8809",
+      "bytes": 1088,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/public/InformationPage.tsx",
+      "sha256": "5836d91813211c0bd7800df5292d570814895e5a83b2baaa4b9e58d968641b83",
+      "bytes": 2120,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/public/ServiceDetail.tsx",
+      "sha256": "1102192e4386b1108853e2b13d7e6ca7065fb9938adef57158ca34d7a5c25779",
+      "bytes": 10481,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/public/__tests__/BusinessPage.test.tsx",
+      "sha256": "980a394104fdacd8a8892fa41b319509d11633573cf5c0cc25615d1b80b7fbb3",
+      "bytes": 10745,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/pages/services/MessagesTab.tsx",
+      "sha256": "431e4d762bf8789da3820dc1d2446732e25673f31d877402160aef2282ded972",
+      "bytes": 7724,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/services/OrdersTab.tsx",
+      "sha256": "106f4c1bf271682bb8f785e5e5b43169ecee1d9fdaf36e4051a36baf3ab4caec",
+      "bytes": 7788,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/services/OverviewTab.tsx",
+      "sha256": "cdaac228563154af4d84ff1130f8a5213160cd676c280720dc86f7abc0879dc9",
+      "bytes": 6307,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/services/ServicesPage.tsx",
+      "sha256": "88473159b6e0728f89a0516b9d16e484d096a7ecc8cf98aa265f3648647ba8f1",
+      "bytes": 3889,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/pages/social/PostDetailPage.tsx",
+      "sha256": "06db03e3b26e5feafdcfab839be4176bdaf05f9b12c8d2cc3c97bb25bcf8d004",
+      "bytes": 6247,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/services/__tests__/business.test.ts",
+      "sha256": "4050c640ba0bc0284889fcae930507b8388ebc17b0f91291ac12d66e724ce9e2",
+      "bytes": 10789,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/services/__tests__/businessKyc.test.ts",
+      "sha256": "3b31c479b6f83ddc63133ddf6a9196c3425bc563eb9e234f7d3e991443104413",
+      "bytes": 1924,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/services/auth.ts",
+      "sha256": "6371a1e5f2fb6646f5a2556e89684374d6d4a02845dab87407410c4f9247a1e7",
+      "bytes": 888,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/services/business.ts",
+      "sha256": "eda7f9c4bf6577739a7a4232fc6a39cc7e4446b5e16c3853647dac441baa12cc",
+      "bytes": 12293,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/services/businessKyc.ts",
+      "sha256": "ac261cdeee97bad970e75cc2a3b3c981933b5ede63a66bc80c6a97245ddb20e1",
+      "bytes": 2393,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/services/chat.ts",
+      "sha256": "416c32813c67d4168c2ca9bb0135f352bf99c3a0962a093d4dd5eab1c91fc9cd",
+      "bytes": 324,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/services/homeContentApi.ts",
+      "sha256": "0d73b444251481362a39b9e503c508be5854ef302682ff93d55fbf4ab869b919",
+      "bytes": 5369,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/services/kyc.ts",
+      "sha256": "bc78dbd433ea0ec276bf196d2a97882dee5ac62b80a140e9c6642fc43c6a92b6",
+      "bytes": 268,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/services/orderContracts.ts",
+      "sha256": "f968be638f8fdd6df621c1a948220dc09e2a70bb9b6388cd8385b0866e3bdb28",
+      "bytes": 1541,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/services/orderDraft.test.ts",
+      "sha256": "e5b69442a325a7fbf17b3b4d5ae424e904291383ff889295c76afe65c3c2895f",
+      "bytes": 6345,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/services/orderDraft.ts",
+      "sha256": "ade2e779a5fd9af52bef5b4eb58ab6cbc4f0ab0be76cdda10522cd56c136bc03",
+      "bytes": 6248,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/services/orderPayments.ts",
+      "sha256": "1b941ff89a2d6b0815a6adad538c18685bbe95fcda68af64d54971134e046008",
+      "bytes": 531,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/services/orders.ts",
+      "sha256": "41424e29117908093fc4fdd36e4c8e5fbf7efb40cf80079551cf09613469d5e3",
+      "bytes": 4103,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/services/socialFeedApi.ts",
+      "sha256": "6e5a01c0469d96963a79e0b335ac97e6185709142f050934c177743935deac00",
+      "bytes": 14852,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/store/authStore.test.ts",
+      "sha256": "e59bc8826c6dc92949f17dab97588f9fed8edce9911eca1755c4b5a41002b758",
+      "bytes": 3567,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "frontend/src/store/authStore.ts",
+      "sha256": "13a9fd525b45e565d88420a979de037b990ba0f8ee234bf656842832d127e6ca",
+      "bytes": 7019,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/store/uiStore.ts",
+      "sha256": "e992bbd4f9a844832a154c6d841ebcb0ddc0af2a18a25b151b71bc134db7fe23",
+      "bytes": 1931,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/src/test-setup.ts",
+      "sha256": "27b9e0f69d156c680ff63560e58a12c01a4abec1bdb4756534c93e13c1f278ea",
+      "bytes": 35,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/tsconfig.json",
+      "sha256": "4f53b9184839b681f6e827527f535fe653ea2e5bc72d61bc0aedb77d1c30f71e",
+      "bytes": 639,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/tsconfig.node.json",
+      "sha256": "bb9fd8592a9e364641441219f10d84daae9ba2ca5cc85db798efad6913bb8257",
+      "bytes": 233,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "frontend/vite.config.ts",
+      "sha256": "392d9a44c7e0c2e6da5cc6f274fd7bea700e71113e2fce13f291f30638b4e9a2",
+      "bytes": 567,
+      "origin": "tracked_clean",
+      "category": "frontend_input"
+    },
+    {
+      "path": "lib/__tests__/stripeService.test.ts",
+      "sha256": "7d72fde58adbed6532f7d96c3148a6ff61c2b2d8570bd5a9440b14948490b0eb",
+      "bytes": 22311,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/adminAudit.test.ts",
+      "sha256": "631a4b03b70fcbbfb5d7df862f958ae8d7d711bb7f2afd1cdf9928a3d8341dea",
+      "bytes": 1824,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/adminAudit.ts",
+      "sha256": "7c3ee0c087d293088c5106101105965d62de1e8667bf8225357e600b2db9270d",
+      "bytes": 1318,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/adminOrdersList.ts",
+      "sha256": "c27855c78ddf4d7ecba5a907b2c2c74910706351709a6b7e567a23ac62dd3987",
+      "bytes": 13391,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/adminOverviewStats.ts",
+      "sha256": "0671d728f29fb628dd920177e59515f2d2b391df08681465e6edfbab74760461",
+      "bytes": 6526,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/adminUserDetail.ts",
+      "sha256": "e9ef413704adfcfea29b3ec1be710c7ae9ae9dbb9a39766fb7722c4dc018dd6b",
+      "bytes": 4258,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/adminUsersList.ts",
+      "sha256": "6f39cce9205a4c75bc53aed43063f4508ebcc8ab998c9ab502325e2de072ddac",
+      "bytes": 19713,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/adminUsersTypes.ts",
+      "sha256": "e144094e8280cc9cdc29aa6a4a8b4159dbf311cb008829aa75467ba453188100",
+      "bytes": 3152,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/aiFormGenerator.ts",
+      "sha256": "ea775835e5e9350f6fa5447b5a75e29cdb50cfe2d506123a02c9d18c4cb067dc",
+      "bytes": 9193,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/appleIdentityToken.test.ts",
+      "sha256": "13bc1d7885e7330c5c878104483053dff2acb93b948250c61ff25f26bef40758",
+      "bytes": 2880,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/appleIdentityToken.ts",
+      "sha256": "487718cd9301ae741fad6666d59a5e22e1108288e532a7dca234d7e91c846322",
+      "bytes": 3987,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/auth.middleware.ts",
+      "sha256": "e62ecaf5b77343a0a7d4ff16c076094b17fd5fa5ebd43b5c5bbdbbc049e60a74",
+      "bytes": 2091,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/buildProviderWorkspaceFinance.ts",
+      "sha256": "3fd5b125363b9079941861ff6906fc54f06c3371b2ff07852433e4e8d6d6cd50",
+      "bytes": 6528,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/bus.ts",
+      "sha256": "aea7a22b530b9ef791d62af71bdc7d7f08ceb0c2e52f159439498a9f3c3eb962",
+      "bytes": 5129,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/businessHours.test.ts",
+      "sha256": "c6c749d140e94b2d0ace1148f09616cf31973e1ef8632823c927b4faa284ca6d",
+      "bytes": 3719,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/businessHours.ts",
+      "sha256": "37ef83c4b44dea86d355d80679141a03808d5b95224378d19a1b6e029b045974",
+      "bytes": 1127,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/cache.ts",
+      "sha256": "910762509e3c6c38c367a594c8177656bdf8a417acfd4493b1f6d781b6887370",
+      "bytes": 11008,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/categoryBreadcrumbs.ts",
+      "sha256": "a0c282f6023da2b2a1f3e95a5ab5b94db7ff7bd36626274edfbbe539f3daf750",
+      "bytes": 609,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/categoryServiceTreeView.ts",
+      "sha256": "9650b64b7861563a5c0d96b2c1bf01d643b51275b91afe98237101b3c98112c9",
+      "bytes": 6747,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/categoryTreeOps.ts",
+      "sha256": "45cd4545e7e9d3122701a0791a7352dee72bfefcdfc3007cbc9f9ed62eb4e987",
+      "bytes": 2869,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/chatModeration.ts",
+      "sha256": "f6dc35afcdea2317a2dee78c579bd3425c609af2f9c65c0bac38a2be4f32c730",
+      "bytes": 14833,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/chatTranslate.ts",
+      "sha256": "420f2089b4fc3956b02b6f4f3285625fc3ae3b0b3b2294eb07413b5025ac764a",
+      "bytes": 2176,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/commissionTracking.test.ts",
+      "sha256": "e975e4a394c1aa7ebc258cfb27593fd3f50e767d8d4fde090f996a379c6b64bd",
+      "bytes": 8246,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/commissionTracking.ts",
+      "sha256": "4f75794eabdb0ef98611c625877c7da5a535c22c1315bd896f6f646684b29556",
+      "bytes": 3034,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/contractDraft.ts",
+      "sha256": "1bf3adf04cf684a8a893bc3f43db6822f61d59165871c08191f2336e895159b8",
+      "bytes": 5662,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/contractEvents.ts",
+      "sha256": "a9e98048689ce100bcdfec9679b5c2285dc33549a4a23a32aa1123bfd071754a",
+      "bytes": 710,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/contractMismatchGuard.ts",
+      "sha256": "b6b27cf699d15707212b09499b4faa0d46ad4253a09f3620c67e7679316d5fe1",
+      "bytes": 3320,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/contractTemplateCatalog.ts",
+      "sha256": "ab93ed00c4eb6c119cf2a229bf6a4410c888c80e619781e36a897f044df8446f",
+      "bytes": 4654,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/corsOrigin.test.ts",
+      "sha256": "c85905fa61ecd41bb74a4de4400cea62c3549cbc3b603c0854445d01d909f51b",
+      "bytes": 9351,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/corsOrigin.ts",
+      "sha256": "45b397785c3d765d1038a97a29260405dbbe5d083bb91b861d97b0401afcf91c",
+      "bytes": 3811,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/db.ts",
+      "sha256": "5d0120afa197f0acd60505b1b44776360b6980f1e80eb94d55c0920f7ca8c12b",
+      "bytes": 375,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/delivery/authorization.ts",
+      "sha256": "7c9f4490b692a475004cba7155b534489d1544f6bb8b0781b2c7a347f5762753",
+      "bytes": 5110,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/delivery/availability.test.ts",
+      "sha256": "9e34ed847924aefe4a3102bc1ec19ebf8d6e96b4cc450fc079430f9bfa6674fc",
+      "bytes": 1611,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/delivery/availability.ts",
+      "sha256": "139e675380e0e2b109a926d097f1db42a8d97224446664964b245cc1286549bb",
+      "bytes": 1217,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/delivery/capabilityService.test.ts",
+      "sha256": "c09cba67305892adf6a66a5b6989043a863bffba1c86a96a8102690ffa962bb5",
+      "bytes": 1423,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/delivery/compensationService.test.ts",
+      "sha256": "7303d8628e04bd4030917a70f508171acc09c33263a32f9c8e9890ddfbb0adc0",
+      "bytes": 5755,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/delivery/errors.ts",
+      "sha256": "f417dee3c605847ce5cd6f3559575b980dcf678796b41b0815fcf91e92cbdec7",
+      "bytes": 812,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/delivery/privacy.test.ts",
+      "sha256": "b7eb22a4002bad91be37c718d3f6cfc15c38542ee7b387343cb04b30be69deb5",
+      "bytes": 1506,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/delivery/privacy.ts",
+      "sha256": "4462ab839183c868b24d2a3708bdb5bd00fd84334b4b04ba73a31f3819910472",
+      "bytes": 1280,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/delivery/providerRegistry.ts",
+      "sha256": "f347a6e1f672d2d59fc440c02dc0584ad6244172279b1d54c92a6ef5a0fd012c",
+      "bytes": 419,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/delivery/service.test.ts",
+      "sha256": "0f363e7411150d1eca339bf9f0a53a9c4084b5c774917949cfdedfcb12f90153",
+      "bytes": 13859,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/delivery/service.ts",
+      "sha256": "3793fcddff3968f85c09abc2b7bc0381fdba9eb8e6e92f1386863f33ea34e0b0",
+      "bytes": 46279,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/delivery/stateMachine.test.ts",
+      "sha256": "19a30e13ddde13919e41b36f270eadfb3fb72c631d50c1fe4d8118fd8b641431",
+      "bytes": 1053,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/delivery/stateMachine.ts",
+      "sha256": "40311b681fec5f54e572cebb2e8e8d8e5975c6348b54c8ecc0d18df5e6dfbc14",
+      "bytes": 1813,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/delivery/transactions.test.ts",
+      "sha256": "02842d0b9c22f054381444747309ebff31b914adbb9cbfb85844f2e953bc673d",
+      "bytes": 1502,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/delivery/transactions.ts",
+      "sha256": "35c6ec6043e3ddd4b39779d3ad82032cff743662487c631d04ff8922e03fbe58",
+      "bytes": 651,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/delivery/validation.test.ts",
+      "sha256": "709b14c42a49bfa6a648a2eee8299b0a771463456dc2f02214df5aaaac2e14fb",
+      "bytes": 2587,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/delivery/validation.ts",
+      "sha256": "39b70e9973f87647c7486c2c4e57a8ba3e80dba6774de235798f81d271e36e7e",
+      "bytes": 6150,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/dependencyCatalog.ts",
+      "sha256": "860d1326e0415475ee3a2bedc9d58f8a396354bce08dbb69b2ab61f2b3b49616",
+      "bytes": 7759,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/googleMapsConfig.ts",
+      "sha256": "e993db1867a622a992e8feee39e52d95a9e8931f23d2a785577641098362a6f5",
+      "bytes": 1603,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/invoiceGenerator.test.ts",
+      "sha256": "b05bf04ff117cd1ad24b8620a61a4db12fbfc9df50b50e103cb1197485656b97",
+      "bytes": 8490,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/invoiceGenerator.ts",
+      "sha256": "24f3e6a9687bd262250bcbee680ed9ebe185eebde8a4aab4c4d321800869f384",
+      "bytes": 13856,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/jwt.test.ts",
+      "sha256": "04bb5a44e6ce1ad9b5663620a856b1ec6bdd0e5b48c91c5e5d0a19b5c201d251",
+      "bytes": 1789,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/jwt.ts",
+      "sha256": "e19b3f0f0db8a0b25747d5a77ae4b7bd197ec58cb9958a88bfb9ccac375638ed",
+      "bytes": 1841,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/kycBusinessValidate.ts",
+      "sha256": "fe5e3f62ccb340bd5057258f682caf4d6cee01cd7bacd86572121665c5caa2c5",
+      "bytes": 6802,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/kycCanada.test.ts",
+      "sha256": "7067321c4705636487c5a339734da7d32ea108c1a551b75a4ee612eeabe516bc",
+      "bytes": 1449,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/kycCanada.ts",
+      "sha256": "7e2b5f6d7d86433d8e63f1b3b29e6ce9957afcdf6755be15a5f1cb2e286b988f",
+      "bytes": 3253,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/kycExpiryFlags.ts",
+      "sha256": "b3a1d4e49a9fbddd613f9e797e6f110c394ac069f04d49be8964e82e7955909d",
+      "bytes": 1651,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/kycInquiry/index.ts",
+      "sha256": "8ae207ef4e67cb0acf58fa40b6ceea7cfd63476e111c9f48fe557f379515db20",
+      "bytes": 1455,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/kycLegacyPersonal.ts",
+      "sha256": "19877fcf1d964e098688ffcc7b54c03d629c1e0bfe4d31272c22765b13f836fa",
+      "bytes": 935,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/kycTypes.ts",
+      "sha256": "4a4c2a3989348240e129321fd00ebbb974d4728fba793c772ac7606c1b4de873",
+      "bytes": 5582,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/kycVerification.test.ts",
+      "sha256": "27f0005f1fefe44b617816e54d7c2539901c63db910e2cf394be0b8730a5c5fd",
+      "bytes": 3405,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/kycVerification.ts",
+      "sha256": "9b91ef4eaf1db2c4b92797271c0b775be60eaac3553e57b99607f7c45dabf208",
+      "bytes": 7232,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/locationCache.graceful.test.ts",
+      "sha256": "6fb928acfff3fd85848cd585fa0e9ad273ad5e5b0e5d7d29b59219d68d48d406",
+      "bytes": 1749,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/locationCache.ts",
+      "sha256": "0d5245065e0eb85959e976ebf7bcaf121b99bc65d34edc2357fc6975dcd9148d",
+      "bytes": 18150,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/matching/eligibility.test.ts",
+      "sha256": "285d0f84d3ed444cc2450e8003f233a90623c0523a267d911f2b4cf48a865067",
+      "bytes": 6327,
+      "origin": "untracked_local",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/matching/eligibility.ts",
+      "sha256": "6a35ac87b3ea12a46ddf993ad4a33f845d3b771733ecb70b25086b2664f2ecb4",
+      "bytes": 12110,
+      "origin": "tracked_dirty",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/matching/orchestrator.ts",
+      "sha256": "2f6f3fdc7b47186a5ba04079ccf4e1a7002d16084887a64a738adffdaac82eb2",
+      "bytes": 11006,
+      "origin": "tracked_dirty",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/matching/roundRobin.ts",
+      "sha256": "e58db91682c0ad354266b841ff40b907f06ec13bc20f998f28155d67c8b5f944",
+      "bytes": 8083,
+      "origin": "tracked_dirty",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/mediaDb.ts",
+      "sha256": "ccbe90b5b28c474ab8361ce2b69be3671de2fde5d2b00010336fc99c4dc8b284",
+      "bytes": 2680,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/observability.test.ts",
+      "sha256": "70149e7d5bd44c428d6a7f8a5bc28edb16720f1a663f235f8b24aa1c480926d0",
+      "bytes": 3840,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/observability.ts",
+      "sha256": "27130eeea145bf44c678b5923e31f906eb2c1a47d9e5cb2ee6ffb4eeb9700f07",
+      "bytes": 7650,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/orderBom.test.ts",
+      "sha256": "67873eec90dca236691774b615533dbdad1c34cb9065bb55d068c06d21653d91",
+      "bytes": 8493,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/orderBom.ts",
+      "sha256": "0b4628586948be82cce2f0b2c6899473b255acb9c76047c092ce2dd63594b3c5",
+      "bytes": 4383,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/orderCapacity.test.ts",
+      "sha256": "e61619198dac6f9e436ae1cf74e1ca77a2bb282ac3f3595cf8f2ceab9fe93a5a",
+      "bytes": 11575,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/orderCapacity.ts",
+      "sha256": "2547335227e95204a4e667607bf2746b5ed448d64dc33ff2607312b5ac9c10dd",
+      "bytes": 5516,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/orderLifecycleNotifications.test.ts",
+      "sha256": "a5e372703edc70cdd5970b64373664e6e7b40baf87063375cdd2764b2789608c",
+      "bytes": 9338,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/orderLifecycleNotifications.ts",
+      "sha256": "2e66cae2acbade2f8e6a102c05c6127f0149b2c4f41109a34e0e2263a716d6c8",
+      "bytes": 17319,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/orderNegotiationAccess.ts",
+      "sha256": "9d38de888a4fa183790b3d9b9b3ac2b96d3dbbe1400ff1e96cecd6c45e8ca8a1",
+      "bytes": 993,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/orderPayments.test.ts",
+      "sha256": "59130065f880d6b07a736d59d1507d537f60b7f25736771310cfb66aabd06ab3",
+      "bytes": 8550,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/orderPayments.ts",
+      "sha256": "ed51cea56274abf4da274f6c9554f3351e233be5476af678482b0e088143188d",
+      "bytes": 7479,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/orderPhase.ts",
+      "sha256": "a6f2bf82866909605938384fe97583307f0a3a10f7eda3002c6b243e0e70b7bb",
+      "bytes": 1241,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/orderPhaseFacets.ts",
+      "sha256": "a7da4db32bfa90d0dfe5af8785f40bf661dbc866d77fafe88f113f46441f12cb",
+      "bytes": 1630,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/orderPhotosForValidate.ts",
+      "sha256": "6676c3e96bb710c17d37b149b9731387ef64577e680f52efaf695e0538b23aac",
+      "bytes": 1748,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/orderSnapshot.ts",
+      "sha256": "a3c86713e4be63bbe65198afff3565b8002763576a4f99cb1e23d1006d5a372b",
+      "bytes": 1465,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/orderTimeEstimate.test.ts",
+      "sha256": "0e6f91419b683cae7832540b48b7ab9cf462f59bfeac97d6654382c7e8058be2",
+      "bytes": 11712,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/orderTimeEstimate.ts",
+      "sha256": "0d0a3557e18fbbeb5e785a3b09e3fd9a8f87908d2937bfd88902dfe9130d839b",
+      "bytes": 6009,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/packageMargin.ts",
+      "sha256": "d1dab972ef35199f20887f01b8dd11b825e456f844bd02d90a44d6b34fc7c3c5",
+      "bytes": 1321,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/paintingResidentialQuestionnaire.ts",
+      "sha256": "b7db69e9e9b789c8218d1665ceb877fcb99977c93bdad1f09e4d19235ae71e02",
+      "bytes": 309,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/passwordReset.ts",
+      "sha256": "6af43e9479f3b991f096dced0cbe8aab826447aea83ba03fea12183340ad440e",
+      "bytes": 2423,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/paymentProvider.test.ts",
+      "sha256": "cdbaeff15b90fa475eaf79f1544b4100c13f961759e900350a99002cb74df343",
+      "bytes": 1248,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/paymentProvider.ts",
+      "sha256": "cb1d8c12a05a076b8a734d54e3044bf141c272e04f45fd2dafeb0128a48ff141",
+      "bytes": 5364,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/pilotSupportPolicy.test.ts",
+      "sha256": "3ef7d0e735fedc4126ac5571d6f1b9e57a32605ea620c9129e6f8c274f68259f",
+      "bytes": 3369,
+      "origin": "untracked_local",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/pilotSupportPolicy.ts",
+      "sha256": "b62bc866b7134ec440e46f7f9e1a027e7f13a61ce9a146931b6cc9e861551314",
+      "bytes": 1627,
+      "origin": "untracked_local",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/pilotSupportStore.ts",
+      "sha256": "b375da791842bda517429c9e70dd0ae4bc780272d852c19168c5ff155c4839f9",
+      "bytes": 4663,
+      "origin": "untracked_local",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/privacyThreshold.ts",
+      "sha256": "9e84bdcfd50b6bf6ed3a9358d3d614c8ae67c6c30182351d8bf2bd0f991f9425",
+      "bytes": 1975,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/profileVisibility.ts",
+      "sha256": "9b22dc0ddff79bb61b65417e85cd51fba03c4c877993d9f0e7e3d65a5b0c82ba",
+      "bytes": 2045,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/rateLimiter.ts",
+      "sha256": "1e720c44276451c0122e8664740161b5f406b079ca649ec3312dbe6c749dc1b5",
+      "bytes": 3245,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/redis.ts",
+      "sha256": "2d6d0bb9c6818e402da82fdb2c4f7679871e4dd4aef60eea7c37cbdeb3cfea2d",
+      "bytes": 10447,
+      "origin": "tracked_dirty",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/releaseInfo.test.ts",
+      "sha256": "2f55d9348765527e1557082a3e4a9f3a05d58bc8b3323caff0347b2bfce7e12f",
+      "bytes": 1717,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/releaseInfo.ts",
+      "sha256": "505e33eb7fc6651aa2a195977905f7d3bf06dfe4a3a83f187b70c278843d6780",
+      "bytes": 1662,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/renderContractTemplate.ts",
+      "sha256": "bdd35b382da347eb7e7ceb72dec660adaa118167ae9541a49661d74bc947f454",
+      "bytes": 3849,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/serviceDefinitionTypes.ts",
+      "sha256": "c26d7f820243a5e83a07909057d48da9ad11af1700557cd6c4bf534127d29ab1",
+      "bytes": 5836,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/serviceQuestionnaireBuilderValidate.ts",
+      "sha256": "ddb2e445b3a0a4a92de1cd9c154a6c54c46dc013de7b5753c7b3bf163e2d3812",
+      "bytes": 3306,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/serviceQuestionnaireValidate.ts",
+      "sha256": "f81994203c61db70f8e6e07270bf3f04fe3ce87d2f03bd9081f61cc901a17e14",
+      "bytes": 8271,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/stripe.ts",
+      "sha256": "b756a3db3a447796e2c76dfb7cbdc1e22adf4523c27645e75ef939b2fab016bc",
+      "bytes": 1604,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/stripeService.ts",
+      "sha256": "2c5fc79aaac4ff9b27ea5fdeaea3e80e54517452ed9f432aa718f8ba7dd29532",
+      "bytes": 21113,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/tokenBlacklist.test.ts",
+      "sha256": "035a482c2bae6f6c2408e917dcadf624c1281ca78dfcae3a7e0683695132b7e2",
+      "bytes": 7147,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/tokenBlacklist.ts",
+      "sha256": "384e479d79ab8e1d1f36a0c9b3f9d38a63f957ff7cbc2eaa08acb0738c399862",
+      "bytes": 5573,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/trustScore.test.ts",
+      "sha256": "c0e12eec55cb44c37a85c3b1a1a714549d0676056fb31ad2d8c975aef20bbd05",
+      "bytes": 2998,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/trustScore.ts",
+      "sha256": "632e09b77c47efd989e9247ac62bfa5f149cad491960a39456107fbce233fee0",
+      "bytes": 926,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/username.ts",
+      "sha256": "c5e3b1d842d9615b2f8289f3cf4f6a1dda6a8dadf263cf25ea765e7f6ad2dfd9",
+      "bytes": 2643,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/validations/__tests__/customOrderValidation.test.ts",
+      "sha256": "b279cb883c4b2f0a1d8f8ec6d49574e700a33335841d10015f0769ead281a782",
+      "bytes": 3603,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "lib/validations/customOrderValidation.ts",
+      "sha256": "ee4ae6c33a4589ec4f6d71698e3ae3aef73b252dcbf835f57677fbe563a49ce8",
+      "bytes": 7550,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/wizardFallbackQuestionnaire.ts",
+      "sha256": "b1a1c18a2d6ce750f9c5f5712000473ef7c07fdef484f217e5c0daf57784be90",
+      "bytes": 1097,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "lib/workspaceAccess.ts",
+      "sha256": "92c80557bf44470cdb5a134ade942214ef3f509b319ec553a4a5c5123aeac7dc",
+      "bytes": 4468,
+      "origin": "tracked_dirty",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "node_modules/.prisma/client/default.js",
+      "sha256": "61419abcd0ff0f9127dd52fee7bd236d49917050317e1cc87067c1f18f86e412",
+      "bytes": 36,
+      "origin": "generated_local_ignored",
+      "category": "generated_metadata"
+    },
+    {
+      "path": "node_modules/.prisma/client/index.js",
+      "sha256": "e0fccbd18b02aeaf9322a711ee98626ec05ed86999001a106086bb71975776f3",
+      "bytes": 516788,
+      "origin": "generated_local_ignored",
+      "category": "generated_metadata"
+    },
+    {
+      "path": "node_modules/.prisma/client/package.json",
+      "sha256": "82fc9811064319c2a0042740296358e25656b399e3324951cd4771d214ea9b36",
+      "bytes": 2601,
+      "origin": "generated_local_ignored",
+      "category": "generated_metadata"
+    },
+    {
+      "path": "node_modules/.prisma/client/schema.prisma",
+      "sha256": "7357635dd7fc8f8a85714203140f875d8583c2bc95adf036395222be1481e6fc",
+      "bytes": 83398,
+      "origin": "generated_local_ignored",
+      "category": "generated_metadata"
+    },
+    {
+      "path": "node_modules/@prisma/client/package.json",
+      "sha256": "2efa3f7c0f05cf2bd4b681b71dd0e7a197006a3c29f2acdb5f88d5e7bc9bb2e3",
+      "bytes": 8156,
+      "origin": "generated_local_ignored",
+      "category": "generated_metadata"
+    },
+    {
+      "path": "node_modules/prisma/package.json",
+      "sha256": "01c1aa746e5b0aebf01b38ec1aaffaebc098bacfe93b2f413fd4112de9251ae3",
+      "bytes": 3520,
+      "origin": "generated_local_ignored",
+      "category": "generated_metadata"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "2f79e56838765745e720ade0d92757d7353bd21f98686913487799f79d9ddc0b",
+      "bytes": 451697,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "package.json",
+      "sha256": "9b9a1d0bc4a7cd100d98cbd03039dbac071e82a8e833a000ab8951d6be12540b",
+      "bytes": 3649,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/legacy/20260525180000_social_layer.sql",
+      "sha256": "ba2f10e1246d8005924ba85bf180ba6a21456479c6dfe2df59cbac8ed94e77cc",
+      "bytes": 48878,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/legacy/README.md",
+      "sha256": "caa47960a807251209cfb74a0277bdfd171f9ec35fe1f7fcca98c562e81a9fd0",
+      "bytes": 210,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260414064417_v1_init/migration.sql",
+      "sha256": "46aa95afa8f6bd3f54dd92ca3630599d48019518619890638cee76345d5b83d4",
+      "bytes": 14182,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260420120000_add_dependency_catalog/migration.sql",
+      "sha256": "67fa98489e3f84a0afa77e6ed492c503b7e0a317ac9ce039787f87475794b495",
+      "bytes": 93,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260423120000_user_google_preferences/migration.sql",
+      "sha256": "536229be95c7196f9000872ab88cc80269cf9a64428254578cb6dabbe7530c83",
+      "bytes": 206,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260423130000_add_user_first_last_name/migration.sql",
+      "sha256": "a563468f22039be626970600b9ea73e998cb15007abc08f23f23f3a890e70e49",
+      "bytes": 181,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260424051923_admin_users_enrichment/migration.sql",
+      "sha256": "300e6aa931a31f35124ba64f649ee566e293b9174952ad3e8681efe4a947b66d",
+      "bytes": 492,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260424120000_kyc_multilevel/migration.sql",
+      "sha256": "dda7536960568268b338d519cbfec3eb22d2768e4bbf5b3ff430dae3a3a93e89",
+      "bytes": 4577,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260424155553_kyc_user_flow/migration.sql",
+      "sha256": "915fd80dddf6df0ea3494ca00ca650b438a21b70208b38c57b4bc72098972308",
+      "bytes": 372,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260424180000_f0_service_definitions/migration.sql",
+      "sha256": "c2e0f45a5ae3ec8c75262418baccdb6e3c9d5e2319815027758ce5c24fc2fd76",
+      "bytes": 1554,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260425013041_f5_orders/migration.sql",
+      "sha256": "77c9fcd0484136e8ffad49643d068017931fb13e7f186fb14e45c1e932463a77",
+      "bytes": 1782,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260425042527_e_tree_sort_order/migration.sql",
+      "sha256": "d1a2c105e476b8144ece0653d8dc52bfa12d7a76d6b9bb8d70d99ca0230ae959",
+      "bytes": 497,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260425045422_f_workspaces_packages/migration.sql",
+      "sha256": "638b7fd29a953f2a3dd052808eacd804b3e3adbc0f3c63d3201eb235de8dffd4",
+      "bytes": 1948,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260425052028_g_inventory_bom/migration.sql",
+      "sha256": "1ad20cc52488a82cb84c6359424e75e75f82c1d4459007bd018b872f1dd9af06",
+      "bytes": 2147,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260425054655_h_order_phase/migration.sql",
+      "sha256": "d0431c7e81c5287818800dcbaaa1de6c94f009ced24e4e8e77bc4c0f2145352c",
+      "bytes": 214,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260425062128_i_offer_match_attempt/migration.sql",
+      "sha256": "b97f1e5715dfdb02e466d974c8704d617499d1bc90ff70e24492cecd00ca4d12",
+      "bytes": 2716,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260425073000_j_round_robin_lost_feedback/migration.sql",
+      "sha256": "3f80fc470249550298c1f73ab82252a88ddf22cd230d4b17f0e2b87d94c9e9d5",
+      "bytes": 299,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260425120000_order_customer_picks/migration.sql",
+      "sha256": "1f93ac9fdbc02eb92bcccb7e4a1e9fabea7e297a6c9269e62587f0cc3a05370f",
+      "bytes": 68,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260425161127_k_order_chat/migration.sql",
+      "sha256": "6aea88dd9563b68dfbb17624cd1615a7da1313762a38d6e7dad9022c124eae46",
+      "bytes": 2115,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260426140000_l_contract_versions/migration.sql",
+      "sha256": "c7dad969318b469216b855128a310c5ef92e1e2c389963762bce3462c8351c6d",
+      "bytes": 3452,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260426190000_l_admin_contract_review/migration.sql",
+      "sha256": "f8d7fe2420eb100e3d6db1003f8e54dde9353b35ff2c6a4f99edbd38aedd3551",
+      "bytes": 300,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260504033349_add_order_description/migration.sql",
+      "sha256": "71296385f07589ef062d940b7aa2e576d7ffa2a51e164662c6118ec137a281b0",
+      "bytes": 165,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260504051542_add_order_review/migration.sql",
+      "sha256": "328509967124a634a9719ee8726a22bf7dd3c726111166e0e43547740239024e",
+      "bytes": 895,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260505063102_n_offer_job_chain/migration.sql",
+      "sha256": "b586b3569dca2e93a3f5510478c01d23018d7ee63ac5c775e8e3c53bea1dd404",
+      "bytes": 2366,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260505074508_admin_service_definitions_ux_enhancements/migration.sql",
+      "sha256": "29a41736e1de3136ecab69d03d6281d6c84a8a5fbfba18d67d5870c73727a7d3",
+      "bytes": 137,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260514200000_add_post_reactions_archived_at/migration.sql",
+      "sha256": "fd0de432e342b1aaa4e6b658bf6bf5e0c9acc27dc0862888669c682305d45aaa",
+      "bytes": 3105,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260523215700_add_displayname_unique/migration.json",
+      "sha256": "cc5417431e6e8a6206a9bd04a23395ae24f8cffacfb7fa73de8be43c505f9206",
+      "bytes": 195,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260523215700_add_displayname_unique/migration.sql",
+      "sha256": "991a731b6a354fa4e85109011903716c0f5dd6fc7786c669c05b0798ccdbdaa9",
+      "bytes": 121,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260523221000_add_normalized_displayname/migration.json",
+      "sha256": "54ab629406eccddd9cafb37f7be61ea35d74fafdf80722c66049bf70a032c08c",
+      "bytes": 215,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260523221000_add_normalized_displayname/migration.sql",
+      "sha256": "c3ceb265b9a97dbb4833ed15e9feb6d25bd75195a26076b267e7c369885ca782",
+      "bytes": 533,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260524000000_add_user_car/migration.json",
+      "sha256": "2691163a5cfcdc2ad49c83147f154f6097683c37e5c3cbc150371829ee756d22",
+      "bytes": 109,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260524000000_add_user_car/migration.sql",
+      "sha256": "97b196c9497b03c6eeb5a649091250e86f1e3bc670cebefb8a807b59d4a2f80e",
+      "bytes": 619,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260525180000_staff_identity_display/migration.json",
+      "sha256": "8ef44896d7a0c606fda942c39b3ec8a628504013cbceae4ddee04faa89850fa3",
+      "bytes": 186,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260525180000_staff_identity_display/migration.sql",
+      "sha256": "e1d102be015885ad1a3a0ac58c910860048ad0fd3b51744441ac40e4b6c3b7a8",
+      "bytes": 453,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260525190000_business_page_staff/migration.json",
+      "sha256": "6c8989e388891c0f22e0b0ebe0593a9774e5f8740795a718ecbcbe3404ab4526",
+      "bytes": 523,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260525190000_business_page_staff/migration.sql",
+      "sha256": "4871f583a5009ce23608b57fb31cc7399609437bc1e3897bad12fa82132d6815",
+      "bytes": 2430,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260525_home_intelligence/migration.sql",
+      "sha256": "bd53faa6a0cbed0329c9e9489a2edc0ce601397643e5db1171ed9b928cc0a574",
+      "bytes": 151,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260525_monetization/migration.sql",
+      "sha256": "6200fde033e32f79838032427d8747678c734519010c7d3f20713e0e89a3e9f4",
+      "bytes": 3182,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526000000_add_order_urgency/migration.json",
+      "sha256": "f22028b33c14551cec9117647bae3914fa3a0d1ddcc965c15bda58ad6104c6d0",
+      "bytes": 371,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260526000000_add_order_urgency/migration.sql",
+      "sha256": "70e3cc6fb78d1d5047b8d5aa57bd4a1f1caa2535dee7dfe560fa5562b5c0c7b9",
+      "bytes": 181,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526010000_add_booking_mode_values/migration.json",
+      "sha256": "0e246f863caec93012b44880070aeb74da7e69dcdd5371b1f9b0609034afb861",
+      "bytes": 214,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260526010000_add_booking_mode_values/migration.sql",
+      "sha256": "9e65ff4a0c8a3f9caebe143513a599e25849e0824da71f9fa0701519a0d896d0",
+      "bytes": 1568,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526020000_add_capacity_fields/migration.json",
+      "sha256": "9e6eb9089e2fc88db638fd95801c536da309c4793406c1065d22a3a2f88196d1",
+      "bytes": 381,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260526020000_add_capacity_fields/migration.sql",
+      "sha256": "7983ed8a75db35a73af9707cf5f7bd134616471cae43ef1b5857819f5da67dcb",
+      "bytes": 260,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526030000_fix_quote_monetary_fields/migration.json",
+      "sha256": "a49ba21f916d2dda73d00de5c2c757650e51ccd66f8f413bb97b6c0eea7ca2a1",
+      "bytes": 607,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260526030000_fix_quote_monetary_fields/migration.sql",
+      "sha256": "666c410dc6a1a527d22c3cecd7566a1d60c50bb740698a2dbd07fa08b0da5c48",
+      "bytes": 509,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526040000_add_payment_model/migration.json",
+      "sha256": "13fba220ecc87d2207f39cecf9342aca6132d45020fd17456551e8fb4ea7165c",
+      "bytes": 282,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260526040000_add_payment_model/migration.sql",
+      "sha256": "f01469d333375b5226d1aba671a5c6087064aa83292dac8a2367bc6dd586d97d",
+      "bytes": 969,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526050000_add_order_budget_fields/migration.json",
+      "sha256": "ba176716a7a94281de1bee5ab55ab796f9c243c1aa41047361368b99340ac513",
+      "bytes": 346,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260526050000_add_order_budget_fields/migration.sql",
+      "sha256": "399d2733f8757be5114e4441ef50481acce871b4ddcfd975821b92c98c3701dd",
+      "bytes": 136,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526060000_add_order_entry_point_values/migration.json",
+      "sha256": "35f89c4edb7b4ee71c057b83f97b1ef2f413cf1f8be81b7889f1db5be475e174",
+      "bytes": 201,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260526060000_add_order_entry_point_values/migration.sql",
+      "sha256": "e0ebca51ed2b225ea8189afdeaa74be4c4b0c3f0df21a39fc044e066a5ea51e2",
+      "bytes": 207,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526070000_add_quote_counter_offer/migration.json",
+      "sha256": "d247c2d991a70a3ba13699dbbb4d33900b27b5b79e6c07235c41b06acabea664",
+      "bytes": 249,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260526070000_add_quote_counter_offer/migration.sql",
+      "sha256": "c113bccb048f7bc815ad812ff43e62281ebe722c66d03453f90f8b9fa671e5c0",
+      "bytes": 300,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526080000_add_reorder_flow/migration.json",
+      "sha256": "1218a6c3c29e9a40365efa8b6daedcd1b1f1b169fc0d5c216d18db119a39e8f3",
+      "bytes": 249,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260526080000_add_reorder_flow/migration.sql",
+      "sha256": "823b7ec8d38e13429bdcfa3be457355c005324c9f474b3682b0c4a263ded259b",
+      "bytes": 288,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526090000_add_order_session_model/migration.json",
+      "sha256": "7bbcf8b9305a78f00abe5315722d2593b5270fc118473fdd23eee0c5e205fa52",
+      "bytes": 2982,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260526090000_add_order_session_model/migration.sql",
+      "sha256": "8582afa882163652e18838b214db9a771a5a3a36fee3a8c3df5f1937101f403c",
+      "bytes": 1290,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526100000_add_order_expired_status/migration.sql",
+      "sha256": "95f075972aa0818f03b732520e6fb0e719f01b2bbf90b2792fa07b601f6fda33",
+      "bytes": 59,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526110000_add_user_is_guest/migration.json",
+      "sha256": "0deab9de1f06056190f12d3bc543f30a676feccb8e5b3dc4a28dff97d93628f5",
+      "bytes": 244,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/migrations/20260526110000_add_user_is_guest/migration.sql",
+      "sha256": "aefdf3b2298ab5486dc75ed8adcce3847f9da7a898e2b02990670daa8136ff91",
+      "bytes": 148,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526190000_add_social_feed_models/migration.sql",
+      "sha256": "a6974a02782f4861e12a1f19f488a778b8e9e890efd943206e74a27f1cf19bee",
+      "bytes": 4433,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260526210000_add_home_screen_models/migration.sql",
+      "sha256": "fc07e5112ad3c3f5b6d957984f17d042421a7f9282f171995539727e624401c9",
+      "bytes": 4620,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260527070000_add_review_count_to_business_trust_score/migration.sql",
+      "sha256": "642fbfcb308673504e87335f3780386d99e067ea4137800659e316bdf8a39786",
+      "bytes": 843,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260527080000_remove_original_order_id_unique/migration.sql",
+      "sha256": "46ac3770a22cac276e63c540524622a3e81759e36a44da29dec4dc86ebdb2f1d",
+      "bytes": 152,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260807030000_add_onboarding_and_apple_auth/migration.sql",
+      "sha256": "8d45934349e341610333081b0491321c54954e0ea943ee8b939b2e66881038c7",
+      "bytes": 332,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260814000000_add_password_reset_token/migration.sql",
+      "sha256": "02f14de007806213a58ec2f0e4706813b1b21cca730fcc351887d509605db08d",
+      "bytes": 766,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260816000000_add_user_address/migration.sql",
+      "sha256": "d6a3fdd4344908df4b8f831fda3c55400301555cc4fc4bdbb46e9528aa5e1757",
+      "bytes": 828,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260816010000_add_business_verification/migration.sql",
+      "sha256": "df724d43793aa898b3654cd5dae34a7276a074fe28b9bf3ebe5d55b1822faadc",
+      "bytes": 733,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260816020000_add_media_asset/migration.sql",
+      "sha256": "e219b6b618e19ad5e0b9831d30bf553041f02ce291f49ec6807c57a0b378580c",
+      "bytes": 1231,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260816030000_add_invoice/migration.sql",
+      "sha256": "32d67c9ef1daf57572e801652ae4b3d122f4991b78fba713bfcd971ed1cb8b44",
+      "bytes": 1345,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260816040000_add_workspace_social_role/migration.sql",
+      "sha256": "d75a41a99c3d68c7ec2272adc1e015452363d517b0ac17aaaa10526947cdc48e",
+      "bytes": 396,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260816050000_add_story/migration.sql",
+      "sha256": "13b06fb82036f56a0b6f1bf2ae06c695ca9ebda58877b5109cd1a19dd31ad582",
+      "bytes": 1138,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260816060000_add_story_viewer/migration.sql",
+      "sha256": "6d3a0c08d1a30a4a0c5f268a651ff0255fa28fd3083af4f3448114e7171d1245",
+      "bytes": 737,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260816070000_add_follow/migration.sql",
+      "sha256": "ad53ab330c64f4522486f530c9d0f0c32e2c884e96a4afe93279349cb0b295a3",
+      "bytes": 844,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260816080000_add_username_email_normalization/migration.sql",
+      "sha256": "334df5904c06f84f1a482a2e5fffdff779b46648e72bbcb8be467b1ca8dc5598",
+      "bytes": 1137,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260816090000_add_user_restriction_location/migration.sql",
+      "sha256": "12cce8cac6a75225c9d5df6488ac7afc7c2f865130a9a14865362a000d133f90",
+      "bytes": 661,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260816190000_add_order_form_template_version/migration.sql",
+      "sha256": "1b6246fba862db0a1cb3991922f8e0f36d4e4ee1454fe3b3f1974148b31d888f",
+      "bytes": 131,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260826200000_add_kyc_verification_challenges/migration.sql",
+      "sha256": "9f7728675d5eecb6470bc6fa7c19f4605d7408a91a92ba87116e543132b33c12",
+      "bytes": 869,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260826210000_add_business_kyc_component_reviews/migration.sql",
+      "sha256": "66a2509cf9b57ef194e7ba5f9c5d37acafac88c06635be967cd6093d169514e3",
+      "bytes": 256,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260826220000_add_private_kyc_documents/migration.sql",
+      "sha256": "a3aa4ffd841a180e1361512e829afdf9b8c490d313876afe6b60eb7b82a96f41",
+      "bytes": 558,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260826230000_add_business_kyc_schema_snapshot/migration.sql",
+      "sha256": "10bb19cfab5a79026365a8366810bf88217ddf765205039a6a331dbeb58de678",
+      "bytes": 282,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260911120000_reconcile_staff_slot_and_subcontractor_tables/migration.sql",
+      "sha256": "ffecceb7afb9471a48ab74fb82b2c74dc4671bfdfb2f3421e5b6ae4086501ed8",
+      "bytes": 20210,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20260911130000_delivery_driver_foundation/migration.sql",
+      "sha256": "2f00baa3088d5ce7be1361a0a86f77dc9421f63798db63438c7a720526dd3833",
+      "bytes": 10076,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20261004120000_align_schema_with_models/migration.sql",
+      "sha256": "1c58b7acd8786239f80e8699fef57fe0cc5410eba9ad25863a369fc50a893847",
+      "bytes": 22688,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20261126120000_add_custom_intake_forms_and_order_line_items/migration.sql",
+      "sha256": "d9c8f047f8ccd2f571239dde7cdad352229a5c0d5eccc4317e25c7ed1cf3e77c",
+      "bytes": 4686,
+      "origin": "tracked_clean",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20261206153000_add_order_submit_match_outcome/migration.sql",
+      "sha256": "30e11c74d0ffb9627176cd49b145f5af7d0193900da0d4382d540ca7e81908c9",
+      "bytes": 147,
+      "origin": "untracked_local",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/20261208182000_add_pilot_support_case/migration.sql",
+      "sha256": "071aa4a86d836c6660e70d86bd5917e85cdcd7fb63342afabb227e4abc7a86c4",
+      "bytes": 676,
+      "origin": "untracked_local",
+      "category": "migration"
+    },
+    {
+      "path": "prisma/migrations/migration_lock.toml",
+      "sha256": "693566b52c49db47a2b0901d12400aa3d710d13a49f4a2a154b80c0505ed737c",
+      "bytes": 126,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/schema.prisma",
+      "sha256": "a9cbfe9c0ba72b0cc9f8b3d4e866b1df97a8eda2486152c3f146a22f442391b2",
+      "bytes": 80541,
+      "origin": "tracked_dirty",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/seed-comprehensive.ts",
+      "sha256": "cbf848ac329bf689f72eeb92b418e013290f5486258c26b28d5bc89bc99eafe9",
+      "bytes": 81554,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/seed-kyc.ts",
+      "sha256": "440b6455fc56d40120adbbec9b055f58eae7fd67c870659d56f97e5eb4377506",
+      "bytes": 6211,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/seed-posts.ts",
+      "sha256": "4fa45304e06740f07918e561f8ac3131b44013345fc984a6268f554fa4d8ffa8",
+      "bytes": 28274,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/seed-provider-inventory.ts",
+      "sha256": "3c9453821732c0253af6c4fbb812a46f110bea0bba32f03e98925ec55d1606ef",
+      "bytes": 16479,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "prisma/seed.ts",
+      "sha256": "e168bca8f8d677a05b7d3bda5cba801b786e50ff78333558683d8d12ef8cb42c",
+      "bytes": 8541,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "release-manifest.json",
+      "sha256": "d689df6ccbd5b3cbb79b73dad5215443f54c2302426d270c0eebf88ab6bacafd",
+      "bytes": 1299,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "routes/__",
+      "sha256": "44a62a17c3f9f96ce74170d086c33d9b562745cda56ee58406879b50513e9038",
+      "bytes": 2611,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/__tests__/businessPage.test.ts",
+      "sha256": "f3a52223e5c27fd4834ebf9094736f5046dee83a811bb0a1e3ff1ee2a84da613",
+      "bytes": 23404,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/__tests__/customOrdersAndForms.test.ts",
+      "sha256": "08b958177b482c3e7ae4e11f046aa42c9155f26d2605d2d21d75f506854b363e",
+      "bytes": 10375,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/__tests__/orders.authorization.integration.test.ts",
+      "sha256": "21b389eafbcf1aafbffbbf5e5589e6ff7227dd3c883443ad3cd197621bed5677",
+      "bytes": 9920,
+      "origin": "tracked_dirty",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/__tests__/orders.draft.test.ts",
+      "sha256": "1769ac867bafd04bee93eb480aba8a9645cb787472c3f4d2737bfb0b19af44ec",
+      "bytes": 2393,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/__tests__/orders.persistence.postgres.integration.test.ts",
+      "sha256": "3c01dfb6de1c077bf0018aeb9a2a2fe33a0c87ab9d75c2517a02152efb8ba397",
+      "bytes": 10182,
+      "origin": "tracked_dirty",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/__tests__/orders.submit-outcome.test.ts",
+      "sha256": "b2e8c48622398f6035026091f2af1e2e484045a86fd858ff3964c9b551b4dc5a",
+      "bytes": 14099,
+      "origin": "untracked_local",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/__tests__/serviceCatalog.list.test.ts",
+      "sha256": "69e548fb981a2d742e14ce1c98a8f11461f632c9ae50d9f33a2df8446a7de825",
+      "bytes": 3799,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/__tests__/serviceSearch.test.ts",
+      "sha256": "fbb80381185cceda293dbd7b376bf621590eebbaf14df696dee843ba70163e04",
+      "bytes": 8462,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/admin.security.test.ts",
+      "sha256": "ddae0f846eaa2d72300e1e664422ad8ff6384e7e283f5bb2f11a22231e70c1ae",
+      "bytes": 2923,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/admin.ts",
+      "sha256": "86ccc9ccc17615e8a5c480667b21e8c7f8bac22b73d042e48cabe7517d6ecf19",
+      "bytes": 24865,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminAnalytics.ts",
+      "sha256": "6169d994b9da55a9ad448d63ccaeb541d75bb7490d25c51cfcb7f8e25c887adb",
+      "bytes": 11086,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminCategoriesTree.ts",
+      "sha256": "f3444900bb364aefa26879734f50efe054316a14948d673ec195a20782c8b9d5",
+      "bytes": 13511,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminChat.ts",
+      "sha256": "114173042602043d707b68202754b0b3a32706b0918271dec913f6f743503cb1",
+      "bytes": 18512,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminContracts.ts",
+      "sha256": "9df2b43c54081e8f8146481523765a029a2f92a921ece74d7f7bfed70677e5f8",
+      "bytes": 13304,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminDeliveryOperations.test.ts",
+      "sha256": "914928df500c3d073d2c93ba5a8fcb833d7cc468dba078cf0cc028d0a8048dcf",
+      "bytes": 1146,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/adminDeliveryOperations.ts",
+      "sha256": "1e6192c46b59c633c97306bb46770da00f07d61b09cdb5faeb17f01a4625c451",
+      "bytes": 925,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminDisputes.test.ts",
+      "sha256": "85148cec18b91d3ed47667046dc1d30bd832c5188a89a1e32f4a2729c56bcb89",
+      "bytes": 11615,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/adminDisputes.ts",
+      "sha256": "359566c380c040fad622ddd116503aa798ff823be40b270080c3e30138ae108d",
+      "bytes": 5875,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminHomeContent.ts",
+      "sha256": "6b065d500fa993350471310dbefe267fde17bb0408678a5f4a83fd2832341373",
+      "bytes": 36242,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminKyc.ts",
+      "sha256": "e088ce75c26d9a9a3beaebf94b050fe977ac5af80aff7463c9669b8813a4f83b",
+      "bytes": 43342,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminMedia.ts",
+      "sha256": "0192db61dac189c29b7a0b3ba4c9f709e14288aa985ac682c79cc72584597e37",
+      "bytes": 3101,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminOrders.ts",
+      "sha256": "b27b56da8ef0ce9146b90cc6245737bd5856926f87fe1ab697e7dc039c56d3c2",
+      "bytes": 18825,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminPayments.ts",
+      "sha256": "3011cf226a8d2bbeb0bad813768418426e15345d4b1a9fe5a470ee3fddb8e097",
+      "bytes": 21429,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminProducts.ts",
+      "sha256": "b5b896ce8e072dbba01073428df942c945dce4e52f140d3a3ba926a26bdb39ac",
+      "bytes": 5155,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminServiceDefinitions.ts",
+      "sha256": "2f238f02b26369b8b50bddb20e00a85ac7efa0d0339172e1bc004939a42a0a91",
+      "bytes": 14389,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminServicePackages.ts",
+      "sha256": "8933874ef4d907c9ddabca2afc6a7a2899e191e24955eb1957a20b5d86abd180",
+      "bytes": 6645,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/adminUtilityLinks.ts",
+      "sha256": "57b2af1ea7a3a6299761ce9804c2b18a36fe4f04bebec0a050d283f1c3f5f329",
+      "bytes": 5874,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/auth.security.test.ts",
+      "sha256": "699cfe80bba5b9a2b0ac04e73a142357796a7497c551e0891165fca0e2a69dc3",
+      "bytes": 10082,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/auth.ts",
+      "sha256": "bc1220edac17d632fb4a9a98c20cc977d05f6d211b6b84d1cef9f9c12f97dbb1",
+      "bytes": 42361,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/bookingMode.test.ts",
+      "sha256": "fa84a3eacaa137fe2c3bc7073b3e25a4ae3b19d0a02a4fabde6c63b2a74e4250",
+      "bytes": 4913,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/businessPage.ts",
+      "sha256": "abce0948dcc35b87abb5afd31f51079e4e1e3bcd7fd2a75ad57d0c5de4e4e319",
+      "bytes": 12692,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/categories.ts",
+      "sha256": "326c1370d0d3f2dca468ac1a32f46d323df16de3eb56a52445676041fd9a1ad7",
+      "bytes": 7102,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/chat.ts",
+      "sha256": "96f1e3a14bfd365377053b3e2d6bf6ffda2e4e910565611fe4d6bbfa1bb54ec1",
+      "bytes": 11110,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/companies.membership.test.ts",
+      "sha256": "7ce7ab4d915cc1b48faeda9983b5407c7747ebf1ef85bf852b0d3a0f46f5b5e1",
+      "bytes": 1948,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/companies.ts",
+      "sha256": "84988dc248301c7a3c9e140c3c88f638e191b5afd72279aef9950ae5a6d9ba4d",
+      "bytes": 11897,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/contracts.ts",
+      "sha256": "f70c914d3b1bc59a5d95ea3f191ec372f807fb9d9f9c35ed33a40d81d71c4cb3",
+      "bytes": 4366,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/customOrdersAndForms.ts",
+      "sha256": "69898537cf3c5997cc30475a49eb3cd98ec22d67f66c9feaba7d2cf676939017",
+      "bytes": 17066,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/deliveryHttp.ts",
+      "sha256": "824a0f13c5b9ea5f287b72754968116228e6cc8abc580ec082df021bedbe0138",
+      "bytes": 1381,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/deliveryOperations.test.ts",
+      "sha256": "cb77cf91be2e2cf9333228f2bf5f47260d249b774c3aa8a870d8a6f677338f5d",
+      "bytes": 2461,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/deliveryOperations.ts",
+      "sha256": "f0f96eff7f3241943d32b4fa6f3d81a4f45690184099def01a00e986e2c774c7",
+      "bytes": 5174,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/driverDeliveries.test.ts",
+      "sha256": "7a0c1ac05340b6f7b75fa72809f80ca8a3df71858f8a3cd7823b66e50731c347",
+      "bytes": 1613,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/driverDeliveries.ts",
+      "sha256": "31294bf894dadf4155cde4a4cacb70184fabf3413aceb5ac1cd1dd68854ab617",
+      "bytes": 3848,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/dynamicForms.ts",
+      "sha256": "64dfc664114d974952254832395a1c9e863427957d6d0f31d8b19c311d47ff01",
+      "bytes": 8667,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/feed.ts",
+      "sha256": "c8fc23d1a6e7a9d2231b98ff24db3dcb8b2f708a4a3d796661b8ee647c217fbb",
+      "bytes": 4592,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/follow.ts",
+      "sha256": "d10527657f89b871456030533e940b24e20b1273fd49c0511f87b7610a30e0d4",
+      "bytes": 6295,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/gdpr.ts",
+      "sha256": "92a8334487a9656e90451f2173e15a2a2c23857d69257dd06b6df23ea20fe39d",
+      "bytes": 4928,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/groupSessions.ts",
+      "sha256": "e8ffa72f96c37f293d88bbac3a7f1eae30c5d0d28c47174f26cc019c8de84c4a",
+      "bytes": 6915,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/guestCheckout.test.ts",
+      "sha256": "f25019da29405f551b2802f938792978b76f9652789660c593d2572569899cd9",
+      "bytes": 12617,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/guestCheckout.ts",
+      "sha256": "93884d9449538d0fe528a7e337ed51110882459e55abafdec05c707462da9bca",
+      "bytes": 9540,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/homeContent.test.ts",
+      "sha256": "1cd54a707734c40c08e74aab0954be9eb88a7bb97a5ac83bc63d0c38a3850766",
+      "bytes": 5813,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/homeContent.ts",
+      "sha256": "94aeca6e0b497c7e04b08602d071a245997b049610ac3343b83cf150044f7c24",
+      "bytes": 12938,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/homeIntelligence.ts",
+      "sha256": "e70533777bf78178668a6be8854c46f8e175753a764903779348743d3ad36594",
+      "bytes": 9836,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/homeScreen.ts",
+      "sha256": "8218a15e84fe55d0fe7c2c98c9694ba3787cef4282db836ba2724702347b085d",
+      "bytes": 7251,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/invoices.ts",
+      "sha256": "66feb023ba1d486e917383f5096babad186ccd18f16b6981b9135968efde3d62",
+      "bytes": 21161,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/kyc.ts",
+      "sha256": "57d432c748735c2229c71199a89aa979ef6236a7e3285df34d86e304a1eb4aae",
+      "bytes": 13048,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/kycBusiness.test.ts",
+      "sha256": "1c5229809c2d3522b32c7ec08a1a94cddad5735afa536ee962fe141e726176aa",
+      "bytes": 10534,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/kycBusiness.ts",
+      "sha256": "65af68d02a9b2aa4d64e6bea45b2f8f0b3dbb1c4530f7a406e01f357f754be07",
+      "bytes": 13362,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/kycDocuments.test.ts",
+      "sha256": "d17e7a6b3a6bf455c2ccf5259ae0ee392d89f987acb7c26923c7fec439095fc8",
+      "bytes": 897,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/kycDocuments.ts",
+      "sha256": "57980857e2373e2f6dea150865065d04fe12aa7aa54f51be8141dda9050a7b2d",
+      "bytes": 5313,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/kycUser.ts",
+      "sha256": "c5e9396caedd2387d341ea51e314234e300e08a800982c9914009fdeacd4ee07",
+      "bytes": 34871,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/media.ts",
+      "sha256": "4b5517daddfb5eb8450965c257590d70f0f81a3a31d31bb39be503f9da4879e0",
+      "bytes": 911,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/notifications.ts",
+      "sha256": "5020427f988a73f64c8841ade81fac0e67700ff9b15cb14fa15aa4d3303c38e9",
+      "bytes": 2932,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/orderChat.ts",
+      "sha256": "675e0c3c8e36d1c78a2013d9217ff2c9e9592cb7ded54559e3d155c8766ae607",
+      "bytes": 13323,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/orderContracts.ts",
+      "sha256": "b7b46a0259cc17a7a5b1e831cc28d39b27d51c757797127690cb4f6d021b4a13",
+      "bytes": 34897,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/orderPayments.security.test.ts",
+      "sha256": "9ecb33354a704b185ef351bd4ac28d35afb5f23655ddc5b0f90a26a34023fa52",
+      "bytes": 4010,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/orderPayments.ts",
+      "sha256": "e4a37f8de2183e64fa27256c6662917b9c1b92648cb6131e134f0048d4165cdd",
+      "bytes": 10704,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/orderSessions.ts",
+      "sha256": "51badb656d4e1a8eacff1c37378f3efff8b24b9440d7547605c4b3ce0fcbe2d2",
+      "bytes": 8187,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/orders.status.test.ts",
+      "sha256": "934c68a2699808721ab30c0fda018ba4f46ce271fe8a8cc2627d0e84f17c97fe",
+      "bytes": 14981,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/orders.test.ts",
+      "sha256": "b2fd12477e757d44b931d555197bb8cfdea556019870ca7dc50e559cc37ff34c",
+      "bytes": 47982,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/orders.ts",
+      "sha256": "761e2834fd7f8c8ce876cd42101972931ff77e846a2902e556292410d6c4a2e1",
+      "bytes": 111262,
+      "origin": "tracked_dirty",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/paymentCapabilities.ts",
+      "sha256": "168eec7d0cd2d2f092b8bc22534292b0e7cd044cc7188977a02394d1bfa3c3db",
+      "bytes": 240,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/pilotSupport.ts",
+      "sha256": "f4617d1684d72f9d4fefb241424f6bebf5a51ced9ed1988d691639bba18fbc0f",
+      "bytes": 2517,
+      "origin": "untracked_local",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/places.ts",
+      "sha256": "0ff0119f097581cbf08da90438eeaae83bd33021a341c7c9758451b960c48e23",
+      "bytes": 12284,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/posts.ts",
+      "sha256": "0fa52ea4a3b577269c2ffb93cb36553491042c17356ee9cd40fb243982039888",
+      "bytes": 11088,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/products.ts",
+      "sha256": "5de08589d0ae509981bd8dbd6bbcd89593f78278496e850cb966a257371ad195",
+      "bytes": 2050,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/providers.ts",
+      "sha256": "a1d4b14913c87759b7955184876134e073d24d824303c25c6e86b68de6e994f4",
+      "bytes": 6338,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/publicPages.test.ts",
+      "sha256": "9a4bfb5bcd0507dee4c6bdcdd492559cfc7c0e2e3d25289539bc868f90b5bf39",
+      "bytes": 1728,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/publicPages.ts",
+      "sha256": "2ccbfcfca9b16c39f208cdb346565473eac6ddead3978d646ad14eb0aab628b2",
+      "bytes": 901,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/quotes.test.ts",
+      "sha256": "d5046e18ce6f5d2e052163e2715511b7cd01088003c22bc79199d883a7cdb801",
+      "bytes": 52109,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/quotes.ts",
+      "sha256": "f16086aebcfc9d1f79ca4aae018b2ae70f2a19594871b96220017f78e6f991ed",
+      "bytes": 31584,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/requests.ts",
+      "sha256": "190c09e305cb35d02a76059add43a01426c17d1fa8b233ea32c09b4f38ef1b89",
+      "bytes": 4454,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/schedules.ts",
+      "sha256": "bdccd9a406120a1f23acdc4de901672562191c2cf2803567fb3ca5ab4bda7736",
+      "bytes": 13601,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/serviceCatalog.ts",
+      "sha256": "108cdab318c1a27dfdace6979c18212d626d96b93d2dcf75f084c841e092ff83",
+      "bytes": 15827,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/serviceSearch.ts",
+      "sha256": "ab9cae8b3e302536b13627ff1055f9321199d3b44e03c31d5ed2e08195dcadcc",
+      "bytes": 5700,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/services.ts",
+      "sha256": "16b2240ac77d1a2c75873c9e33bda96a29203e7534279df54d3cd830e8026807",
+      "bytes": 7407,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/socialFeed.test.ts",
+      "sha256": "e9ee2ba000d0314c21faaf8064d292a600bb3ca22d107a52b6fa832034f5c25d",
+      "bytes": 7022,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/socialFeed.ts",
+      "sha256": "f73aa1053ee03cbb02acfd6d1cd2a93c21318250e19112b3f5cd1b4d567da045",
+      "bytes": 38701,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/staff.ts",
+      "sha256": "7227b953ea146bdec5794b3b837bfa4edbbb0399d1c906bb73d7b785ac9b1f36",
+      "bytes": 10055,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/staffSchedule.security.test.ts",
+      "sha256": "78ad8024bb93c672eb2fee47b3be287495636beb814684e3d68d8c93d3c694ec",
+      "bytes": 3155,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/staffSchedule.ts",
+      "sha256": "b8da8c3d76372c1c4aff7685d313c5e0dab80394e1e2b9f6ebad4ba98c00dae6",
+      "bytes": 10954,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/stories.ts",
+      "sha256": "cc92f70837f882a2841c371d2d19c55f5029dc8ae4ab7c254058be77f53d7657",
+      "bytes": 5874,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/stripeWebhook.test.ts",
+      "sha256": "91950c660c1ed58505c46a881c8ac98605b35f73ab6e3298be6b10eccaa51572",
+      "bytes": 3128,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/stripeWebhook.ts",
+      "sha256": "2d6ddb453769fe7a97e54f227ea1fa2b8c18878b90cd673347e76e2d667f4b71",
+      "bytes": 3050,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/subcontractor.ts",
+      "sha256": "c3af8a2f517e4b9d58da27a791802d17f3200b2d3552e409dc3fbabde5f3c05c",
+      "bytes": 15111,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/system.ts",
+      "sha256": "ee5d24bbc05aed4962f8b13f2b78dce3c175eb287b00df490565d2b3bad8c6bd",
+      "bytes": 1174,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/tickets.ts",
+      "sha256": "197f8b9a39b5b9b82ca77286e744fe86e6388928d9d4ba3e990c5da3e01f9f9c",
+      "bytes": 4724,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/transactions.ts",
+      "sha256": "3a42b17db56724d792f7ba7a48d618a934aedb440f99b69c7f02ce103ae0e76c",
+      "bytes": 4233,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/transport.ts",
+      "sha256": "6191cb16e9ab54926324b433418a48a59bfaef542be90cb734e350976d75428c",
+      "bytes": 5904,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/upload.ts",
+      "sha256": "2a5e2e0937c5ea58d02740c68c7151d2d275e7c6c9269363ff932a05b5e92a8e",
+      "bytes": 1464,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/userAddresses.ts",
+      "sha256": "bdbb3f8371ca68893422550e1902b5c1873b20736a7f1fd660206110bd31d144",
+      "bytes": 5947,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/userCars.ts",
+      "sha256": "6b8496677e9d05f401979cca296ab36b3c391ffafec7cd240a4e7198bd31dc36",
+      "bytes": 5485,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/users.ts",
+      "sha256": "972e3d2ac993429d466fa236eefb330a65fbfa82ded12d4272d598bd086da879",
+      "bytes": 13705,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/utilityLinks.ts",
+      "sha256": "31ba8b32c95c58e6217183f099015e109ce70604999c9905efd229c1c46cc1f2",
+      "bytes": 1505,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/workspaceCrm.ts",
+      "sha256": "0d0829c65324aac8c4149cdb18adf218c6131e9e294ff95d240462307c77a213",
+      "bytes": 11803,
+      "origin": "tracked_dirty",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/workspaceDashboard.ts",
+      "sha256": "fa45cfa1f770fa269fb8026df6772cc8571a8676a7907f1347001bd7b0c2ca97",
+      "bytes": 11528,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/workspaceFinance.ts",
+      "sha256": "88bf8c84f360e7069a4c102a43a3015115aa5474e00bf989c30911327acf69b9",
+      "bytes": 15491,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/workspaceOverview.test.ts",
+      "sha256": "6a98bc9e8bb115620a79803e4767af4f5a71ec8d998a0b8ae185bb8c966d9a75",
+      "bytes": 7206,
+      "origin": "tracked_clean",
+      "category": "test_source_not_runtime_claim"
+    },
+    {
+      "path": "routes/workspaceSocial.ts",
+      "sha256": "5b37a246dd173828c5c43daa68529e0804ceaf0b20b86a7401900ccee65eb018",
+      "bytes": 26353,
+      "origin": "tracked_clean",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "routes/workspaces.ts",
+      "sha256": "f57b6fccba41c1d1602957fc23ecc60a55b88df6030c6c967d7245e063f9ba31",
+      "bytes": 90439,
+      "origin": "tracked_dirty",
+      "category": "backend_runtime_or_test"
+    },
+    {
+      "path": "scripts/lib/release-info-checks.mjs",
+      "sha256": "f6b20afb4418708f44ac5a7b50305e877ae986eb817c05faeb6db180955b4f82",
+      "bytes": 7473,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "scripts/validate-release-manifest.mjs",
+      "sha256": "c9c42a9e4d734c2ab604e3faf3ff4ea87ddab9bc02ce15ac98936820707880e0",
+      "bytes": 2200,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "server.ts",
+      "sha256": "b2542ec9d375734a6001c853815656cbf4d8e8dad2b49684a781d52d84a83eca",
+      "bytes": 22075,
+      "origin": "tracked_dirty",
+      "category": "build_config_or_evidence"
+    },
+    {
+      "path": "tsconfig.json",
+      "sha256": "60661e041259a62df427dc5345213478be0841d534f0fed5eeac034187691c0b",
+      "bytes": 658,
+      "origin": "tracked_clean",
+      "category": "build_config_or_evidence"
+    }
+  ]
+}

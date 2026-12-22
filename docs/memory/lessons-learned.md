@@ -120,3 +120,5 @@ Append after every completed goal or notable failure.
 
 - **What happened:** API carried `GIT_SHA`, but the frontend production image had no equivalent immutable revision metadata.
 - **Rule for next time:** pass and persist the release SHA in every deployable image; verify it by image inspection before replacing canonical services.
+
+- 2026-12-06 **BACKEND-PILOT-008:** Assert the winning reservation, losing saved receipt, both owner read contracts, retry and absence of losing match events in the same isolated QA case. Verify the fixture is loaded from the new sandbox, and never use Redis slot listing as durable proof.

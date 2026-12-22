@@ -2,6 +2,9 @@ import { Router, Response } from 'express';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 
+/** Workspace membership roles a manager may assign (owner comes from the company itself). */
+const ASSIGNABLE_ROLES: ReadonlySet<unknown> = new Set(['admin', 'member', 'staff', 'client']);
+
 const router = Router();
 
 /**
@@ -122,6 +125,10 @@ router.post('/:workspaceId/invite', authenticate, async (req: AuthRequest, res: 
     const { workspaceId } = req.params;
     const { userId, role, staffRole } = req.body;
 
+    if (role !== undefined && !ASSIGNABLE_ROLES.has(role)) {
+      return res.status(400).json({ error: 'role must be one of admin, member, staff, client' });
+    }
+
     if (!userId) {
       return res.status(400).json({ error: 'Missing userId' });
     }
@@ -174,6 +181,10 @@ router.put('/:workspaceId/:userId', authenticate, async (req: AuthRequest, res: 
   try {
     const { workspaceId, userId } = req.params;
     const { role, staffRole } = req.body;
+
+    if (role !== undefined && !ASSIGNABLE_ROLES.has(role)) {
+      return res.status(400).json({ error: 'role must be one of admin, member, staff, client' });
+    }
 
     const access = await verifyWorkspaceAccess(req, workspaceId);
     if (!access.allowed) {

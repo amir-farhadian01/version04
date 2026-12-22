@@ -62,15 +62,22 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
   return 2 * EARTH_KM * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
-/** Best-effort parse of `Company.location` JSON for distance. */
+function parseCoordinate(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (typeof value !== 'string') return Number.NaN;
+  const text = value.trim();
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(text) ? Number(text) : Number.NaN;
+}
+
+/** Parse a complete, geographically valid `Company.location` for local matching. */
 export function parseWorkspaceLatLng(location: Prisma.JsonValue): { lat: number; lng: number } | null {
   if (location == null || typeof location !== 'object' || Array.isArray(location)) return null;
   const o = location as Record<string, unknown>;
   const latRaw = o.lat ?? o.latitude;
   const lngRaw = o.lng ?? o.longitude;
-  const lat = typeof latRaw === 'number' ? latRaw : typeof latRaw === 'string' ? Number.parseFloat(latRaw) : Number.NaN;
-  const lng = typeof lngRaw === 'number' ? lngRaw : typeof lngRaw === 'string' ? Number.parseFloat(lngRaw) : Number.NaN;
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const lat = parseCoordinate(latRaw);
+  const lng = parseCoordinate(lngRaw);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return { lat, lng };
 }
 
@@ -103,6 +110,9 @@ function providerResponseRate(
   return t.accepted / denom;
 }
 
+// Submit opts in so an unavailable search cannot masquerade as an empty result.
+export type EligibilityQueryOptions = { propagateErrors?: boolean };
+
 /**
  * Eligible packages for an order by target mode, sorted by score ascending (best first).
  */
@@ -112,6 +122,7 @@ async function findEligiblePackagesForOfferByMode(
   excludePackageIds: string[] = [],
   requireNoActiveMatch = true,
   weightMultipliers?: ScoreWeightMultipliers | null,
+  options?: EligibilityQueryOptions,
 ): Promise<EligiblePackage[]> {
   try {
     const order = await prisma.order.findUnique({
@@ -119,6 +130,7 @@ async function findEligiblePackagesForOfferByMode(
       include: { serviceCatalog: true },
     });
     if (!order?.serviceCatalog) {
+      if (options?.propagateErrors) throw new Error('Order or catalog unavailable during eligibility lookup');
       return [];
     }
 
@@ -208,13 +220,13 @@ async function findEligiblePackagesForOfferByMode(
       if (!provider.isVerified || provider.status !== 'active') continue;
       if (resolveEffectiveBookingMode(serviceCatalog, pkg) !== mode) continue;
 
+      const ws = parseWorkspaceLatLng(workspace.location);
+      if (!ws) continue;
+
       let distanceKm: number | null = null;
       if (hasOrderCoords) {
-        const ws = parseWorkspaceLatLng(workspace.location);
-        if (ws) {
-          distanceKm = haversineKm(orderLat!, orderLng!, ws.lat, ws.lng);
-          if (distanceKm > MAX_MATCH_KM) continue;
-        }
+        distanceKm = haversineKm(orderLat!, orderLng!, ws.lat, ws.lng);
+        if (distanceKm > MAX_MATCH_KM) continue;
       }
 
       const rating = ratingByProvider.get(provider.id) ?? 0;
@@ -240,6 +252,7 @@ async function findEligiblePackagesForOfferByMode(
     out.sort((a, b) => a.score - b.score);
     return out;
   } catch (err) {
+    if (options?.propagateErrors) throw err;
     console.error('findEligiblePackagesForOffer', err);
     return [];
   }
@@ -251,8 +264,9 @@ async function findEligiblePackagesForOfferByMode(
 export async function findEligiblePackagesForOffer(
   orderId: string,
   excludePackageIds: string[] = [],
+  options?: EligibilityQueryOptions,
 ): Promise<EligiblePackage[]> {
-  return findEligiblePackagesForOfferByMode(orderId, 'direct_booking', excludePackageIds, true, null);
+  return findEligiblePackagesForOfferByMode(orderId, 'direct_booking', excludePackageIds, true, null, options);
 }
 
 /**
@@ -263,6 +277,7 @@ export async function findEligibleNegotiationPackagesForOffer(
   orderId: string,
   excludePackageIds: string[] = [],
   weightMultipliers?: ScoreWeightMultipliers | null,
+  options?: EligibilityQueryOptions,
 ): Promise<EligiblePackage[]> {
   return findEligiblePackagesForOfferByMode(
     orderId,
@@ -270,6 +285,7 @@ export async function findEligibleNegotiationPackagesForOffer(
     excludePackageIds,
     false,
     weightMultipliers,
+    options,
   );
 }
 
@@ -282,6 +298,8 @@ export async function scoreProviderPackageForOrder(
   order: OrderCoords,
   pkg: EligiblePackageRow,
 ): Promise<EligiblePackage> {
+  const ws = parseWorkspaceLatLng(pkg.workspace.location);
+  if (!ws) throw new Error('Workspace coordinates are required for local matching');
   const thirtyAgo = new Date(Date.now() - THIRTY_DAYS_MS);
   const [ratingRow, attemptGroups] = await Promise.all([
     prisma.service.aggregate({
@@ -321,10 +339,7 @@ export async function scoreProviderPackageForOrder(
     orderLat != null && orderLng != null && Number.isFinite(orderLat) && Number.isFinite(orderLng);
   let distanceKm: number | null = null;
   if (hasOrderCoords) {
-    const ws = parseWorkspaceLatLng(pkg.workspace.location);
-    if (ws) {
-      distanceKm = haversineKm(orderLat!, orderLng!, ws.lat, ws.lng);
-    }
+    distanceKm = haversineKm(orderLat!, orderLng!, ws.lat, ws.lng);
   }
 
   const distTerm = distanceKm ?? 0;

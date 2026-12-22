@@ -1,0 +1,9 @@
+# DEVOPS-AA5-RECOVERY-001 — first accepted local baseline option
+
+Status: DOCUMENTED_OPTION / PACKAGE_NOT_BUILT / ROLLBACK_HELD.
+
+ReleaseGuard rehashed source archive 811500fdb332ed273b06f4a1dfce4855c93924b4212d99ec1e8040f557a1373a and all nine offline evidence manifest entries. Verified all 86 migration-related inputs (69 SQL, 16 JSON, one lock) against detached source. The ordered SQL path-and-byte manifest digest is afd420aa17d72fe8bf8318bae8c449e4c51db66e629af5fe95113b50e03dbe7b; names-only digest c09147bd6054861db09a5b4b0c43c4cf6eb3a8579aa481ca4d0822ea3856c54d agrees with the disposable executed list. This does not establish historical release compatibility.
+
+If the old acceptance receipt remains unavailable, establish the first local baseline without modifying current services. Use a finite API-only offline allowlist: pinned Node/Linux ABI and tools, regular API entrypoint, pinned source, lock and verified installed/generated dependencies, config schema without values, and the exact ordered migration manifest/payload. Exclude environment files, private data, secrets, logs, unrelated roles, and source from the dirty main tree; fail closed on unsafe archive paths or escaping symlinks. Record output digest at an owner-local recoverable path. Independent QA must retrieve it by digest in a new scratch directory and compare exact bytes and applicable T1–T5 evidence; a successful package is not a production approval.
+
+Existing archived source and runtime evidence are distinct from this proposed package. A first accepted baseline is not itself proof of rollback. An eventual drill needs a separately accepted compatible prior/current pair, disposable synthetic environment and explicit drill authorization. No builds, services, image transfer, push or deploy in this review; Redis runtime stays held.
