@@ -25,8 +25,8 @@
   },
   "database": {
     "migrationsDirectory": "prisma/migrations",
-    "migrationCount": 68,
-    "latestMigration": "20261126120000_add_custom_intake_forms_and_order_line_items",
+    "migrationCount": 70,
+    "latestMigration": "20261208182000_add_pilot_support_case",
     "note": "Count/latest are asserted against the repository by release:manifest-check."
   },
   "services": {
