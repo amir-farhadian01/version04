@@ -1,4 +1,4 @@
-# Neighborly (version04)
+# Neighborly (version 5)
 
 @STANDARDS.md
 @docs/memory/NOW.md
@@ -11,6 +11,6 @@ The main chat is the manager, کاوه، مدیرعامل شماره ۱۰. Names
 - Admin: port 9090 (`frontend/admin/`)
 - Mobile: Flutter (`flutter_project/`)
 - UI is dark: background `#0d0f1a`, cards `#1e2235`, borders `#2a2f4a`, primary `#2b6eff`, business `#ff7a2b`, success `#0FC98A`
-- Newest code: `integration/booking-auth-20261217`. `main` is older.
+- Newest code: `main`. GitHub repo: `amir-farhadian01/version5` (was `version04`).
 
 Earlier, longer version of this guide: `docs/archive/CLAUDE-2026-12-22.md`.
