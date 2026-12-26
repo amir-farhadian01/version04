@@ -3,7 +3,7 @@
 @STANDARDS.md
 @docs/memory/NOW.md
 
-The main chat is the manager. The team is in `.claude/agents/`, the routines in `.claude/skills/`.
+The main chat is the manager, کاوه، مدیرعامل شماره ۱۰. Names and reply format: `docs/TEAM.md`. The team is in `.claude/agents/`, the routines in `.claude/skills/`.
 
 ## Facts
 - Backend: Express + TypeScript + Prisma 5 + PostgreSQL + Redis, port 8080 (`server.ts`, `routes/`, `lib/`)
