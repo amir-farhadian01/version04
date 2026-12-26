@@ -8,6 +8,8 @@ Updated: 2026-12-26
 **On the laptop:** `/home/amir/version05`, sample data only.
 **Amir says:** the backend was checked and works; bookings are the part that is not finished.
 
+**Task 1 (green checks):** in review on `task/1-green-checks`; it includes PR 30, so close PR 30 after merge.
+**Follow-up:** the release check forces old ledger entries to match the newest migrations; needs its own task. CI secret scan misses single-quoted values.
 **Next:** `docs/PLAN.md`: green checks, booking spec, booking eligibility, finish bookings on web and mobile. It starts when Amir says «قدم بعد».
 - BOOKING-ELIG-002: a provider who stops being eligible can still slip through select-provider, quotes and rebook.
 - `backup/2026-12-26-order-wizard` has clearer error messages for the order page. Review it with this work.
@@ -19,4 +21,4 @@ Updated: 2026-12-26
 - May people with the "client" role in a business see its customers' orders?
 - Replace the leaked AWS key and database password (reported in the 2026-12-17 review; not confirmed as done).
 
-**Open proposals, not merged:** PR 30 (stop the Version2 sync; Version2 is deleted, so the daily sync now fails), PR 31 (stop self-verification), PR 32 (invoice and reset emails).
+**Open proposals, not merged:** PR 31 (stop self-verification), PR 32 (invoice and reset emails).

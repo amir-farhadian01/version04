@@ -303,7 +303,7 @@ void main() {
         expect(find.widgetWithText(OutlinedButton, backLabel), findsOneWidget);
         final headingSemantics = tester.getSemantics(find.text(heading));
         expect(headingSemantics.label, '$heading\n$message');
-        expect(headingSemantics.hasFlag(SemanticsFlag.isHeader), isTrue);
+        expect(headingSemantics.flagsCollection.isHeader, isTrue);
         final backSemantics = tester.getSemantics(
           find.widgetWithText(OutlinedButton, backLabel),
         );
@@ -450,7 +450,7 @@ void main() {
         expect(find.byType(FilledButton), findsNothing);
         final headingSemantics = tester.getSemantics(find.text(heading));
         expect(headingSemantics.label, '$heading\n$message');
-        expect(headingSemantics.hasFlag(SemanticsFlag.isHeader), isTrue);
+        expect(headingSemantics.flagsCollection.isHeader, isTrue);
         await tester.scrollUntilVisible(
           find.widgetWithText(OutlinedButton, refreshLabel),
           100,
