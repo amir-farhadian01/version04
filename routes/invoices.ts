@@ -2,6 +2,9 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { EmailError } from '../lib/emailSender.js';
+import { InvoiceSendError, sendInvoiceToCustomer } from '../lib/invoiceEmail.js';
+import { generateStandaloneInvoicePdf } from '../lib/standaloneInvoicePdf.js';
 import { assertInvoiceTargetsInWorkspace, assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 
 const router = Router();
@@ -257,6 +260,9 @@ router.put('/:workspaceId/invoices/:id', authenticate, async (req: AuthRequest, 
     }
 
     const input = updateInvoiceSchema.parse(req.body);
+    if (input.status === 'SENT') {
+      return res.status(400).json({ code: 'BAD_REQUEST', message: 'Use the send action to email this invoice' });
+    }
     const data: Record<string, unknown> = {};
 
     if (input.lineItems) {
@@ -307,31 +313,13 @@ router.post('/:workspaceId/invoices/:id/send', authenticate, async (req: AuthReq
       throw e;
     }
 
-    const invoice = await prisma.invoice.findUnique({ where: { id } });
-    if (!invoice || invoice.workspaceId !== workspaceId) {
-      return res.status(404).json({ code: 'NOT_FOUND', message: 'Invoice not found' });
-    }
-
-    if (invoice.status !== 'DRAFT' && invoice.status !== 'OVERDUE') {
-      return res.status(400).json({ code: 'BAD_REQUEST', message: 'Invoice cannot be sent in its current status' });
-    }
-
-    const updated = await prisma.invoice.update({
-      where: { id },
-      data: {
-        status: 'SENT',
-        sentAt: new Date(),
-      },
-      include: {
-        customer: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
-      },
-    });
-
-    // TODO: Integrate with email service to actually send the invoice PDF
-    // For now, mark as sent and return the updated invoice
+    const updated = await sendInvoiceToCustomer(workspaceId, id, ['DRAFT', 'OVERDUE']);
 
     res.json({ data: serializeInvoice(updated) });
   } catch (err: unknown) {
+    if (err instanceof InvoiceSendError || err instanceof EmailError) {
+      return res.status(err.status).json({ code: err.code, message: err.message });
+    }
     const message = err instanceof Error ? err.message : 'Unknown error';
     res.status(500).json({ code: 'INTERNAL_ERROR', message });
   }
@@ -470,125 +458,5 @@ router.get('/:workspaceId/invoices/:id/pdf', authenticate, async (req: AuthReque
     res.status(500).json({ code: 'INTERNAL_ERROR', message });
   }
 });
-
-// ---------------------------------------------------------------------------
-// Standalone invoice PDF generator (for invoices without an order)
-// ---------------------------------------------------------------------------
-
-async function generateStandaloneInvoicePdf(invoice: Record<string, unknown>): Promise<Buffer> {
-  const PDFDocument = (await import('pdfkit')).default;
-
-  const doc = new PDFDocument({ margin: 50, size: 'A4' });
-  const chunks: Buffer[] = [];
-  doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-
-  const margin = 50;
-  let y = 50;
-
-  // Header
-  doc.font('Helvetica-Bold').fontSize(20).fillColor('#1a365d');
-  doc.text('INVOICE', margin, y);
-  y += 30;
-
-  doc.font('Helvetica').fontSize(10).fillColor('#718096');
-  doc.text(`Invoice #: ${String(invoice.id ?? '').substring(0, 8) || 'N/A'}`, margin, y);
-  y += 14;
-  doc.text(`Date: ${(invoice.createdAt as Date)?.toISOString().split('T')[0] ?? 'N/A'}`, margin, y);
-  y += 14;
-  doc.text(`Status: ${invoice.status}`, margin, y);
-  y += 14;
-  if (invoice.dueDate) {
-    doc.text(`Due Date: ${(invoice.dueDate as Date).toISOString().split('T')[0]}`, margin, y);
-    y += 14;
-  }
-  y += 20;
-
-  // From / To
-  const ws = invoice.workspace as Record<string, unknown> | undefined;
-  const cust = invoice.customer as Record<string, unknown> | undefined;
-
-  if (ws) {
-    doc.font('Helvetica-Bold').fontSize(11).fillColor('#1a202c');
-    doc.text('From:', margin, y);
-    doc.font('Helvetica').fontSize(10);
-    doc.text(`${ws.name ?? ''}`, margin + 10, y + 14);
-    if (ws.address) doc.text(`${ws.address}`, margin + 10, y + 28);
-    if (ws.phone) doc.text(`Phone: ${ws.phone}`, margin + 10, y + 42);
-    y += 60;
-  }
-
-  if (cust) {
-    doc.font('Helvetica-Bold').fontSize(11);
-    doc.text('To:', margin, y);
-    doc.font('Helvetica').fontSize(10);
-    doc.text(`${cust.displayName ?? ''}`, margin + 10, y + 14);
-    if (cust.email) doc.text(`${cust.email}`, margin + 10, y + 28);
-    if (cust.address) doc.text(`${cust.address}`, margin + 10, y + 42);
-    y += 60;
-  }
-
-  y += 10;
-
-  // Line items table
-  const tableTop = y;
-  doc.font('Helvetica-Bold').fontSize(10).fillColor('#ffffff');
-  doc.rect(margin, tableTop, 500, 20).fill('#1a365d');
-
-  doc.fillColor('#ffffff');
-  doc.text('Description', margin + 5, tableTop + 4, { width: 240 });
-  doc.text('Qty', margin + 250, tableTop + 4, { width: 50, align: 'right' });
-  doc.text('Unit Price', margin + 310, tableTop + 4, { width: 80, align: 'right' });
-  doc.text('Amount', margin + 400, tableTop + 4, { width: 100, align: 'right' });
-
-  y = tableTop + 22;
-  const lineItems = invoice.lineItems as Array<{ description: string; quantity: number; unitPrice: number }>;
-
-  doc.font('Helvetica').fontSize(10).fillColor('#1a202c');
-  for (const item of lineItems) {
-    const amount = item.quantity * item.unitPrice;
-    doc.text(item.description, margin + 5, y, { width: 240 });
-    doc.text(String(item.quantity), margin + 250, y, { width: 50, align: 'right' });
-    doc.text(`$${(item.unitPrice / 100).toFixed(2)}`, margin + 310, y, { width: 80, align: 'right' });
-    doc.text(`$${(amount / 100).toFixed(2)}`, margin + 400, y, { width: 100, align: 'right' });
-    y += 20;
-  }
-
-  y += 10;
-
-  // Totals
-  doc.rect(margin + 300, y, 200, 60).stroke('#e2e8f0');
-  doc.font('Helvetica').fontSize(10);
-  doc.text('Subtotal:', margin + 310, y + 8, { width: 80 });
-  doc.text(`$${((invoice.subtotal as number || 0) / 100).toFixed(2)}`, margin + 400, y + 8, { width: 100, align: 'right' });
-  doc.text('Tax:', margin + 310, y + 24, { width: 80 });
-  doc.text(`$${((invoice.tax as number || 0) / 100).toFixed(2)}`, margin + 400, y + 24, { width: 100, align: 'right' });
-
-  doc.font('Helvetica-Bold');
-  doc.text('Total:', margin + 310, y + 40, { width: 80 });
-  doc.text(`$${((invoice.total as number || 0) / 100).toFixed(2)}`, margin + 400, y + 40, { width: 100, align: 'right' });
-
-  y += 75;
-
-  // Notes
-  if (invoice.notes) {
-    doc.font('Helvetica').fontSize(9).fillColor('#718096');
-    doc.text(`Notes: ${invoice.notes}`, margin, y);
-  }
-
-  // Footer
-  y = doc.page.height - 60;
-  doc.rect(margin, y - 10, 495, 0.5).fill('#e2e8f0');
-  doc.font('Helvetica').fontSize(9).fillColor('#718096');
-  doc.text('Thank you for your business!', margin, y, { width: 495, align: 'center' });
-
-  doc.end();
-
-  return new Promise<Buffer>((resolve, reject) => {
-    const allChunks: Buffer[] = [];
-    doc.on('data', (chunk: Buffer) => allChunks.push(chunk));
-    doc.on('end', () => resolve(Buffer.concat(allChunks)));
-    doc.on('error', reject);
-  });
-}
 
 export default router;

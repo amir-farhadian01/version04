@@ -30,6 +30,8 @@ import { Router, Response } from 'express';
 import { BookingMode, MatchAttemptStatus, OrderStatus, Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
 import { publish } from '../lib/bus.js';
+import { EmailError } from '../lib/emailSender.js';
+import { InvoiceSendError, sendInvoiceToCustomer } from '../lib/invoiceEmail.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { phaseFromStatus } from '../lib/orderPhase.js';
 import { autoMatchOffer } from '../lib/matching/orchestrator.js';
@@ -2455,28 +2457,20 @@ router.put('/:id/crm/invoices/:invoiceId', async (req: AuthRequest, res: Respons
   }
 });
 
-// POST /:id/crm/invoices/:invoiceId/send — mark invoice as sent
+// POST /:id/crm/invoices/:invoiceId/send — email invoice to the customer, then mark it sent
 router.post('/:id/crm/invoices/:invoiceId/send', async (req: AuthRequest, res: Response) => {
   try {
     await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
 
-    const existing = await prisma.invoice.findUnique({ where: { id: req.params.invoiceId } });
-    if (!existing || existing.workspaceId !== req.params.id) {
-      return res.status(404).json({ error: 'Invoice not found' });
-    }
-    if (existing.status !== 'DRAFT') {
-      return res.status(400).json({ error: 'Invoice has already been sent' });
-    }
-
-    const invoice = await prisma.invoice.update({
-      where: { id: req.params.invoiceId },
-      data: { status: 'SENT', sentAt: new Date() },
-    });
+    const invoice = await sendInvoiceToCustomer(req.params.id, req.params.invoiceId, ['DRAFT']);
 
     res.json(invoice);
   } catch (err: unknown) {
     if (isWorkspaceAccessError(err)) {
       return res.status(err.statusCode).json(err.body ?? { error: err.message });
+    }
+    if (err instanceof InvoiceSendError || err instanceof EmailError) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
     }
     console.error(err);
     res.status(500).json({ error: 'Failed to send invoice' });

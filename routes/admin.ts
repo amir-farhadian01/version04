@@ -1,7 +1,8 @@
 import { Router, Response } from 'express';
 import bcrypt from 'bcrypt';
 import prisma from '../lib/db.js';
-import { createPasswordResetToken } from '../lib/passwordReset.js';
+import { EmailError } from '../lib/emailSender.js';
+import { sendPasswordResetEmail } from '../lib/passwordResetEmail.js';
 import { authenticate, isAdmin, requireRole, AuthRequest } from '../lib/auth.middleware.js';
 import {
   buildDefaultDependencyCatalog,
@@ -276,9 +277,8 @@ router.post('/users/:id/reset-password-email', async (req: AuthRequest, res: Res
     });
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    // Tokens must only be delivered through a dedicated private transport.
     // Never put the token, reset URL, or user email in application/audit logs.
-    await createPasswordResetToken(user.id);
+    await sendPasswordResetEmail(user);
 
     await prisma.auditLog.create({
       data: {
@@ -290,8 +290,9 @@ router.post('/users/:id/reset-password-email', async (req: AuthRequest, res: Res
       },
     });
 
-    res.json({ success: true, message: 'Password reset requested' });
+    res.json({ success: true, message: 'Password reset email sent' });
   } catch (err: any) {
+    if (err instanceof EmailError) return res.status(err.status).json({ error: err.message, code: err.code });
     res.status(500).json({ error: err.message });
   }
 });

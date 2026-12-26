@@ -30,6 +30,7 @@ const operationalCounters = new Map<string, number>();
 const ALLOWED_OPERATIONAL_METRICS = new Set([
   'auth_failures_total',
   'database_failures_total',
+  'email_failures_total',
   'job_failures_total',
   'nats_failures_total',
   'payment_failures_total',

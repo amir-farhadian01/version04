@@ -85,6 +85,7 @@
 - `adr/ADR-0085-local-no-docker-staging.md` — staging محلی بدون Docker.
 - `adr/ADR-0086-scheduled-auto-booking-atomic-claim.md` — رزرو خودکار زمان‌بندی‌شده.
 - `adr/ADR-0087-social-growth-architecture.md` — معماری رشد اجتماعی.
+- `adr/ADR-0088-shared-email-sender.md` — ارسال ایمیل فاکتور و بازیابی رمز.
 - `memory/decision-history.md` — تاریخچه تصمیم‌ها (بزرگ؛ با جست‌وجو).
 
 ## برنامه و وضعیت
