@@ -4,7 +4,7 @@ Read this before changing code. It applies to new code and to lines you change. 
 
 ## Ports
 1. The only list of port numbers is `config/ports.env` (explained in `docs/PORTS.md`). Never write a new port anywhere else first.
-2. On the laptop: site 5173, admin 9091 (dev) or 9090 (built), API 8080, Flutter web 7357.
+2. On the laptop: site 5173, admin 9091 (dev) or 9090 (built), API 8080, Flutter web 7357. The version 5 databases there use 55452 (main), 55453 (media), 56381 (Redis) and 54223 (NATS), set by a local file outside the repository. That is intended: do not "correct" them.
 3. If a port is busy, find out what uses it. Do not pick another number or stop a program you did not start. 55444 and 55449 are reserved by Amir.
 4. Docker Compose always runs with `--env-file config/ports.env`.
 5. On a server only the web entry (80/443) is public. PostgreSQL, Redis, NATS, MinIO, Portainer, Metabase and the logs are never open to the internet.
