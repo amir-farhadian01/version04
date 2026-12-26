@@ -3,7 +3,7 @@
 کاوه، مدیرعامل شماره ۱۰، owns this list and proposes the order. The team works on the first task marked NEXT, one at a time.
 States: NEXT, WAITING, IN REVIEW (pushed, waits for کاوه), DONE.
 
-## 1. سبز کردن چک‌های GitHub — NEXT
+## 1. سبز کردن چک‌های GitHub — IN REVIEW
 Who: `devops`, then `tester` and `reviewer`. Branch: `task/1-green-checks`.
 Why: with red checks nobody can tell a new mistake from an old one.
 - Docker build in `ci.yml`: bring in the commit on `claud/project-thread-jgyvkz` (loads `config/ports.env` and the `app` profile). If the build then shows a real error, fix that too.

@@ -12,7 +12,7 @@
         "latest": "20261208182000_add_pilot_support_case",
         "count": 70
       },
-      "migrationsNote": "Aligned with the manifest because release:manifest-check requires it. This entry's evidence predates 20261206153000_add_order_submit_match_outcome and 20261208182000_add_pilot_support_case and does not cover them.",
+      "migrationsNote": "Aligned with the manifest because release:manifest-check requires it. This entry's evidence covers migrations through 20261004120000_align_schema_with_models (67). It does not cover 20261126120000_add_custom_intake_forms_and_order_line_items, 20261206153000_add_order_submit_match_outcome or 20261208182000_add_pilot_support_case. The count and latest fields mirror the current manifest, not what was tested.",
       "tests": {
         "status": "pass",
         "evidencePath": "docs/launch/evidence/2026-10-05-g006-g007-verification.md"
@@ -47,7 +47,7 @@
         "latest": "20261208182000_add_pilot_support_case",
         "count": 70
       },
-      "migrationsNote": "Aligned with the manifest because release:manifest-check requires it. This entry's evidence predates 20261206153000_add_order_submit_match_outcome and 20261208182000_add_pilot_support_case and does not cover them.",
+      "migrationsNote": "Aligned with the manifest because release:manifest-check requires it. This entry's evidence covers migrations through 20261004120000_align_schema_with_models (67). It does not cover 20261126120000_add_custom_intake_forms_and_order_line_items, 20261206153000_add_order_submit_match_outcome or 20261208182000_add_pilot_support_case. The count and latest fields mirror the current manifest, not what was tested.",
       "stagingRun": {
         "destination": "Local no-docker staging per ADR-0085: git worktree at ~/nb-staging/app, dedicated PostgreSQL 16 cluster on 127.0.0.1:55432 (new EMPTY DBs neighborly_staging + neighborly_media_staging), API APP_ENV=staging on :18080, built client on :15173 (vite preview), admin SPA on :19090. Redis/NATS/MinIO intentionally absent (optional services, in-memory fallbacks); READINESS_REQUIRED_SERVICES=database,storage.",
         "shaEvolution": "Initial candidate 11931d9 was blocked by a Redis-less-topology defect (unguarded ioredis in lib/locationCache.ts -> 500 on order submit and workspace-location save). Approved blocking fix f7d31ba (best-effort cache writes, fallback reads, 3 new unit tests, backend suite 523/523, lint/typecheck clean). Staging re-pinned and fully re-validated on f7d31bad65ae0db0da3812e6dae66effa4afdb24.",
