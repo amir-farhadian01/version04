@@ -11,7 +11,7 @@ If another process document disagrees with it, this file wins. Amir's own words 
 
 ## Before work
 5. Read `docs/memory/NOW.md`, then only the 1 to 3 sections you need from `docs/INDEX.md`.
-6. Product questions: `docs/control/PRODUCT-MANDATE-2026-11-23.md`. Never invent a requirement.
+6. What we are building: `docs/VISION.md`. Details: `docs/control/PRODUCT-MANDATE-2026-11-23.md`. Never invent a requirement.
 7. One small task at a time, with a clear "done when". Anything larger gets split.
 
 ## While working
