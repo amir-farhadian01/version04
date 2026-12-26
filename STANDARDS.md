@@ -17,13 +17,14 @@ If another process document disagrees with it, this file wins. Amir's own words 
 ## While working
 8. Search before opening files. Reuse what exists. No unrelated changes.
 9. One person edits a file at a time.
-10. Do not touch `lib/matching/`, chat files or `src/` unless Amir approved it for this task.
-11. npm only. Prisma stays on 5.x. TypeScript imports end in `.js`.
-12. Never write, print or commit a password or key. `.env` files are off limits.
+10. Ports, databases, permissions and coding rules: `docs/ENGINEERING.md`. Read it before changing code.
+11. Do not touch `lib/matching/`, chat files or `src/` unless Amir approved it for this task.
+12. npm only. Prisma stays on 5.x. TypeScript imports end in `.js`.
+13. Never write, print or commit a password or key. `.env` files are off limits.
 
 ## Done means
-13. The checks for the changed area ran and passed. Show the result. Never claim a check that did not run.
-14. Someone other than the author reviewed it. Sign-in, payments, permissions and customer data also need `security`.
-15. UI changes were looked at on screen.
-16. After two failed fix rounds, stop and tell Amir what is wrong.
-17. Update `docs/memory/NOW.md`.
+14. The checks for the changed area ran and passed. Show the result. Never claim a check that did not run.
+15. Someone other than the author reviewed it. Sign-in, payments, permissions and customer data also need `security`.
+16. UI changes were looked at on screen.
+17. After two failed fix rounds, stop and tell Amir what is wrong.
+18. Update `docs/memory/NOW.md`.
