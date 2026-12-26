@@ -77,4 +77,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose build
+      # The port registry supplies Compose interpolation, and every service sits
+      # behind a profile: without `--profile app` Compose builds nothing and exits 0.
+      - run: docker compose --env-file config/ports.env --profile app build
