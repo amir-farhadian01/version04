@@ -1,3 +1,5 @@
+> **Read [STANDARDS.md](STANDARDS.md) first**, then [docs/memory/NOW.md](docs/memory/NOW.md). They apply to every tool and agent, and win over older process rules.
+
 # Codex DevOps and Release Role
 
 ## Entry flow
