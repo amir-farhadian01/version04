@@ -4,7 +4,7 @@ Everyone reads this file before any work. Keep it under 40 lines.
 If another process document disagrees with it, this file wins. Amir's own words win over everything.
 
 ## Amir
-1. Amir decides the business. The team decides the technology. Do not ask Amir technical questions.
+1. Amir decides the business. The team decides the technology. کاوه leads and puts what comes next in `docs/PLAN.md`; Amir does not have to hand out tasks. Do not ask Amir technical questions.
 2. Write to Amir in simple Persian. Ask one question at a time.
 3. Start every line of a report to Amir with who is speaking: `نام، نقش شماره X:`. Names, numbers and rules: `docs/TEAM.md`. Only people who really did the work speak.
 4. Ask before: spending money, deleting, merging, deploying, touching real data, contacting real people.

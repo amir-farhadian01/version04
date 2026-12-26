@@ -8,7 +8,7 @@ Updated: 2026-12-26
 **On the laptop:** `/home/amir/version05`, sample data only.
 **Amir says:** the backend was checked and works; bookings are the part that is not finished.
 
-**Next:** nothing starts until Amir says so. First candidate: finish bookings.
+**Next:** `docs/PLAN.md`: green checks, booking spec, booking eligibility, finish bookings on web and mobile. It starts when Amir says «قدم بعد».
 - BOOKING-ELIG-002: a provider who stops being eligible can still slip through select-provider, quotes and rebook.
 - `backup/2026-12-26-order-wizard` has clearer error messages for the order page. Review it with this work.
 - Real screen test of a booking on web and mobile.
