@@ -390,4 +390,4 @@ Market, provider capacity and customer demand are research required. The pilot p
 | REDIS-SLOT-002 | IMPLEMENTED_PENDING_QA | APIShield; reviewer QA Acceptance (performance) | Slot reservations counted from a per-provider-day sorted set instead of `KEYS`. Throwaway-Redis T5: p50 0.3 ms with 200k keys; races pass. [Meeting](gateway/memory/TEAM-MEETING-2026-12-17.md). |
 | AUTH-HARDEN-002 | IMPLEMENTED_PENDING_QA | APIShield; reviewer security (T4) | `/refresh` rate limit + rotation, password checks, email change clears verification, no auto-link by email, generic 500s. |
 | AUTH-KEYS-001 | READY_FOR_KEYS | ReleaseGuard; reviewer APIShield | [AUTH-T3-SETUP-001](tasks/AUTH-T3-SETUP-001.md): where each Google/Apple client ID goes. |
-| AUTH-MAIL-001 | BLOCKED_OWNER_DECISION | APIShield; reviewer QA Acceptance | Password-reset email provider not chosen. |
+| AUTH-MAIL-001 | IMPLEMENTED_PENDING_QA / PENDING_OWNER_DECISION | APIShield; reviewer QA Acceptance | Invoice and password-reset email built on Postmark ([ADR-0088](../adr/ADR-0088-shared-email-sender.md)); owner still to confirm the provider and add its settings. No real email sent. |

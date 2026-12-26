@@ -16,7 +16,9 @@ import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { publish } from '../lib/bus.js';
 import { authLimiter } from '../lib/rateLimiter.js';
 import { blacklistToken } from '../lib/tokenBlacklist.js';
-import { createPasswordResetToken, consumePasswordResetToken } from '../lib/passwordReset.js';
+import { EmailError } from '../lib/emailSender.js';
+import { consumePasswordResetToken } from '../lib/passwordReset.js';
+import { isPasswordResetEmailReady, sendPasswordResetEmail } from '../lib/passwordResetEmail.js';
 import { verifyAppleIdentityToken } from '../lib/appleIdentityToken.js';
 import {
   normalizeUsername,
@@ -468,21 +470,29 @@ router.post('/forgot-password', authLimiter, async (req: Request, res: Response)
   const { email } = req.body as { email?: string };
   if (!email) return res.status(400).json({ error: 'Email is required' });
 
+  // Checked before the account lookup, so this answer is the same for every address.
+  if (!isPasswordResetEmailReady()) {
+    return res.status(503).json({
+      error: 'Password reset emails are unavailable right now. Please try again later.',
+      code: 'EMAIL_NOT_CONFIGURED',
+    });
+  }
+
   try {
     const user = await findUserByEmail(email);
 
-    // Always return the same generic response to prevent email enumeration.
-    if (!user || !user.password) {
-      return res.json({ success: true });
+    // Always return the same generic response to prevent email enumeration. The
+    // send is not awaited, so neither its result nor its timing reveals whether
+    // the account exists. sendEmail records provider failures in the logs and
+    // the email_failures_total metric.
+    if (user?.password) {
+      sendPasswordResetEmail(user).catch((err: unknown) => {
+        if (!(err instanceof EmailError)) console.error('[auth] Password reset could not be prepared');
+      });
     }
 
-    // Tokens must only be delivered through a dedicated private transport.
-    // Until one is configured, create the single-use token without exposing it
-    // through application logs or the HTTP response.
-    await createPasswordResetToken(user.id);
-
     res.json({ success: true });
-  } catch (err: any) {
+  } catch {
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
