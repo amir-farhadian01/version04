@@ -13,7 +13,7 @@ Why: with red checks nobody can tell a new mistake from an old one.
 Limits: no app code, and no check is skipped or made weaker.
 Done when: `npm run release:manifest-check`, `flutter analyze` and `flutter test` pass, the images build with the command from `ci.yml`, and CI and Code Quality are green on the pushed branch.
 
-## 2. تعریف دقیق رزرو — WAITING
+## 2. تعریف دقیق رزرو — IN REVIEW
 Who: `scout`, then `product`. Branch: `task/2-booking-spec`. Output: one page, `docs/product/booking.md`.
 Compare what the code does today with a complete booking for the customer and the business: choose, request, offer, accept, confirm, change, cancel, full slot, refusal. Mark what works, what is missing and what was never decided. End with small build tasks in order.
 Limits: no code changes. Decided already: a full slot is not booked, and the order and its offers stay open.
@@ -27,3 +27,13 @@ Done when: a test for each of the three paths fails without the fix and passes w
 
 ## 4. تمام کردن رزرو روی وب و موبایل — WAITING
 Filled in from the result of task 2.
+
+## 5. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — WAITING
+Who: `devops`, then `security`. Known places: `scripts/p1.1-verify.ts:13`, `frontend/e2e/utils/auth.ts:150`.
+The CI secret scan misses single-quoted values; fix it in the same task.
+Done when: no password is written in the code, the scan catches a single-quoted one, and CI is green.
+
+## 6. چک انتشار سابقه‌های قدیمی را عوض نکند — WAITING
+Who: `devops`, then `tester` and `reviewer`.
+`release:manifest-check` makes every old ledger entry match the newest migrations. Only the newest entry should have to match.
+Done when: adding a migration leaves old entries unchanged and the check passes, with a test for it.
