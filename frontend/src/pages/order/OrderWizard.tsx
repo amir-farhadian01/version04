@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { NHCard } from '../../components/ui/NHCard.js';
+import api from '../../lib/api.js';
 import type { OrderDraft } from '../../services/orderDraft.js';
 import { loadDraft, saveDraftLocally, startAutoSave } from '../../services/orderDraft.js';
 import CategoryStep from './steps/CategoryStep.js';
@@ -36,6 +37,8 @@ export default function OrderWizard() {
   const preselectedBusinessId = searchParams.get('businessId') ?? undefined;
 
   const [preselectedInfo, setPreselectedInfo] = useState<PreselectedInfo | null>(null);
+  const [preselectedError, setPreselectedError] = useState<string | null>(null);
+  const [preselectedNotice, setPreselectedNotice] = useState<string | null>(null);
   const [preselectedLoading, setPreselectedLoading] = useState<boolean>(
     !!(preselectedServiceId || preselectedPackageId),
   );
@@ -71,40 +74,50 @@ export default function OrderWizard() {
     let cancelled = false;
     async function fetchService() {
       setPreselectedLoading(true);
+      setPreselectedError(null);
+      setPreselectedNotice(null);
       try {
-        const res = await fetch(`/api/service-catalog/${preselectedServiceId}`);
+        const { data: json } = await api.get<{ id: string; name: string; price?: number; description?: string }>(
+          `/service-catalog/${preselectedServiceId}`,
+        );
         if (cancelled) return;
-        if (res.ok) {
-          const json = await res.json() as { id: string; name: string; price?: number; description?: string };
-          if (json?.id) {
-            const categoryRes = await fetch(`/api/service-catalog/${preselectedServiceId}/schema`);
-            let categoryId: string | undefined;
-            let categoryName: string | undefined;
-            if (categoryRes.ok) {
-              const catJson = await categoryRes.json() as { serviceCatalog?: { id: string; name?: string }; breadcrumbs?: { id: string; name: string }[] };
-              categoryId = catJson?.serviceCatalog?.id;
-              categoryName = catJson?.breadcrumbs?.map((b) => b.name).join(' › ');
+        if (json?.id) {
+          let categoryId: string | undefined;
+          let categoryName: string | undefined;
+          try {
+            const { data: catJson } = await api.get<{ serviceCatalog?: { id: string; name?: string }; breadcrumbs?: { id: string; name: string }[] }>(
+              `/service-catalog/${preselectedServiceId}/schema`,
+            );
+            categoryId = catJson?.serviceCatalog?.id;
+            categoryName = catJson?.breadcrumbs?.map((b) => b.name).join(' › ');
+          } catch {
+            // The questionnaire is optional for the details step. Authentication
+            // failures remain owned by the shared API client's session policy.
+            if (!cancelled) {
+              setPreselectedNotice('Some optional service questions could not be loaded. You can continue with the available details.');
             }
-
-            setPreselectedInfo({
-              id: json.id,
-              name: json.name,
-              categoryId,
-              categoryName,
-              price: json.price,
-              description: json.description,
-            });
-            updateDraft({
-              serviceId: json.id,
-              serviceCatalogId: json.id,
-              serviceName: json.name,
-              ...(categoryId ? { categoryId } : {}),
-              ...(categoryName ? { categoryName } : {}),
-            });
           }
+
+          setPreselectedInfo({
+            id: json.id,
+            name: json.name,
+            categoryId,
+            categoryName,
+            price: json.price,
+            description: json.description,
+          });
+          updateDraft({
+            serviceId: json.id,
+            serviceCatalogId: json.id,
+            serviceName: json.name,
+            ...(categoryId ? { categoryId } : {}),
+            ...(categoryName ? { categoryName } : {}),
+          });
         }
       } catch {
-        // ignore fetch errors
+        if (!cancelled) {
+          setPreselectedError('We could not load this service. Your selection is kept; please try again.');
+        }
       } finally {
         if (!cancelled) setPreselectedLoading(false);
       }
@@ -213,6 +226,18 @@ export default function OrderWizard() {
           <div className="mb-4 bg-nh-surface border border-nh-border rounded-lg p-8 flex items-center justify-center">
             <div className="animate-spin h-6 w-6 border-2 border-nh-primary border-t-transparent rounded-full" />
             <span className="ml-3 text-sm text-nh-text-secondary">Loading service details...</span>
+          </div>
+        )}
+
+        {preselectedError && !preselectedLoading && (
+          <div role="alert" className="mb-4 rounded-lg border border-nh-danger/40 bg-nh-danger/10 p-3 text-sm text-nh-danger">
+            {preselectedError}
+          </div>
+        )}
+
+        {preselectedNotice && !preselectedLoading && (
+          <div role="status" className="mb-4 rounded-lg border border-nh-border bg-nh-surface p-3 text-sm text-nh-text-secondary">
+            {preselectedNotice}
           </div>
         )}
 
