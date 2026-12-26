@@ -321,7 +321,8 @@ router.post('/update-profile', authenticate, async (req: AuthRequest, res: Respo
   try {
     const user = await prisma.user.update({
       where: { id: req.user!.userId },
-      data: { displayName: displayName.trim(), isVerified: true },
+      // A name proves nothing about the account, so it must never touch isVerified.
+      data: { displayName: displayName.trim() },
     });
 
     res.json({

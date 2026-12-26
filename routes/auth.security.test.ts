@@ -123,6 +123,21 @@ describe('authentication security boundaries', () => {
     expect(response.body.user.role).toBe('customer');
   });
 
+  it.each([
+    ['post', '/api/auth/update-profile'],
+    ['put', '/api/auth/me'],
+  ] as const)('never changes verification when a profile is saved: %s %s', async (method, path) => {
+    mocks.userFindUnique.mockResolvedValue({ id: 'session-user', role: 'customer' });
+    const response = await request(app())[method](path)
+      .set('Authorization', 'Bearer test-access-token')
+      .send({ displayName: 'Sarah Johnson', isVerified: true });
+    expect(response.status).toBe(200);
+    expect(mocks.userUpdate).toHaveBeenCalledTimes(1);
+    const { data } = mocks.userUpdate.mock.calls[0][0] as { data: Record<string, unknown> };
+    expect(data).toMatchObject({ displayName: 'Sarah Johnson' });
+    expect(data).not.toHaveProperty('isVerified');
+  });
+
   it('never authenticates a client-supplied email as a Google identity', async () => {
     const response = await request(app()).post('/api/auth/google').send({
       email: 'victim@example.test', name: 'Victim User',
