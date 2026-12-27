@@ -51,3 +51,15 @@ export async function rejectContract(
   )
   return res.data.version
 }
+
+export async function saveContractDraft(
+  orderId: string,
+  draft: { title: string; termsMarkdown: string; amount: number | null; currency: string },
+): Promise<ContractVersion> {
+  const res = await api.post<{ version: ContractVersion }>(`/orders/${orderId}/contracts/draft`, draft)
+  return res.data.version
+}
+
+export async function sendContract(orderId: string, versionId: string): Promise<void> {
+  await api.post(`/orders/${orderId}/contracts/${versionId}/send`)
+}

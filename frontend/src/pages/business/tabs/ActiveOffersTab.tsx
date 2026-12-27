@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import api from '../../../lib/api'
 import { AsyncState } from '../../../components/ui/AsyncState'
+import { BookingContract } from '../../../components/orders/BookingContract'
 import { BookingTimeChange } from '../../../components/orders/BookingTimeChange'
 import { OfflinePaymentNotice } from '../../../components/orders/OfflinePaymentNotice'
 import { apiErrorMessage } from '../../../lib/apiError'
@@ -336,6 +337,18 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
                     scheduleFlexibility={offer.scheduleFlexibility}
                     proposal={offer.timeProposal}
                     onChanged={onRefresh}
+                  />
+                )}
+                {(offer.status === 'contracted' || offer.status === 'paid') && (
+                  <BookingContract
+                    orderId={offer.id}
+                    service={offer.serviceName}
+                    packageName={offer.packageName}
+                    price={offer.packagePrice}
+                    currency={offer.packageCurrency ?? 'CAD'}
+                    time={bookingTime(offer.scheduledAt, offer.scheduleFlexibility)}
+                    address={offer.address}
+                    description={offer.description}
                   />
                 )}
                 {offer.status !== 'paid' && <OfflinePaymentNotice viewer="business" />}

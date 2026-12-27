@@ -264,6 +264,50 @@ describePostgres('Contact details of the customer and contracts of the business 
     expect((await post(`orders/${id}/start-job`, nextOwner)).body.code).toBe('CONTRACT_NOT_APPROVED');
   });
 
+  it('shows a contract to the customer once it was sent, and tells the other side about each step', async () => {
+    const { id } = await order(OrderStatus.contracted, MatchAttemptStatus.matched);
+    const draft = await post(`orders/${id}/contracts/draft`, owner, { title: 'Agreement', termsMarkdown: 'Only a draft', amount: 79 });
+    const versionId = draft.body.version.id as string;
+    expect((await get(`orders/${id}/contracts`, customer)).body.versions).toEqual([]);
+    expect((await get(`orders/${id}/contracts/${versionId}`, customer)).status).toBe(404);
+    expect((await get(`orders/${id}/contracts`, owner)).body.versions).toHaveLength(1);
+
+    const notices = (userId: string) => prisma.notification.findMany({
+      where: { userId, link: `/orders/${id}?tab=contract` }, orderBy: { createdAt: 'asc' }, select: { type: true },
+    });
+    expect((await post(`orders/${id}/contracts/${versionId}/send`, owner)).status).toBe(200);
+    expect((await get(`orders/${id}/contracts`, customer)).body.versions).toHaveLength(1);
+    expect(await notices(customer)).toEqual([{ type: 'contract_sent' }]);
+    expect((await post(`orders/${id}/contracts/${versionId}/reject`, customer, { note: 'x'.repeat(2001) })).status).toBe(400);
+    expect((await post(`orders/${id}/contracts/${versionId}/reject`, customer, { note: 'Too short' })).status).toBe(200);
+    const second = (await post(`orders/${id}/contracts/draft`, owner, { title: 'Agreement', termsMarkdown: 'Better' })).body.version.id;
+    expect((await post(`orders/${id}/contracts/${second}/send`, owner)).status).toBe(200);
+    expect((await post(`orders/${id}/contracts/${second}/approve`, customer)).status).toBe(200);
+    expect(await notices(owner)).toEqual([{ type: 'contract_rejected' }, { type: 'contract_approved' }]);
+    expect(await notices(client)).toEqual([]);
+    expect((await post(`orders/${id}/start-job`, owner)).status).toBe(200);
+  });
+
+  it('leaves no open contract behind when the order is cancelled at the same moment', async () => {
+    for (let round = 0; round < 6; round++) {
+      const { id } = await order(OrderStatus.contracted, MatchAttemptStatus.matched);
+      const version = await sendContract(id, owner, ContractVersionStatus.draft);
+      const [sent, cancelled] = await Promise.all([
+        post(`orders/${id}/contracts/${version.id}/send`, owner), post(`orders/${id}/cancel`, customer, { reason: 'Changed my plans' }),
+      ]);
+      expect([200, 409]).toContain(sent.status);
+      if (cancelled.status === 200) {
+        const { status } = await prisma.contractVersion.findUniqueOrThrow({ where: { id: version.id } });
+        expect(status).toBe('superseded');
+      }
+    }
+  });
+
+  it('refuses a text without an end', async () => {
+    const { id } = await order(OrderStatus.contracted, MatchAttemptStatus.matched);
+    expect((await post(`orders/${id}/contracts/draft`, owner, { title: 'Agreement', termsMarkdown: 'x'.repeat(20_001) })).status).toBe(400);
+  });
+
   it('gives a booking that a contract confirmed a job, like every other booking', async () => {
     const { id } = await order(OrderStatus.matched, MatchAttemptStatus.matched);
     const version = await sendContract(id, owner);

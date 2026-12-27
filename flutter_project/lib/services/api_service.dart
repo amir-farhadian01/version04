@@ -65,8 +65,24 @@ abstract interface class OrderDecisionApi implements BookingTimeApi {
   Future<void> rejectContract(String orderId, String versionId, String note);
 }
 
+/// What the business does with the contract of a booking.
+abstract interface class BusinessContractApi {
+  Future<Map<String, dynamic>> getOrderContracts(String orderId);
+
+  /// Saves the text as a draft, which the customer does not see, and returns its id.
+  Future<String> saveContractDraft(
+    String orderId, {
+    required String title,
+    required String terms,
+    num? amount,
+    required String currency,
+  });
+  Future<void> sendContract(String orderId, String versionId);
+}
+
 /// Invitations and bookings of one business.
-abstract interface class BusinessBookingsApi implements BookingTimeApi {
+abstract interface class BusinessBookingsApi
+    implements BookingTimeApi, BusinessContractApi {
   Future<Map<String, dynamic>> getWorkspaceInbox(
     String workspaceId,
     List<String> statuses,
@@ -805,6 +821,30 @@ class ApiService
   @override
   Future<Map<String, dynamic>> getOrderContracts(String orderId) =>
       get('/orders/$orderId/contracts');
+
+  @override
+  Future<String> saveContractDraft(
+    String orderId, {
+    required String title,
+    required String terms,
+    num? amount,
+    required String currency,
+  }) async {
+    final response = await post(
+      '/orders/$orderId/contracts/draft',
+      body: {
+        'title': title,
+        'termsMarkdown': terms,
+        'amount': amount,
+        'currency': currency,
+      },
+    );
+    return (response['version'] as Map)['id'] as String;
+  }
+
+  @override
+  Future<void> sendContract(String orderId, String versionId) =>
+      post('/orders/$orderId/contracts/$versionId/send');
 
   @override
   Future<void> approveContract(String orderId, String versionId) =>

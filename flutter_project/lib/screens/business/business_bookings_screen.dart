@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/order_localizations.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/booking_contract.dart';
 import '../../widgets/booking_time_change.dart';
 import '../../widgets/booking_ui.dart';
 
@@ -443,6 +444,12 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
           ),
         ],
         if (status == 'contracted' || status == 'paid') ...[
+          const SizedBox(height: 10),
+          BookingContract(
+            key: ValueKey('contract $orderId'),
+            order: order,
+            api: _api,
+          ),
           const SizedBox(height: 10),
           BookingTimeChange(
             key: ValueKey('time $orderId'),

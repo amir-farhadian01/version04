@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import api from '../../lib/api.js';
 import { NHCard } from '../../components/ui/NHCard.js';
@@ -75,8 +75,9 @@ function cancelledText(by: OrderDetailData['cancelledBy'], isCustomer: boolean):
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const userId = useAuthStore((state) => state.user?.id);
-  const [activeTab, setActiveTab] = useState<TabKey>('details');
+  const [activeTab, setActiveTab] = useState<TabKey>(() => (searchParams.get('tab') === 'contract' ? 'contract' : 'details'));
 
   const { data, isLoading, error, refetch } = useQuery<OrderDetailData>({
     queryKey: ['order', id, userId],

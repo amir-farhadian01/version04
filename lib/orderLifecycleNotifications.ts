@@ -174,6 +174,27 @@ export async function notifyBusinessBookingConfirmed(orderId: string): Promise<v
   });
 }
 
+export type ContractEventName = 'sent' | 'approved' | 'rejected';
+
+/** Called directly (not via NATS). A sent contract is for the customer, the answer for the business. */
+export async function notifyContract(orderId: string, event: ContractEventName): Promise<void> {
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: orderPartiesSelect });
+  if (!order) return;
+
+  const service = order.serviceCatalog?.name?.trim() ?? 'your order';
+  const business = order.matchedWorkspace?.name?.trim() || 'The business';
+  const title = { sent: 'Contract to approve', approved: 'Contract approved', rejected: 'Contract declined' }[event];
+  const message = {
+    sent: `${business} sent a contract for ${service}. The work starts after you approve it.`,
+    approved: `The customer approved the contract for ${service}. You can start the work at the agreed time.`,
+    rejected: `The customer declined the contract for ${service}. Open the order to see why and send a new version.`,
+  }[event];
+  const to = event === 'sent' ? [order.customerId] : businessUserIds(order).filter((userId) => userId !== order.customerId);
+  await prisma.notification.createMany({
+    data: to.map((userId) => ({ userId, title, message, type: `contract_${event}`, link: `/orders/${order.id}?tab=contract` })),
+  });
+}
+
 type Side = 'customer' | 'business';
 type TimeChangeEvent = 'proposed' | 'accepted' | 'declined' | 'withdrawn';
 

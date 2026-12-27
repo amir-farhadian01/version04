@@ -22,7 +22,7 @@ import {
   ProviderCapacityExceededError,
 } from '../lib/bookingCapacity.js';
 import { lastMatchEndedAt, scheduleJob } from '../lib/orderJob.js';
-import { notifyBusinessBookingConfirmed } from '../lib/orderLifecycleNotifications.js';
+import { notifyBusinessBookingConfirmed, notifyContract, type ContractEventName } from '../lib/orderLifecycleNotifications.js';
 import {
   assertBookingPartyEligible,
   PROVIDER_NOT_ELIGIBLE_RESPONSE,
@@ -87,6 +87,13 @@ async function loadOrderForContracts(orderId: string) {
 const UNCONFIRMED_STATUSES: OrderStatus[] = [OrderStatus.submitted, OrderStatus.matching, OrderStatus.matched];
 
 class OrderChangedError extends Error {}
+
+/** The contract is saved already: a notice that fails does not undo it. */
+async function tellAboutContract(orderId: string, event: ContractEventName): Promise<void> {
+  await notifyContract(orderId, event).catch((err: unknown) => {
+    console.error('Failed to notify about a contract:', err);
+  });
+}
 
 /** A version sent by an earlier business stays in the contract after a new match. */
 async function sentByMatchedBusiness(
@@ -176,6 +183,26 @@ async function contractsForBusiness(order: OrderForContracts): Promise<OrderForC
     events: shell.events.filter(own).map((event) => ({ ...event, actorId: id(event.actorId), note: note(event.note) })),
   };
 }
+
+/** The customer sees a contract once it was sent; a draft is only for the business. */
+function contractsForCustomer(order: OrderForContracts): OrderForContracts['orderContract'] {
+  const shell = order.orderContract;
+  return shell && { ...shell, versions: shell.versions.filter(({ sentAt, status }) => sentAt !== null || status !== ContractVersionStatus.draft) };
+}
+
+/** What this reader may see of the contracts. */
+async function contractsFor(role: 'customer' | 'provider' | 'admin', order: OrderForContracts) {
+  if (role === 'provider') return contractsForBusiness(order);
+  return role === 'customer' ? contractsForCustomer(order) : order.orderContract;
+}
+
+const MAX_TITLE = 200;
+const MAX_TEXT = 20_000;
+
+/** A contract is sent until the work is finished; a change during the work is a new version. */
+const BEFORE_FINISH: OrderStatus[] = [
+  OrderStatus.submitted, OrderStatus.matching, OrderStatus.matched, OrderStatus.contracted, OrderStatus.paid, OrderStatus.in_progress,
+];
 
 function contractsGate(order: { matchedProviderId: string | null; status: OrderStatus }): {
   ok: boolean;
@@ -331,7 +358,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       return res.status(gate.status).json({ error: gate.message, ...(gate.code ? { code: gate.code } : {}) });
     }
 
-    const shell = role === 'provider' ? await contractsForBusiness(order) : order.orderContract;
+    const shell = await contractsFor(role, order);
     if (!shell) {
       return res.json({ contract: null, versions: [], events: [] });
     }
@@ -480,6 +507,9 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
     }
     const policiesMarkdown = pickStr(body.policiesMarkdown);
     const scopeSummary = pickStr(body.scopeSummary);
+    if (title.length > MAX_TITLE || [termsMarkdown, policiesMarkdown, scopeSummary].some((text) => (text?.length ?? 0) > MAX_TEXT)) {
+      return res.status(400).json({ error: `The title has at most ${MAX_TITLE} characters and each text at most ${MAX_TEXT}` });
+    }
     const startDate = parseDate(body.startDate);
     const endDate = parseDate(body.endDate);
     const amount = typeof body.amount === 'number' && Number.isFinite(body.amount) ? body.amount : undefined;
@@ -721,6 +751,17 @@ router.post('/:versionId/send', async (req: AuthRequest, res: Response) => {
       if (version.status !== ContractVersionStatus.draft) {
         throw Object.assign(new Error('invalid_state'), { code: 400, msg: 'Only draft versions can be sent' });
       }
+      // Writing the order waits for a start or a cancellation at the same moment, and makes it wait for this.
+      const open = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          status: { in: BEFORE_FINISH },
+          matchedProviderId: order.matchedProviderId,
+          matchedWorkspaceId: order.matchedWorkspaceId,
+        },
+        data: { updatedAt: new Date() },
+      });
+      if (open.count !== 1) throw new OrderChangedError();
       await tx.contractVersion.updateMany({
         where: {
           contractId: shell.id,
@@ -752,9 +793,16 @@ router.post('/:versionId/send', async (req: AuthRequest, res: Response) => {
       contractId: shell.id,
       versionId: updated.id,
     });
+    await tellAboutContract(orderId, 'sent');
     return res.json({ version: updated });
   } catch (err: unknown) {
     const e = err as { code?: number; message?: string; msg?: string };
+    if (err instanceof OrderChangedError) {
+      return res.status(409).json({
+        code: 'ORDER_CHANGED',
+        error: 'The order changed in the meantime, so this contract can no longer be sent. Reload the order.',
+      });
+    }
     if (e?.code === 404) return res.status(404).json({ error: 'Version not found' });
     if (e?.code === 400) return res.status(400).json({ error: e.msg ?? e.message });
     console.error(err);
@@ -884,6 +932,8 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
       await notifyBusinessBookingConfirmed(orderId).catch((err: unknown) => {
         console.error('Failed to notify the business of a confirmed booking:', err);
       });
+    } else {
+      await tellAboutContract(orderId, 'approved');
     }
     return res.json({ version: vOut, order: oOut });
   } catch (err: unknown) {
@@ -968,6 +1018,7 @@ router.post('/:versionId/reject', async (req: AuthRequest, res: Response) => {
       versionId: vOut.id,
       requestEdit,
     });
+    await tellAboutContract(orderId, 'rejected');
     return res.json({ version: vOut });
   } catch (err: unknown) {
     console.error(err);
@@ -994,7 +1045,7 @@ router.get('/:versionId', async (req: AuthRequest, res: Response) => {
     if (!gate.ok) {
       return res.status(gate.status).json({ error: gate.message, ...(gate.code ? { code: gate.code } : {}) });
     }
-    const shell = role === 'provider' ? await contractsForBusiness(order) : order.orderContract;
+    const shell = await contractsFor(role, order);
     if (!shell) return res.status(404).json({ error: 'No contract for this order' });
     const version = shell.versions.find(({ id }) => id === versionId);
     if (!version) return res.status(404).json({ error: 'Version not found' });

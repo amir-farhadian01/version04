@@ -51,7 +51,7 @@ export default function OrderContractTab({ orderId, order }: Props) {
   return (
     <div className="space-y-6">
       {msg && (
-        <div className={cn('p-3 rounded-md text-sm', msg.includes('Failed') ? 'bg-red-400/10 text-red-400 border border-red-400/20' : 'bg-green-400/10 text-green-400 border border-green-400/20')}>
+        <div className={cn('p-3 rounded-md text-sm', approve.isError || reject.isError ? 'bg-red-400/10 text-red-400 border border-red-400/20' : 'bg-green-400/10 text-green-400 border border-green-400/20')}>
           {msg}
         </div>
       )}
@@ -69,6 +69,9 @@ export default function OrderContractTab({ orderId, order }: Props) {
             {cv.scopeSummary && <div><p className="text-xs text-nh-muted mb-1">Scope</p><p className="text-sm text-nh-text">{cv.scopeSummary}</p></div>}
             {cv.termsMarkdown && (
               <div><p className="text-xs text-nh-muted mb-1">Terms</p><pre className="text-xs text-nh-text whitespace-pre-wrap font-sans bg-nh-surface-elevated p-3 rounded-md max-h-48 overflow-y-auto">{cv.termsMarkdown}</pre></div>
+            )}
+            {cv.policiesMarkdown && (
+              <div><p className="text-xs text-nh-muted mb-1">Other rules</p><pre className="text-xs text-nh-text whitespace-pre-wrap font-sans bg-nh-surface-elevated p-3 rounded-md max-h-48 overflow-y-auto">{cv.policiesMarkdown}</pre></div>
             )}
           </div>
 

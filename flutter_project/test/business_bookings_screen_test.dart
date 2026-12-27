@@ -105,6 +105,38 @@ class _FakeApi implements BusinessBookingsApi {
     () => attempt = 'declined',
   );
 
+  final List<Map<String, dynamic>> versions = [];
+
+  @override
+  Future<Map<String, dynamic>> getOrderContracts(String orderId) async => {
+    'versions': [for (final version in versions) Map.of(version)],
+  };
+
+  @override
+  Future<String> saveContractDraft(
+    String orderId, {
+    required String title,
+    required String terms,
+    num? amount,
+    required String currency,
+  }) async {
+    await _act('draft $title $amount $currency', () {
+      if (versions.isEmpty || versions.last['status'] != 'draft') {
+        versions.add({
+          'id': 'v${versions.length + 1}',
+          'versionNumber': versions.length + 1,
+          'status': 'draft',
+        });
+      }
+      versions.last['termsMarkdown'] = terms;
+    });
+    return versions.last['id'] as String;
+  }
+
+  @override
+  Future<void> sendContract(String orderId, String versionId) =>
+      _act('send $versionId', () => versions.last['status'] = 'sent');
+
   @override
   Future<void> startJob(String orderId) =>
       _act('start $orderId', () => order = 'in_progress');
@@ -167,6 +199,7 @@ void main() {
 
   Future<void> tap(WidgetTester tester, String text) async {
     await tester.ensureVisible(find.text(text));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(text));
     await tester.pumpAndSettle();
   }
@@ -306,6 +339,52 @@ void main() {
     await open(tester, _FakeApi(order: 'disputed'));
     expect(find.text('In dispute'), findsOneWidget);
     expect(find.text('Start work'), findsNothing);
+  });
+
+  testWidgets('writes, saves and sends a contract, then a new version', (
+    tester,
+  ) async {
+    final api = _FakeApi(attempt: 'matched', order: 'contracted');
+    await open(tester, api);
+    await tap(tester, 'Contract (optional)');
+    await tap(tester, 'Write a contract');
+    final field = find.byType(TextField);
+    expect(
+      tester.widget<TextField>(field).controller!.text,
+      allOf(contains('Service: Oil change'), contains('Price: CAD 79.00')),
+    );
+    await tester.enterText(field, '  ');
+    await tap(tester, 'Send to the customer');
+    expect(find.text('Write what you agree on.'), findsOneWidget);
+    expect(api.calls, isEmpty);
+
+    await tester.enterText(field, 'Oil and filter');
+    await tap(tester, 'Save for later');
+    expect(
+      find.text('Saved. The customer does not see it yet.'),
+      findsOneWidget,
+    );
+    api.failure = ApiException(statusCode: 409, message: 'It changed');
+    await tap(tester, 'Send to the customer');
+    expect(find.text('It changed'), findsOneWidget);
+    expect(find.text('Oil and filter'), findsOneWidget);
+    api.failure = null;
+    await tap(tester, 'Send to the customer');
+    expect(api.calls.last, 'send v1');
+    expect(
+      find.text('Sent. The work can start after the customer approves it.'),
+      findsOneWidget,
+    );
+
+    api.versions.last
+      ..['status'] = 'rejected'
+      ..['reviewNote'] = 'Add the filter price';
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, api);
+    await tap(tester, 'Contract (optional)');
+    expect(find.text('Reason: Add the filter price'), findsOneWidget);
+    await tap(tester, 'Write a new version');
+    expect(tester.widget<TextField>(field).controller!.text, 'Oil and filter');
   });
 
   testWidgets('starts and finishes a confirmed booking', (tester) async {

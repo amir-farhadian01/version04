@@ -66,7 +66,7 @@ With it: only a confirmed booking takes room at its time.
 ## 14. تست واقعی صفحه‌های رزرو روی وب و موبایل — DONE
 Who: `tester`. The whole path, cancel, refusal and full slot, on sample data. Results: `docs/product/booking.md`.
 
-## 15. قانون‌های باقی‌مانده رزرو — first part IN REVIEW, rest WAITING
+## 15. قانون‌های باقی‌مانده رزرو — first part DONE, rest WAITING
 Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-booking-polish`): contact details of the customer only after the choice (`lib/customerContact.ts`), contracts and quotes for the business side only, a declined match ends its contract, and the findings of the screen test. Still to add, each with a test:
 - Decide whether an admin may override the eligibility check in a manual match.
 - Rejecting a quote changes only an order that is still waiting. Needed before the quotes router is connected. `routes/quotes.ts` writes contract amounts in cents while contracts use dollars; use one unit first.
@@ -112,8 +112,8 @@ Who: `backend`, then `tester` and `reviewer`.
 A review by the business about a customer and a review by the customer about the business are two different things. Each order can hold both, and only reviews by customers count in the score and on the page of the business. Probably needs a schema change: ask Amir first.
 Done when: both reviews of one order are saved, and a test shows that the score of the business uses only the ones by customers.
 
-## 19. ساختن و فرستادن قرارداد روی صفحه — WAITING
-Who: `web`, `mobile`, then `tester` and `reviewer`. The server can write and send a contract, but no screen does it yet.
+## 19. ساختن و فرستادن قرارداد روی صفحه — IN REVIEW
+Who: `web`, `mobile`, then `tester` and `reviewer`. The business opens the contract on the card of a confirmed booking, changes the starting text and sends it.
 Done when: a business writes and sends a contract for a confirmed booking, and the customer approves or declines it, on web and mobile.
 
 ## Conditions for later work

@@ -208,6 +208,61 @@ class OrderLocalizations {
       _isFrench ? 'Approuver le contrat' : 'Approve contract';
   String get rejectContract =>
       _isFrench ? 'Refuser le contrat' : 'Decline contract';
+  String get contractOptional =>
+      _isFrench ? 'Contrat (facultatif)' : 'Contract (optional)';
+  String get contractStopsStart => _isFrench
+      ? 'Une fois envoyé, le travail ne peut commencer qu’après l’approbation du client.'
+      : 'Once you send it, the work can start only after the customer approves it.';
+  String get contractWaits => _isFrench
+      ? 'Envoyé. Le travail peut commencer après l’approbation du client.'
+      : 'Sent. The work can start after the customer approves it.';
+  String get contractDeclinedForBusiness => _isFrench
+      ? 'Le client a refusé le contrat. Le travail peut commencer après l’approbation d’une nouvelle version.'
+      : 'The customer declined the contract. The work can start after they approve a new version.';
+  String get contractApprovedForBusiness => _isFrench
+      ? 'Le client a approuvé le contrat.'
+      : 'The customer approved the contract.';
+  String get writeContract =>
+      _isFrench ? 'Rédiger un contrat' : 'Write a contract';
+  String get writeNewVersion =>
+      _isFrench ? 'Rédiger une nouvelle version' : 'Write a new version';
+  String get whatYouAgreeOn =>
+      _isFrench ? 'Ce que vous convenez' : 'What you agree on';
+  String get writeWhatYouAgreeOn =>
+      _isFrench ? 'Écrivez ce que vous convenez.' : 'Write what you agree on.';
+  String get sendToCustomer =>
+      _isFrench ? 'Envoyer au client' : 'Send to the customer';
+  String get saveForLater =>
+      _isFrench ? 'Enregistrer pour plus tard' : 'Save for later';
+  String get contractSaved => _isFrench
+      ? 'Enregistré. Le client ne le voit pas encore.'
+      : 'Saved. The customer does not see it yet.';
+  String get close => _isFrench ? 'Fermer' : 'Close';
+  String contractTitle(String service) =>
+      _isFrench ? 'Entente pour $service' : 'Agreement for $service';
+  String contractText({
+    required String service,
+    required String? package,
+    required String? price,
+    required String time,
+    required String? address,
+    required String? description,
+  }) => [
+    _isFrench ? 'Service : $service' : 'Service: $service',
+    if (package != null) _isFrench ? 'Forfait : $package' : 'Package: $package',
+    if (price != null)
+      _isFrench
+          ? 'Prix : $price, payé selon l’entente ou en personne'
+          : 'Price: $price, paid by agreement or in person',
+    _isFrench
+        ? 'Heure : $time, ou une heure ultérieure acceptée par les deux parties'
+        : 'Time: $time, or a later time that both sides accept',
+    if (address != null) _isFrench ? 'Lieu : $address' : 'Place: $address',
+    if (description != null)
+      _isFrench
+          ? '\nDemande du client :\n$description'
+          : '\nRequest of the customer:\n$description',
+  ].join('\n');
   String get contractNote =>
       _isFrench ? 'Motif pour l’entreprise' : 'Reason for the business';
   String get invitationsAndBookings =>
