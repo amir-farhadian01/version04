@@ -87,6 +87,7 @@ it('shows a confirmed booking with business, package, price, time and the offici
   expect(steps.map((step) => step.textContent)).toEqual(['Requested', 'Confirmed', 'Work day', 'Done'])
   expect(steps[1]).toHaveAttribute('aria-current', 'step')
   expect(screen.getAllByText('Confirmed')).toHaveLength(2)
+  expect(screen.getByText('Your booking is confirmed')).toBeInTheDocument()
   for (const text of ['Workspace', 'Oil change', 'CAD 79.00', notice, /Jan 5, 2027/]) {
     expect(screen.getByText(text)).toBeInTheDocument()
   }
@@ -116,8 +117,10 @@ it('lets the customer confirm a matched business, and shows it as confirmed only
   mocks.post.mockImplementation(async () => { order = { ...matchedOrder, status: 'contracted' }; return { data: {} } })
   renderDetail()
   const confirm = await screen.findByRole('button', { name: 'Confirm booking' })
+  expect(screen.queryByText('Your booking is confirmed')).not.toBeInTheDocument()
   expect(screen.getAllByRole('listitem')[0]).toHaveAttribute('aria-current', 'step')
   fireEvent.click(confirm)
+  expect(await screen.findByText('Your booking is confirmed')).toBeInTheDocument()
   await waitFor(() => expect(screen.getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'step'))
   expect(mocks.post).toHaveBeenCalledWith('/orders/order-1/confirm-booking', { packageId: 'package-1', price: 79, currency: 'CAD' })
   expect(screen.queryByRole('button', { name: 'Confirm booking' })).not.toBeInTheDocument()

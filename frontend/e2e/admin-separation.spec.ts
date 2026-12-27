@@ -37,8 +37,8 @@ test.describe('Admin SPA Separation', () => {
     const response = await page.goto(CLIENT_URL, { waitUntil: 'networkidle' })
     expect(response?.status()).toBe(200)
 
-    // Client app should show the home screen with greeting
-    await expect(page.getByText(/Good morning/i)).toBeVisible()
+    // Client app should show the home page
+    await expect(page.getByText('What do you need done?')).toBeVisible()
 
     // Client app should NOT show admin login text
     await expect(page.getByText('Admin Panel — Sign in to continue')).toHaveCount(0)

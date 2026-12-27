@@ -153,6 +153,14 @@ describe('CustomerDashboard', () => {
     expect(screen.getByText('Past orders')).toBeInTheDocument()
   })
 
+  it('keeps unfinished requests in the list', async () => {
+    mockGetMyOrders.mockImplementation(async ({ status }: { status: string[] }) => createMockResponse(
+      status.includes('draft') ? [createMockOrder({ id: 'd', status: 'draft' })] : [],
+    ))
+    renderDashboard()
+    expect(await screen.findByText('Active (1)')).toBeInTheDocument()
+  })
+
   it('polls for updates every 20 seconds', async () => {
     mockGetMyOrders.mockResolvedValue(createMockResponse([]))
 

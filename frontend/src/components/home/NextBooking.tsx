@@ -7,15 +7,16 @@ import { useAuthStore } from '../../store/authStore'
 
 const CONFIRMED: OrderStatus[] = ['contracted', 'paid', 'in_progress']
 
-/** The order that matters now: one that waits for an answer, or else the soonest confirmed booking. */
+/** The order that matters now: one that waits for an answer, or else the soonest booking from today on (work may start late). */
 export function nextOrder(orders: OrderListItem[], now = Date.now()): OrderListItem | undefined {
   const waiting = orders.find((order) => order.status === 'matched')
   if (waiting) return waiting
   const time = (order: OrderListItem) => new Date(order.scheduledAt ?? 0).getTime()
+  const today = new Date(now).setHours(0, 0, 0, 0)
   const confirmed = orders.filter((order) => CONFIRMED.includes(order.status))
   return (
     confirmed.find((order) => order.status === 'in_progress') ??
-    confirmed.filter((order) => time(order) >= now).sort((a, b) => time(a) - time(b))[0] ??
+    confirmed.filter((order) => time(order) >= today).sort((a, b) => time(a) - time(b))[0] ??
     confirmed.find((order) => !order.scheduledAt)
   )
 }
@@ -28,6 +29,7 @@ export default function NextBooking() {
     queryKey: ['orders', 'next', userId],
     queryFn: async () => (await getMyOrders({ status: ['matched', ...CONFIRMED], pageSize: 100 })).items,
     enabled: Boolean(userId),
+    refetchOnMount: 'always',
   })
   const order = nextOrder(data ?? [])
   if (!order) return null

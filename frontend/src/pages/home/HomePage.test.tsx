@@ -105,6 +105,7 @@ it('leads a signed-in person to the next booking', async () => {
 
 it('picks the order that matters now', () => {
   const now = Date.parse('2027-01-01T12:00:00Z')
+  const started = order('started', 'contracted', '2027-01-01T11:30:00Z')
   const past = order('past', 'contracted', '2026-12-30T12:00:00Z')
   const late = order('late', 'contracted', '2027-01-09T12:00:00Z')
   const soon = order('soon', 'contracted', '2027-01-02T12:00:00Z')
@@ -113,6 +114,7 @@ it('picks the order that matters now', () => {
   expect(nextOrder([past], now)).toBeUndefined()
   expect(nextOrder([past, open], now)).toBe(open)
   expect(nextOrder([open, late, soon], now)).toBe(soon)
+  expect(nextOrder([soon, started], now)).toBe(started)
   expect(nextOrder([soon, running], now)).toBe(running)
   expect(nextOrder([running, order('m', 'matched', null)], now)).toMatchObject({ id: 'm' })
 })

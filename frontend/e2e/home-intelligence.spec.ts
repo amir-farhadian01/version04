@@ -8,11 +8,11 @@ import { test, expect } from '@playwright/test'
  */
 
 test.describe('Home Intelligence — Dynamic Content', () => {
-  test('01 — Home page loads with greeting', async ({ page }) => {
+  test('01 — Home page loads', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' })
 
-    // Verify the home screen greeting is visible
-    await expect(page.getByText(/Good morning|Good afternoon|Good evening/)).toBeVisible()
+    // Verify the home title is visible
+    await expect(page.getByText('What do you need done?')).toBeVisible()
 
     await page.screenshot({ path: 'screenshots/home-screen.png', fullPage: true })
   })
@@ -78,7 +78,7 @@ test.describe('Home Intelligence — Dynamic Content', () => {
     await page.goto('/', { waitUntil: 'networkidle' })
 
     // Core elements should be visible on mobile
-    await expect(page.getByText(/Good morning|Good afternoon|Good evening/)).toBeVisible()
+    await expect(page.getByText('What do you need done?')).toBeVisible()
     await expect(page.getByText('Local News')).toBeVisible()
 
     await page.screenshot({ path: 'screenshots/home-screen-mobile.png', fullPage: true })

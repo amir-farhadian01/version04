@@ -152,7 +152,7 @@ export default function PostCard({ post }: PostCardProps) {
                 )}
                 <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
                   {post.media.map((_, i) => (
-                    <div key={i} className={`w-1.5 h-1.5 rounded-full ${i === mediaIndex ? 'bg-nh-primary' : 'bg-nh-surface-elevated0'}`} />
+                    <div key={i} className={`w-1.5 h-1.5 rounded-full ${i === mediaIndex ? 'bg-nh-primary' : 'bg-white/50'}`} />
                   ))}
                 </div>
               </>

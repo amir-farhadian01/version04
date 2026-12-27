@@ -44,7 +44,7 @@ test.describe("Auth Register + Admin", () => {
     await page.locator('input[type="password"]').fill(SEED_USERS.customer.password)
     await page.getByRole("button", { name: /sign in|login/i }).click()
     await page.waitForURL((u) => !u.pathname.includes("/auth/login"), { timeout: 15000 })
-    await expect(page.getByText(/Good morning|Good afternoon|Good evening/)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('What do you need done?')).toBeVisible({ timeout: 10000 })
     await page.screenshot({ path: "screenshots/e2e-auth-mobile.png", fullPage: true })
   })
 

@@ -218,6 +218,7 @@ export default function OrderDetail() {
       {/* Chosen business, package, price and time */}
       {order.matchedSummary && (
         <NHCard className="p-4 space-y-3">
+          {order.status === 'contracted' && <p role="status" className="text-lg font-bold text-nh-text">Your booking is confirmed</p>}
           <div className="flex items-center gap-4">
             <div aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-nh-surface-elevated text-lg font-bold text-nh-text">
               {order.matchedSummary.workspace.name[0]?.toUpperCase() ?? '?'}

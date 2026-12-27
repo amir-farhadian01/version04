@@ -16,7 +16,7 @@ const CUSTOMER_LABELS: Record<OrderStatus, string> = {
 }
 
 /** An order the customer still has something to expect from. */
-export const ACTIVE_STATUSES: OrderStatus[] = ['submitted', 'matching', 'matched', 'contracted', 'paid', 'in_progress', 'disputed']
+export const ACTIVE_STATUSES: OrderStatus[] = ['draft', 'submitted', 'matching', 'matched', 'contracted', 'paid', 'in_progress', 'disputed']
 export const PAST_STATUSES: OrderStatus[] = ['completed', 'cancelled', 'closed', 'expired']
 
 /** The same words for a status on every page, from the side of the person who reads it. */

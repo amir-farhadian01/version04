@@ -68,11 +68,13 @@ describe('OrderWizard entry', () => {
     saveDraftLocally({
       step: 2,
       serviceId: 'svc-saved',
+      serviceName: 'Saved Service',
       updatedAt: new Date().toISOString(),
     } as Parameters<typeof saveDraftLocally>[0])
     renderWizard('')
     await waitFor(() => {
       expect(screen.queryByText('EXPLORE_FALLBACK')).toBeNull()
     })
+    expect(screen.getByRole('heading', { name: 'Saved Service' })).toBeInTheDocument()
   })
 })

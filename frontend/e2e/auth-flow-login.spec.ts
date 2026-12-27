@@ -13,7 +13,7 @@ test.describe("Auth Login", () => {
 
   test("login as customer", async ({ page }) => {
     await loginViaUI(page, SEED_USERS.customer.email, SEED_USERS.customer.password)
-    await expect(page.getByText(/Good morning|Good afternoon|Good evening/)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('What do you need done?')).toBeVisible({ timeout: 10000 })
     expect(await verifyAuthTokenInStorage(page)).toBe(true)
     await page.screenshot({ path: "screenshots/e2e-auth-login.png", fullPage: true })
   })

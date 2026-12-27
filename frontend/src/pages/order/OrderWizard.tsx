@@ -243,6 +243,9 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
     return <Navigate to="/explore" replace />;
   }
 
+  // A saved request, or one whose details did not load, still says what it is for.
+  const selected: Omit<PreselectedInfo, 'id'> | null = preselectedInfo ?? (rebooking ? null : { name: draft.packageName ?? draft.serviceName ?? '', categoryName: draft.categoryName });
+
   return (
     <div className="min-h-screen bg-nh-bg">
       <div className="mx-auto max-w-lg px-5 py-6">
@@ -257,24 +260,24 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
         )}
 
         {/* Preselected service/package banner */}
-        {preselectedInfo && !preselectedLoading && (
+        {selected?.name && !preselectedLoading && (
           <div className="mb-6 flex items-end justify-between gap-4">
             <div className="flex-1">
               <h1 className="text-[32px] font-extrabold leading-tight text-nh-text">
-                {preselectedInfo.name}
+                {selected.name}
               </h1>
-              {draft.packageId && draft.serviceName && draft.serviceName !== preselectedInfo.name && (
+              {draft.packageId && draft.serviceName && draft.serviceName !== selected.name && (
                 <div className="mt-1 text-base text-nh-text-secondary">{draft.serviceName}</div>
               )}
-              {preselectedInfo.categoryName && (
-                <div className="mt-1 text-base text-nh-text-secondary">{preselectedInfo.categoryName}</div>
+              {selected.categoryName && (
+                <div className="mt-1 text-base text-nh-text-secondary">{selected.categoryName}</div>
               )}
-              {preselectedInfo.businessName && (
-                <div className="text-base text-nh-text-secondary">by {preselectedInfo.businessName}</div>
+              {selected.businessName && (
+                <div className="text-base text-nh-text-secondary">by {selected.businessName}</div>
               )}
-              {preselectedInfo.price !== undefined && preselectedInfo.price > 0 && (
+              {selected.price !== undefined && selected.price > 0 && (
                 <div className="mt-1 text-xl font-bold text-nh-text">
-                  ${preselectedInfo.price}
+                  ${selected.price}
                 </div>
               )}
             </div>

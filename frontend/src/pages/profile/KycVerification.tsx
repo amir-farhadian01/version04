@@ -118,7 +118,7 @@ export default function KycVerification() {
         <div className="grid gap-3 sm:grid-cols-2">{schema?.fields.filter(visible).map((field) => (
           <label key={field.id}>{field.label}{field.type === 'file' ? <input required={field.required} type="file" accept={field.accept?.join(',')} onChange={(e) => e.target.files?.[0] && uploadBusinessFile(field, e.target.files[0])} className="mt-1 block w-full" /> : field.type === 'select' ? <select required={field.required} value={String(answers[field.id] ?? '')} onChange={(e) => setAnswers({ ...answers, [field.id]: e.target.value })} className="mt-1 w-full rounded border border-nh-border-elevated bg-nh-bg p-2"><option value="">Select…</option>{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : field.type === 'boolean' ? <input type="checkbox" checked={answers[field.id] === true} onChange={(e) => setAnswers({ ...answers, [field.id]: e.target.checked })} className="ml-2" /> : <input required={field.required} type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'} value={String(answers[field.id] ?? '')} onChange={(e) => setAnswers({ ...answers, [field.id]: e.target.value })} className="mt-1 w-full rounded border border-nh-border-elevated bg-nh-bg p-2" />}</label>
         ))}</div>
-        <button disabled={busy || !companyId || !schema} className="rounded-nh-btn font-semibold text-white bg-nh-purple px-4 py-2 disabled:opacity-50">Submit Level 3</button>
+        <button disabled={busy || !companyId || !schema} className="rounded-nh-btn font-semibold text-white bg-nh-primary px-4 py-2 disabled:opacity-50">Submit Level 3</button>
       </form>
     </main>
   )

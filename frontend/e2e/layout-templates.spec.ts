@@ -34,8 +34,8 @@ test.describe('PublicLayout — Phone Mockup Container', () => {
   test('renders content inside the phone container', async ({ page }) => {
     await page.goto('/')
     // HomeScreen should render inside the phone container
-    // The HomeScreen shows "Good morning" text and "Downtown, Austin"
-    await expect(page.getByText(/Good morning/)).toBeVisible()
+    // The home page asks what the person needs
+    await expect(page.getByText('What do you need done?')).toBeVisible()
   })
 
   test('phone container has correct border radius and shadow', async ({ page }) => {
@@ -84,15 +84,14 @@ test.describe('Dark Theme Color Tokens', () => {
     expect(hasBgVar.primary).toBe('#4F8EF7')
   })
 
-  test('body uses DM Sans font family', async ({ page }) => {
+  test('body uses Plus Jakarta Sans font family', async ({ page }) => {
     await page.goto('/')
-    await expect(page.locator('body')).toHaveCSS('font-family', /DM Sans/)
+    await expect(page.locator('body')).toHaveCSS('font-family', /Plus Jakarta Sans/)
   })
 
-  test('Space Grotesk font is applied to heading elements', async ({ page }) => {
+  test('headings use the same font', async ({ page }) => {
     await page.goto('/')
-    // The HomeScreen uses inline fontFamily with Space Grotesk for greeting text
-    await expect(page.getByText(/Good morning/)).toHaveCSS('font-family', /Space Grotesk/)
+    await expect(page.getByText('What do you need done?')).toHaveCSS('font-family', /Plus Jakarta Sans/)
   })
 })
 
