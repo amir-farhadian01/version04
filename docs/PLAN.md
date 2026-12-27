@@ -19,21 +19,66 @@ Compare what the code does today with a complete booking for the customer and th
 Limits: no code changes. Decided already: a full slot is not booked, and the order and its offers stay open.
 Done when: every step has a status with a file reference, and Amir has at most three business questions to answer.
 
-## 3. بستن راه رزرو برای کسب‌وکار غیرمجاز — IN REVIEW
+## 3. بستن راه رزرو برای کسب‌وکار غیرمجاز — DONE
 Who: `backend`, then `tester`, `reviewer` and `security`. Branch: `task/3-booking-eligibility`.
 BOOKING-ELIG-002: a provider who stops being eligible can still slip through select-provider, quotes and rebook. Use the same eligibility check in all three.
 Limits: do not touch `lib/matching/`.
 Done when: a test for each of the three paths fails without the fix and passes with it.
 
-## 4. تمام کردن رزرو روی وب و موبایل — WAITING
-Filled in from the result of task 2.
+## 4. امن کردن راه‌های دیگر رزرو — IN REVIEW
+Who: `backend`, then `reviewer` and `security`. Branch: `task/4-safe-booking-doors`.
+Guest checkout, walk-in and custom orders follow the same eligibility check. A guest token covers one order. A business moves an order to accepted or later only after the customer chose it, and does not reopen a cancelled one.
+Limits: no change in `lib/matching/`, chat, schema or UI.
+Done when: every new rule has a test that fails on the old code, and the normal flows still work.
 
-## 5. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — WAITING
+Tasks 5 to 14 come from `docs/product/booking.md`, which says when each one is finished. The first version uses ready package prices only (Amir, 2026-12-26); custom quotes come later.
+
+## 5. برداشتن دکمه Counter-offer در وب — WAITING
+Who: `web`, then `tester`. The button must not accept an invitation by accident.
+
+## 6. شروع و پایان کار بدون پرداخت آنلاین — WAITING
+Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. Show the text for payment by agreement.
+
+## 7. قطعی شدن رزرو با انتخاب کسب‌وکار — WAITING
+Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. The contract is optional: only where the business asks for one.
+
+## 8. ثبت درخواست در موبایل — WAITING
+Who: `mobile`, then `tester`.
+
+## 9. پذیرش و رد دعوت برای کسب‌وکار در موبایل — WAITING
+Who: `mobile`, then `tester`.
+
+## 10. لغو برای مشتری و کسب‌وکار — WAITING
+Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. Before the work starts, with a reason.
+
+## 11. پیام ظرفیت پر — WAITING
+Who: `web`, `mobile`, then `tester`.
+
+## 12. رزرو دوباره — WAITING
+Who: `backend`, `web`, `mobile`, then `tester`. Check first: sending a rebooked draft of a direct-booking package seems to end in `match_error`, because the draft already names its business. If the fix needs `lib/matching/`, ask Amir.
+
+## 13. تغییر زمان با پیشنهاد و قبول — WAITING
+Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`.
+
+## 14. تست واقعی صفحه‌های رزرو روی وب و موبایل — WAITING
+Who: `tester`. The whole path, cancel, refusal and full slot, on sample data.
+
+## 15. قانون‌های باقی‌مانده رزرو — WAITING
+Who: `backend`, then `tester`, `reviewer` and `security`. Rules to add, each with a test:
+- Acknowledging an order, approving a contract and accepting through a CRM stage use the eligibility check too. Decide first whether an admin may override it in a manual match.
+- Rejecting a quote changes only an order that is still waiting. Needed before the quotes router is connected.
+- Automatic matching checks the business and the provider again when it saves. This is in `lib/matching/`: ask Amir first.
+- A selection and a suspension at the same moment are saved one after the other.
+- An open dispute ends only through the dispute flow, not through a CRM stage.
+- Guest checkout and walk-in accept the package ids that the database really uses; today they expect another format.
+- A guest can turn the guest account into a full account after proving the email address.
+
+## 16. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — WAITING
 Who: `devops`, then `security`. Known places: `scripts/p1.1-verify.ts:13`, `frontend/e2e/utils/auth.ts:150`.
 The CI secret scan misses single-quoted values; fix it in the same task.
 Done when: no password is written in the code, the scan catches a single-quoted one, and CI is green.
 
-## 6. چک انتشار سابقه‌های قدیمی را عوض نکند — WAITING
+## 17. چک انتشار سابقه‌های قدیمی را عوض نکند — WAITING
 Who: `devops`, then `tester` and `reviewer`.
 `release:manifest-check` makes every old ledger entry match the newest migrations. Only the newest entry should have to match.
 Done when: adding a migration leaves old entries unchanged and the check passes, with a test for it.
