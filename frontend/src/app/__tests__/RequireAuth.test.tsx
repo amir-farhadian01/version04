@@ -3,7 +3,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RequireAuth } from '../RequireAuth.js'
 
-const auth = vi.hoisted(() => ({ token: 'test-token' as string | null, user: { roles: ['provider'] } as { roles?: unknown } | null }))
+const auth = vi.hoisted(() => ({ token: 'test-token' as string | null, user: { roles: ['provider'] } as { roles?: unknown; companyId?: string } | null }))
 vi.mock('../../store/authStore.js', () => ({ useAuthStore: () => auth }))
 
 function open(roles: string[] | undefined = ['provider']) {
@@ -26,6 +26,14 @@ describe('RequireAuth', () => {
     auth.user = { roles: [role] }
     open()
     expect(screen.getByText('Private content')).toBeInTheDocument()
+  })
+  it('lets the owner of a business in, whatever the role, only where that is asked for', () => {
+    auth.user = { roles: ['customer'], companyId: 'w1' }
+    const { unmount } = render(<MemoryRouter><RequireAuth orBusiness roles={['provider']}>Business content</RequireAuth></MemoryRouter>)
+    expect(screen.getByText('Business content')).toBeInTheDocument()
+    unmount()
+    open()
+    expect(screen.getByText('Public home')).toBeInTheDocument()
   })
   it('redirects anonymous users even if a role remains in memory', () => {
     auth.token = null

@@ -66,6 +66,14 @@ function isWorkspaceAccessError(err: unknown): err is WorkspaceAccessError {
   return err instanceof WorkspaceAccessError;
 }
 
+/**
+ * A package follows the catalog. Where the catalog leaves it open, the customer books it directly at its price:
+ * the only kind of the first version, and one that matching finds (plain `booking` is not).
+ */
+function bookingModeFor(catalog: { lockedBookingMode: string | null }, mode: BookingMode): BookingMode {
+  return mode === BookingMode.inherit_from_catalog && !catalog.lockedBookingMode?.trim() ? BookingMode.direct_booking : mode;
+}
+
 function parseBookingMode(v: unknown): BookingMode | null {
   if (typeof v !== 'string' || !BOOKING_MODES.has(v as BookingMode)) {
     return null;
@@ -1720,7 +1728,7 @@ router.post('/:id/service-packages', async (req: AuthRequest, res: Response) => 
           description: description ?? undefined,
           finalPrice,
           currency: typeof b.currency === 'string' && b.currency ? String(b.currency) : 'CAD',
-          bookingMode,
+          bookingMode: bookingModeFor(catalog, bookingMode),
           durationMinutes: durationMinutes ?? undefined,
           sortOrder,
         },
@@ -1814,7 +1822,7 @@ router.put('/:id/service-packages/:pkgId', async (req: AuthRequest, res: Respons
           description: description ?? undefined,
           finalPrice,
           currency: typeof b.currency === 'string' && b.currency ? String(b.currency) : undefined,
-          bookingMode,
+          bookingMode: bookingModeFor(catalog, bookingMode),
           durationMinutes: durationMinutes === null ? null : (durationMinutes ?? undefined),
         },
         include: {

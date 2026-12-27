@@ -94,6 +94,11 @@ const icons = {
       <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" />
     </svg>
   ),
+  business: (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-nh-text-secondary" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6" />
+    </svg>
+  ),
   devices: (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-nh-text-secondary" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
       <path d="M13 17H4a2 2 0 01-2-2V6a2 2 0 012-2h13a2 2 0 012 2v1M6 21h7" /><rect x="16" y="10" width="6" height="11" rx="1.5" />
@@ -577,6 +582,8 @@ export default function Profile() {
           <MenuItem icon={icons.calendar} title="My Orders" to="/app/orders" />
           <Divider />
           <MenuItem icon={icons.edit} title="My posts" to="/profile/posts" />
+          <Divider />
+          <MenuItem icon={icons.business} title={user?.companyId ? 'My business' : 'Start your business'} to="/profile/upgrade" />
         </div>
 
         {/* ═══ Section 2: PERSONAL INFO (Accordion) ═══ */}

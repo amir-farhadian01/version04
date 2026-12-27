@@ -140,6 +140,33 @@ router.get('/current-location', async (req: AuthRequest, res: Response) => {
 // ─── Authenticated endpoints ─────────────────────────────────────────────
 router.use(authenticate);
 
+/**
+ * GET /api/places/find?q=… — the one best place in Canada for a postal code or an address.
+ * The same free source as /current-location; needs no key.
+ */
+router.get('/find', async (req: AuthRequest, res: Response) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (q.length < 3 || q.length > 200) return res.status(400).json({ error: 'Enter a postal code or an address.' });
+  try {
+    const url = new URL('https://nominatim.openstreetmap.org/search');
+    url.searchParams.set('q', q);
+    url.searchParams.set('format', 'json');
+    url.searchParams.set('countrycodes', 'ca');
+    url.searchParams.set('limit', '1');
+    const answer = await fetch(url, { headers: { 'User-Agent': 'NeighborlyApp/1.0' }, signal: AbortSignal.timeout(8000) });
+    if (!answer.ok) throw new Error(`place search answered ${answer.status}`);
+    const [found] = (await answer.json()) as Array<{ lat: string; lon: string; display_name: string }>;
+    const [lat, lng] = [Number(found?.lat), Number(found?.lon)];
+    if (!found || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(404).json({ error: 'We could not find this place. Try a street with its city, or use your current place.' });
+    }
+    res.json({ lat, lng, label: found.display_name });
+  } catch (err) {
+    console.error('[places] search failed', err instanceof Error ? err.message : err);
+    res.status(503).json({ error: 'The search for places does not answer right now. Use your current place, or try again.' });
+  }
+});
+
 /** GET /api/places/autocomplete?input=...&session=… */
 router.get('/autocomplete', async (req: AuthRequest, res: Response) => {
   try {

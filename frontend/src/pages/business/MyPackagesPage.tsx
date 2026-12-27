@@ -47,18 +47,11 @@ interface PackageFormData {
   durationMinutes: string;
 }
 
-const BOOKING_MODES = [
-  'inherit_from_catalog',
-  'fixed_price',
-  'negotiable',
-  'inventory_based',
-  'auto_appointment',
-] as const;
-
 const INITIAL_FORM: PackageFormData = {
   serviceCatalogId: '',
   name: '',
   finalPrice: '',
+  // The first version sells ready packages at a fixed price, so there is nothing to choose here.
   bookingMode: 'inherit_from_catalog',
   description: '',
   durationMinutes: '',
@@ -165,9 +158,6 @@ function PackageCard({ pkg, onEdit, onArchive, onUnarchive }: PackageCardProps) 
         </div>
         <div className="text-right ml-3 min-w-[80px]">
           <div className="text-lg font-bold text-foreground">{formatPrice(pkg.finalPrice)}</div>
-          <div className="text-[10px] text-muted-foreground capitalize mt-0.5">
-            {pkg.bookingMode.replace(/_/g, ' ')}
-          </div>
         </div>
       </div>
 
@@ -257,13 +247,13 @@ function PackageFormModal({
 
         {!editingId && (
           <div className="mb-3">
-            <label className="text-xs font-semibold text-foreground/70 mb-1.5 block">Service Catalog *</label>
+            <label className="text-xs font-semibold text-foreground/70 mb-1.5 block">Service *</label>
             <select
               value={form.serviceCatalogId}
               onChange={(e) => onFormChange((prev) => ({ ...prev, serviceCatalogId: e.target.value }))}
               className={inputClass}
             >
-              <option value="">Select a service catalog...</option>
+              <option value="">Select a service</option>
               {catalogs.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -295,21 +285,6 @@ function PackageFormModal({
             min="0"
             className={inputClass}
           />
-        </div>
-
-        <div className="mb-3">
-          <label className="text-xs font-semibold text-foreground/70 mb-1.5 block">Booking Mode</label>
-          <select
-            value={form.bookingMode}
-            onChange={(e) => onFormChange((prev) => ({ ...prev, bookingMode: e.target.value }))}
-            className={inputClass}
-          >
-            {BOOKING_MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {mode.replace(/_/g, ' ')}
-              </option>
-            ))}
-          </select>
         </div>
 
         <div className="mb-4">

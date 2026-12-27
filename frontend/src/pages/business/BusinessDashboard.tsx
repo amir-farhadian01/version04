@@ -281,13 +281,6 @@ export default function BusinessDashboard() {
             <div className="font-heading text-lg sm:text-xl font-bold text-nh-text">My Business</div>
             <div className="text-xs text-nh-text-muted mt-0.5">Workspace · Dashboard</div>
           </div>
-          {/* Live Badge */}
-          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-nh-success/30 bg-nh-success/10">
-            <svg width="8" height="8" viewBox="0 0 24 24" className="fill-nh-success">
-              <circle cx="12" cy="12" r="8" />
-            </svg>
-            <span className="text-[11px] font-semibold text-nh-success">● Live</span>
-          </div>
         </div>
       </div>
 

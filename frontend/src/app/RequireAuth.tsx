@@ -3,13 +3,14 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { signInPath } from '../lib/authRedirect.js'
 import { useAuthStore } from '../store/authStore.js'
 
-export function RequireAuth({ children, roles }: { children: ReactNode; roles?: string[] }) {
+/** `orBusiness`: also for somebody who belongs to a business, whatever their role. The server checks which one. */
+export function RequireAuth({ children, roles, orBusiness }: { children: ReactNode; roles?: string[]; orBusiness?: boolean }) {
   const { token, user } = useAuthStore()
   const location = useLocation()
   if (!token) {
     return <Navigate to={signInPath(location)} replace />
   }
-  if (roles) {
+  if (roles && !(orBusiness && user?.companyId)) {
     const userRoles = Array.isArray(user?.roles)
       ? user.roles.filter((role): role is string => typeof role === 'string').map((role) => role.toLowerCase())
       : []
