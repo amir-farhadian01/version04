@@ -23,6 +23,9 @@ interface ProviderOrder {
   serviceName: string
   packageName: string | null
   packagePrice: number | null
+  packageCurrency: string | null
+  workspaceName: string | null
+  scheduleFlexibility: string | null
   staffName: string | null
   staffAvatarUrl: string | null
   amount: number
@@ -71,13 +74,12 @@ interface ApiOrderItem {
   serviceCatalog?: {
     name?: string
   }
-  matchedPackage?: {
-    name?: string
-    finalPrice?: number
-  }
-  matchedWorkspace?: {
-    id?: string
-  }
+  scheduleFlexibility?: string
+  /** Set once the customer has picked the business. */
+  matchedSummary?: {
+    workspace?: { id?: string; name?: string }
+    package?: { name?: string; finalPrice?: number; currency?: string }
+  } | null
   assignedStaff?: {
     displayName?: string
     firstName?: string
@@ -108,9 +110,9 @@ type TabId = (typeof TABS)[number]['id']
 function mapApiOrder(item: ApiOrderItem, fallbackWorkspaceId: string): ProviderOrder {
   const customer = item.customer ?? {}
   const serviceCatalog = item.serviceCatalog ?? {}
-  const matchedPackage = item.matchedPackage ?? {}
+  const matchedPackage = item.matchedSummary?.package ?? {}
   const assignedStaff = item.assignedStaff ?? {}
-  const matchedWorkspace = item.matchedWorkspace ?? {}
+  const matchedWorkspace = item.matchedSummary?.workspace ?? {}
   const payment = item.payment ?? {}
 
   const customerName =
@@ -139,9 +141,13 @@ function mapApiOrder(item: ApiOrderItem, fallbackWorkspaceId: string): ProviderO
     serviceName: serviceCatalog.name ?? 'Unknown Service',
     packageName: matchedPackage.name ?? null,
     packagePrice: matchedPackage.finalPrice ?? null,
+    packageCurrency: matchedPackage.currency ?? null,
+    workspaceName: matchedWorkspace.name ?? null,
+    scheduleFlexibility: item.scheduleFlexibility ?? null,
     staffName,
     staffAvatarUrl: assignedStaff.avatarUrl ?? null,
-    amount: payment.amount ?? matchedPackage.finalPrice ?? 0,
+    // Payments are stored in cents, package prices in dollars.
+    amount: payment.amount ?? Math.round((matchedPackage.finalPrice ?? 0) * 100),
     commission: null,
     paymentRef: payment.id ?? null,
     completedAt: item.completedAt ?? null,
@@ -213,7 +219,7 @@ export default function BusinessMessages() {
 
   const activeOrders = orders.filter(
     (o) => ['matching', 'negotiation', 'contracted', 'in_progress'].includes(o.phase) ||
-           ['matching', 'contracted', 'in_progress'].includes(o.status),
+           ['matching', 'contracted', 'paid', 'in_progress'].includes(o.status),
   )
 
   const historyOrders = orders.filter(

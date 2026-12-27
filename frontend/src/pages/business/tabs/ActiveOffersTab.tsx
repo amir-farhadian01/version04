@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import api from '../../../lib/api'
 import { AsyncState } from '../../../components/ui/AsyncState'
+import { OfflinePaymentNotice } from '../../../components/orders/OfflinePaymentNotice'
+import { apiErrorMessage } from '../../../lib/apiError'
+import { bookingTime } from '../../../lib/bookingTime'
 
 interface ActiveOffer {
   id: string
@@ -16,6 +19,20 @@ interface ActiveOffer {
   matchingExpiresAt: string | null
   createdAt: string
   workspaceId: string
+  packageName: string | null
+  packagePrice: number | null
+  packageCurrency: string | null
+  workspaceName: string | null
+  scheduleFlexibility: string | null
+}
+
+type OfferAction = 'accepting' | 'declining' | 'starting' | 'finishing'
+
+/** The customer has picked this business: the invitation is over and the work can be run. */
+const CONFIRMED_LABELS: Record<string, string> = {
+  contracted: 'Booking confirmed',
+  paid: 'Booking confirmed',
+  in_progress: 'Work in progress',
 }
 
 interface Props {
@@ -26,7 +43,8 @@ interface Props {
 }
 
 export default function ActiveOffersTab({ offers, loading, error, onRefresh }: Props) {
-  const [actionState, setActionState] = useState<Record<string, 'accepting' | 'declining'>>({})
+  const [actionState, setActionState] = useState<Record<string, OfferAction | undefined>>({})
+  const [actionErrors, setActionErrors] = useState<Record<string, string | undefined>>({})
   const [declineOrderId, setDeclineOrderId] = useState<string | null>(null)
   const [declineReason, setDeclineReason] = useState('')
 
@@ -52,37 +70,42 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
     return `${days}d remaining`
   }
 
-  const handleAccept = async (orderId: string) => {
-    setActionState((p) => ({ ...p, [orderId]: 'accepting' }))
-    try {
-      await api.post(`/orders/${orderId}/accept-invite`, { accepted: true })
-      onRefresh()
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to accept'
-      alert(msg)
-    } finally {
-      setActionState((p) => ({ ...p, [orderId]: undefined as unknown as 'accepting' | 'declining' }))
-    }
-  }
+  const setActionError = (orderId: string, message?: string) =>
+    setActionErrors((p) => ({ ...p, [orderId]: message }))
 
-  const handleDecline = async (orderId: string) => {
-    if (!declineReason.trim() || declineReason.length < 5) {
-      alert('Please provide a reason (at least 5 characters)')
-      return
-    }
-    setActionState((p) => ({ ...p, [orderId]: 'declining' }))
+  /** Runs one action on an order. A refusal is shown on its card, with the reason of the server. */
+  const runAction = async (orderId: string, action: OfferAction, request: () => Promise<unknown>, fallback: string) => {
+    setActionState((p) => ({ ...p, [orderId]: action }))
+    setActionError(orderId)
     try {
-      await api.post(`/orders/${orderId}/accept-invite`, { accepted: false, declineReason: declineReason.trim() })
+      await request()
       setDeclineOrderId(null)
       setDeclineReason('')
       onRefresh()
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to decline'
-      alert(msg)
+      setActionError(orderId, apiErrorMessage(err, fallback))
     } finally {
-      setActionState((p) => ({ ...p, [orderId]: undefined as unknown as 'accepting' | 'declining' }))
+      setActionState((p) => ({ ...p, [orderId]: undefined }))
     }
   }
+
+  const handleAccept = (orderId: string) =>
+    runAction(orderId, 'accepting', () => api.post(`/orders/${orderId}/accept-invite`, { accepted: true }), 'Failed to accept')
+
+  const handleDecline = (orderId: string) => {
+    const reason = declineReason.trim()
+    if (reason.length < 5) {
+      setActionError(orderId, 'Please provide a reason (at least 5 characters)')
+      return
+    }
+    return runAction(orderId, 'declining', () => api.post(`/orders/${orderId}/accept-invite`, { accepted: false, declineReason: reason }), 'Failed to decline')
+  }
+
+  const handleStart = (orderId: string) =>
+    runAction(orderId, 'starting', () => api.post(`/orders/${orderId}/start-job`), 'Failed to start the work')
+
+  const handleFinish = (orderId: string) =>
+    runAction(orderId, 'finishing', () => api.post(`/orders/${orderId}/complete`), 'Failed to finish the work')
 
   const openDeclineDialog = (orderId: string) => {
     setDeclineOrderId(orderId)
@@ -94,7 +117,8 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
     <div style={{ paddingBottom: 40 }}>
       {offers.map((offer) => {
         const expiry = formatExpiry(offer.matchingExpiresAt)
-        const isExpired = expiry === 'Expired'
+        const confirmedLabel = CONFIRMED_LABELS[offer.status]
+        const isExpired = !confirmedLabel && expiry === 'Expired'
         const acting = actionState[offer.id]
 
         return (
@@ -176,9 +200,9 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
                   textTransform: 'uppercase',
                 }}
               >
-                {offer.phase?.replace(/_/g, ' ') ?? offer.status?.replace(/_/g, ' ')}
+                {confirmedLabel ?? offer.phase?.replace(/_/g, ' ') ?? offer.status?.replace(/_/g, ' ')}
               </span>
-              {expiry && (
+              {!confirmedLabel && expiry && (
                 <span
                   style={{
                     fontSize: 10,
@@ -192,15 +216,30 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
                   ⏱ {expiry}
                 </span>
               )}
-              {offer.scheduledAt && (
+              {!confirmedLabel && offer.scheduledAt && (
                 <span style={{ fontSize: 10, color: 'var(--text3)' }}>
                   📅 {formatDate(offer.scheduledAt)}
                 </span>
               )}
             </div>
 
+            {confirmedLabel && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, color: 'var(--text)' }}>
+                <div>{[offer.workspaceName, offer.packageName].filter(Boolean).join(' · ')}</div>
+                {offer.packagePrice != null && <div>Price: {offer.packageCurrency ?? 'CAD'} {offer.packagePrice.toFixed(2)}</div>}
+                <div>Time: {bookingTime(offer.scheduledAt, offer.scheduleFlexibility)}</div>
+                {offer.status !== 'paid' && <OfflinePaymentNotice viewer="business" />}
+              </div>
+            )}
+
+            {actionErrors[offer.id] && (
+              <div role="alert" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(255,59,48,0.12)', color: 'var(--red)', fontSize: 12 }}>
+                {actionErrors[offer.id]}
+              </div>
+            )}
+
             {/* Action Buttons */}
-            {!isExpired && offer.status !== 'contracted' && offer.status !== 'in_progress' && (
+            {!isExpired && !confirmedLabel && (
               <>
                 {declineOrderId === offer.id ? (
                   <div style={{ marginTop: 6 }}>
@@ -298,31 +337,6 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
                     </button>
                     <button
                       onClick={() => {
-                        const price = prompt('Enter counter-offer amount ($):', offer.budget != null ? String(offer.budget / 100) : '')
-                        if (price && !isNaN(Number(price))) {
-                          api.post(`/orders/${offer.id}/accept-invite`, {
-                            accepted: true,
-                            counterOfferAmount: Math.round(Number(price) * 100),
-                          }).then(() => onRefresh()).catch(() => {})
-                        }
-                      }}
-                      style={{
-                        flex: '1 1 calc(50% - 3px)',
-                        minWidth: 90,
-                        padding: '9px 0',
-                        borderRadius: 10,
-                        border: '1px solid var(--warn)',
-                        background: 'transparent',
-                        color: 'var(--warn)',
-                        fontSize: 12,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      💰 Counter-offer
-                    </button>
-                    <button
-                      onClick={() => {
                         window.open(`/orders/${offer.id}`, '_blank')
                       }}
                       style={{
@@ -346,9 +360,27 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
               </>
             )}
 
-            {/* Action buttons for contracted/in_progress — Open Chat only */}
-            {!isExpired && (offer.status === 'contracted' || offer.status === 'in_progress') && (
-              <div style={{ marginTop: 6 }}>
+            {/* Confirmed bookings: run the work, or open the order */}
+            {confirmedLabel && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                <button
+                  onClick={() => (offer.status === 'in_progress' ? handleFinish(offer.id) : handleStart(offer.id))}
+                  disabled={Boolean(acting)}
+                  style={{
+                    width: '100%',
+                    padding: '9px 0',
+                    borderRadius: 10,
+                    border: 'none',
+                    background: 'var(--primary)',
+                    color: '#fff',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    opacity: acting ? 0.6 : 1,
+                  }}
+                >
+                  {acting === 'starting' ? 'Starting...' : acting === 'finishing' ? 'Finishing...' : offer.status === 'in_progress' ? 'Finish work' : 'Start work'}
+                </button>
                 <button
                   onClick={() => {
                     window.open(`/orders/${offer.id}`, '_blank')

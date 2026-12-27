@@ -3,9 +3,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import BusinessMessages from '../BusinessMessages.js'
 
-const get = vi.hoisted(() => vi.fn())
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 
-vi.mock('../../../lib/api', () => ({ default: { get } }))
+vi.mock('../../../lib/api', () => ({ default: { get, post } }))
 vi.mock('../../../components/ui/phone/StatusBar', () => ({ StatusBar: () => null }))
 vi.mock('../../../components/ui/phone/BottomNav', () => ({
   BottomNav: () => null,
@@ -24,7 +24,7 @@ function openMessages() {
   )
 }
 
-afterEach(() => vi.clearAllMocks())
+afterEach(() => vi.resetAllMocks())
 
 describe('BusinessMessages isolated fixtures', () => {
   it('renders the loading state before the isolated empty fixture resolves', async () => {
@@ -60,5 +60,91 @@ describe('BusinessMessages isolated fixtures', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('No active offers')).toBeInTheDocument()
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('actions of the business', () => {
+  const order = (over: object) => ({
+    data: {
+      ...emptyOrdersFixture,
+      items: [{
+        id: 'order-1', status: 'matching', phase: 'order', serviceCatalog: { name: 'Oil service' }, scheduledAt: '2027-01-05T15:30:00.000Z',
+        createdAt: '2026-12-26T00:00:00.000Z', updatedAt: '2026-12-26T00:00:00.000Z', ...over,
+      }],
+    },
+  })
+  const confirmed = {
+    status: 'contracted', phase: 'job',
+    matchedSummary: { workspace: { id: 'business-1', name: 'Quick Fix' }, package: { name: 'Oil change', finalPrice: 79, currency: 'CAD' } },
+  }
+  const click = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }))
+  const refusal = (data: object) => ({ response: { data } })
+
+  it('offers accept and decline for an invitation, without a counter-offer', async () => {
+    get.mockResolvedValue(order({}))
+    post.mockResolvedValue({ data: {} })
+    openMessages()
+    expect(await screen.findByRole('button', { name: /Decline/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Counter/ })).not.toBeInTheDocument()
+    await click(/Accept/)
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/orders/order-1/accept-invite', { accepted: true }))
+  })
+
+  it.each([
+    [{ error: 'The invitation changed' }, 'The invitation changed'],
+    [{ message: 'No capacity' }, 'No capacity'],
+    [{}, 'Failed to accept'],
+  ])('shows why an invitation could not be accepted: %j', async (data, text) => {
+    get.mockResolvedValue(order({}))
+    post.mockRejectedValue(refusal(data))
+    openMessages()
+    await click(/Accept/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+  })
+
+  it('shows why an invitation could not be declined, and keeps the reason', async () => {
+    get.mockResolvedValue(order({}))
+    post.mockRejectedValue(refusal({ error: 'Order is not in matching status' }))
+    openMessages()
+    await click(/Decline/)
+    await click('Confirm Decline')
+    expect(await screen.findByRole('alert')).toHaveTextContent('at least 5 characters')
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'No staff today' } })
+    await click('Confirm Decline')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Order is not in matching status'))
+    expect(post).toHaveBeenCalledWith('/orders/order-1/accept-invite', { accepted: false, declineReason: 'No staff today' })
+    expect(screen.getByRole('textbox')).toHaveValue('No staff today')
+  })
+
+  it('shows a confirmed booking and starts, then finishes the work', async () => {
+    get.mockResolvedValueOnce(order(confirmed)).mockResolvedValueOnce(order({ ...confirmed, status: 'in_progress' })).mockResolvedValue({ data: emptyOrdersFixture })
+    post.mockResolvedValue({ data: {} })
+    openMessages()
+    expect(await screen.findByText('Booking confirmed')).toBeInTheDocument()
+    for (const text of ['Quick Fix · Oil change', 'Price: CAD 79.00', /Time: Jan 5, 2027/, /between you and the customer\. No online payment is needed\./]) {
+      expect(screen.getByText(text)).toBeInTheDocument()
+    }
+    expect(screen.queryByRole('button', { name: /Accept|Decline/ })).not.toBeInTheDocument()
+    await click('Start work')
+    expect(await screen.findByText('Work in progress')).toBeInTheDocument()
+    await click('Finish work')
+    expect(await screen.findByText('No active offers')).toBeInTheDocument()
+    expect(post.mock.calls.map(([path]) => path)).toEqual(['/orders/order-1/start-job', '/orders/order-1/complete'])
+  })
+
+  it('shows why the work cannot start yet', async () => {
+    get.mockResolvedValue(order(confirmed))
+    post.mockRejectedValue(refusal({ code: 'CONTRACT_NOT_APPROVED', error: 'The customer has not approved the contract yet.' }))
+    openMessages()
+    await click('Start work')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The customer has not approved the contract yet.')
+    expect(screen.getByRole('button', { name: 'Start work' })).toBeEnabled()
+  })
+
+  it('shows the package price of a finished order', async () => {
+    get.mockResolvedValue(order({ ...confirmed, status: 'completed' }))
+    openMessages()
+    await click('Completed')
+    expect(await screen.findByText('$79.00')).toBeInTheDocument()
   })
 })
