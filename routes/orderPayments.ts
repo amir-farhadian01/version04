@@ -30,7 +30,7 @@ async function paymentStatusAudience(
   const uid = req.user?.userId;
   const role = req.user?.role;
   if (!uid || !role) return 'deny';
-  if (uid === order.customerId || uid === order.matchedProviderId || STAFF_ROLES.has(role)) return 'full';
+  if (uid === order.customerId || STAFF_ROLES.has(role)) return 'full';
   if (order.matchedWorkspaceId) {
     try {
       await assertWorkspaceCrmAccess(uid, order.matchedWorkspaceId);

@@ -23,6 +23,7 @@ import {
   transitionFulfillment,
   type DriverTransitionAction,
 } from './stateMachine.js';
+import { tryLockStaffTime } from '../staffTime.js';
 import { withSerializableRetry } from './transactions.js';
 import {
   addressSnapshotSchema,
@@ -588,6 +589,9 @@ export class DeliveryService {
   }) {
     const now = this.clock();
     const result = await withSerializableRetry(this.prisma, async (tx) => {
+      if (input.action === 'accept' && !(await tryLockStaffTime(tx, userId))) {
+        throw new DeliveryError('SLOT_CONFLICT', 409, 'Your plan is being changed at this moment. Try again.');
+      }
       const assignment = await tx.deliveryAssignment.findFirst({
         where: { id: assignmentId, businessDriver: { userId, archivedAt: null } },
         include: { businessDriver: { include: { company: { select: { deliveryOperationsEnabled: true } } } }, fulfillment: true },

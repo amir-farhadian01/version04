@@ -66,8 +66,8 @@ With it: only a confirmed booking takes room at its time.
 ## 14. تست واقعی صفحه‌های رزرو روی وب و موبایل — DONE
 Who: `tester`. The whole path, cancel, refusal and full slot, on sample data. Results: `docs/product/booking.md`.
 
-## 15. قانون‌های باقی‌مانده رزرو — first part DONE, rest WAITING
-Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-booking-polish`): contact details of the customer only after the choice (`lib/customerContact.ts`), contracts and quotes for the business side only, a declined match ends its contract, and the findings of the screen test. Still to add, each with a test:
+## 15. قانون‌های باقی‌مانده رزرو — first part DONE, second part IN REVIEW, rest WAITING
+Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-booking-polish`): contact details of the customer only after the choice (`lib/customerContact.ts`), contracts and quotes for the business side only, a declined match ends its contract, and the findings of the screen test. Second part (`task/15b-booking-rules`): who is told of a cancellation, the time of the driver, providers who left, suspended accounts, limits on reasons and proposals, one plan per person, and the full order list on the web. Still to add, each with a test:
 - Decide whether an admin may override the eligibility check in a manual match.
 - Rejecting a quote changes only an order that is still waiting. Needed before the quotes router is connected. `routes/quotes.ts` writes contract amounts in cents while contracts use dollars; use one unit first.
 - Automatic matching checks the business and the provider again when it saves. This is in `lib/matching/`: ask Amir first.
@@ -78,25 +78,17 @@ Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-
 - A booking keeps the package price the customer agreed to, also when the business changes the package later. This probably needs a schema change: ask Amir first.
 - A request that starts from one package goes to every business that offers the service. Decide whether it goes to that business first. This is in `lib/matching/`: ask Amir first.
 - Automatic matching and the invitations save only while the request is still open. This is in `lib/matching/`: ask Amir first. Then looking for another business no longer needs to keep a database connection while it searches.
-- A cancellation is also told to businesses that accepted the invitation and were waiting for the choice of the customer.
-- A cancelled order with a planned delivery also frees the time of the driver.
-- A matched provider who has left the business no longer acts for it on an order.
-- A decline reason has a maximum length, as a cancellation reason has.
 - A contract whose sender has left the business is sent again by a current member before the customer can approve it.
-- Accepting an invitation from the inbox is written in the audit log.
 - Uploads accept a list of allowed file types.
 - The admin match, a payment and a quote each change an order only in the states that allow it.
-- The status of an account is checked on each request, not only at sign-in.
 - The inbox of a business no longer lists a request as won after the customer refused that business.
-- A side can propose another time for one booking only a few times a day, and the time has an upper limit.
-- Leave of the staff and an accepted delivery take the same lock as a new time of a booking, so nobody is planned twice.
-- The order list of a business really filters by phase and can load more than the newest 50.
+- The mobile app can load more than the newest bookings of a business; the web already does.
+- The pages for group and repeated sessions of an order let nobody in; repair them with the same rule for who acts for a business.
 - Order chat: a business sees the same limited data as in its inbox until the customer picks it, and members with the `client` role do not read it. These are chat files: ask Amir first.
 - The name on a public profile, the staff who can be assigned to an order, and the reason of a cancellation follow the same contact rule. Also check the older direct requests, tickets and delivery routes.
 - Photos of an order lose their hidden data (place, device) at upload. Decide what happens to photos already stored.
 - Subcontracting: its sign-in check never lets anybody in. Repair it together with the role check, and end an assignment when the match ends.
 - A contract made from an accepted quote names its sender, so the customer can approve it.
-- The price of a booking is fixed when the customer picks the business, so a later change of the package does not change its contract. Ask Amir first.
 - A contract for a custom bundle takes the total of the bundle as its price.
 
 ## 16. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — DONE
@@ -114,7 +106,7 @@ Who: `backend`, then `tester` and `reviewer`.
 A review by the business about a customer and a review by the customer about the business are two different things. Each order can hold both, and only reviews by customers count in the score and on the page of the business. Probably needs a schema change: ask Amir first.
 Done when: both reviews of one order are saved, and a test shows that the score of the business uses only the ones by customers.
 
-## 19. ساختن و فرستادن قرارداد روی صفحه — IN REVIEW
+## 19. ساختن و فرستادن قرارداد روی صفحه — DONE
 Who: `web`, `mobile`, then `tester` and `reviewer`. The business opens the contract on the card of a confirmed booking, changes the starting text and sends it.
 Done when: a business writes and sends a contract for a confirmed booking, and the customer approves or declines it, on web and mobile.
 

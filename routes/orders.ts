@@ -35,7 +35,7 @@ import {
   RoundRobinValidationError,
 } from '../lib/matching/roundRobin.js';
 import {
-  assertWorkspaceCrmAccess,
+  actsForBusinessOf,
   assertWorkspaceMember,
   listMyBusinessWorkspaces,
   WorkspaceAccessError,
@@ -135,21 +135,6 @@ const SCHEDULE_FLEX = new Set(['asap', 'this_week', 'specific']);
 
 function canViewOrderAsStaff(role: string): boolean {
   return ['owner', 'platform_admin', 'support', 'finance'].includes(role);
-}
-
-async function canViewOrderAsMatchedParty(
-  userId: string,
-  order: { matchedProviderId: string | null; matchedWorkspaceId: string | null },
-): Promise<boolean> {
-  if (order.matchedProviderId && order.matchedProviderId === userId) return true;
-  if (!order.matchedWorkspaceId) return false;
-  try {
-    await assertWorkspaceCrmAccess(userId, order.matchedWorkspaceId);
-    return true;
-  } catch (e) {
-    if (e instanceof WorkspaceAccessError) return false;
-    throw e;
-  }
 }
 
 function pickStr(v: unknown): string | undefined {
@@ -1699,7 +1684,7 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
 
     const providerParty: Prisma.OrderWhereInput = {
       OR: [
-        { matchedProviderId: userId },
+        { matchedProviderId: userId, matchedWorkspaceId: null },
         ...(workspaceIds.length ? [{ matchedWorkspaceId: { in: workspaceIds } } as const] : []),
         attemptScope,
       ],
@@ -1761,8 +1746,7 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
     const items = await Promise.all(
       rows.map(async (r) => {
         const isMine =
-          r.matchedProviderId === userId ||
-          (r.matchedWorkspaceId !== null && workspaceIds.includes(r.matchedWorkspaceId));
+          r.matchedWorkspaceId === null ? r.matchedProviderId === userId : workspaceIds.includes(r.matchedWorkspaceId);
         const picked = isMine && customerPickedBusiness(r);
         const base = await orderToCustomerJson(r);
         const cid = r.serviceCatalog.categoryId;
@@ -1811,22 +1795,6 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
 
 class JobStateConflict extends Error {}
 
-/** The work is run by the chosen provider and the business side of the workspace, not by its clients. */
-async function canRunJob(
-  userId: string,
-  order: { matchedProviderId: string | null; matchedWorkspaceId: string | null },
-): Promise<boolean> {
-  if (order.matchedProviderId === userId) return true;
-  if (!order.matchedWorkspaceId) return false;
-  try {
-    await assertWorkspaceCrmAccess(userId, order.matchedWorkspaceId);
-    return true;
-  } catch (e) {
-    if (e instanceof WorkspaceAccessError) return false;
-    throw e;
-  }
-}
-
 /** Matched provider / workspace staff marks the job complete. Only allowed from `in_progress` → `completed`. */
 router.post('/:id/complete', async (req: AuthRequest, res: Response) => {
   try {
@@ -1844,7 +1812,7 @@ router.post('/:id/complete', async (req: AuthRequest, res: Response) => {
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
-    if (!(await canRunJob(userId, order))) {
+    if (!(await actsForBusinessOf(userId, order))) {
       return res.status(403).json({ error: 'Forbidden' });
     }
     if (order.status !== OrderStatus.in_progress) {
@@ -1924,7 +1892,7 @@ router.post('/:id/start-job', async (req: AuthRequest, res: Response) => {
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
-    if (!(await canRunJob(userId, order))) {
+    if (!(await actsForBusinessOf(userId, order))) {
       return res.status(403).json({ error: 'Forbidden' });
     }
     if (!STARTABLE_STATUSES.includes(order.status)) {
@@ -2347,7 +2315,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ error: 'Order not found' });
     }
     if (order.customerId !== userId && !canViewOrderAsStaff(role)) {
-      const matchedParty = await canViewOrderAsMatchedParty(userId, order);
+      const matchedParty = await actsForBusinessOf(userId, order);
       if (!matchedParty) {
         return res.status(403).json({ error: 'Forbidden' });
       }
@@ -2361,7 +2329,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
       ? (await cancelledByOf([order.id])).get(order.id) ?? null
       : null;
     const timeProposal = (await newestTimeProposals([order])).get(order.id) ?? null;
-    const viewerSide = order.customerId === userId ? 'customer' : (await canRunJob(userId, order)) ? 'business' : null;
+    const viewerSide = order.customerId === userId ? 'customer' : (await actsForBusinessOf(userId, order)) ? 'business' : null;
     const contractVersions = order.orderContract?.versions ?? [];
     const shownContractVersion =
       contractVersions.find((version) => version.status === ContractVersionStatus.sent) ??
@@ -2773,7 +2741,7 @@ router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {
     const body = req.body as Record<string, unknown>;
     const userId = req.user!.userId;
     const accepted = body.accepted === true;
-    const declineReason = typeof body.declineReason === 'string' ? body.declineReason : undefined;
+    const declineReason = pickStr(body.declineReason);
 
     // Accepting means accepting the package price; another amount must not be dropped silently.
     if (body.counterOfferAmount !== undefined) {
@@ -2785,8 +2753,8 @@ router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {
     if (!accepted && !declineReason) {
       return res.status(400).json({ error: 'declineReason is required when declining an invitation' });
     }
-    if (declineReason && declineReason.length < 5) {
-      return res.status(400).json({ error: 'declineReason must be at least 5 characters' });
+    if (!accepted && (declineReason!.length < 5 || declineReason!.length > 500)) {
+      return res.status(400).json({ error: 'declineReason must be 5 to 500 characters' });
     }
 
     const order = await prisma.order.findUnique({
@@ -2804,9 +2772,10 @@ router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {
 
     const attempt = await prisma.offerMatchAttempt.findFirst({
       where: { offerId: id, providerId: userId, status: MatchAttemptStatus.invited },
-      select: { id: true, packageId: true },
+      select: { id: true, packageId: true, workspaceId: true },
     });
-    if (!attempt) {
+    // Somebody who left the business no longer answers for it.
+    if (!attempt || !(await actsForBusinessOf(userId, { matchedProviderId: userId, matchedWorkspaceId: attempt.workspaceId }))) {
       return res.status(404).json({ error: 'No active invitation found for this provider on this order' });
     }
 
@@ -2985,14 +2954,14 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
       },
     });
     const by = order?.customerId === userId ? 'customer' : 'business';
-    if (!order || (by === 'business' && !(await canRunJob(userId, order)))) {
+    if (!order || (by === 'business' && !(await actsForBusinessOf(userId, order)))) {
       return res.status(404).json({ error: 'Order not found' });
     }
     assertMayCancel(by, order);
     const now = new Date();
-    await prisma.$transaction(async (tx) => {
+    const { waitingWorkspaceIds } = await prisma.$transaction(async (tx) => {
       // Claimed first: a refund must not follow a cancellation that lost against the start.
-      await cancelOrder(tx, order, { actorId: userId, by, reason, now });
+      const closed = await cancelOrder(tx, order, { actorId: userId, by, reason, now });
 
       // --- paid: create a refund transaction ---
       if (order.status === OrderStatus.paid) {
@@ -3026,6 +2995,7 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
           // non-fatal
         }
       }
+      return closed;
     });
 
     try {
@@ -3035,7 +3005,7 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
     }
     if (order.matchedProviderId) await freeReservedSlot(order.matchedProviderId, order.scheduledAt);
     try {
-      await notifyOrderCancelled({ orderId: id, reason, cancelledBy: by });
+      await notifyOrderCancelled({ orderId: id, reason, cancelledBy: by, waitingWorkspaceIds });
     } catch (notifyErr) {
       console.error('Failed to notify of a cancelled order:', notifyErr);
     }
@@ -3148,7 +3118,7 @@ async function bookingOfSide(orderId: string, userId: string): Promise<SidedOrde
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) return null;
   if (order.customerId === userId) return { ...order, side: 'customer' };
-  return (await canRunJob(userId, order)) ? { ...order, side: 'business' } : null;
+  return (await actsForBusinessOf(userId, order)) ? { ...order, side: 'business' } : null;
 }
 
 /** The change is saved already; a notification that fails must not turn it into an error. */

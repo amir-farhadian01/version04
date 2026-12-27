@@ -45,6 +45,7 @@ function createFakeDb() {
       queue = result.then(() => undefined, () => undefined);
       return result;
     },
+    $queryRaw: vi.fn(async () => [{ free: true }]),
     company: {
       findUnique: vi.fn(async ({ where }: any) => where.id === state.workspace.id ? state.workspace : null),
       findFirst: vi.fn(async () => null),
@@ -246,6 +247,16 @@ describe('DeliveryService transactional assignment commands', () => {
     expect(busy.db.deliveryAssignment.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ businessDriver: { userId: 'driver-user-1' } }),
     }));
+  });
+
+  it('does not accept while the plan of the driver is being changed', async () => {
+    const { db } = createFakeDb();
+    const service = new DeliveryService(db, () => now);
+    const offered = await service.offerAssignment('manager-1', 'ws-1', 'fulfillment-1', { businessDriverId: 'driver-1', expectedVersion: 1 });
+    vi.mocked(db.$queryRaw).mockResolvedValueOnce([{ free: false }]);
+    await expect(service.respondAssignment('driver-user-1', offered.id, {
+      action: 'accept', expectedAssignmentVersion: 1, expectedFulfillmentVersion: 2,
+    })).rejects.toMatchObject({ code: 'SLOT_CONFLICT', status: 409 });
   });
 
   it('lets exactly one concurrent driver transition advance the aggregate', async () => {

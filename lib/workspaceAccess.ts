@@ -71,6 +71,24 @@ export async function assertWorkspaceCrmAccess(
 }
 
 /**
+ * True for the business side of the workspace of an order. The chosen provider counts only
+ * while they are part of it: somebody who left no longer acts for the business.
+ */
+export async function actsForBusinessOf(
+  userId: string,
+  order: { matchedProviderId: string | null; matchedWorkspaceId: string | null },
+): Promise<boolean> {
+  if (!order.matchedWorkspaceId) return order.matchedProviderId === userId;
+  try {
+    await assertWorkspaceCrmAccess(userId, order.matchedWorkspaceId);
+    return true;
+  } catch (error) {
+    if (error instanceof WorkspaceAccessError) return false;
+    throw error;
+  }
+}
+
+/**
  * An invoice may only name a customer who has ordered from this workspace and an
  * order matched to it (and, when both are given, that customer's order).
  */

@@ -8,6 +8,7 @@ import prisma from '../../lib/db.js';
 import adminOrdersRoutes from '../adminOrders.js';
 import contractRoutes from '../orderContracts.js';
 import ordersRoutes from '../orders.js';
+import staffScheduleRoutes from '../staffSchedule.js';
 import { signAccessToken } from '../../lib/jwt.js';
 
 // Opt-in, like orders.persistence: a disposable loopback database named cycle* only.
@@ -26,6 +27,7 @@ const app = express();
 app.use(express.json());
 app.use('/api/admin/orders', adminOrdersRoutes);
 app.use('/api/orders', ordersRoutes);
+app.use('/api/staff', staffScheduleRoutes);
 app.use('/api/orders/:orderId/contracts', contractRoutes);
 
 describePostgres('Booking again and changing the time (PostgreSQL, opt-in disposable target only)', () => {
@@ -173,8 +175,13 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
   });
 
   describe('changing the time', () => {
-    const from = new Date('2034-04-04T15:00:00Z');
-    const to = new Date('2034-04-06T17:30:00Z');
+    // Always in the coming year, because a proposal further away is refused.
+    const day = (days: number, hour: number, minute = 0) => {
+      const now = new Date();
+      return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 60 + days, hour, minute));
+    };
+    const from = day(0, 15);
+    const to = day(2, 17, 30);
     const propose = async (id: string, who: string, startAt = to) => {
       const answer = await call(`${id}/time-proposals`, who, { startAt: startAt.toISOString() });
       expect(answer.status).toBe(201);
@@ -206,7 +213,7 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
       for (const who of [customer, first.owner]) expect(await notified(who, id, 'booking_time_accepted')).toHaveLength(1);
 
       // Somebody of the team is busy at the next time: that reservation is released.
-      const next = new Date('2034-04-08T09:00:00Z');
+      const next = day(4, 9);
       await prisma.staffSlotBlock.create({ data: { ...staff, reason: 'leave', ...hour(next, 1_800_000) } });
       expect((await answer(id, await propose(id, first.owner, next), 'accept', customer)).status).toBe(200);
       expect(await prisma.staffSlotBlock.count({ where: { orderId: id } })).toBe(0);
@@ -243,13 +250,22 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
     it('gives one free time to only one of two bookings', async () => {
       const { id: catalogId, first } = await catalog([BookingMode.quote_first], 1);
       for (let round = 0; round < 4; round++) {
-        const free = new Date(Date.UTC(2035, 1, 1 + round, 15));
+        const free = day(40 + round, 15);
         const pair = await Promise.all([1, 2].map((month) =>
-          order(catalogId, OrderStatus.contracted, first, at(new Date(Date.UTC(2036, month, 1 + round, 15))))));
+          order(catalogId, OrderStatus.contracted, first, at(day(50 + 10 * month + round, 15)))));
         const proposals = await Promise.all(pair.map(({ id }) => propose(id, customer, free)));
         const answers = await Promise.all(pair.map(({ id }, i) => answer(id, proposals[i]!, 'accept', first.owner)));
         expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
       }
+    });
+
+    it('plans the time of one person only once, also at the same moment', async () => {
+      const { first } = await catalog([BookingMode.quote_first]);
+      await prisma.companyUser.create({ data: { companyId: first.workspace, userId: first.owner, role: 'owner' } });
+      const leave = () => request(app).post(`/api/staff/workspaces/${first.workspace}/staff/${first.owner}/block-slot`)
+        .set('Authorization', token(first.owner)).send({ startAt: from.toISOString(), endAt: to.toISOString(), reason: 'Leave' });
+      const answers = await Promise.all([leave(), leave(), leave()]);
+      expect(answers.map(({ status }) => status).sort()).toEqual([201, 409, 409]);
     });
 
     it('ends with a cancellation or the start of the work, also at the same moment', async () => {
@@ -266,7 +282,7 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
           expect(after.status).toBe(ended.status === 200 ? status : OrderStatus.contracted);
           expect(after.timeProposals[0]!.status).toBe(accepted.status === 200 ? 'accepted' : 'closed');
           expect(after.scheduledAt).toEqual(accepted.status === 200 ? to : from);
-          expect((await call(`${id}/time-proposals`, customer, { startAt: '2034-05-05T15:00:00Z' })).status)
+          expect((await call(`${id}/time-proposals`, customer, { startAt: day(31, 15).toISOString() })).status)
             .toBe(ended.status === 200 ? 409 : 201);
         }
       }
@@ -340,6 +356,21 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
         plannedStartAt: from, plannedEndAt: new Date(+from + 3_600_000),
       } });
       expect((await answer(id, await propose(id, customer), 'accept', first.owner)).body).toMatchObject({ deliveryUnchanged: true });
+    });
+
+    it('takes a time within a year, and only a few proposals a day from one side', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.quote_first]);
+      const { id } = await order(catalogId, OrderStatus.contracted, first, at(from));
+      const send = (userId: string, startAt: Date) => call(`${id}/time-proposals`, userId, { startAt: startAt.toISOString() });
+      expect((await send(customer, new Date(Date.now() + 400 * 86_400_000))).body.code).toBe('TOO_FAR');
+      for (let round = 0; round < 5; round += 1) {
+        const sent = await send(customer, to);
+        expect(sent.status).toBe(201);
+        expect((await call(`${id}/time-proposals/${sent.body.order.timeProposal.id}/withdraw`, customer)).status).toBe(200);
+      }
+      const refused = await send(customer, to);
+      expect([refused.status, refused.body.code]).toEqual([429, 'TOO_MANY_PROPOSALS']);
+      expect((await send(first.owner, to)).status).toBe(201);
     });
 
     it('is only for a confirmed booking', async () => {

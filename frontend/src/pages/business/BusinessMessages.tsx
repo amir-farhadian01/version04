@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
 import type { CancelledBy, TimeProposal } from '../../services/orders'
@@ -120,6 +120,13 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]['id']
 
+const STATUSES: Record<TabId, string[]> = {
+  active: ['matching', 'matched', 'contracted', 'paid', 'in_progress'],
+  history: ['cancelled'],
+  completed: ['completed', 'closed'],
+}
+const PAGE_SIZE = 50
+
 function mapApiOrder(item: ApiOrderItem, fallbackWorkspaceId: string): ProviderOrder {
   const customer = item.customer ?? {}
   const serviceCatalog = item.serviceCatalog ?? {}
@@ -200,79 +207,67 @@ export default function BusinessMessages() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const fetchOrders = async () => {
+  const [hasMore, setHasMore] = useState(false)
+  const lastRequest = useRef(0)
+
+  /** Loads the pages from the start again, so that an order that moved is not missed. */
+  const fetchOrders = async (pages = 1) => {
     if (!workspaceId) return
+    const request = ++lastRequest.current
     setLoading(true)
     setError(null)
     try {
-      let phases: string[] = []
-      if (activeTab === 'active') {
-        phases = ['negotiation', 'matching', 'contracted', 'in_progress']
-      } else if (activeTab === 'history') {
-        phases = ['cancelled', 'declined', 'superseded']
-      } else if (activeTab === 'completed') {
-        phases = ['completed', 'closed']
+      const items: ApiOrderItem[] = []
+      let total = 0
+      for (let page = 1; page <= pages; page += 1) {
+        const res = await api.get<ProviderOrdersResponse>('/orders/provider/me', {
+          params: { status: STATUSES[activeTab], page, pageSize: PAGE_SIZE },
+        })
+        items.push(...(res.data.items ?? []))
+        total = res.data.total ?? 0
       }
-
-      const res = await api.get<ProviderOrdersResponse>('/orders/provider/me', {
-        params: {
-          phases: phases.join(','),
-          page: 1,
-          pageSize: 50,
-        },
-      })
-
-      const items = res.data.items ?? []
-      const mapped: ProviderOrder[] = items.map((item) => mapApiOrder(item, workspaceId))
-      setOrders(mapped)
+      if (request !== lastRequest.current) return
+      setOrders([...new Map(items.map((item) => [item.id, mapApiOrder(item, workspaceId)])).values()])
+      setHasMore(total > pages * PAGE_SIZE)
     } catch (err: unknown) {
+      if (request !== lastRequest.current) return
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to load orders'
       setError(msg)
     } finally {
-      setLoading(false)
+      if (request === lastRequest.current) setLoading(false)
     }
   }
 
   useEffect(() => { fetchOrders() }, [workspaceId, activeTab])
 
-  const activeOrders = orders.filter(
-    (o) => ['matching', 'negotiation', 'contracted', 'in_progress'].includes(o.phase) ||
-           ['matching', 'matched', 'contracted', 'paid', 'in_progress'].includes(o.status),
-  )
-
-  const historyOrders = orders.filter(
-    (o) => ['cancelled'].includes(o.status) ||
-           ['declined', 'superseded'].includes(o.phase),
-  )
-
-  const completedOrders = orders
-    .filter((o) => ['completed', 'closed'].includes(o.status) || ['completed', 'closed'].includes(o.phase))
-    .map(toCompletedOrder)
+  const loadedPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE))
+  const refresh = () => fetchOrders(loadedPages)
+  const inTab = orders.filter((order) => STATUSES[activeTab].includes(order.status))
 
   const renderTabContent = () => {
     switch (activeTab) {
       case 'active':
         return (
           <ActiveOffersTab
-            offers={activeOrders}
+            offers={inTab}
             loading={loading}
             error={error}
-            onRefresh={fetchOrders}
+            onRefresh={refresh}
           />
         )
       case 'history':
         return (
           <OffersHistoryTab
-            offers={historyOrders}
-            loading={loading}
+            offers={inTab}
+            loading={loading && orders.length === 0}
             error={error}
           />
         )
       case 'completed':
         return (
           <CompletedOrdersTab
-            orders={completedOrders}
-            loading={loading}
+            orders={inTab.map(toCompletedOrder)}
+            loading={loading && orders.length === 0}
             error={error}
           />
         )
@@ -299,7 +294,7 @@ export default function BusinessMessages() {
               Offers, Orders & Jobs
             </div>
           </div>
-          <div onClick={fetchOrders} style={{ cursor: 'pointer', padding: 4 }}>
+          <div onClick={refresh} style={{ cursor: 'pointer', padding: 4 }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--text2)">
               <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
             </svg>
@@ -337,6 +332,19 @@ export default function BusinessMessages() {
       {/* Tab Content */}
       <div style={{ flex: 1, overflowY: 'auto', scrollbarWidth: 'none' }}>
         {renderTabContent()}
+        {hasMore && !error && (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => fetchOrders(loadedPages + 1)}
+            style={{
+              display: 'block', margin: '12px auto', padding: '10px 18px', borderRadius: 10, border: '1px solid var(--border)',
+              background: 'transparent', color: 'var(--primary)', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+            }}
+          >
+            {loading ? 'Loading…' : 'Load more'}
+          </button>
+        )}
         <div style={{ height: 100 }} />
       </div>
 

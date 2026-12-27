@@ -45,8 +45,24 @@ describe('BusinessMessages isolated fixtures', () => {
 
     expect(await screen.findByText('No active offers')).toBeInTheDocument()
     expect(get).toHaveBeenCalledWith('/orders/provider/me', {
-      params: { phases: 'negotiation,matching,contracted,in_progress', page: 1, pageSize: 50 },
+      params: { status: ['matching', 'matched', 'contracted', 'paid', 'in_progress'], page: 1, pageSize: 50 },
     })
+  })
+
+  it('loads more than the newest 50 orders', async () => {
+    const page = (from: number, count: number) => ({ data: {
+      total: 60, page: 1, pageSize: 50,
+      items: Array.from({ length: count }, (_, index) => ({
+        id: `order-${from + index}`, status: 'contracted', phase: 'job', serviceCatalog: { name: `Service ${from + index}` },
+        createdAt: '2026-12-26T00:00:00.000Z', updatedAt: '2026-12-26T00:00:00.000Z',
+      })),
+    } })
+    get.mockImplementation(async (_path: string, { params }: { params: { page: number } }) => (params.page === 1 ? page(1, 50) : page(51, 10)))
+    openMessages()
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+    expect(await screen.findByText(/Service 60/)).toBeInTheDocument()
+    expect(screen.getByText(/Service 50/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Load more/ })).not.toBeInTheDocument()
   })
 
   it('retries an isolated API error without changing the orders contract', async () => {

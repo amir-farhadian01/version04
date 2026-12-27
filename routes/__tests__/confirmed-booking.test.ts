@@ -17,6 +17,7 @@ const db = vi.hoisted(() => ({
   contractEvent: { create: vi.fn() },
   jobRecord: { findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn() },
   staffSlotBlock: { deleteMany: vi.fn() },
+  fulfillment: { findUnique: vi.fn() },
   orderSession: { updateMany: vi.fn() },
   product: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   payment: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
@@ -65,7 +66,7 @@ type State = {
   scheduledAt?: Date;
 };
 let state: State;
-const members: Record<string, string> = { 'staff-1': 'staff', 'client-1': 'client' };
+const members: Record<string, string> = { 'provider-1': 'staff', 'staff-1': 'staff', 'client-1': 'client' };
 const contract = (...statuses: ContractVersionStatus[]) => {
   state.versions = statuses.map((status, index) => ({
     id: `version-${index + 1}`, versionNumber: index + 1, status, sentAt: status === ContractVersionStatus.draft ? null : new Date(), sentById: 'owner-1',
@@ -117,6 +118,7 @@ beforeEach(() => {
   });
   db.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({ id: where.id, role: 'customer', status: 'active' }));
   db.company.findUnique.mockResolvedValue({ id: 'workspace-1', ownerId: 'owner-1' });
+  db.offerMatchAttempt.findMany.mockResolvedValue([]);
   db.companyUser.findUnique.mockImplementation(async ({ where }: { where: { companyId_userId: { userId: string } } }) => {
     const role = members[where.companyId_userId.userId];
     return role ? { role } : null;
@@ -570,7 +572,7 @@ describe('POST /accept-invite with another amount', () => {
   it.each([5000, 0, null, '50'])('refuses counterOfferAmount %j and leaves the invitation open', async (counterOfferAmount) => {
     state.status = OrderStatus.matching;
     db.offerMatchAttempt.findMany.mockResolvedValue([]);
-    db.offerMatchAttempt.findFirst.mockResolvedValue({ id: 'attempt-1', packageId: 'package-1' });
+    db.offerMatchAttempt.findFirst.mockResolvedValue({ id: 'attempt-1', packageId: 'package-1', workspaceId: 'workspace-1' });
     db.offerMatchAttempt.updateMany.mockResolvedValue({ count: 1 });
     const response = await post('accept-invite', 'provider-1', { accepted: true, counterOfferAmount });
     expect(response.status).toBe(400);

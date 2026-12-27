@@ -1,6 +1,7 @@
 import { BookingSide, BookingTimeProposalStatus, OrderStatus, Prisma, type Order } from '@prisma/client';
 import { assertProviderHasRoom, lockProviderCalendar } from './bookingCapacity.js';
 import prisma from './db.js';
+import { lockStaffTime } from './staffTime.js';
 import { hasWorkStarted, STARTABLE_STATUSES } from './orderJob.js';
 
 /** The time may not be changed. `status` and `body` are the answer to the caller. */
@@ -21,8 +22,14 @@ const REFUSALS = {
   PROPOSAL_CLOSED: 'This proposal is no longer open. Reload the order.',
   NOT_YOUR_ANSWER: 'Only the other side can accept or decline this time, and only the side that proposed it can withdraw it.',
   TIME_PASSED: 'The proposed time has passed. Propose another one.',
+  TOO_FAR: 'Choose a time within the next year.',
+  TOO_MANY_PROPOSALS: 'You have proposed several times for this booking today. Talk to the other side in the chat, or try again tomorrow.',
   SAME_TIME: 'This is already the time of the booking. Choose another one.',
 } as const;
+
+const DAY = 24 * 60 * 60 * 1000;
+/** Each proposal sends a notice to the other side. */
+const PROPOSALS_A_DAY = 5;
 
 const refuse = (code: keyof typeof REFUSALS, status?: number) =>
   new TimeChangeRefusedError({ code, error: REFUSALS[code] }, status);
@@ -80,10 +87,15 @@ export async function proposeTime(order: TimeChangeOrder, actor: Actor, startAt:
   assertTimeCanChange(order);
   const now = new Date();
   if (startAt <= now) throw refuse('TIME_PASSED', 400);
+  if (startAt.getTime() > now.getTime() + 366 * DAY) throw refuse('TOO_FAR', 400);
   if (order.scheduledAt?.getTime() === startAt.getTime()) throw refuse('SAME_TIME', 400);
   try {
     await prisma.$transaction(async (tx) => {
       await claimOrder(tx, order, { updatedAt: now });
+      const today = await tx.bookingTimeProposal.count({
+        where: { orderId: order.id, proposedBy: actor.side, createdAt: { gt: new Date(now.getTime() - DAY) } },
+      });
+      if (today >= PROPOSALS_A_DAY) throw refuse('TOO_MANY_PROPOSALS', 429);
       const { id: proposalId } = await tx.bookingTimeProposal.create({
         data: {
           orderId: order.id, proposedBy: actor.side, proposedById: actor.userId, startAt, previousStartAt: order.scheduledAt,
@@ -199,8 +211,7 @@ async function moveStaffTime(tx: Prisma.TransactionClient, orderId: string, shif
   let released = false;
   for (const staffId of new Set(blocks.map((block) => block.staffId))) {
     // Two bookings of different providers can move the same person at the same moment.
-    const key = JSON.stringify(['staff-time', staffId]);
-    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+    await lockStaffTime(tx, staffId);
   }
   for (const block of blocks) {
     const time = shift === null ? null : {

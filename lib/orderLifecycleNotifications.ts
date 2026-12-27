@@ -109,15 +109,15 @@ const orderPartiesSelect = {
   },
 } as const;
 
-/** The provider, the owner and the team of the chosen business; not its clients. */
+/** The owner and the team of the chosen business; not its clients. */
 function businessUserIds(order: {
   matchedProviderId: string | null;
   matchedWorkspace: { ownerId: string; members: Array<{ userId: string; role: string }> } | null;
 }): string[] {
   const team = (order.matchedWorkspace?.members ?? []).filter((member) => member.role !== 'client');
   return [...new Set([
-    order.matchedProviderId,
-    order.matchedWorkspace?.ownerId,
+    // A provider who left the business is no longer told about its orders.
+    order.matchedWorkspace ? order.matchedWorkspace.ownerId : order.matchedProviderId,
     ...team.map((member) => member.userId),
   ])].filter((id): id is string => Boolean(id));
 }
@@ -130,8 +130,10 @@ export async function notifyOrderCancelled(data: {
   orderId: string;
   reason: string;
   cancelledBy: 'customer' | 'business';
+  /** Businesses that accepted the invitation and waited for the choice of the customer. */
+  waitingWorkspaceIds?: string[];
 }): Promise<void> {
-  const { orderId, reason, cancelledBy } = data;
+  const { orderId, reason, cancelledBy, waitingWorkspaceIds = [] } = data;
   const order = await prisma.order.findUnique({ where: { id: orderId }, select: orderPartiesSelect });
   if (!order) return;
 
@@ -139,6 +141,15 @@ export async function notifyOrderCancelled(data: {
   const business = order.matchedWorkspace?.name?.trim() || 'the business';
   const notice = { title: 'Order cancelled', type: 'order_cancelled', link: `/orders/${order.id}` };
   const forBusiness = cancelledBy === 'customer' ? businessUserIds(order) : [];
+  const waiting = waitingWorkspaceIds.length === 0 ? [] : await prisma.company.findMany({
+    where: { id: { in: waitingWorkspaceIds } },
+    select: { id: true, ownerId: true, members: { select: { userId: true, role: true } } },
+  });
+  const told = new Set([order.customerId, ...forBusiness]);
+  const forWaiting = waiting.flatMap((workspace) =>
+    businessUserIds({ matchedProviderId: null, matchedWorkspace: workspace })
+      .filter((userId) => !told.has(userId))
+      .map((userId) => ({ userId, link: `/business/${workspace.id}/messages` })));
   await prisma.notification.createMany({
     data: [
       {
@@ -153,6 +164,13 @@ export async function notifyOrderCancelled(data: {
           userId,
           message: `The order for ${service} was cancelled by the customer. Reason: ${reason}`,
         })),
+      // Without the reason: it can name details that only the chosen business receives.
+      ...forWaiting.map((to) => ({
+        ...notice,
+        ...to,
+        title: 'Request cancelled',
+        message: `The customer cancelled the request for ${service} that you accepted. You do not have to keep the time free.`,
+      })),
     ],
   });
 }

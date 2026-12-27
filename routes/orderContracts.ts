@@ -126,7 +126,6 @@ async function resolveParticipantRole(
   if (!uid || !role) return 'forbidden';
   if (ADMIN_ROLES.has(role)) return 'admin';
   if (uid === order.customerId) return 'customer';
-  if (order.matchedProviderId && uid === order.matchedProviderId) return 'provider';
   if (order.matchedWorkspaceId) {
     try {
       // The business side only: a member with the `client` role is a customer of the workspace.

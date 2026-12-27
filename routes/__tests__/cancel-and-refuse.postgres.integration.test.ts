@@ -119,6 +119,85 @@ describePostgres('Cancelling and refusing (PostgreSQL, opt-in disposable target 
     expect(seen.body.items).toEqual([expect.objectContaining({ id, status: 'cancelled', cancelledBy: 'business', cancelReason: reason.reason })]);
   });
 
+  it('tells a business that waited for the choice, without the reason, and not one that did not answer', async () => {
+    const { id: catalogId, businesses: [waiting, silent] } = await catalog([BookingMode.quote_first, BookingMode.quote_first]);
+    const { id } = await order(catalogId, OrderStatus.matching);
+    const invitation = await attempt(id, waiting!, MatchAttemptStatus.invited);
+    await attempt(id, silent!, MatchAttemptStatus.invited);
+    expect((await call(`workspaces/${waiting!.workspace}/inbox/${invitation.id}/accept`, waiting!.owner)).status).toBe(200);
+    expect(await prisma.auditLog.count({ where: { resourceId: id, action: 'ORDER_PROVIDER_ACCEPTED_INVITE', actorId: waiting!.owner } })).toBe(1);
+
+    expect((await call(`orders/${id}/cancel`, customer, reason)).status).toBe(200);
+    const notices = await prisma.notification.findMany({ where: { userId: { in: [waiting!.owner, silent!.owner] } } });
+    expect(notices).toEqual([expect.objectContaining({ userId: waiting!.owner, title: 'Request cancelled', link: `/business/${waiting!.workspace}/messages` })]);
+    expect(notices[0]!.message).not.toContain(reason.reason);
+  });
+
+  it('accepts a decline reason of 5 to 500 characters only', async () => {
+    const { id: catalogId, businesses: [business] } = await catalog([BookingMode.quote_first]);
+    const { id } = await order(catalogId, OrderStatus.matching);
+    const invitation = await attempt(id, business!, MatchAttemptStatus.invited);
+    for (const text of ['no', 'x'.repeat(501)]) {
+      expect((await call(`workspaces/${business!.workspace}/inbox/${invitation.id}/decline`, business!.owner, { reason: text })).status).toBe(400);
+      expect((await call(`orders/${id}/accept-invite`, business!.owner, { accepted: false, declineReason: text })).status).toBe(400);
+    }
+  });
+
+  it('ends the delivery of a cancelled order and gives the driver the time back, unless the goods are on their way', async () => {
+    const { id: catalogId, businesses: [business] } = await catalog([BookingMode.quote_first]);
+    const { owner, workspace } = business!;
+    const driver = await prisma.businessDriver.create({ data: { companyId: workspace, userId: owner, engagementType: 'hourly' } });
+    const term = await prisma.driverCompensationTermVersion.create({ data: {
+      businessDriverId: driver.id, versionNumber: 1, currency: 'CAD', components: [], proposedById: owner,
+    } });
+    const time = { startAt: new Date(Date.now() + 86_400_000), endAt: new Date(Date.now() + 90_000_000) };
+    const delivery = async (status: 'accepted' | 'picked_up') => {
+      const { id } = await order(catalogId, OrderStatus.contracted, business);
+      const block = await prisma.staffSlotBlock.create({ data: { staffId: owner, workspaceId: workspace, orderId: id, ...time } });
+      const fulfillment = await prisma.fulfillment.create({ data: {
+        orderId: id, workspaceId: workspace, status, pickupAddressSnapshot: {}, dropoffAddressSnapshot: {}, createdById: owner,
+      } });
+      const assignment = await prisma.deliveryAssignment.create({ data: {
+        fulfillmentId: fulfillment.id, businessDriverId: driver.id, compensationTermId: term.id, offeredById: owner, status: 'accepted', staffSlotBlockId: block.id,
+      } });
+      await prisma.fulfillment.update({ where: { id: fulfillment.id }, data: { currentAssignmentId: assignment.id } });
+      expect((await call(`orders/${id}/cancel`, customer, reason)).status).toBe(200);
+      return {
+        delivery: (await prisma.fulfillment.findUniqueOrThrow({ where: { id: fulfillment.id } })).status,
+        assignment: (await prisma.deliveryAssignment.findUniqueOrThrow({ where: { id: assignment.id } })).status,
+        reserved: await prisma.staffSlotBlock.count({ where: { orderId: id } }),
+      };
+    };
+    expect(await delivery('accepted')).toEqual({ delivery: 'cancelled', assignment: 'cancelled', reserved: 0 });
+    expect(await prisma.notification.count({ where: { userId: owner, title: 'Delivery cancelled' } })).toBe(1);
+    expect(await delivery('picked_up')).toEqual({ delivery: 'picked_up', assignment: 'accepted', reserved: 1 });
+  });
+
+  it('no longer lets a provider act for a business they left, or an account that was suspended', async () => {
+    const { id: catalogId, businesses: [business] } = await catalog([BookingMode.quote_first]);
+    const provider = crypto.randomUUID();
+    await user(provider, 'provider');
+    const membership = { companyId: business!.workspace, userId: provider };
+    await prisma.companyUser.create({ data: { ...membership, role: 'staff' } });
+    const { id } = await order(catalogId, OrderStatus.contracted, business, { matchedProviderId: provider });
+    const list = async () => {
+      const { status, body } = await request(app).get('/api/orders/provider/me').set('Authorization',
+        `Bearer ${signAccessToken({ userId: provider, role: 'provider', email: 'x@example.invalid' })}`);
+      return [status, (body.items as unknown[] | undefined)?.length];
+    };
+    expect(await list()).toEqual([200, 1]);
+    await prisma.companyUser.delete({ where: { companyId_userId: membership } });
+    expect(await list()).toEqual([200, 0]);
+    for (const action of ['start-job', 'cancel']) {
+      expect([403, 404]).toContain((await call(`orders/${id}/${action}`, provider, reason)).status);
+    }
+    expect((await call(`orders/${id}/cancel`, customer, reason)).status).toBe(200);
+    expect(await prisma.notification.count({ where: { userId: provider } })).toBe(0);
+
+    await prisma.user.update({ where: { id: provider }, data: { status: 'suspended' } });
+    expect(await list()).toEqual([401, undefined]);
+  });
+
   it('lets exactly one of a cancellation and a start or a confirmation win', async () => {
     const { id: catalogId, businesses: [business] } = await catalog([BookingMode.quote_first]);
     for (let round = 0; round < 4; round++) {

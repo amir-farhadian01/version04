@@ -1,6 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
+import { lockStaffTime } from '../lib/staffTime.js';
 import { authenticate } from '../lib/auth.middleware.js';
 
 const router = Router();
@@ -149,12 +150,27 @@ router.post(
       }
 
       // Check for overlapping blocks in ANY workspace
-      const overlap = await prisma.staffSlotBlock.findFirst({
-        where: {
-          staffId,
-          startAt: { lt: endAt },
-          endAt: { gt: startAt },
-        },
+      const { overlap, block } = await prisma.$transaction(async (tx) => {
+        await lockStaffTime(tx, staffId);
+        const busy = await tx.staffSlotBlock.findFirst({
+          where: {
+            staffId,
+            startAt: { lt: endAt },
+            endAt: { gt: startAt },
+          },
+        });
+        if (busy) return { overlap: busy, block: null };
+        const created = await tx.staffSlotBlock.create({
+          data: {
+            staffId,
+            workspaceId,
+            startAt,
+            endAt,
+            reason: input.reason,
+            orderId: input.orderId,
+          },
+        });
+        return { overlap: null, block: created };
       });
 
       if (overlap) {
@@ -164,17 +180,6 @@ router.post(
         });
         return;
       }
-
-      const block = await prisma.staffSlotBlock.create({
-        data: {
-          staffId,
-          workspaceId,
-          startAt,
-          endAt,
-          reason: input.reason,
-          orderId: input.orderId,
-        },
-      });
 
       res.status(201).json({ data: block });
     } catch (error) {

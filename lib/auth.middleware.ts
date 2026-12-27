@@ -28,10 +28,15 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
     // role claim alone — a forged or stale token could otherwise escalate privileges.
     const dbUser = await prisma.user.findUnique({
       where: { id: decoded.userId },
-      select: { role: true },
+      select: { role: true, status: true },
     });
     if (!dbUser) {
       res.status(401).json({ error: 'Account not found' });
+      return;
+    }
+    // 401 also ends the session in the app; signing in again says why.
+    if (dbUser.status === 'suspended') {
+      res.status(401).json({ error: 'Account suspended', code: 'ACCOUNT_SUSPENDED' });
       return;
     }
     req.user = { ...decoded, role: dbUser.role };

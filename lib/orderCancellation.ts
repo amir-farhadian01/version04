@@ -8,6 +8,7 @@ import {
   type Prisma,
 } from '@prisma/client';
 import prisma from './db.js';
+import { cancelDeliveryOfOrder } from './delivery/orderCancelled.js';
 import { closeTimeProposal, hasWorkStarted } from './orderJob.js';
 import { phaseFromStatus } from './orderPhase.js';
 
@@ -93,7 +94,7 @@ export async function cancelOrder(
     matchedWorkspaceId: string | null;
   },
   { actorId, by, reason, now }: { actorId: string; by: 'customer' | 'business'; reason: string; now: Date },
-): Promise<void> {
+): Promise<{ waitingWorkspaceIds: string[] }> {
   // Does not wait for a search: a waiting request would hold a connection that the search needs.
   const [lock] = await tx.$queryRaw<Array<{ free: boolean }>>`
     SELECT pg_try_advisory_xact_lock(hashtextextended(${orderSearchLockKey(order.id)}, 0)) AS free`;
@@ -120,6 +121,11 @@ export async function cancelOrder(
   if (job?.actualStartAt) throw WORK_STARTED();
   await tx.jobRecord.updateMany({ where: { orderId: order.id }, data: { status: JobStatus.cancelled } });
 
+  const waiting = await tx.offerMatchAttempt.findMany({
+    where: { offerId: order.id, status: MatchAttemptStatus.accepted },
+    select: { workspaceId: true },
+    distinct: ['workspaceId'],
+  });
   await tx.offerMatchAttempt.updateMany({
     where: {
       offerId: order.id,
@@ -129,7 +135,8 @@ export async function cancelOrder(
   });
   await closeContracts(tx, order.id);
   await closeTimeProposal(tx, order.id);
-  // Time kept free for a member of the team. A delivery assignment releases its own time.
+  if (!(await cancelDeliveryOfOrder(tx, order.id, actorId, now))) throw new OrderCancellationConflict();
+  // Time kept free for a member of the team. What a driver has already picked up keeps its time.
   await tx.staffSlotBlock.deleteMany({ where: { orderId: order.id, deliveryAssignment: null } });
   await tx.orderSession.updateMany({
     where: { orderId: order.id, status: 'scheduled' },
@@ -145,6 +152,7 @@ export async function cancelOrder(
       metadata: { reason, previousStatus: order.status, cancelledBy: by } as Prisma.InputJsonValue,
     },
   });
+  return { waitingWorkspaceIds: waiting.map(({ workspaceId }) => workspaceId) };
 }
 
 /** Which side cancelled, from the audit log. Entries without a side are from when only customers could cancel. */

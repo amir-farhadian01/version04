@@ -813,6 +813,32 @@ function openWorkspaceInvite(attemptId: string, workspaceId: string, now: Date):
   };
 }
 
+/** Saves the answer with its entry in the audit log. False when the invitation is no longer open. */
+function acceptWorkspaceInvite(
+  attempt: { id: string; offerId: string; packageId: string },
+  workspaceId: string,
+  actorId: string,
+  now: Date,
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.offerMatchAttempt.updateMany({
+      where: openWorkspaceInvite(attempt.id, workspaceId, now),
+      data: { status: MatchAttemptStatus.accepted, respondedAt: now },
+    });
+    if (claimed.count !== 1) return false;
+    await tx.auditLog.create({
+      data: {
+        actorId,
+        action: 'ORDER_PROVIDER_ACCEPTED_INVITE',
+        resourceType: 'order',
+        resourceId: attempt.offerId,
+        metadata: { attemptId: attempt.id, packageId: attempt.packageId },
+      },
+    });
+    return true;
+  });
+}
+
 class MatchedInboxReplyConflict extends Error {}
 
 function currentInboxMatch(attempt: {
@@ -849,11 +875,7 @@ router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: R
         return res.status(400).json({ error: 'Attempt is no longer open for acknowledgment' });
       }
       const now = new Date();
-      const claimed = await prisma.offerMatchAttempt.updateMany({
-        where: openWorkspaceInvite(fresh.id, req.params.id, now),
-        data: { status: MatchAttemptStatus.accepted, respondedAt: now },
-      });
-      if (claimed.count !== 1) {
+      if (!(await acceptWorkspaceInvite(fresh, req.params.id, req.user!.userId, now))) {
         return res.status(409).json({ error: 'The invitation changed before the response was saved' });
       }
       try {
@@ -900,11 +922,7 @@ router.post('/:id/inbox/:attemptId/accept', async (req: AuthRequest, res: Respon
       return res.status(400).json({ error: 'Only invited attempts can be accepted' });
     }
     const now = new Date();
-    const claimed = await prisma.offerMatchAttempt.updateMany({
-      where: openWorkspaceInvite(fresh.id, req.params.id, now),
-      data: { status: MatchAttemptStatus.accepted, respondedAt: now },
-    });
-    if (claimed.count !== 1) {
+    if (!(await acceptWorkspaceInvite(fresh, req.params.id, req.user!.userId, now))) {
       return res.status(409).json({ error: 'The invitation changed before the response was saved' });
     }
     const updated = await prisma.offerMatchAttempt.findUnique({
@@ -949,8 +967,8 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
     const reason = typeof (req.body as { reason?: unknown })?.reason === 'string'
       ? String((req.body as { reason: string }).reason).trim()
       : '';
-    if (reason.length < 5) {
-      return res.status(400).json({ error: 'reason must be at least 5 characters' });
+    if (reason.length < 5 || reason.length > 500) {
+      return res.status(400).json({ error: 'reason must be 5 to 500 characters' });
     }
     const attempt = await prisma.offerMatchAttempt.findFirst({
       where: { id: req.params.attemptId, workspaceId: req.params.id },
