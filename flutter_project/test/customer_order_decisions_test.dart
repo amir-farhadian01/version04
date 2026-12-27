@@ -546,7 +546,7 @@ void main() {
       ),
     );
     expect(
-      find.textContaining('Old Business could not take this request'),
+      find.textContaining('Old Business was not asked for this request'),
       findsOneWidget,
     );
   });

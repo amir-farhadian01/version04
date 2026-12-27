@@ -76,7 +76,10 @@ async function assertContractAllowsStart(tx: Prisma.TransactionClient, orderId: 
   }
 }
 
-/** A proposal for another time ends when the order is cancelled or the work starts. */
+/**
+ * A proposal for another time ends when the order is cancelled or the work starts, and
+ * when a booking is confirmed: an older one can come from the business before this one.
+ */
 export async function closeTimeProposal(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
   await tx.bookingTimeProposal.updateMany({
     where: { orderId, status: BookingTimeProposalStatus.open },

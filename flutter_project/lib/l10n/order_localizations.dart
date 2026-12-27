@@ -315,8 +315,8 @@ class OrderLocalizations {
   }
 
   String earlierBusinessNotFree(String business) => _isFrench
-      ? '$business n’a pas pu prendre cette demande : d’autres entreprises ont été cherchées.'
-      : '$business could not take this request, so other businesses were searched.';
+      ? '$business n’a pas été sollicitée pour cette demande : d’autres entreprises ont été cherchées.'
+      : '$business was not asked for this request; other businesses were searched.';
   String get proposeOtherTime =>
       _isFrench ? 'Proposer une autre heure' : 'Propose another time';
   String get newTime => _isFrench ? 'Nouvelle heure' : 'New time';

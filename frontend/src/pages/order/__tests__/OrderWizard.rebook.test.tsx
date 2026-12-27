@@ -81,6 +81,21 @@ it('starts from the earlier order, asks for a new time and sends the request wit
   expect(loadDraft()).toMatchObject({ serviceId: 'other-service', description: 'Another request' })
 })
 
+it('sends the same draft again when the answer was lost', async () => {
+  open()
+  await screen.findByLabelText(/Size/)
+  await click('Continue')
+  fireEvent.change(screen.getByLabelText(/Preferred Date/), { target: { value: '2036-01-08T12:00' } })
+  await click('Continue')
+  post.mockResolvedValueOnce({ data: { data: { id: 'order-2' } } }).mockRejectedValueOnce(new Error('Network Error'))
+  await click('Submit Order')
+  expect(await screen.findByText('Network Error')).toBeInTheDocument()
+  post.mockRejectedValueOnce(Object.assign(new Error('409'), { response: { status: 409, data: { order: { id: 'order-2' } } } }))
+  await click('Submit Order')
+  expect(await screen.findByText('ORDER_PAGE', undefined, { timeout: 3000 })).toBeInTheDocument()
+  expect(post.mock.calls.map(([url]) => url)).toEqual(['/orders/order-1/reorder', '/orders/draft/order-2/submit', '/orders/draft/order-2/submit'])
+})
+
 it('drops the earlier place on the map with another address', async () => {
   open()
   await screen.findByLabelText(/Size/)

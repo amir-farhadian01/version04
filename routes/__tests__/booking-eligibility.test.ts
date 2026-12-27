@@ -13,6 +13,7 @@ const db = vi.hoisted(() => ({
   providerServicePackage: { findFirst: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), count: vi.fn() },
   serviceCatalog: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },
   offerMatchAttempt: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
+  bookingTimeProposal: { updateMany: vi.fn(async () => ({ count: 0 })) },
   jobRecord: { upsert: vi.fn() },
   notification: { createMany: vi.fn() },
   auditLog: { create: vi.fn() },

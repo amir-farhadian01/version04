@@ -87,7 +87,7 @@ class _BookingTimeChangeState extends State<BookingTimeChange> {
       isFullTime(error)
           ? strings.proposedTimeFull(isCustomer: widget.isCustomer)
           : bookingErrorText(error, strings),
-      onRetry: changed ? widget.onChanged : null,
+      onRetry: changed ? () => _run(() async {}) : null,
     );
   }
 

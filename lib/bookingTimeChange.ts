@@ -146,8 +146,10 @@ export async function answerTimeProposal(
 async function moveBooking(tx: Prisma.TransactionClient, order: TimeChangeOrder, startAt: Date): Promise<TimeChangeResult> {
   const moved = { id: order.id, scheduledAt: startAt, scheduleFlexibility: 'specific' };
   if (order.matchedProviderId) await lockProviderCalendar(tx, moved, order.matchedProviderId);
-  // Without an earlier time nobody knows by how much the plan has to move.
-  const shift = order.scheduledAt ? startAt.getTime() - order.scheduledAt.getTime() : null;
+  // Without an earlier fixed time nobody knows by how much the plan has to move; the
+  // `scheduledAt` of a walk-in is only the moment it was made.
+  const from = order.scheduleFlexibility === 'specific' ? order.scheduledAt : order.overallStartAt;
+  const shift = from ? startAt.getTime() - from.getTime() : null;
   const later = (time: Date | null) => (time && shift !== null ? new Date(time.getTime() + shift) : null);
 
   await claimOrder(tx, order, {
@@ -177,8 +179,10 @@ async function moveBooking(tx: Prisma.TransactionClient, order: TimeChangeOrder,
     await tx.orderSession.update({ where: { id: session.id }, data: { scheduledAt: later(session.scheduledAt) } });
   }
   const staffReleased = await moveStaffTime(tx, order.id, shift);
-  // A driver accepted a planned time of their own; only the business can plan it again.
-  const deliveries = await tx.staffSlotBlock.count({ where: { orderId: order.id, deliveryAssignment: { isNot: null } } });
+  // A driver was asked for a planned time of their own; only the business can plan it again.
+  const deliveries = await tx.deliveryAssignment.count({
+    where: { status: { in: ['offered', 'accepted'] }, plannedStartAt: { not: null }, fulfillment: { orderId: order.id } },
+  });
   return {
     planReleased: staffReleased || (shift === null && sessions.length > 0),
     deliveryUnchanged: deliveries > 0,

@@ -91,6 +91,8 @@ Who: `backend`, then `tester`, `reviewer` and `security`. Rules to add, each wit
 - The status of an account is checked on each request, not only at sign-in.
 - Before public release: an invited business receives the contact details of the customer only after the customer picked it.
 - The inbox of a business no longer lists a request as won after the customer refused that business.
+- A side can propose another time for one booking only a few times a day, and the time has an upper limit.
+- Leave of the staff and an accepted delivery take the same lock as a new time of a booking, so nobody is planned twice.
 - The order list of a business shows the name of the customer, really filters by phase and can load more than the newest 50.
 
 ## 16. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — WAITING

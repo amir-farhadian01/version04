@@ -5,6 +5,7 @@ import express from 'express';
 import request from 'supertest';
 import { BookingMode, MatchAttemptStatus, OrderStatus } from '@prisma/client';
 import prisma from '../../lib/db.js';
+import contractRoutes from '../orderContracts.js';
 import ordersRoutes from '../orders.js';
 import { signAccessToken } from '../../lib/jwt.js';
 
@@ -23,6 +24,7 @@ const suffix = `rebook-${Date.now()}`;
 const app = express();
 app.use(express.json());
 app.use('/api/orders', ordersRoutes);
+app.use('/api/orders/:orderId/contracts', contractRoutes);
 
 describePostgres('Booking again and changing the time (PostgreSQL, opt-in disposable target only)', () => {
   const customer = crypto.randomUUID();
@@ -250,6 +252,59 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
             .toBe(ended.status === 200 ? 409 : 201);
         }
       }
+    });
+
+    it('ends when the order gets another business', async () => {
+      const { id: catalogId, first, second } = await catalog([BookingMode.quote_first, BookingMode.quote_first]);
+      for (const way of ['confirm', 'contract']) {
+        const { id } = await order(catalogId, OrderStatus.contracted, first, at(from));
+        const proposal = await propose(id, first.owner);
+        // An admin gives the order to another business.
+        await prisma.order.update({ where: { id }, data: {
+          status: OrderStatus.matched, matchedProviderId: second.owner, matchedWorkspaceId: second.workspace, matchedPackageId: second.pkg,
+          scheduledAt: new Date(+from + (way === 'confirm' ? 0 : 86_400_000)),
+        } });
+        if (way === 'confirm') {
+          expect((await call(`${id}/confirm-booking`, customer, { packageId: second.pkg })).status).toBe(200);
+        } else {
+          const contract = await prisma.orderContract.create({ data: { orderId: id } });
+          const version = await prisma.contractVersion.create({ data: {
+            contractId: contract.id, versionNumber: 1, status: 'sent', title: 'Contract', termsMarkdown: '', sentAt: new Date(), sentById: second.owner,
+          } });
+          await prisma.orderContract.update({ where: { id: contract.id }, data: { currentVersionId: version.id } });
+          expect((await call(`${id}/contracts/${version.id}/approve`, customer)).status).toBe(200);
+        }
+        expect((await read(id)).timeProposals).toMatchObject([{ status: 'closed' }]);
+        expect((await answer(id, proposal, 'accept', customer)).body.code).toBe('PROPOSAL_CLOSED');
+      }
+    });
+
+    it('releases a plan that had no fixed time, instead of moving it by a wrong amount', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.quote_first]);
+      // Like a walk-in: `scheduledAt` is only the moment the order was made.
+      const { id } = await order(catalogId, OrderStatus.contracted, first, { scheduledAt: from });
+      await prisma.staffSlotBlock.create({ data: {
+        staffId: first.owner, workspaceId: first.workspace, orderId: id, startAt: from, endAt: new Date(+from + 3_600_000),
+      } });
+      expect((await answer(id, await propose(id, customer), 'accept', first.owner)).body).toMatchObject({ planReleased: true });
+      expect(await prisma.staffSlotBlock.count({ where: { orderId: id } })).toBe(0);
+    });
+
+    it('tells the business that a delivery offered to a driver did not move', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.quote_first]);
+      const { id } = await order(catalogId, OrderStatus.contracted, first, at(from));
+      const driver = await prisma.businessDriver.create({ data: { companyId: first.workspace, userId: first.owner, engagementType: 'hourly' } });
+      const term = await prisma.driverCompensationTermVersion.create({ data: {
+        businessDriverId: driver.id, versionNumber: 1, currency: 'CAD', components: [], proposedById: first.owner,
+      } });
+      const fulfillment = await prisma.fulfillment.create({ data: {
+        orderId: id, workspaceId: first.workspace, pickupAddressSnapshot: {}, dropoffAddressSnapshot: {}, createdById: first.owner,
+      } });
+      await prisma.deliveryAssignment.create({ data: {
+        fulfillmentId: fulfillment.id, businessDriverId: driver.id, compensationTermId: term.id, offeredById: first.owner,
+        plannedStartAt: from, plannedEndAt: new Date(+from + 3_600_000),
+      } });
+      expect((await answer(id, await propose(id, customer), 'accept', first.owner)).body).toMatchObject({ deliveryUnchanged: true });
     });
 
     it('is only for a confirmed booking', async () => {

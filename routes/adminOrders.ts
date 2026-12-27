@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { MatchAttemptStatus, OrderPhase, OrderStatus, Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
+import { closeTimeProposal } from '../lib/orderJob.js';
 import {
   authenticate,
   isAdmin,
@@ -525,6 +526,7 @@ router.post('/:id/cancel', requireRole('owner', 'platform_admin'), async (req: A
           cancelledAt: now,
         },
       });
+      await closeTimeProposal(tx, id);
       await tx.auditLog.create({
         data: {
           actorId: adminId,

@@ -52,7 +52,7 @@ import {
   notifyOrderCancelled,
   notifyPaymentRefunded,
 } from '../lib/orderLifecycleNotifications.js';
-import { finishJob, JobStartRefusedError, STARTABLE_STATUSES, startJob } from '../lib/orderJob.js';
+import { closeTimeProposal, finishJob, JobStartRefusedError, STARTABLE_STATUSES, startJob } from '../lib/orderJob.js';
 import {
   checkPackageCapacity,
   reserveProviderSlot,
@@ -944,7 +944,7 @@ router.post('/walk-in', async (req: AuthRequest, res: Response) => {
           matchedProviderId: providerId,
           scheduledAt: { gte: dayStart, lt: dayEnd },
           status: { in: [
-            OrderStatus.matched, OrderStatus.contracted, OrderStatus.paid,
+            OrderStatus.contracted, OrderStatus.paid,
             OrderStatus.in_progress, OrderStatus.completed, OrderStatus.disputed, OrderStatus.closed,
           ] },
         },
@@ -2503,6 +2503,7 @@ async function tellBusinessAboutBooking(orderId: string): Promise<void> {
 async function scheduleJob(tx: Prisma.TransactionClient, order: { id: string; scheduledAt: Date | null }) {
   const job = { status: JobStatus.scheduled, scheduledStartAt: order.scheduledAt };
   await tx.jobRecord.upsert({ where: { orderId: order.id }, create: { orderId: order.id, ...job }, update: job });
+  await closeTimeProposal(tx, order.id);
 }
 
 router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {

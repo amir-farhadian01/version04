@@ -170,6 +170,8 @@ export async function saveDraftToApi(draft: OrderDraft): Promise<string | null> 
 
   // The server keeps the link to the earlier order; everything else is sent with the submit.
   if (draft.rebooking) {
+    // A repeated send uses the same draft, so a lost answer never makes a second request.
+    if (draft.orderId) return draft.orderId;
     const res = await api.post<{ data: { id: string } }>(`/orders/${draft.rebooking.originalOrderId}/reorder`, {});
     return res.data.data.id;
   }

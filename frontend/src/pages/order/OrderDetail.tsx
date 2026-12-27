@@ -200,7 +200,7 @@ export default function OrderDetail() {
       {isCustomer && order.rebookedFrom?.asked === false && ['submitted', 'matching', 'matched'].includes(order.status) && (
         <NHCard className="p-4">
           <p className="text-sm text-nh-text">
-            {order.rebookedFrom.businessName} could not take this request, so other businesses were searched.
+            {order.rebookedFrom.businessName} was not asked for this request; other businesses were searched.
           </p>
         </NHCard>
       )}

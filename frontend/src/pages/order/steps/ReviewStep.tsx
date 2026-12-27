@@ -14,7 +14,7 @@ interface ReviewStepProps {
   onBack: () => void;
 }
 
-export default function ReviewStep({ draft, onUpdate: _onUpdate, onBack }: ReviewStepProps) {
+export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps) {
   const navigate = useNavigate();
   const [budgetDollars, setBudgetDollars] = useState(
     draft.budgetCents ? (draft.budgetCents / 100).toString() : '',
@@ -60,6 +60,7 @@ export default function ReviewStep({ draft, onUpdate: _onUpdate, onBack }: Revie
         setSubmitting(false);
         return;
       }
+      if (draft.rebooking) onUpdate({ orderId: draftId });
 
       // 2. Submit the draft — backend merges this body over the stored draft.
       // Photos must map onto the effective questionnaire's photo fields:
@@ -109,6 +110,7 @@ export default function ReviewStep({ draft, onUpdate: _onUpdate, onBack }: Revie
         if (status === 409 && data?.order) {
           submitted = data.order;
         } else {
+          if (status === 404 && draft.rebooking) onUpdate({ orderId: undefined });
           throw submitErr;
         }
       }
