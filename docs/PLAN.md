@@ -118,7 +118,7 @@ Later: keep the signed-in person the same across open browser tabs; `pages/servi
 Who: `web`, then `tester` and `reviewer`. Amir did not like the look of task 21, chose this one from three pictures on 2026-12-27 and asked for a light and a dark mode. One set of colours for all pages (`frontend/src/index.css`), a choice of mode in the profile that follows the device until the person chooses, a blue home with the next booking, orders in the bottom bar, an order that starts with its day and time.
 Done when: the customer pages are right on screen in both modes at phone size, with tests, and Amir likes them.
 Next in the same look: business pages in depth (they have the colours, not yet the simpler layout), then the mobile app.
-Seen but not done: `/services/:id` shows an invented business with "Add to Cart" and must become real or go.
+Seen but not done: a request saved as a draft on the server has no phase, so `GET /api/orders/me` never returns it (set the phase in both places that create drafts, and match old rows). `/services/:id` shows an invented business with "Add to Cart" and must become real or go.
 
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.

@@ -115,6 +115,8 @@ it('picks the order that matters now', () => {
   expect(nextOrder([past, open], now)).toBe(open)
   expect(nextOrder([open, late, soon], now)).toBe(soon)
   expect(nextOrder([soon, started], now)).toBe(started)
+  const today = order('today', 'contracted', '2027-01-01T13:00:00Z')
+  expect(nextOrder([started, soon, today], now)).toBe(today)
   expect(nextOrder([soon, running], now)).toBe(running)
   expect(nextOrder([running, order('m', 'matched', null)], now)).toMatchObject({ id: 'm' })
 })

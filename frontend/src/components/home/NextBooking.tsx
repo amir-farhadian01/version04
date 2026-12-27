@@ -7,16 +7,20 @@ import { useAuthStore } from '../../store/authStore'
 
 const CONFIRMED: OrderStatus[] = ['contracted', 'paid', 'in_progress']
 
-/** The order that matters now: one that waits for an answer, or else the soonest booking from today on (work may start late). */
+/** The order that matters now: one that waits for an answer, or else the soonest booking. */
 export function nextOrder(orders: OrderListItem[], now = Date.now()): OrderListItem | undefined {
   const waiting = orders.find((order) => order.status === 'matched')
   if (waiting) return waiting
   const time = (order: OrderListItem) => new Date(order.scheduledAt ?? 0).getTime()
-  const today = new Date(now).setHours(0, 0, 0, 0)
   const confirmed = orders.filter((order) => CONFIRMED.includes(order.status))
+  const dated = confirmed.filter((order) => order.scheduledAt).sort((a, b) => time(a) - time(b))
+  const midnight = new Date(now).setHours(24, 0, 0, 0)
+  const next = dated.find((order) => time(order) >= now)
+  // Work may start late: a booking from earlier today stays until another one today takes its place.
+  const late = dated.filter((order) => time(order) < now && time(order) >= new Date(now).setHours(0, 0, 0, 0)).pop()
   return (
     confirmed.find((order) => order.status === 'in_progress') ??
-    confirmed.filter((order) => time(order) >= today).sort((a, b) => time(a) - time(b))[0] ??
+    (next && time(next) < midnight ? next : late ?? next) ??
     confirmed.find((order) => !order.scheduledAt)
   )
 }

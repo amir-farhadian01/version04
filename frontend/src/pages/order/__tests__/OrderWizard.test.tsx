@@ -64,6 +64,14 @@ describe('OrderWizard entry', () => {
     },
   )
 
+  it('does not name a new choice after the one that was saved', async () => {
+    saveDraftLocally({ step: 2, serviceId: 'svc-a', serviceName: 'Service A', packageId: 'pkg-a', packageName: 'Package A', updatedAt: new Date().toISOString() })
+    globalThis.fetch = vi.fn(async () => { throw new Error('offline') })
+    renderWizard('?serviceId=svc-b')
+    await waitFor(() => expect(screen.queryByText('Loading service details...')).toBeNull())
+    expect(screen.queryByText(/Service A|Package A/)).toBeNull()
+  })
+
   it('resumes the wizard from a saved draft that already has a selection', async () => {
     saveDraftLocally({
       step: 2,
