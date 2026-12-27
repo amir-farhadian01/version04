@@ -47,7 +47,7 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
   /** A service of its own for each test. The first business is the most expensive one. */
   const catalog = async (modes: BookingMode[], maxDailyBookings = 5) => {
     const name = `${suffix}-${crypto.randomUUID()}`;
-    const { id } = await prisma.serviceCatalog.create({ data: { name, category: 'test', slug: name } });
+    const { id } = await prisma.serviceCatalog.create({ data: { id: crypto.randomUUID(), name, category: 'test', slug: name } });
     const businesses: Business[] = [];
     for (const [index, bookingMode] of modes.entries()) {
       const owner = crypto.randomUUID();
@@ -56,6 +56,7 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
         ownerId: owner, name: `Business ${index}`, slug: `${name}-${index}`, kycStatus: 'verified', location: { lat: 43.7, lng: -79.4 },
       } })).id;
       const pkg = await prisma.providerServicePackage.create({ data: {
+        id: crypto.randomUUID(),
         providerId: owner, workspaceId: workspace, serviceCatalogId: id, name: 'Package', finalPrice: 900 - index * 400, bookingMode, maxDailyBookings,
       } });
       businesses.push({ owner, workspace, pkg: pkg.id });
@@ -90,6 +91,21 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
         expect(answers[late]!.body.code).toBe('CAPACITY_EXCEEDED');
         expect((await call(`${pair[late]!.id}/cancel`, customer, reason)).status).toBe(200);
       }
+    });
+
+    it('leave room for a walk-in, which a confirmed booking does not', async () => {
+      const { id: serviceCatalogId, first } = await catalog([BookingMode.quote_first], 1);
+      const today = at(new Date());
+      await prisma.businessHours.create({ data: {
+        workspaceId: first.workspace, dayOfWeek: new Date().getUTCDay(), openTime: '00:00', closeTime: '24:00',
+      } });
+      const walkIn = () => call('walk-in', customer, {
+        providerId: first.owner, packageId: first.pkg, serviceCatalogId,
+        description: 'A synthetic walk-in at the front desk.', addressId: crypto.randomUUID(),
+      });
+      await order(serviceCatalogId, OrderStatus.matched, first, today);
+      expect((await walkIn()).status).toBe(201);
+      expect((await walkIn()).body.code).toBe('CAPACITY_EXCEEDED');
     });
   });
 

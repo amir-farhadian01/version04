@@ -912,18 +912,7 @@ router.post('/walk-in', async (req: AuthRequest, res: Response) => {
       });
     }
 
-    // Check provider capacity
     const scheduledAt = new Date();
-    const capacityResult = await checkPackageCapacity(
-      [{ package: providerPackage }],
-      scheduledAt,
-    );
-    if (capacityResult.allOverCapacity) {
-      return res.status(409).json({
-        code: 'CAPACITY_EXCEEDED',
-        message: 'Provider has reached their maximum daily bookings for today.',
-      });
-    }
 
     // ADR-0065: walk-ins enforce the daily limit, not a reserved minute.
     // Join the direct-booking lock because these orders count against the same provider.

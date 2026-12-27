@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { BaseOrderStatus, OrderKind, OrderStatus, Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
-import { JobStartRefusedError, finishJob, hasWorkStarted, startJob } from '../lib/orderJob.js';
+import { JobStartRefusedError, closeTimeProposal, finishJob, hasWorkStarted, startJob } from '../lib/orderJob.js';
 import { assertWorkspaceCrmAccess, assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import {
   assertBookingPartyEligible,
@@ -589,6 +589,7 @@ customBundleOrdersRoutes.patch(
         });
         if (moved.count !== 1) throw new OrderStageConflictError();
         if (hasWorkStarted(nextOrderStatus) && !hasWorkStarted(order.status)) await startJob(tx, order.id);
+        if (COMMITTED_STATUSES.has(nextOrderStatus) && !COMMITTED_STATUSES.has(order.status)) await closeTimeProposal(tx, order.id);
         if (nextOrderStatus === OrderStatus.completed && order.status !== OrderStatus.completed) {
           await finishJob(tx, order.id);
         }

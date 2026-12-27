@@ -198,6 +198,12 @@ describe('PATCH /api/orders/:id/pipeline-stage', () => {
     expect(saved()).toHaveLength(1);
   });
 
+  it.each([[OrderStatus.submitted, 1], [OrderStatus.contracted, 0]])(
+    'closes a time proposal of an earlier business when a %s bundle is accepted: %i', async (status, times) => {
+      expect((await move({ status, orderKind: OrderKind.custom_bundle }, BaseOrderStatus.Accepted)).status).toBe(200);
+      expect(db.bookingTimeProposal.updateMany).toHaveBeenCalledTimes(times);
+    });
+
   it.each(late)('does not move a match to %s before the customer confirms it', async (stage) => {
     const response = await move({ status: OrderStatus.matched }, stage);
     expect(response.status).toBe(409);
