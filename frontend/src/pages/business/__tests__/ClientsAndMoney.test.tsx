@@ -1,5 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../../../lib/api'
@@ -41,7 +40,7 @@ describe('clients and money of a business', () => {
     expect(screen.getByText('$270.00')).toBeInTheDocument()
     expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByText('Sam Client'))
+    fireEvent.click(screen.getByText('Sam Client'))
     expect(await screen.findByText('Client Details')).toBeInTheDocument()
     expect(api.get).toHaveBeenLastCalledWith('/workspace/w1/crm/customers/c1')
   })
@@ -57,8 +56,10 @@ describe('clients and money of a business', () => {
     })
     open('/business/w1/clients')
 
-    await userEvent.click(await screen.findByText('Next'))
-    await userEvent.type(screen.getByPlaceholderText('Search customers...'), 'fo{Enter}')
+    fireEvent.click(await screen.findByText('Next'))
+    const search = screen.getByPlaceholderText('Search customers...')
+    fireEvent.change(search, { target: { value: 'fo' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
     expect(await screen.findByText('Found')).toBeInTheDocument()
     expect(api.get).toHaveBeenLastCalledWith(expect.any(String), { params: { page: 1, pageSize: 20, search: 'fo' } })
 
@@ -90,10 +91,10 @@ describe('clients and money of a business', () => {
 
     expect(await screen.findByText('$175.50')).toBeInTheDocument()
     expect(screen.getByText('$95.00')).toBeInTheDocument()
-    await userEvent.click(screen.getByText(/^notes/))
+    fireEvent.click(screen.getByText(/^notes/))
     expect(screen.getByText('Has a dog')).toBeInTheDocument()
     expect(screen.getByText(/Pat/)).toBeInTheDocument()
-    await userEvent.click(screen.getByText('reviews'))
+    fireEvent.click(screen.getByText('reviews'))
     expect(screen.getByText('Great work')).toBeInTheDocument()
   })
 
