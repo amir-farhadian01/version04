@@ -42,18 +42,19 @@ Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. Show the text for
 ## 7. قطعی شدن رزرو با انتخاب کسب‌وکار — DONE
 Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. The contract is optional: only where the business asks for one.
 
-## 8. ثبت درخواست در موبایل — IN REVIEW
+## 8. ثبت درخواست در موبایل — DONE
 Who: `mobile`, then `tester`. The request is really sent, with the package price and the text for payment by agreement.
 With it, on the server, web and mobile: after an automatic or admin match the customer confirms the business; the business alone cannot.
 
-## 9. پذیرش و رد دعوت برای کسب‌وکار در موبایل — IN REVIEW
+## 9. پذیرش و رد دعوت برای کسب‌وکار در موبایل — DONE
 Who: `mobile`, then `tester`. Also start and finish the work, and approve or reject a sent contract as the customer.
 
-## 10. لغو برای مشتری و کسب‌وکار — WAITING
+## 10. لغو برای مشتری و کسب‌وکار — IN REVIEW
 Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. Before the work starts, with a reason. Stock comes back only when it was really taken, which happens at the start of the work.
+With it: the customer can refuse a business that was found for the request and look for another one, and the business is told when the customer picks or confirms it.
 
-## 11. پیام ظرفیت پر — WAITING
-Who: `web`, `mobile`, then `tester`.
+## 11. پیام ظرفیت پر — IN REVIEW
+Who: `web`, `mobile`, then `tester`. Every way to confirm a booking checks the room of the business in the same way.
 
 ## 12. رزرو دوباره — WAITING
 Who: `backend`, `web`, `mobile`, then `tester`. Check first: sending a rebooked draft of a direct-booking package seems to end in `match_error`, because the draft already names its business. If the fix needs `lib/matching/`, ask Amir.
@@ -66,16 +67,23 @@ Who: `tester`. The whole path, cancel, refusal and full slot, on sample data.
 
 ## 15. قانون‌های باقی‌مانده رزرو — WAITING
 Who: `backend`, then `tester`, `reviewer` and `security`. Rules to add, each with a test:
-- Approving a contract uses the eligibility check too. Decide first whether an admin may override it in a manual match.
+- Decide whether an admin may override the eligibility check in a manual match.
 - Rejecting a quote changes only an order that is still waiting. Needed before the quotes router is connected. `routes/quotes.ts` writes contract amounts in cents while contracts use dollars; use one unit first.
 - Automatic matching checks the business and the provider again when it saves. This is in `lib/matching/`: ask Amir first.
 - A selection and a suspension at the same moment are saved one after the other.
 - An open dispute ends only through the dispute flow, not through a CRM stage.
 - Guest checkout and walk-in accept the package ids that the database really uses; today they expect another format.
 - A guest can turn the guest account into a full account after proving the email address.
-- A started order of any kind cannot be cancelled by first moving it to an earlier stage.
 - A booking keeps the package price the customer agreed to, also when the business changes the package later. This probably needs a schema change: ask Amir first.
 - Writing and sending a contract is for the business side of a workspace, not for its members with the `client` role.
+- A request that starts from one package goes to every business that offers the service. Decide whether it goes to that business first. This is in `lib/matching/`: ask Amir first.
+- Looking for another business leaves out every package of a refused business, for invitations too, and saves only while the request is still open. This is in `lib/matching/`: ask Amir first.
+- A contract whose sender has left the business is sent again by a current member before the customer can approve it.
+- Accepting an invitation from the inbox is written in the audit log.
+- Uploads accept a list of allowed file types.
+- The admin match, a payment and a quote each change an order only in the states that allow it.
+- The status of an account is checked on each request, not only at sign-in.
+- Before public release: an invited business receives the contact details of the customer only after the customer picked it.
 - The order list of a business shows the name of the customer, really filters by phase and can load more than the newest 50.
 
 ## 16. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — WAITING
@@ -92,6 +100,10 @@ Done when: adding a migration leaves old entries unchanged and the check passes,
 Who: `backend`, then `tester` and `reviewer`.
 A review by the business about a customer and a review by the customer about the business are two different things. Each order can hold both, and only reviews by customers count in the score and on the page of the business. Probably needs a schema change: ask Amir first.
 Done when: both reviews of one order are saved, and a test shows that the score of the business uses only the ones by customers.
+
+## 19. ساختن و فرستادن قرارداد روی صفحه — WAITING
+Who: `web`, `mobile`, then `tester` and `reviewer`. The server can write and send a contract, but no screen does it yet.
+Done when: a business writes and sends a contract for a confirmed booking, and the customer approves or declines it, on web and mobile.
 
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started or finished work back to `paid`. Add this rule and its test before any online payment work.
