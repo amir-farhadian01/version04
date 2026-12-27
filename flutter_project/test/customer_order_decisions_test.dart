@@ -1,0 +1,249 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:neighborly_app/l10n/order_localizations.dart';
+import 'package:neighborly_app/screens/customer/order_detail_screen.dart';
+import 'package:neighborly_app/services/api_service.dart';
+
+class _FakeApi implements OrderJourneyApi, OrderDecisionApi {
+  _FakeApi(this.order);
+
+  Map<String, dynamic> order;
+  List<Map<String, dynamic>> versions = [];
+  Object? failure;
+  final List<String> calls = [];
+
+  Future<void> _act(String call, void Function() change) async {
+    calls.add(call);
+    if (failure != null) throw failure!;
+    change();
+  }
+
+  @override
+  Future<Map<String, dynamic>> getOrderDetail(String orderId) async => order;
+
+  @override
+  Future<List<Map<String, dynamic>>> getOrderCandidates(String id) async => [];
+
+  @override
+  Future<void> selectOrderProvider(String orderId, String attemptId) async {}
+
+  @override
+  Future<void> confirmBooking(String orderId, String packageId) => _act(
+    'confirm $orderId $packageId',
+    () => order = {...order, 'status': 'contracted'},
+  );
+
+  @override
+  Future<Map<String, dynamic>> getOrderContracts(String orderId) async => {
+    'versions': versions,
+  };
+
+  void _decide(String versionId, String status) {
+    versions = [
+      for (final version in versions)
+        version['id'] == versionId ? {...version, 'status': status} : version,
+    ];
+  }
+
+  @override
+  Future<void> approveContract(String orderId, String versionId) =>
+      _act('approve $versionId', () => _decide(versionId, 'approved'));
+
+  @override
+  Future<void> rejectContract(String orderId, String versionId, String note) =>
+      _act('reject $versionId $note', () => _decide(versionId, 'rejected'));
+}
+
+Map<String, dynamic> _order(String status, [Map<String, dynamic>? more]) => {
+  'id': 'order-1',
+  'customerId': 'customer-1',
+  'serviceCatalogId': 'service-1',
+  'serviceCatalog': {'name': 'Oil change'},
+  'status': status,
+  'description': 'Please change the oil.',
+  'scheduleFlexibility': 'asap',
+  ...?more,
+};
+
+final _match = {
+  'matchedWorkspaceId': 'w1',
+  'matchedPackageId': 'package-1',
+  'matchedSummary': {
+    'workspace': {'name': 'Sample Business'},
+    'package': {'name': 'Fast', 'finalPrice': 79, 'currency': 'CAD'},
+  },
+};
+
+Map<String, dynamic> _version(int number, String status) => {
+  'id': 'version-$number',
+  'versionNumber': number,
+  'status': status,
+  'title': 'Contract $number',
+  'amount': 120,
+  'currency': 'CAD',
+  'termsMarkdown': 'Terms $number',
+};
+
+void main() {
+  Future<void> open(
+    WidgetTester tester,
+    _FakeApi api, {
+    String user = 'customer-1',
+    RouteFactory? onGenerateRoute,
+  }) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark),
+        supportedLocales: OrderLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          OrderLocalizations.delegate,
+        ],
+        onGenerateRoute: onGenerateRoute,
+        home: Scaffold(
+          body: CustomerOrderDetailScreen(
+            orderId: 'order-1',
+            api: api,
+            loadCurrentUserId: () async => user,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text));
+    await tester.tap(find.text(text));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the customer confirms the business that was matched', (
+    tester,
+  ) async {
+    final api = _FakeApi(_order('matched', _match));
+    await open(tester, api);
+    expect(find.text('Sample Business'), findsOneWidget);
+    expect(find.text('CAD 79.00'), findsOneWidget);
+    expect(find.text('Booking confirmed'), findsNothing);
+    await tap(tester, 'Confirm booking');
+    expect(api.calls, ['confirm order-1 package-1']);
+    expect(find.text('Booking confirmed'), findsWidgets);
+    expect(find.text('Confirm booking'), findsNothing);
+  });
+
+  testWidgets('shows why the match cannot be confirmed', (tester) async {
+    final api = _FakeApi(_order('matched', _match))
+      ..failure = ApiException(
+        statusCode: 409,
+        message: 'This business is not available for booking right now.',
+      );
+    await open(tester, api);
+    await tap(tester, 'Confirm booking');
+    expect(
+      find.text('This business is not available for booking right now.'),
+      findsOneWidget,
+    );
+    expect(find.text('Confirm booking'), findsOneWidget);
+  });
+
+  testWidgets('only the customer can confirm', (tester) async {
+    await open(tester, _FakeApi(_order('matched', _match)), user: 'provider-1');
+    expect(find.text('Sample Business'), findsOneWidget);
+    expect(find.text('Confirm booking'), findsNothing);
+  });
+
+  for (final (outcome, text) in [
+    (
+      'no_eligible_providers',
+      'Your request is saved, but no business is available for it right now.',
+    ),
+    (
+      'capacity_exceeded',
+      'Your request is saved, but no business has room at this time.',
+    ),
+  ]) {
+    testWidgets('says that a request is saved after $outcome', (tester) async {
+      await open(
+        tester,
+        _FakeApi(_order('submitted', {'lastSubmitMatchOutcome': outcome})),
+      );
+      expect(find.text(text), findsOneWidget);
+    });
+  }
+
+  testWidgets('a draft says it was not sent and can be continued', (
+    tester,
+  ) async {
+    Object? arguments;
+    await open(
+      tester,
+      _FakeApi(_order('draft')),
+      onGenerateRoute: (settings) {
+        arguments = settings.arguments;
+        return MaterialPageRoute(builder: (_) => const Text('new order'));
+      },
+    );
+    expect(find.text('This request has not been sent yet.'), findsOneWidget);
+    await tap(tester, 'Continue the request');
+    expect((arguments as Map)['serviceCatalogId'], 'service-1');
+  });
+
+  _FakeApi withContract() =>
+      _FakeApi(
+          _order('contracted', {
+            ..._match,
+            'customerContract': {
+              'currentVersion': {'status': 'sent'},
+            },
+          }),
+        )
+        ..versions = [
+          _version(1, 'superseded'),
+          _version(3, 'draft'),
+          _version(2, 'sent'),
+        ];
+
+  testWidgets('the customer reads and approves the newest sent contract', (
+    tester,
+  ) async {
+    final api = withContract();
+    await open(tester, api);
+    await tap(tester, 'Contract');
+    expect(find.text('Contract 2'), findsOneWidget);
+    expect(find.text('Terms 2'), findsOneWidget);
+    expect(find.text('CAD 120.00'), findsOneWidget);
+    await tap(tester, 'Approve contract');
+    expect(api.calls, ['approve version-2']);
+    expect(find.text('Approve contract'), findsNothing);
+  });
+
+  testWidgets('the customer declines a contract with a reason', (tester) async {
+    final api = withContract()
+      ..failure = ApiException(statusCode: 400, message: 'Not the newest');
+    await open(tester, api);
+    await tap(tester, 'Contract');
+    await tester.enterText(find.byType(TextField), 'The price is wrong');
+    await tap(tester, 'Decline contract');
+    expect(find.text('Not the newest'), findsOneWidget);
+    expect(find.text('The price is wrong'), findsOneWidget);
+    api.failure = null;
+    await tap(tester, 'Decline contract');
+    expect(api.calls.last, 'reject version-2 The price is wrong');
+    expect(find.text('Decline contract'), findsNothing);
+  });
+
+  testWidgets('another viewer reads the contract without deciding', (
+    tester,
+  ) async {
+    await open(tester, withContract(), user: 'provider-1');
+    await tap(tester, 'Contract');
+    expect(find.text('Contract 2'), findsOneWidget);
+    expect(find.text('Approve contract'), findsNothing);
+  });
+}

@@ -3,6 +3,7 @@ import '../../theme/app_theme.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../l10n/order_localizations.dart';
+import '../../widgets/booking_ui.dart';
 
 /// Order detail screen with Details, Contract, and Chat tabs.
 class CustomerOrderDetailScreen extends StatefulWidget {
@@ -36,6 +37,20 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
   bool _selectionError = false;
   bool _selecting = false;
   List<Map<String, dynamic>> _offers = [];
+  bool _isCustomer = false;
+  bool _confirming = false;
+  Object? _confirmError;
+  bool _loadingContract = false;
+  Object? _contractError;
+  Map<String, dynamic>? _contractVersion;
+  bool _deciding = false;
+  Object? _decisionError;
+  final _contractNote = TextEditingController();
+
+  OrderDecisionApi get _decisions {
+    final api = widget.api;
+    return api is OrderDecisionApi ? api as OrderDecisionApi : _api;
+  }
 
   @override
   void initState() {
@@ -46,6 +61,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
 
   @override
   void dispose() {
+    _contractNote.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -57,6 +73,8 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
       _accessDenied = false;
       _order = null;
       _canSelectProvider = false;
+      _isCustomer = false;
+      _contractVersion = null;
       _offers = [];
     });
     try {
@@ -66,10 +84,8 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
       if (!mounted) return;
       setState(() {
         _order = order;
-        _canSelectProvider =
-            userId is String &&
-            order['customerId'] == userId &&
-            order['status'] == 'matching';
+        _isCustomer = userId is String && order['customerId'] == userId;
+        _canSelectProvider = _isCustomer && order['status'] == 'matching';
       });
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -83,7 +99,89 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
     }
     if (!mounted) return;
     setState(() => _loading = false);
-    if (_canSelectProvider) await _loadOffers();
+    final contract = _order?['customerContract'];
+    await Future.wait([
+      if (_canSelectProvider) _loadOffers(),
+      if (contract is Map && contract['currentVersion'] is Map) _loadContract(),
+    ]);
+  }
+
+  /// The version to decide on is the newest one the business has sent.
+  Future<void> _loadContract() async {
+    setState(() {
+      _loadingContract = true;
+      _contractError = null;
+    });
+    try {
+      final bundle = await _decisions.getOrderContracts(widget.orderId);
+      final versions =
+          [
+            for (final version
+                in bundle['versions'] as List<dynamic>? ?? const [])
+              if (version is Map<String, dynamic> &&
+                  version['status'] != 'draft')
+                version,
+          ]..sort(
+            (a, b) => (b['versionNumber'] as num).compareTo(a['versionNumber']),
+          );
+      final sent = versions.where((version) => version['status'] == 'sent');
+      if (!mounted) return;
+      setState(
+        () => _contractVersion = sent.isNotEmpty
+            ? sent.first
+            : versions.isNotEmpty
+            ? versions.first
+            : null,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _contractError = error);
+    }
+    if (mounted) setState(() => _loadingContract = false);
+  }
+
+  Future<void> _decideContract({required bool approve}) async {
+    final versionId = _contractVersion?['id'];
+    if (_deciding || versionId is! String) return;
+    setState(() {
+      _deciding = true;
+      _decisionError = null;
+    });
+    try {
+      if (approve) {
+        await _decisions.approveContract(widget.orderId, versionId);
+      } else {
+        await _decisions.rejectContract(
+          widget.orderId,
+          versionId,
+          _contractNote.text.trim(),
+        );
+      }
+      if (!mounted) return;
+      _contractNote.clear();
+      await _loadOrder();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _decisionError = error);
+    }
+    if (mounted) setState(() => _deciding = false);
+  }
+
+  Future<void> _confirmBooking(String packageId) async {
+    if (_confirming) return;
+    setState(() {
+      _confirming = true;
+      _confirmError = null;
+    });
+    try {
+      await _decisions.confirmBooking(widget.orderId, packageId);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _confirmError = error);
+    }
+    if (!mounted) return;
+    await _loadOrder();
+    if (mounted) setState(() => _confirming = false);
   }
 
   Future<void> _loadOffers() async {
@@ -163,7 +261,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
                 ),
                 Expanded(
                   child: Text(
-                    _order?['serviceName'] as String? ?? strings.orderDetail,
+                    _serviceName(_order) ?? strings.orderDetail,
                     style: TextStyle(
                       fontFamily: 'Space Grotesk',
                       fontSize: 16,
@@ -275,10 +373,13 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
               strings.selectedPrice,
               _packagePrice(matchedSummary) ?? strings.detailUnavailable,
             ),
-            _infoRow(strings.selectedTime, _bookingTime(o)),
+            _infoRow(strings.selectedTime, formatBookingTime(context, o)),
           ] else ...[
-            _infoRow('Service', o['serviceName']?.toString() ?? '—'),
-            _infoRow('Provider', o['providerName']?.toString() ?? '—'),
+            _infoRow(strings.service, _serviceName(o) ?? '—'),
+            if (o['providerName'] != null)
+              _infoRow(strings.selectedProvider, o['providerName'].toString()),
+            if (o['scheduleFlexibility'] != null)
+              _infoRow(strings.selectedTime, formatBookingTime(context, o)),
           ],
           _infoRow(strings.status, strings.orderStatusLabel(status)),
           if ((!showSelectedSummary || useLegacyDetails) && legacyTotal is num)
@@ -316,6 +417,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
             ),
           ),
           const SizedBox(height: 16),
+          if (_isCustomer) ..._customerNextStep(o, strings),
           if (_canSelectProvider) ...[
             _buildOffers(),
             const SizedBox(height: 16),
@@ -382,17 +484,58 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
     return '${(package as Map)['currency'] ?? 'CAD'} ${price.toStringAsFixed(2)}';
   }
 
-  String _bookingTime(Map<String, dynamic> order) {
-    final raw = order['scheduledAt'];
-    final time = raw is String ? DateTime.tryParse(raw)?.toLocal() : null;
-    if (time == null) {
-      return OrderLocalizations.of(
-        context,
-      ).flexibleTimeLabel(order['scheduleFlexibility']);
-    }
-    final material = MaterialLocalizations.of(context);
-    return '${material.formatMediumDate(time)}, '
-        '${material.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
+  String? _serviceName(Map<String, dynamic>? order) {
+    final catalog = order?['serviceCatalog'];
+    final name =
+        order?['serviceName'] ?? (catalog is Map ? catalog['name'] : null);
+    return name is String ? name : null;
+  }
+
+  /// What the customer has to do or wait for before a business is booked.
+  List<Widget> _customerNextStep(
+    Map<String, dynamic> order,
+    OrderLocalizations strings,
+  ) {
+    final packageId = order['matchedPackageId'];
+    return switch (order['status']) {
+      'draft' => [
+        BookingText(strings.draftNotSent),
+        BookingButton(
+          label: strings.continueRequest,
+          onPressed: () => Navigator.pushNamed(
+            context,
+            '/order/new',
+            arguments: <String, dynamic>{
+              'serviceCatalogId': order['serviceCatalogId'],
+              'description': order['description'],
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+      'submitted' => [
+        BookingText(
+          order['lastSubmitMatchOutcome'] == 'capacity_exceeded'
+              ? strings.noCapacityYet
+              : strings.noBusinessYet,
+        ),
+        TextButton(onPressed: _loadOrder, child: Text(strings.refreshOrder)),
+        const SizedBox(height: 16),
+      ],
+      'matched' => [
+        BookingText(strings.confirmMatchText),
+        if (_confirmError != null)
+          BookingError(bookingErrorText(_confirmError!, strings)),
+        BookingButton(
+          label: _confirming ? strings.confirming : strings.confirmBooking,
+          onPressed: _confirming || packageId is! String
+              ? null
+              : () => _confirmBooking(packageId),
+        ),
+        const SizedBox(height: 16),
+      ],
+      _ => const [],
+    };
   }
 
   bool _paidOnline(Map<String, dynamic> order) {
@@ -418,7 +561,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
         ] else if (_offers.isEmpty) ...[
           Text(strings.noAcceptedOffers),
           TextButton(onPressed: _loadOrder, child: Text(strings.refreshOrder)),
-        ] else
+        ] else ...[
           for (final offer in _offers)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -436,6 +579,8 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
                 child: Text(_selecting ? strings.selecting : strings.select),
               ),
             ),
+          TextButton(onPressed: _loadOrder, child: Text(strings.refreshOrder)),
+        ],
         if (_selectionError) Text(strings.selectionUnavailable),
       ],
     );
@@ -459,48 +604,110 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
         ? AppColors.text2
         : AppColors.text3;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.description, size: 48, color: AppColors.text3),
-          const SizedBox(height: 12),
-          Text(
-            strings.contractDetails,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppColors.text,
-              fontFamily: 'Space Grotesk',
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            statusLabel,
-            style: TextStyle(fontSize: 12, color: captionColor),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: () {
-              Navigator.pushNamed(
-                context,
-                '/customer/contract-chat',
-                arguments: widget.orderId,
-              );
-            },
-            icon: const Icon(Icons.chat, size: 16),
-            label: const Text('Open Contract Chat'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.description, size: 48, color: AppColors.text3),
+            const SizedBox(height: 12),
+            Text(
+              strings.contractDetails,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
+                fontFamily: 'Space Grotesk',
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 6),
+            Text(
+              statusLabel,
+              style: TextStyle(fontSize: 12, color: captionColor),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            if (_loadingContract) const LinearProgressIndicator(),
+            if (_contractError != null)
+              BookingError(
+                bookingErrorText(
+                  _contractError!,
+                  strings,
+                  strings.couldNotLoadContract,
+                ),
+                onRetry: _loadContract,
+              ),
+            if (_contractVersion != null) ..._contractView(strings),
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.pushNamed(
+                  context,
+                  '/customer/contract-chat',
+                  arguments: widget.orderId,
+                );
+              },
+              icon: const Icon(Icons.chat, size: 16),
+              label: const Text('Open Contract Chat'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  List<Widget> _contractView(OrderLocalizations strings) {
+    final version = _contractVersion!;
+    bool filled(String key) => (version[key] as String?)?.isNotEmpty ?? false;
+    return [
+      BookingCard(
+        children: [
+          BookingTitle(version['title'] as String? ?? strings.contract),
+          if (version['amount'] is num)
+            BookingRow(
+              strings.selectedPrice,
+              formatMoney(version['amount'], version['currency']),
+            ),
+          if (filled('scopeSummary')) ...[
+            BookingTitle(strings.contractScope),
+            BookingText(version['scopeSummary'] as String),
+          ],
+          for (final key in const ['termsMarkdown', 'policiesMarkdown'])
+            if (filled(key)) ...[
+              if (key == 'termsMarkdown') BookingTitle(strings.contractTerms),
+              BookingText(version[key] as String),
+            ],
+        ],
+      ),
+      if (_isCustomer && version['status'] == 'sent') ...[
+        TextField(
+          controller: _contractNote,
+          maxLines: 2,
+          decoration: bookingInput(context, label: strings.contractNote),
+        ),
+        if (_decisionError != null)
+          BookingError(bookingErrorText(_decisionError!, strings)),
+        const SizedBox(height: 10),
+        BookingButton(
+          label: strings.approveContract,
+          color: AppColors.secondary,
+          onPressed: _deciding ? null : () => _decideContract(approve: true),
+        ),
+        const SizedBox(height: 10),
+        BookingButton(
+          label: strings.rejectContract,
+          color: AppColors.red,
+          onPressed: _deciding ? null : () => _decideContract(approve: false),
+        ),
+        const SizedBox(height: 16),
+      ],
+    ];
   }
 
   Widget _buildChatTab() {
