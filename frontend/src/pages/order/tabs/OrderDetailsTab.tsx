@@ -7,7 +7,7 @@ const STATUS_TIMELINE: Record<string, { label: string; order: number }> = {
   submitted: { label: 'Order submitted', order: 1 },
   matching: { label: 'Finding providers', order: 2 },
   matched: { label: 'Provider matched', order: 3 },
-  contracted: { label: 'Contract approved', order: 4 },
+  contracted: { label: 'Booking confirmed', order: 4 },
   paid: { label: 'Payment received', order: 5 },
   in_progress: { label: 'Job in progress', order: 6 },
   completed: { label: 'Job completed', order: 7 },
@@ -24,8 +24,10 @@ interface Props {
 
 export default function OrderDetailsTab({ order }: Props) {
   const activeStep = getTimelineStep(order.status);
+  // Most orders are paid by agreement: show a payment only when it really happened online.
+  const paidOnline = order.status === 'paid' || order.payment?.status === 'paid';
   const timelineSteps = Object.entries(STATUS_TIMELINE)
-    .filter(([, v]) => v.order <= Math.max(activeStep, 0))
+    .filter(([status, v]) => v.order <= Math.max(activeStep, 0) && (status !== 'paid' || paidOnline))
     .sort(([, a], [, b]) => a.order - b.order);
 
   return (
@@ -98,42 +100,6 @@ export default function OrderDetailsTab({ order }: Props) {
           </div>
         )}
       </NHCard>
-
-      {/* Payment Info */}
-      {order.payment && (
-        <NHCard className="p-4">
-          <h3 className="text-sm font-semibold text-nh-muted mb-3">Payment</h3>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-lg font-bold text-nh-text">
-                {order.matchedSummary?.package.currency ?? 'CAD'}{' '}
-                {(order.payment.amount / 100).toFixed(2)}
-              </p>
-              <p className="text-xs text-nh-muted">Amount</p>
-            </div>
-            <div>
-              <span
-                className={cn(
-                  'px-2 py-0.5 text-xs font-medium rounded-full',
-                  order.payment.status === 'CAPTURED'
-                    ? 'bg-green-400/10 text-green-400'
-                    : order.payment.status === 'REFUNDED'
-                      ? 'bg-amber-400/10 text-amber-400'
-                      : 'bg-nh-muted/10 text-nh-muted',
-                )}
-              >
-                {order.payment.status}
-              </span>
-              <p className="text-xs text-nh-muted mt-1">Status</p>
-            </div>
-          </div>
-          {order.payment.escrowReleaseAt && (
-            <p className="text-xs text-nh-muted mt-2">
-              Escrow release: {new Date(order.payment.escrowReleaseAt).toLocaleString()}
-            </p>
-          )}
-        </NHCard>
-      )}
 
       {/* Order Info */}
       <NHCard className="p-4 space-y-3">

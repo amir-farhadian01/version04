@@ -69,3 +69,38 @@ it('does not request or reveal candidates when the signed-in user does not own t
   expect(mocks.get).toHaveBeenCalledWith('/orders/order-1')
   expect(mocks.get).not.toHaveBeenCalledWith('/orders/order-1/candidates')
 })
+
+const confirmedOrder = {
+  ...matchingOrder, status: 'contracted', phase: 'job', scheduledAt: '2027-01-05T15:30:00.000Z',
+  payment: { status: 'none', lastAmount: null, currency: null },
+  matchedSummary: {
+    provider: { id: 'provider-1', displayName: 'Provider' }, workspace: { id: 'workspace-1', name: 'Workspace' },
+    package: { id: 'package-1', name: 'Oil change', finalPrice: 79, currency: 'CAD' },
+  },
+}
+const notice = /made by agreement or in person between you and the provider\. No online payment is needed\./
+
+it('shows a confirmed booking with business, package, price, time and the official payment text', async () => {
+  mocks.get.mockResolvedValue({ data: confirmedOrder })
+  renderDetail()
+  expect(await screen.findByText('Your booking is confirmed')).toBeInTheDocument()
+  for (const text of ['Booking confirmed', 'Workspace', 'Oil change', 'CAD 79.00', notice, /Jan 5, 2027/]) {
+    expect(screen.getByText(text)).toBeInTheDocument()
+  }
+  expect(screen.queryByText(/Contracted|Contract approved|Work starts after you approve/)).not.toBeInTheDocument()
+})
+
+it('tells the customer when a sent contract waits for an approval', async () => {
+  mocks.get.mockResolvedValue({ data: { ...confirmedOrder, customerContract: { id: 'c', currentVersion: { id: 'v', status: 'sent' } } } })
+  renderDetail()
+  fireEvent.click(await screen.findByRole('button', { name: 'Review contract' }))
+  expect(screen.getByText('contract')).toBeInTheDocument()
+})
+
+it.each([['paid online', { payment: { status: 'paid', lastAmount: 79, currency: 'CAD' } }], ['cancelled', { status: 'cancelled' }]])(
+  'does not show the payment text for an order that is %s', async (_name, change) => {
+    mocks.get.mockResolvedValue({ data: { ...confirmedOrder, ...change } })
+    renderDetail()
+    await screen.findByText('Oil change')
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
+  })

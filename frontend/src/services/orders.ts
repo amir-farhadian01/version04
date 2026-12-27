@@ -39,9 +39,9 @@ export type OrderDetailData = {
   schema: unknown;
   staleSnapshot: boolean;
   payment: {
-    amount: number;
-    status: string;
-    escrowReleaseAt: string | null;
+    status: 'none' | 'session_created' | 'paid';
+    lastAmount: number | null;
+    currency: string | null;
   } | null;
   matchedSummary: {
     provider: ProviderSummary;

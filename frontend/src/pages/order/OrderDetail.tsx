@@ -4,6 +4,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import api from '../../lib/api.js';
 import { NHCard } from '../../components/ui/NHCard.js';
 import { NHButton } from '../../components/ui/NHButton.js';
+import { OfflinePaymentNotice } from '../../components/orders/OfflinePaymentNotice.js';
+import { bookingTime } from '../../lib/bookingTime.js';
 import { cn } from '../../lib/cn.js';
 import type { OrderDetailData } from '../../services/orders.js';
 import OrderDetailsTab from './tabs/OrderDetailsTab.js';
@@ -34,7 +36,7 @@ const STATUS_LABELS: Record<string, string> = {
   submitted: 'Submitted',
   matching: 'Matching',
   matched: 'Matched',
-  contracted: 'Contracted',
+  contracted: 'Booking confirmed',
   paid: 'Paid',
   in_progress: 'In Progress',
   completed: 'Completed',
@@ -121,6 +123,7 @@ export default function OrderDetail() {
   }
 
   const order = data;
+  const paidOnline = order.status === 'paid' || order.payment?.status === 'paid';
   const statusLabel = STATUS_LABELS[order.status] ?? order.status;
   const statusColor = STATUS_COLORS[order.status] ?? 'text-nh-muted bg-nh-muted/10';
 
@@ -186,29 +189,46 @@ export default function OrderDetail() {
         </NHCard>
       )}
 
-      {/* Provider info */}
+      {/* Chosen business, package, price and time */}
       {order.matchedSummary && (
-        <NHCard className="p-4 flex items-center gap-4">
-          <div className="h-10 w-10 rounded-full bg-nh-primary/20 flex items-center justify-center text-nh-primary font-bold text-sm shrink-0">
-            {order.matchedSummary.provider.displayName?.[0]?.toUpperCase()
-              ?? order.matchedSummary.provider.firstName?.[0]?.toUpperCase()
-              ?? '?'}
+        <NHCard className="p-4 space-y-3">
+          {order.status === 'contracted' && (
+            <h2 className="text-nh-text font-semibold">Your booking is confirmed</h2>
+          )}
+          <div className="flex items-center gap-4">
+            <div className="h-10 w-10 rounded-full bg-nh-primary/20 flex items-center justify-center text-nh-primary font-bold text-sm shrink-0">
+              {order.matchedSummary.provider.displayName?.[0]?.toUpperCase()
+                ?? order.matchedSummary.provider.firstName?.[0]?.toUpperCase()
+                ?? '?'}
+            </div>
+            <div>
+              <p className="text-nh-text font-semibold">
+                {order.matchedSummary.provider.displayName
+                  ?? `${order.matchedSummary.provider.firstName ?? ''} ${order.matchedSummary.provider.lastName ?? ''}`.trim()}
+              </p>
+              <p className="text-nh-muted text-xs">{order.matchedSummary.workspace.name}</p>
+            </div>
+            <div className="ml-auto text-right">
+              <p className="text-nh-text font-semibold">
+                {order.matchedSummary.package.currency} {order.matchedSummary.package.finalPrice.toFixed(2)}
+              </p>
+              <p className="text-nh-muted text-xs">{order.matchedSummary.package.name}</p>
+            </div>
           </div>
-          <div>
-            <p className="text-nh-text font-semibold">
-              {order.matchedSummary.provider.displayName
-                ?? `${order.matchedSummary.provider.firstName ?? ''} ${order.matchedSummary.provider.lastName ?? ''}`.trim()}
+          <p className="text-sm text-nh-muted">
+            Time: <span className="text-nh-text">{bookingTime(order.scheduledAt, order.scheduleFlexibility)}</span>
+          </p>
+          {order.status === 'contracted' && order.customerContract?.currentVersion?.status === 'sent' && (
+            <p className="text-sm text-nh-text">
+              The business sent a contract. Work starts after you approve it.{' '}
+              <button type="button" className="text-nh-primary underline" onClick={() => setActiveTab('contract')}>
+                Review contract
+              </button>
             </p>
-            <p className="text-nh-muted text-xs">{order.matchedSummary.workspace.name}</p>
-          </div>
-          <div className="ml-auto text-right">
-            <p className="text-nh-text font-semibold">
-              {order.matchedSummary.package.currency} {order.matchedSummary.package.finalPrice.toFixed(2)}
-            </p>
-            <p className="text-nh-muted text-xs">{order.matchedSummary.package.name}</p>
-          </div>
+          )}
         </NHCard>
       )}
+      {!paidOnline && order.status !== 'cancelled' && <OfflinePaymentNotice viewer={order.customerId === userId ? 'customer' : 'business'} />}
 
       {/* Tabs */}
       <div className="flex border-b border-nh-border">

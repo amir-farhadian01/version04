@@ -14,7 +14,7 @@ const STATUS_LABELS: Record<OrderStatus, { label: string; color: string }> = {
   submitted: { label: 'Submitted', color: 'bg-blue-100 text-blue-700' },
   matching: { label: 'Matching', color: 'bg-yellow-100 text-yellow-700' },
   matched: { label: 'Matched', color: 'bg-green-100 text-green-700' },
-  contracted: { label: 'Contracted', color: 'bg-purple-100 text-purple-700' },
+  contracted: { label: 'Booking confirmed', color: 'bg-purple-100 text-purple-700' },
   paid: { label: 'Paid', color: 'bg-indigo-100 text-indigo-700' },
   in_progress: { label: 'In Progress', color: 'bg-teal-100 text-teal-700' },
   completed: { label: 'Completed', color: 'bg-green-100 text-green-700' },

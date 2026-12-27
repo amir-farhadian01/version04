@@ -144,9 +144,9 @@ void main() {
     expect(find.text('Synthetic Workspace'), findsOneWidget);
     expect(find.text('Fixed offer'), findsOneWidget);
     expect(find.text('Price'), findsOneWidget);
-    expect(find.text('Unavailable'), findsOneWidget);
+    expect(find.text('CAD 299.00'), findsOneWidget);
+    expect(find.text('Unavailable'), findsNothing);
     expect(find.text('Personal Operator'), findsNothing);
-    expect(find.textContaining('299'), findsNothing);
     expect(find.textContaining(r'$0'), findsNothing);
 
     // Open a new detail widget and load the post-selection resource again.
@@ -360,6 +360,76 @@ void main() {
       expect(find.text('Accepted quote'), findsNothing);
     },
   );
+
+  for (final (locale, time, notice) in [
+    (
+      const Locale('en'),
+      'Jan 5',
+      'Payment for this order is made by agreement or in person between you and the provider. No online payment is needed.',
+    ),
+    (
+      const Locale('fr'),
+      'janv.',
+      'Le paiement de cette commande se fait d’un commun accord ou en personne entre vous et le prestataire. Aucun paiement en ligne n’est nécessaire.',
+    ),
+  ]) {
+    testWidgets('confirmed booking shows time and payment text in $locale', (
+      tester,
+    ) async {
+      Map<String, dynamic> order(String status, String payment) =>
+          <String, dynamic>{
+            'id': 'order-a',
+            'customerId': 'customer-a',
+            'status': status,
+            'scheduledAt': DateTime(2027, 1, 5, 15, 30).toIso8601String(),
+            'payment': <String, dynamic>{'status': payment},
+            'matchedSummary': <String, dynamic>{
+              'workspace': <String, dynamic>{'name': 'Synthetic Workspace'},
+              'package': <String, dynamic>{
+                'name': 'Fixed offer',
+                'finalPrice': 79,
+                'currency': 'CAD',
+              },
+            },
+          };
+      Future<void> show(Map<String, dynamic> data) async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(
+          _app(
+            CustomerOrderDetailScreen(
+              orderId: 'order-a',
+              api: _FakeOrderApi(order: data),
+              loadCurrentUserId: () async => 'customer-a',
+            ),
+            locale: locale,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await show(order('contracted', 'none'));
+      expect(find.textContaining(time), findsOneWidget);
+      expect(find.text('CAD 79.00'), findsOneWidget);
+      expect(find.text(notice), findsOneWidget);
+
+      await show(order('completed', 'none'));
+      expect(
+        find.text(
+          locale.languageCode == 'fr' ? 'Travail terminé' : 'Work finished',
+        ),
+        findsWidgets,
+      );
+      expect(find.text(notice), findsOneWidget);
+
+      for (final hidden in [
+        order('paid', 'paid'),
+        order('cancelled', 'none'),
+      ]) {
+        await show(hidden);
+        expect(find.text(notice), findsNothing);
+      }
+    });
+  }
 
   testWidgets('403 hides order details and provider offers', (tester) async {
     final api = _FakeOrderApi(

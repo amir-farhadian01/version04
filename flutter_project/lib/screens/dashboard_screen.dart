@@ -249,6 +249,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return 'Pending';
       case 'done':
         return 'Done';
+      case 'contracted':
+        return 'Booking confirmed';
       default:
         return status.replaceAll('_', ' ');
     }

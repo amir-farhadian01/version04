@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { NHCard } from '../../../components/ui/NHCard.js';
 import { NHButton } from '../../../components/ui/NHButton.js';
 import { cn } from '../../../lib/cn.js';
+import { useAuthStore } from '../../../store/authStore.js';
 import type { OrderDetailData } from '../../../services/orders.js';
 import { fetchContractBundle, approveContract, rejectContract, type ContractBundle } from '../../../services/orderContracts.js';
 
@@ -13,6 +14,7 @@ interface Props { orderId: string; order: OrderDetailData; }
 
 export default function OrderContractTab({ orderId, order }: Props) {
   const qc = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id);
   const [note, setNote] = useState('');
   const [showReject, setShowReject] = useState(false);
   const [msg, setMsg] = useState('');
@@ -32,17 +34,19 @@ export default function OrderContractTab({ orderId, order }: Props) {
 
   const reject = useMutation({
     mutationFn: (vid: string) => rejectContract(orderId, vid, note, false),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['order-contract', orderId] }); setNote(''); setShowReject(false); setMsg('Contract rejected.'); setTimeout(() => setMsg(''), 4000); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['order-contract', orderId] }); qc.invalidateQueries({ queryKey: ['order', orderId] }); setNote(''); setShowReject(false); setMsg('Contract rejected.'); setTimeout(() => setMsg(''), 4000); },
     onError: (e: unknown) => { const m = (e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed'; setMsg(m); setTimeout(() => setMsg(''), 4000); },
   });
 
   if (isLoading) return <div className="flex justify-center py-12"><div className="h-6 w-6 animate-spin rounded-full border-2 border-nh-primary border-t-transparent" /></div>;
   if (error || !data) return <NHCard className="p-6 text-center"><p className="text-nh-muted text-sm">Contract not available</p></NHCard>;
 
-  const cv = data.contract?.currentVersion ?? null;
   const versions = data.versions ?? [];
   const events = data.events ?? [];
   const latestSent = [...versions].filter((v) => v.status === 'sent').sort((a, b) => b.versionNumber - a.versionNumber)[0];
+  // The server sets `currentVersion` when the customer approves; a sent version waits for that.
+  const cv = latestSent ?? data.contract?.currentVersion ?? null;
+  const isCustomer = userId === order.customerId;
 
   return (
     <div className="space-y-6">
@@ -61,7 +65,7 @@ export default function OrderContractTab({ orderId, order }: Props) {
           </div>
           <div className="space-y-3">
             <div><p className="text-xs text-nh-muted mb-1">Title</p><p className="text-sm text-nh-text font-medium">{cv.title}</p></div>
-            {cv.amount != null && <div><p className="text-xs text-nh-muted mb-1">Amount</p><p className="text-sm text-nh-text">{cv.currency ?? 'CAD'} {(cv.amount / 100).toFixed(2)}</p></div>}
+            {cv.amount != null && <div><p className="text-xs text-nh-muted mb-1">Amount</p><p className="text-sm text-nh-text">{cv.currency ?? 'CAD'} {cv.amount.toFixed(2)}</p></div>}
             {cv.scopeSummary && <div><p className="text-xs text-nh-muted mb-1">Scope</p><p className="text-sm text-nh-text">{cv.scopeSummary}</p></div>}
             {cv.termsMarkdown && (
               <div><p className="text-xs text-nh-muted mb-1">Terms</p><pre className="text-xs text-nh-text whitespace-pre-wrap font-sans bg-nh-surface-elevated p-3 rounded-md max-h-48 overflow-y-auto">{cv.termsMarkdown}</pre></div>
@@ -69,7 +73,7 @@ export default function OrderContractTab({ orderId, order }: Props) {
           </div>
 
           {/* Actions */}
-          {latestSent && latestSent.status === 'sent' && order.status !== 'cancelled' && (
+          {isCustomer && latestSent && order.status !== 'cancelled' && (
             <div className="mt-4 flex gap-3">
               <NHButton size="sm" variant="primary" loading={approve.isPending} onClick={() => approve.mutate(latestSent.id)}>Approve</NHButton>
               <NHButton size="sm" variant="ghost" onClick={() => setShowReject(!showReject)}>{showReject ? 'Cancel' : 'Reject'}</NHButton>

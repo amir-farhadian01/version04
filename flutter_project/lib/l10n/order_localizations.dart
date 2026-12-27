@@ -35,9 +35,23 @@ class OrderLocalizations {
   String get contractDetails =>
       _isFrench ? 'Détails du contrat' : 'Contract details';
   String get status => _isFrench ? 'Statut' : 'Status';
-  String orderStatusLabel(String status) => status == 'contracted'
-      ? (_isFrench ? 'Réservation confirmée' : 'Booking confirmed')
-      : status.toUpperCase();
+  String orderStatusLabel(String status) => switch (status) {
+    'contracted' => _isFrench ? 'Réservation confirmée' : 'Booking confirmed',
+    'in_progress' => _isFrench ? 'Travail en cours' : 'Work in progress',
+    'completed' => _isFrench ? 'Travail terminé' : 'Work finished',
+    _ => status.toUpperCase(),
+  };
+  String get selectedTime => _isFrench ? 'Date et heure' : 'Time';
+  String flexibleTimeLabel(Object? flexibility) => switch (flexibility) {
+    'asap' => _isFrench ? 'Dès que possible' : 'As soon as possible',
+    'this_week' => _isFrench ? 'Cette semaine' : 'This week',
+    _ => _isFrench ? 'À convenir' : 'To be agreed',
+  };
+
+  /// The official payment text: product decision, section 6.
+  String get offlinePaymentNotice => _isFrench
+      ? 'Le paiement de cette commande se fait d’un commun accord ou en personne entre vous et le prestataire. Aucun paiement en ligne n’est nécessaire.'
+      : 'Payment for this order is made by agreement or in person between you and the provider. No online payment is needed.';
   String get noContractVersion => _isFrench
       ? 'Aucun contrat n’est encore disponible.'
       : 'No contract is available yet.';

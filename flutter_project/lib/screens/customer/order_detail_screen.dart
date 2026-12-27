@@ -271,9 +271,11 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
               _matchedName(matchedSummary, 'package') ??
                   strings.detailUnavailable,
             ),
-            // The current package price and payment summary are not an
-            // immutable accepted quote amount.
-            _infoRow(strings.selectedPrice, strings.detailUnavailable),
+            _infoRow(
+              strings.selectedPrice,
+              _packagePrice(matchedSummary) ?? strings.detailUnavailable,
+            ),
+            _infoRow(strings.selectedTime, _bookingTime(o)),
           ] else ...[
             _infoRow('Service', o['serviceName']?.toString() ?? '—'),
             _infoRow('Provider', o['providerName']?.toString() ?? '—'),
@@ -283,6 +285,17 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
             _infoRow('Total', '\$${legacyTotal.toStringAsFixed(0)}'),
           if (o['scheduledDate'] != null) ...[
             _infoRow('Scheduled', o['scheduledDate'].toString()),
+          ],
+          if (status != 'cancelled' && !_paidOnline(o)) ...[
+            const SizedBox(height: 12),
+            Text(
+              strings.offlinePaymentNotice,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.text,
+                height: 1.5,
+              ),
+            ),
           ],
           const SizedBox(height: 12),
           const Text(
@@ -359,6 +372,33 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
     final entry = summary is Map ? summary[key] : null;
     final name = entry is Map ? entry['name'] : null;
     return name is String && name.trim().isNotEmpty ? name.trim() : null;
+  }
+
+  /// The price of the ready package; there is no separate quote yet.
+  String? _packagePrice(Object? summary) {
+    final package = summary is Map ? summary['package'] : null;
+    final price = package is Map ? package['finalPrice'] : null;
+    if (price is! num) return null;
+    return '${(package as Map)['currency'] ?? 'CAD'} ${price.toStringAsFixed(2)}';
+  }
+
+  String _bookingTime(Map<String, dynamic> order) {
+    final raw = order['scheduledAt'];
+    final time = raw is String ? DateTime.tryParse(raw)?.toLocal() : null;
+    if (time == null) {
+      return OrderLocalizations.of(
+        context,
+      ).flexibleTimeLabel(order['scheduleFlexibility']);
+    }
+    final material = MaterialLocalizations.of(context);
+    return '${material.formatMediumDate(time)}, '
+        '${material.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
+  }
+
+  bool _paidOnline(Map<String, dynamic> order) {
+    final payment = order['payment'];
+    return order['status'] == 'paid' ||
+        (payment is Map && payment['status'] == 'paid');
   }
 
   Widget _buildOffers() {
