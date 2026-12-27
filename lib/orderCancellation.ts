@@ -63,11 +63,8 @@ export function assertMayCancel(
   });
 }
 
-/** One at a time per order: looking for another business, or cancelling. Take it before any row lock. */
-export async function lockOrderSearch(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
-  const lockKey = JSON.stringify(['order-search', orderId]);
-  await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
-}
+/** One at a time per order: looking for another business, or cancelling. */
+export const orderSearchLockKey = (orderId: string): string => JSON.stringify(['order-search', orderId]);
 
 /** Nobody can approve or rely on what the business sent. */
 export async function closeContracts(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
@@ -97,7 +94,10 @@ export async function cancelOrder(
   },
   { actorId, by, reason, now }: { actorId: string; by: 'customer' | 'business'; reason: string; now: Date },
 ): Promise<void> {
-  await lockOrderSearch(tx, order.id);
+  // Does not wait for a search: a waiting request would hold a connection that the search needs.
+  const [lock] = await tx.$queryRaw<Array<{ free: boolean }>>`
+    SELECT pg_try_advisory_xact_lock(hashtextextended(${orderSearchLockKey(order.id)}, 0)) AS free`;
+  if (!lock?.free) throw new OrderCancellationConflict();
   const claimed = await tx.order.updateMany({
     where: {
       id: order.id,

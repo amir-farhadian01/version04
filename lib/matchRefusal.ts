@@ -1,9 +1,12 @@
 import { MatchAttemptStatus, OrderStatus, type Prisma } from '@prisma/client';
 import prisma from './db.js';
-import { findEligiblePackagesForOffer } from './matching/eligibility.js';
+import {
+  findEligibleNegotiationPackagesForOffer,
+  findEligiblePackagesForOffer,
+} from './matching/eligibility.js';
 import { autoMatchOffer } from './matching/orchestrator.js';
 import { roundRobinInviteOffer } from './matching/roundRobin.js';
-import { closeContracts, lockOrderSearch } from './orderCancellation.js';
+import { closeContracts, orderSearchLockKey } from './orderCancellation.js';
 import { MATCH_REFUSED_ACTION } from './orderJob.js';
 import { phaseFromStatus } from './orderPhase.js';
 
@@ -118,22 +121,23 @@ const stillOpen = (orderId: string): Prisma.OrderWhereInput => ({
 /**
  * Looks for another business, as after sending the request: first one that can be booked
  * directly, then invitations. When nobody is found the request stays saved.
- * The search saves the order by its id only, so a cancellation waits until it has ended.
+ * The search saves the order by its id only, so nobody can cancel until it has ended.
  */
 export async function searchAgain(orderId: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    await lockOrderSearch(tx, orderId);
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${orderSearchLockKey(orderId)}, 0))`;
     if ((await prisma.order.count({ where: stillOpen(orderId) })) === 1) await search(orderId);
   }, { timeout: 30_000 });
 }
 
 async function search(orderId: string): Promise<void> {
   const strict = { propagateErrors: true };
-  // Who declined this order is not asked again either.
-  const declined = await prisma.offerMatchAttempt.findMany({
-    where: { offerId: orderId, status: MatchAttemptStatus.declined },
-    select: { packageId: true },
+  const attempts = await prisma.offerMatchAttempt.findMany({
+    where: { offerId: orderId },
+    select: { packageId: true, status: true },
   });
+  // Who declined this order is not asked again either.
+  const declined = attempts.filter(({ status }) => status === MatchAttemptStatus.declined);
   const excludePackageIds = [
     ...new Set([...(await refusedPackageIds(orderId)), ...declined.map((attempt) => attempt.packageId)]),
   ];
@@ -145,9 +149,17 @@ async function search(orderId: string): Promise<void> {
     if (result.reason === 'capacity_exceeded') outcome = 'capacity_exceeded';
   }
 
-  // Leaves out every package that already has an attempt on this order.
-  const { invitedCount } = await roundRobinInviteOffer(orderId, strict);
-  if (invitedCount > 0) return;
+  // Every package with an attempt is left out. Inviting nobody would close offers that are still open.
+  const invitable = await findEligibleNegotiationPackagesForOffer(
+    orderId,
+    attempts.map((attempt) => attempt.packageId),
+    undefined,
+    strict,
+  );
+  if (invitable.length > 0) {
+    const { invitedCount } = await roundRobinInviteOffer(orderId, strict);
+    if (invitedCount > 0) return;
+  }
 
   await recordNobodyFound(orderId, outcome);
 }

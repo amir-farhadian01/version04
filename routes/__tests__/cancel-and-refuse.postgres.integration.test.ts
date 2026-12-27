@@ -226,21 +226,40 @@ describePostgres('Cancelling and refusing (PostgreSQL, opt-in disposable target 
     expect((await call(`orders/${id}/start-job`, other.owner)).status).toBe(200);
   });
 
+  it('keeps an offer that is still open when nobody new is found', async () => {
+    const { id: catalogId, businesses: [open, refused] } = await catalog([BookingMode.quote_first, BookingMode.quote_first]);
+    const { id } = await order(catalogId, OrderStatus.matched, refused);
+    const offer = await attempt(id, open!, MatchAttemptStatus.accepted);
+    await attempt(id, refused!, MatchAttemptStatus.matched);
+    expect((await call(`orders/${id}/refuse-match`, customer, { packageId: refused!.pkg })).body.order.status).toBe('matching');
+    expect((await call(`orders/${id}/select-provider`, customer, { attemptId: offer.id })).status).toBe(200);
+  });
+
+  it('says that the others are full, not that the search failed', async () => {
+    const { id: catalogId, businesses: [refused, full] } = await catalog([BookingMode.direct_booking, BookingMode.direct_booking], 1);
+    await prisma.serviceCatalog.update({ where: { id: catalogId }, data: { lockedBookingMode: BookingMode.direct_booking } });
+    const time = { scheduleFlexibility: 'specific', scheduledAt: new Date('2033-05-05T15:00:00Z') };
+    await order(catalogId, OrderStatus.contracted, full, time);
+    const { id } = await order(catalogId, OrderStatus.matched, refused, time);
+    await attempt(id, refused!, MatchAttemptStatus.matched);
+    expect((await call(`orders/${id}/refuse-match`, customer, { packageId: refused!.pkg })).status).toBe(200);
+    expect(await read(id)).toMatchObject({ status: OrderStatus.submitted, lastSubmitMatchOutcome: 'capacity_exceeded' });
+  });
+
   it('does not reopen an order that is cancelled during the search', async () => {
     const { id: catalogId, businesses: [first] } = await catalog([BookingMode.direct_booking, BookingMode.quote_first]);
     const { id } = await order(catalogId, OrderStatus.matched, first);
     await attempt(id, first!, MatchAttemptStatus.matched);
-    let cancelled: Promise<{ status: number }> | undefined;
-    duringSearch.run = async () => {
-      cancelled = call(`orders/${id}/cancel`, customer, reason).then((answer) => answer);
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    };
+    let during: { status: number; body: { code?: string } } | undefined;
+    duringSearch.run = async () => { during = await call(`orders/${id}/cancel`, customer, reason); };
     try {
       await call(`orders/${id}/refuse-match`, customer, { packageId: first!.pkg });
-      expect((await cancelled)!.status).toBe(200);
     } finally {
       duringSearch.run = async () => {};
     }
+    expect([during?.status, during?.body.code]).toEqual([409, 'ORDER_CHANGED']);
+    expect((await read(id)).status).toBe(OrderStatus.matching);
+    expect((await call(`orders/${id}/cancel`, customer, reason)).status).toBe(200);
     const after = await read(id);
     expect(after.status).toBe(OrderStatus.cancelled);
     expect(after.matchAttempts.filter(({ status }) => status === 'invited')).toEqual([]);

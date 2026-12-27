@@ -2995,7 +2995,7 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
           // non-fatal
         }
       }
-    }, { timeout: 30_000 });
+    });
 
     try {
       await publish('order.cancelled', { orderId: id, previousStatus: order.status, reason, cancelledBy: by });

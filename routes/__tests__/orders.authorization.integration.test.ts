@@ -210,6 +210,7 @@ describe('order authorization regressions (real router and authenticate middlewa
 
 describe('unpaid cancellation transition (mock persistence)', () => {
   it('returns a conflict without audit or publication when the expected state changes', async () => {
+    db.$queryRaw.mockResolvedValueOnce([{ free: true }]);
     db.order.updateMany.mockResolvedValueOnce({ count: 0 });
 
     const response = await request(app)

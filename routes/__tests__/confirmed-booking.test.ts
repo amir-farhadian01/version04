@@ -146,6 +146,7 @@ beforeEach(() => {
     state.versions.find((version) => version.id === where.id));
   db.jobRecord.updateMany.mockImplementation(async ({ data }: { data: object }) => { state.job = { ...state.job, ...data }; });
   db.auditLog.findMany.mockResolvedValue([]);
+  db.$queryRaw.mockResolvedValue([{ free: true }]);
   db.order.count.mockResolvedValue(0);
   db.order.findFirst.mockResolvedValue(null);
   db.jobRecord.findUnique.mockImplementation(async () => state.job);
@@ -521,6 +522,15 @@ describe('cancelling before the work starts', () => {
     state.job = { status: 'in_progress', actualStartAt: new Date() };
     expect((await cancel('customer-1')).body.code).toBe('WORK_STARTED');
     expect(state).toMatchObject({ status: OrderStatus.contracted, job: { status: 'in_progress' } });
+    expect(told()).toEqual([]);
+  });
+
+  it('saves nothing while another business is being looked for', async () => {
+    state.status = OrderStatus.matching;
+    db.$queryRaw.mockResolvedValue([{ free: false }]);
+    const response = await cancel('customer-1');
+    expect([response.status, response.body.code]).toEqual([409, 'ORDER_CHANGED']);
+    expect(state.status).toBe(OrderStatus.matching);
     expect(told()).toEqual([]);
   });
 
