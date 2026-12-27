@@ -225,17 +225,19 @@ void main() {
     expect(find.text('Accept'), findsNothing);
   });
 
-  testWidgets('a conflict shows the reason and how the order is now', (
-    tester,
-  ) async {
-    final api = _FakeApi(attempt: 'invited')
-      ..failure = ApiException(statusCode: 409, message: 'It changed');
-    await open(tester, api);
-    api.attempt = 'expired';
-    await tap(tester, 'Accept');
-    expect(find.text('It changed'), findsOneWidget);
-    expect(find.text('No new invitations.'), findsOneWidget);
-  });
+  for (final status in [400, 404, 409]) {
+    testWidgets('a refusal ($status) shows the reason and the order as it is', (
+      tester,
+    ) async {
+      final api = _FakeApi(attempt: 'invited')
+        ..failure = ApiException(statusCode: status, message: 'It changed');
+      await open(tester, api);
+      api.attempt = 'expired';
+      await tap(tester, 'Accept');
+      expect(find.text('It changed'), findsOneWidget);
+      expect(find.text('No new invitations.'), findsOneWidget);
+    });
+  }
 
   testWidgets('keeps closed work and shows a dispute without actions', (
     tester,

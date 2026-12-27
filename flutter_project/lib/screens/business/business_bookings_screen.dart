@@ -149,7 +149,10 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
         _actionError = error;
       });
       // Somebody else changed it: show how it is now, next to the reason.
-      if (error is ApiException && error.statusCode == 409) await _load();
+      if (error is ApiException &&
+          const [400, 404, 409].contains(error.statusCode)) {
+        await _load();
+      }
     }
     if (mounted) setState(() => _busyId = null);
   }

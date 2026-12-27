@@ -244,6 +244,21 @@ void main() {
     expect(find.text('Contract 2'), findsNothing);
   });
 
+  testWidgets('does not show a contract that was not sent yet', (tester) async {
+    final api = _FakeApi(
+      _order('contracted', {
+        ..._match,
+        'customerContract': {
+          'currentVersion': {'id': 'version-1', 'status': 'draft'},
+        },
+      }),
+    )..versions = [_version(1, 'draft')];
+    await open(tester, api);
+    await tap(tester, 'Contract');
+    expect(find.text('Contract not sent yet'), findsOneWidget);
+    expect(find.text('Contract 1'), findsNothing);
+  });
+
   testWidgets('the customer declines a contract with a reason', (tester) async {
     final api = withContract()
       ..failure = ApiException(statusCode: 400, message: 'Not the newest');

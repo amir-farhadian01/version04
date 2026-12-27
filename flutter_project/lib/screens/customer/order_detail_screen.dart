@@ -121,7 +121,10 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
       if (!mounted) return;
       setState(
         () => _contractVersion = versions
-            .where((version) => version['id'] == shownId)
+            .where(
+              (version) =>
+                  version['id'] == shownId && version['status'] != 'draft',
+            )
             .firstOrNull,
       );
     } catch (error) {
