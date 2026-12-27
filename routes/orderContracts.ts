@@ -748,10 +748,15 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
         where: { id: shell.id },
         data: { currentVersionId: v.id },
       });
-      const o = await tx.order.update({
-        where: { id: orderId },
+      // An approval confirms a booking; it never moves paid or started work back.
+      await tx.order.updateMany({
+        where: {
+          id: orderId,
+          status: { in: [OrderStatus.submitted, OrderStatus.matching, OrderStatus.matched] },
+        },
         data: { status: OrderStatus.contracted, phase },
       });
+      const o = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
       await createContractEvent(tx, {
         contractId: shell.id,
         versionId: v.id,

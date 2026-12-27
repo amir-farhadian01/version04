@@ -74,7 +74,7 @@ export async function notifyCustomerOrderCompletedFromEvent(data: unknown): Prom
 }
 
 /**
- * NATS `contracts.approved` — contract approved (customer flow unlocks payment).
+ * NATS `contracts.approved` — contract approved by the customer.
  */
 export async function notifyCustomerContractApprovedFromEvent(data: unknown): Promise<void> {
   const orderId = typeof data === 'object' && data !== null && 'orderId' in data ? String((data as { orderId: unknown }).orderId) : '';
@@ -92,7 +92,7 @@ export async function notifyCustomerContractApprovedFromEvent(data: unknown): Pr
     data: {
       userId: order.customerId,
       title: 'Contract approved',
-      message: `The contract for ${service} is approved. You can proceed to payment from the order when ready.`,
+      message: `The contract for ${service} is approved. The provider can start the work.`,
       type: 'contract_approved',
       link: `/orders/${order.id}?tab=contract`,
     },
@@ -127,7 +127,7 @@ export async function notifyCustomerOrderCancelled(data: { orderId: string; reas
 }
 
 /**
- * NATS `order.status.changed` — job started (paid → in_progress).
+ * NATS `order.status.changed` — job started (contracted or paid → in_progress).
  */
 export async function notifyCustomerJobStartedFromEvent(data: unknown): Promise<void> {
   const orderId = typeof data === 'object' && data !== null && 'orderId' in data ? String((data as { orderId: unknown }).orderId) : '';

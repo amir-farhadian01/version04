@@ -14,7 +14,8 @@ const db = vi.hoisted(() => ({
   workspacePipelineStage: { findFirst: vi.fn(), findUnique: vi.fn() },
   order: { create: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
   orderContract: { create: vi.fn(), update: vi.fn() },
-  contractVersion: { create: vi.fn() },
+  contractVersion: { create: vi.fn(), findMany: vi.fn() },
+  jobRecord: { findUnique: vi.fn(), upsert: vi.fn() },
   contractEvent: { create: vi.fn() },
   auditLog: { create: vi.fn() },
   $queryRaw: vi.fn(),
@@ -160,6 +161,8 @@ describe('PATCH /api/orders/:id/pipeline-stage', () => {
       .set('Authorization', auth(row.providerId, 'provider')).send({ stageId: 'stage-1' });
   };
   beforeEach(() => {
+    db.contractVersion.findMany.mockResolvedValue([]);
+    db.jobRecord.findUnique.mockResolvedValue({ actualStartAt: new Date() });
     db.order.update.mockResolvedValue({ id: 'order-1' });
     db.order.updateMany.mockResolvedValue({ count: 1 });
     db.order.findUniqueOrThrow.mockResolvedValue({ id: 'order-1' });

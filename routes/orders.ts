@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { ContractVersionStatus, MatchAttemptStatus, OrderEntryPoint, OrderPhase, OrderStatus, OrderUrgency, Prisma } from '@prisma/client';
+import { ContractVersionStatus, MatchAttemptStatus, OrderEntryPoint, OrderPhase, OrderStatus, OrderUrgency, PaymentStatus, Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
 import { publish } from '../lib/bus.js';
 import { isWorkspaceOpenForWalkIn } from '../lib/businessHours.js';
@@ -35,6 +35,7 @@ import {
   RoundRobinValidationError,
 } from '../lib/matching/roundRobin.js';
 import {
+  assertWorkspaceCrmAccess,
   assertWorkspaceMember,
   listMyWorkspaces,
   WorkspaceAccessError,
@@ -48,10 +49,8 @@ import {
   notifyEscrowReleased,
   notifyPaymentRefunded,
 } from '../lib/orderLifecycleNotifications.js';
-import {
-  deductBomInventory,
-  restoreBomInventory,
-} from '../lib/orderBom.js';
+import { restoreBomInventory } from '../lib/orderBom.js';
+import { finishJob, JobStartRefusedError, STARTABLE_STATUSES, startJob } from '../lib/orderJob.js';
 import {
   checkPackageCapacity,
   reserveProviderSlot,
@@ -1760,6 +1759,24 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
   }
 });
 
+class JobStateConflict extends Error {}
+
+/** The work is run by the chosen provider and the business side of the workspace, not by its clients. */
+async function canRunJob(
+  userId: string,
+  order: { matchedProviderId: string | null; matchedWorkspaceId: string | null },
+): Promise<boolean> {
+  if (order.matchedProviderId === userId) return true;
+  if (!order.matchedWorkspaceId) return false;
+  try {
+    await assertWorkspaceCrmAccess(userId, order.matchedWorkspaceId);
+    return true;
+  } catch (e) {
+    if (e instanceof WorkspaceAccessError) return false;
+    throw e;
+  }
+}
+
 /** Matched provider / workspace staff marks the job complete. Only allowed from `in_progress` → `completed`. */
 router.post('/:id/complete', async (req: AuthRequest, res: Response) => {
   try {
@@ -1777,34 +1794,24 @@ router.post('/:id/complete', async (req: AuthRequest, res: Response) => {
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
+    if (!(await canRunJob(userId, order))) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
     if (order.status !== OrderStatus.in_progress) {
       return res.status(400).json({
         error: 'Order must be in_progress before it can be marked complete',
       });
     }
-    if (!order.matchedWorkspaceId) {
-      return res.status(400).json({ error: 'Order has no matched workspace' });
-    }
-    let allowed = false;
-    try {
-      await assertWorkspaceMember(userId, order.matchedWorkspaceId);
-      allowed = true;
-    } catch (e) {
-      if (!(e instanceof WorkspaceAccessError)) throw e;
-    }
-    if (!allowed && order.matchedProviderId !== userId) {
-      return res.status(403).json({ error: 'Forbidden' });
-    }
 
     await prisma.$transaction(async (tx) => {
-      const completedAt = new Date();
-      await tx.order.update({
-        where: { id: order.id },
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, status: OrderStatus.in_progress },
         data: {
           status: OrderStatus.completed,
           phase: phaseFromStatus(OrderStatus.completed),
         },
       });
+      if (claimed.count !== 1) throw new JobStateConflict();
       await tx.auditLog.create({
         data: {
           actorId: userId,
@@ -1814,37 +1821,18 @@ router.post('/:id/complete', async (req: AuthRequest, res: Response) => {
           metadata: {} as Prisma.InputJsonValue,
         },
       });
-      await tx.jobRecord.upsert({
-        where: { orderId: order.id },
-        create: {
-          orderId: order.id,
-          status: 'completed',
-          completedAt,
-        },
-        update: {
-          status: 'completed',
-          completedAt,
-        },
-      });
+      await finishJob(tx, order.id);
     });
 
-    // Release escrow payment (set 48h release timer) — non-fatal
-    try {
-      await releaseEscrowPayment(order.id);
-    } catch (escrowErr) {
-      console.error('Failed to release escrow payment:', escrowErr);
-      // non-fatal — order is already marked completed
-    }
-
-    // Notify provider that escrow funds are released (non-fatal)
+    // Only money that was really captured online has an escrow to release (non-fatal).
     try {
       const payment = await prisma.payment.findUnique({ where: { orderId: order.id } });
-      if (payment) {
+      if (payment?.status === PaymentStatus.captured) {
+        await releaseEscrowPayment(order.id);
         await notifyEscrowReleased(order.id, payment.amount);
       }
-    } catch (notifyErr) {
-      console.error('Failed to notify escrow released:', notifyErr);
-      // non-fatal
+    } catch (escrowErr) {
+      console.error('Failed to release escrow payment:', escrowErr);
     }
 
     try {
@@ -1858,12 +1846,18 @@ router.post('/:id/complete', async (req: AuthRequest, res: Response) => {
     }
     res.json({ success: true, order: await orderToCustomerJson(updated) });
   } catch (err: unknown) {
+    if (err instanceof JobStateConflict) {
+      return res.status(409).json({ code: 'ORDER_CHANGED', error: 'The order changed in the meantime. Reload it and try again.' });
+    }
     console.error(err);
     res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
   }
 });
 
-/** Assigned provider marks the job as started. Transitions `paid` → `in_progress`. */
+/**
+ * The business starts the work of a confirmed booking (`contracted`, or `paid` when it
+ * was paid online) → `in_progress`. A contract that was sent must be approved first.
+ */
 router.post('/:id/start-job', async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.userId;
@@ -1880,42 +1874,25 @@ router.post('/:id/start-job', async (req: AuthRequest, res: Response) => {
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
-    if (order.status !== OrderStatus.paid) {
-      return res.status(400).json({
-        error: 'Order must be paid before the job can be started',
-      });
-    }
-    if (!order.matchedWorkspaceId) {
-      return res.status(400).json({ error: 'Order has no matched workspace' });
-    }
-    let allowed = false;
-    try {
-      await assertWorkspaceMember(userId, order.matchedWorkspaceId);
-      allowed = true;
-    } catch (e) {
-      if (!(e instanceof WorkspaceAccessError)) throw e;
-    }
-    if (!allowed && order.matchedProviderId !== userId) {
+    if (!(await canRunJob(userId, order))) {
       return res.status(403).json({ error: 'Forbidden' });
     }
-
-    // G8: Deduct BOM inventory before transitioning to in_progress
-    const bomResult = await deductBomInventory(order.id);
-    if (bomResult.errors.length > 0) {
-      return res.status(409).json({
-        error: 'Cannot start job — insufficient inventory for one or more BOM items',
-        bomErrors: bomResult.errors,
+    if (!STARTABLE_STATUSES.includes(order.status)) {
+      return res.status(400).json({
+        error: 'Work can start only on a confirmed booking',
       });
     }
 
     await prisma.$transaction(async (tx) => {
-      await tx.order.update({
-        where: { id: order.id },
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, status: order.status, matchedWorkspaceId: order.matchedWorkspaceId },
         data: {
           status: OrderStatus.in_progress,
           phase: phaseFromStatus(OrderStatus.in_progress),
         },
       });
+      if (claimed.count !== 1) throw new JobStateConflict();
+      await startJob(tx, order.id);
       await tx.auditLog.create({
         data: {
           actorId: userId,
@@ -1925,21 +1902,9 @@ router.post('/:id/start-job', async (req: AuthRequest, res: Response) => {
           metadata: {} as Prisma.InputJsonValue,
         },
       });
-      await tx.jobRecord.upsert({
-        where: { orderId: order.id },
-        create: {
-          orderId: order.id,
-          status: 'in_progress',
-          actualStartAt: new Date(),
-        },
-        update: {
-          status: 'in_progress',
-          actualStartAt: new Date(),
-        },
-      });
     });
     try {
-      await publish('order.status.changed', { orderId: order.id, from: 'paid', to: 'in_progress' });
+      await publish('order.status.changed', { orderId: order.id, from: order.status, to: 'in_progress' });
     } catch {
       /* NATS optional */
     }
@@ -1949,6 +1914,10 @@ router.post('/:id/start-job', async (req: AuthRequest, res: Response) => {
     }
     res.json({ success: true, order: await orderToCustomerJson(updated) });
   } catch (err: unknown) {
+    if (err instanceof JobStartRefusedError) return res.status(409).json(err.body);
+    if (err instanceof JobStateConflict) {
+      return res.status(409).json({ code: 'ORDER_CHANGED', error: 'The order changed in the meantime. Reload it and try again.' });
+    }
     console.error(err);
     res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
   }
@@ -2313,6 +2282,12 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
           select: {
             id: true,
             currentVersion: { select: { id: true, status: true } },
+            // `currentVersion` is set only by an approval; a sent version waits here.
+            versions: {
+              where: { status: { in: [ContractVersionStatus.sent, ContractVersionStatus.rejected] } },
+              orderBy: { versionNumber: 'desc' },
+              select: { id: true, status: true },
+            },
           },
         },
       },
@@ -2329,6 +2304,11 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
     const resolved = await resolveWizardSchema(order);
     const payment = await getOrderPaymentSummary(order.id);
     const base = await orderToCustomerJson(order);
+    const contractVersions = order.orderContract?.versions ?? [];
+    const shownContractVersion =
+      contractVersions.find((version) => version.status === ContractVersionStatus.sent) ??
+      order.orderContract?.currentVersion ??
+      contractVersions[0];
     res.json({
       ...withOrderTraceIds(base, order),
       ...(order.customerId === userId
@@ -2355,11 +2335,8 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
       customerContract: order.orderContract
         ? {
             id: order.orderContract.id,
-            currentVersion: order.orderContract.currentVersion
-              ? {
-                  id: order.orderContract.currentVersion.id,
-                  status: order.orderContract.currentVersion.status,
-                }
+            currentVersion: shownContractVersion
+              ? { id: shownContractVersion.id, status: shownContractVersion.status }
               : null,
           }
         : null,

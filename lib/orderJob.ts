@@ -1,0 +1,94 @@
+import { ContractVersionStatus, OrderStatus, type Prisma } from '@prisma/client';
+import { deductBomInventory, type BomDeductionResult } from './orderBom.js';
+
+/**
+ * A booking is confirmed when the customer picks the business (`contracted`), and
+ * work may start from there: payment is by agreement or in person. `paid` stays
+ * for orders that were paid online.
+ */
+export const STARTABLE_STATUSES: readonly OrderStatus[] = [OrderStatus.contracted, OrderStatus.paid];
+
+const STARTED_STATUSES: ReadonlySet<OrderStatus> = new Set([
+  OrderStatus.in_progress,
+  OrderStatus.completed,
+  OrderStatus.disputed,
+  OrderStatus.closed,
+]);
+
+export function hasWorkStarted(status: OrderStatus): boolean {
+  return STARTED_STATUSES.has(status);
+}
+
+/** The work may not start. Thrown inside the transaction, so everything rolls back. */
+export class JobStartRefusedError extends Error {
+  constructor(
+    public readonly code: 'CONTRACT_NOT_APPROVED' | 'INSUFFICIENT_STOCK',
+    message: string,
+    public readonly bomErrors?: BomDeductionResult['errors'],
+  ) {
+    super(message);
+    this.name = 'JobStartRefusedError';
+  }
+
+  get body() {
+    return { code: this.code, error: this.message, ...(this.bomErrors ? { bomErrors: this.bomErrors } : {}) };
+  }
+}
+
+/** A contract is optional, but one that was sent needs the customer's approval. */
+async function assertContractAllowsStart(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
+  const versions = await tx.contractVersion.findMany({
+    where: { contract: { orderId } },
+    select: { status: true, sentAt: true },
+  });
+  const has = (status: ContractVersionStatus) => versions.some((version) => version.status === status);
+  if (has(ContractVersionStatus.sent)) {
+    throw new JobStartRefusedError(
+      'CONTRACT_NOT_APPROVED',
+      'The customer has not approved the contract yet. Work can start after the approval.',
+    );
+  }
+  if (has(ContractVersionStatus.approved)) return;
+  if (has(ContractVersionStatus.rejected)) {
+    throw new JobStartRefusedError(
+      'CONTRACT_NOT_APPROVED',
+      'The customer declined the contract. Send a new version; work can start after the approval.',
+    );
+  }
+  // Withdrawing a contract does not replace the customer's approval of it.
+  if (versions.some((version) => version.sentAt !== null)) {
+    throw new JobStartRefusedError(
+      'CONTRACT_NOT_APPROVED',
+      'The contract was withdrawn before the customer approved it. Send a new version; work can start after the approval.',
+    );
+  }
+}
+
+/**
+ * Everything that belongs to the start of the work. The caller moves the order to
+ * its new status first, in the same transaction: that claim lets one request through.
+ */
+export async function startJob(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
+  await assertContractAllowsStart(tx, orderId);
+
+  // An order can come back to an earlier CRM stage; its stock is used only once.
+  const job = await tx.jobRecord.findUnique({ where: { orderId }, select: { actualStartAt: true } });
+  if (!job?.actualStartAt) {
+    const stock = await deductBomInventory(tx, orderId);
+    if (stock.errors.length > 0) {
+      throw new JobStartRefusedError(
+        'INSUFFICIENT_STOCK',
+        `Work cannot start, there is not enough stock of: ${stock.errors.map((line) => line.name).join(', ')}`,
+        stock.errors,
+      );
+    }
+  }
+
+  const data = { status: 'in_progress' as const, actualStartAt: job?.actualStartAt ?? new Date() };
+  await tx.jobRecord.upsert({ where: { orderId }, create: { orderId, ...data }, update: data });
+}
+
+export async function finishJob(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
+  const data = { status: 'completed' as const, completedAt: new Date() };
+  await tx.jobRecord.upsert({ where: { orderId }, create: { orderId, ...data }, update: data });
+}

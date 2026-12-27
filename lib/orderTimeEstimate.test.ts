@@ -258,7 +258,7 @@ describe('getPhaseLabel', () => {
     expect(getPhaseLabel('matching')).toBe('در حال پیدا کردن متخصص');
     expect(getPhaseLabel('quoting')).toBe('در انتظار پیشنهاد قیمت');
     expect(getPhaseLabel('negotiation')).toBe('در حال مذاکره');
-    expect(getPhaseLabel('contracted')).toBe('در انتظار تایید قرارداد');
+    expect(getPhaseLabel('contracted')).toBe('رزرو قطعی شد');
     expect(getPhaseLabel('paid')).toBe('پرداخت شده');
     expect(getPhaseLabel('in_progress')).toBe('در حال انجام');
     expect(getPhaseLabel('completed')).toBe('تکمیل شده');

@@ -9,6 +9,7 @@
  * ProviderServicePackage).
  */
 
+import type { Prisma } from '@prisma/client';
 import prisma from './db.js';
 
 export interface BomDeductionResult {
@@ -22,74 +23,43 @@ export interface BomDeductionResult {
  * Deduct stock quantities for all BOM items linked to an order's
  * matched service package.
  *
- * Each deduction runs inside its own Prisma transaction so that a
- * single failing line does not roll back previously succeeded lines.
+ * Runs in the transaction that starts the work. When `errors` is not empty the
+ * caller must roll back, so that no line stays deducted for work that did not start.
  */
-export async function deductBomInventory(orderId: string): Promise<BomDeductionResult> {
+export async function deductBomInventory(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+): Promise<BomDeductionResult> {
   const result: BomDeductionResult = { processed: 0, errors: [] };
 
-  try {
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      select: {
-        matchedPackageId: true,
-        matchedPackage: {
-          include: {
-            bom: {
-              include: { product: true },
-            },
-          },
+  const order = await tx.order.findUnique({
+    where: { id: orderId },
+    select: {
+      matchedPackage: {
+        select: {
+          // One order for everybody, so two starts cannot wait for each other's products.
+          bom: { orderBy: { productId: 'asc' }, include: { product: true } },
         },
       },
+    },
+  });
+
+  for (const item of order?.matchedPackage?.bom ?? []) {
+    // Labour and similar lines have no stock count: there is nothing to run out of.
+    if (item.product.stockQuantity === null) continue;
+    const deducted = await tx.product.updateMany({
+      where: { id: item.productId, stockQuantity: { gte: item.quantity } },
+      data: { stockQuantity: { decrement: item.quantity } },
     });
-
-    const bomItems = order?.matchedPackage?.bom;
-    if (!bomItems || bomItems.length === 0) {
-      return result; // No BOM items to deduct
+    if (deducted.count === 1) {
+      result.processed++;
+    } else {
+      result.errors.push({
+        productId: item.productId,
+        name: item.product.name,
+        error: `Insufficient stock for ${item.product.name}: have ${item.product.stockQuantity}, need ${item.quantity}`,
+      });
     }
-
-    for (const bomItem of bomItems) {
-      try {
-        await prisma.$transaction(async (tx) => {
-          const product = await tx.product.findUnique({
-            where: { id: bomItem.productId },
-            select: { id: true, name: true, stockQuantity: true },
-          });
-
-          if (!product) {
-            throw new Error(`Product ${bomItem.productId} not found`);
-          }
-
-          const currentStock = product.stockQuantity ?? 0;
-          if (currentStock < bomItem.quantity) {
-            throw new Error(
-              `Insufficient stock for ${product.name}: ` +
-                `have ${currentStock}, need ${bomItem.quantity}`,
-            );
-          }
-
-          await tx.product.update({
-            where: { id: bomItem.productId },
-            data: { stockQuantity: { decrement: bomItem.quantity } },
-          });
-        });
-
-        result.processed++;
-      } catch (err) {
-        result.errors.push({
-          productId: bomItem.productId,
-          name: bomItem.product.name,
-          error: err instanceof Error ? err.message : 'Unknown error',
-        });
-      }
-    }
-  } catch (err) {
-    console.error(`[OrderBom] Error fetching order ${orderId}:`, err);
-    result.errors.push({
-      productId: 'N/A',
-      name: 'Order Fetch',
-      error: err instanceof Error ? err.message : 'Unknown error',
-    });
   }
 
   return result;

@@ -5,12 +5,12 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { Prisma } from '@prisma/client';
 
 // ─── Mock Prisma ────────────────────────────────────────────────────────────
 
 const mockFindUnique = vi.fn();
 const mockUpdate = vi.fn();
-const mockTransaction = vi.fn();
 
 vi.mock('../lib/db.js', () => ({
   default: {
@@ -20,7 +20,6 @@ vi.mock('../lib/db.js', () => ({
     product: {
       update: mockUpdate,
     },
-    $transaction: mockTransaction,
   },
 }));
 
@@ -74,127 +73,51 @@ function makeOrderWithEmptyBom() {
 // ─── Tests: deductBomInventory ──────────────────────────────────────────────
 
 describe('deductBomInventory', () => {
+  const line = (productId: string, quantity: number, stockQuantity: number | null) =>
+    ({ productId, quantity, product: { id: productId, name: `Name of ${productId}`, stockQuantity } });
+  const updateMany = vi.fn();
+  const deduct = async (order: object | null) => {
+    const { deductBomInventory } = await import('./orderBom.js');
+    const tx = { order: { findUnique: async () => order }, product: { updateMany } };
+    return deductBomInventory(tx as unknown as Prisma.TransactionClient, 'order-1');
+  };
+
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    updateMany.mockResolvedValue({ count: 1 });
   });
 
-  it('skips deduction when order has no matched package', async () => {
-    mockFindUnique.mockResolvedValue(makeOrderWithoutPackage());
-
-    const { deductBomInventory } = await import('./orderBom.js');
-    const result = await deductBomInventory('order-2');
-
-    expect(result.processed).toBe(0);
-    expect(result.errors).toHaveLength(0);
-    expect(mockUpdate).not.toHaveBeenCalled();
-    expect(mockTransaction).not.toHaveBeenCalled();
+  it.each([
+    ['the order does not exist', null],
+    ['the order has no package', makeOrderWithoutPackage()],
+    ['the package has no materials', makeOrderWithEmptyBom()],
+  ])('deducts nothing when %s', async (_name, order) => {
+    expect(await deduct(order)).toEqual({ processed: 0, errors: [] });
+    expect(updateMany).not.toHaveBeenCalled();
   });
 
-  it('skips deduction when order has no BOM items', async () => {
-    mockFindUnique.mockResolvedValue(makeOrderWithEmptyBom());
-
-    const { deductBomInventory } = await import('./orderBom.js');
-    const result = await deductBomInventory('order-3');
-
-    expect(result.processed).toBe(0);
-    expect(result.errors).toHaveLength(0);
-    expect(mockTransaction).not.toHaveBeenCalled();
+  it('deducts every line, and only while there is enough stock', async () => {
+    expect(await deduct(makeOrderWithBom([line('prod-1', 2, 10), line('prod-2', 1, 5)]))).toEqual({ processed: 2, errors: [] });
+    expect(updateMany.mock.calls.map(([query]) => query)).toEqual([
+      { where: { id: 'prod-1', stockQuantity: { gte: 2 } }, data: { stockQuantity: { decrement: 2 } } },
+      { where: { id: 'prod-2', stockQuantity: { gte: 1 } }, data: { stockQuantity: { decrement: 1 } } },
+    ]);
   });
 
-  it('deducts inventory for each BOM item', async () => {
-    const bomItems = [
-      {
-        productId: 'prod-1',
-        quantity: 2,
-        product: { id: 'prod-1', name: 'Paint Bucket', stockQuantity: 10 },
-      },
-      {
-        productId: 'prod-2',
-        quantity: 1,
-        product: { id: 'prod-2', name: 'Brush Set', stockQuantity: 5 },
-      },
-    ];
-    mockFindUnique.mockResolvedValue(makeOrderWithBom(bomItems));
-
-    // Each $transaction callback receives a tx object with product.findUnique and product.update
-    mockTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) => {
-      const tx = {
-        product: {
-          findUnique: vi.fn((args: { where: { id: string } }) => {
-            const item = bomItems.find((b) => b.productId === args.where.id);
-            return item?.product ?? null;
-          }),
-          update: vi.fn(),
-        },
-      };
-      await cb(tx);
-    });
-
-    const { deductBomInventory } = await import('./orderBom.js');
-    const result = await deductBomInventory('order-1');
-
-    expect(result.processed).toBe(2);
-    expect(result.errors).toHaveLength(0);
-    expect(mockTransaction).toHaveBeenCalledTimes(2);
+  it('reports each line that has not enough stock', async () => {
+    updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 });
+    const result = await deduct(makeOrderWithBom([line('prod-1', 1, 1), line('prod-2', 99, 10), line('prod-3', 1, 0)]));
+    expect(result.processed).toBe(1);
+    expect(result.errors.map(({ productId, error }) => [productId, error])).toEqual([
+      ['prod-2', 'Insufficient stock for Name of prod-2: have 10, need 99'],
+      ['prod-3', 'Insufficient stock for Name of prod-3: have 0, need 1'],
+    ]);
   });
 
-  it('handles insufficient inventory gracefully', async () => {
-    const bomItems = [
-      {
-        productId: 'prod-1',
-        quantity: 99,
-        product: { id: 'prod-1', name: 'Paint Bucket', stockQuantity: 10 },
-      },
-    ];
-    mockFindUnique.mockResolvedValue(makeOrderWithBom(bomItems));
-
-    // Simulate a transaction that throws because stock is insufficient
-    mockTransaction.mockImplementation(async (_cb: unknown) => {
-      throw new Error('Insufficient stock for Paint Bucket: have 10, need 99');
-    });
-
-    const { deductBomInventory } = await import('./orderBom.js');
-    const result = await deductBomInventory('order-1');
-
-    expect(result.processed).toBe(0);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0].productId).toBe('prod-1');
-    expect(result.errors[0].name).toBe('Paint Bucket');
-    expect(result.errors[0].error).toContain('Insufficient stock');
-  });
-
-  it('handles missing product gracefully', async () => {
-    const bomItems = [
-      {
-        productId: 'prod-missing',
-        quantity: 1,
-        product: { id: 'prod-missing', name: 'Missing Item', stockQuantity: null },
-      },
-    ];
-    mockFindUnique.mockResolvedValue(makeOrderWithBom(bomItems));
-
-    // Simulate a transaction that throws because product is not found
-    mockTransaction.mockImplementation(async (_cb: unknown) => {
-      throw new Error('Product prod-missing not found');
-    });
-
-    const { deductBomInventory } = await import('./orderBom.js');
-    const result = await deductBomInventory('order-1');
-
-    expect(result.processed).toBe(0);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0].error).toContain('not found');
-  });
-
-  it('returns error when order fetch fails', async () => {
-    mockFindUnique.mockRejectedValue(new Error('DB connection failed'));
-
-    const { deductBomInventory } = await import('./orderBom.js');
-    const result = await deductBomInventory('order-1');
-
-    expect(result.processed).toBe(0);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0].error).toContain('DB connection failed');
+  it('leaves a line without a stock count alone, such as labour', async () => {
+    const result = await deduct(makeOrderWithBom([line('labour', 1, null), line('prod-1', 2, 10)]));
+    expect(result).toEqual({ processed: 1, errors: [] });
+    expect(updateMany.mock.calls.map(([query]) => query.where.id)).toEqual(['prod-1']);
   });
 });
 

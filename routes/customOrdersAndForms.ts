@@ -2,7 +2,8 @@ import { Router, Response } from 'express';
 import { BaseOrderStatus, OrderKind, OrderStatus, Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
-import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { JobStartRefusedError, STARTABLE_STATUSES, finishJob, hasWorkStarted, startJob } from '../lib/orderJob.js';
+import { assertWorkspaceCrmAccess, assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import {
   assertBookingPartyEligible,
   PROVIDER_NOT_ELIGIBLE_RESPONSE,
@@ -82,6 +83,10 @@ function handleRouteError(res: Response, err: unknown): void {
       code: PROVIDER_NOT_ELIGIBLE_RESPONSE.code,
       error: PROVIDER_NOT_ELIGIBLE_RESPONSE.message,
     });
+    return;
+  }
+  if (err instanceof JobStartRefusedError) {
+    res.status(409).json({ status: 'error', ...err.body });
     return;
   }
   if (err instanceof OrderStageConflictError) {
@@ -496,7 +501,7 @@ customBundleOrdersRoutes.patch(
         return;
       }
 
-      await assertWorkspaceMember(req.user!.userId, order.matchedWorkspaceId);
+      await assertWorkspaceCrmAccess(req.user!.userId, order.matchedWorkspaceId);
 
       const stage = await prisma.workspacePipelineStage.findUnique({
         where: { id: parsed.data.stageId },
@@ -539,6 +544,21 @@ customBundleOrdersRoutes.patch(
         return;
       }
 
+      // Same rule as /start-job. A custom bundle has no selection step: the customer named the business.
+      if (
+        hasWorkStarted(stageStatus) &&
+        !hasWorkStarted(order.status) &&
+        order.orderKind !== OrderKind.custom_bundle &&
+        !STARTABLE_STATUSES.includes(order.status)
+      ) {
+        res.status(409).json({
+          status: 'error',
+          code: 'BOOKING_NOT_CONFIRMED',
+          error: 'The booking is not confirmed yet, so the work cannot start',
+        });
+        return;
+      }
+
       // An earlier CRM stage must not erase the customer's selection, which only the status records.
       const keepsSelection =
         chosen &&
@@ -562,6 +582,10 @@ customBundleOrdersRoutes.patch(
           },
         });
         if (moved.count !== 1) throw new OrderStageConflictError();
+        if (hasWorkStarted(nextOrderStatus) && !hasWorkStarted(order.status)) await startJob(tx, order.id);
+        if (nextOrderStatus === OrderStatus.completed && order.status !== OrderStatus.completed) {
+          await finishJob(tx, order.id);
+        }
         const updated = await tx.order.findUniqueOrThrow({
           where: { id: order.id },
           include: {

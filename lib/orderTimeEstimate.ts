@@ -158,7 +158,7 @@ export function getPhaseLabel(phase: OrderPhase): string {
     matching:     'در حال پیدا کردن متخصص',
     quoting:      'در انتظار پیشنهاد قیمت',
     negotiation:  'در حال مذاکره',
-    contracted:   'در انتظار تایید قرارداد',
+    contracted:   'رزرو قطعی شد',
     paid:         'پرداخت شده',
     in_progress:  'در حال انجام',
     completed:    'تکمیل شده',
