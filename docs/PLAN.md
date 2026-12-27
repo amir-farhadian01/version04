@@ -13,13 +13,13 @@ Why: with red checks nobody can tell a new mistake from an old one.
 Limits: no app code, and no check is skipped or made weaker.
 Done when: `npm run release:manifest-check`, `flutter analyze` and `flutter test` pass, the images build with the command from `ci.yml`, and CI and Code Quality are green on the pushed branch.
 
-## 2. تعریف دقیق رزرو — IN REVIEW
+## 2. تعریف دقیق رزرو — DONE
 Who: `scout`, then `product`. Branch: `task/2-booking-spec`. Output: one page, `docs/product/booking.md`.
 Compare what the code does today with a complete booking for the customer and the business: choose, request, offer, accept, confirm, change, cancel, full slot, refusal. Mark what works, what is missing and what was never decided. End with small build tasks in order.
 Limits: no code changes. Decided already: a full slot is not booked, and the order and its offers stay open.
 Done when: every step has a status with a file reference, and Amir has at most three business questions to answer.
 
-## 3. بستن راه رزرو برای کسب‌وکار غیرمجاز — WAITING
+## 3. بستن راه رزرو برای کسب‌وکار غیرمجاز — IN REVIEW
 Who: `backend`, then `tester`, `reviewer` and `security`. Branch: `task/3-booking-eligibility`.
 BOOKING-ELIG-002: a provider who stops being eligible can still slip through select-provider, quotes and rebook. Use the same eligibility check in all three.
 Limits: do not touch `lib/matching/`.
