@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
-import { StatusBar } from '../../components/ui/phone/StatusBar'
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -1015,14 +1014,8 @@ export default function OnboardingWizard() {
 
   // ── Render ────────────────────────────────────────────────
 
-  // Root: bottom inset reserves the shared BottomNav overlay (measured: nav covers center
-  // y865.5, top ≈857 at 812px frame) so the scrollable viewport itself ends ABOVE the nav —
-  // content can never be intercepted by it, instead of relying on below-button padding.
-  // 104px → inner viewport bottom ≈841 (945 - 104), below nav top ≈857 with margin.
   return (
-    <div style={{ position: 'relative', height: '100%', boxSizing: 'border-box', paddingBottom: 104, display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
-      <StatusBar title="9:41" showNotifDot />
-
+    <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
       {/* Header */}
       <div style={{ background: 'var(--bg)', padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 12 }}>
         <button

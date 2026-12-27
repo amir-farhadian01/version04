@@ -31,6 +31,6 @@ describe('CustomerLayout', () => {
 
     const outer = container.firstChild as HTMLElement
     expect(outer.className).toContain('bg-nh-bg')
-    expect(outer.className).toContain('min-h-screen')
+    expect(outer.className).toContain('min-h-dvh')
   })
 })

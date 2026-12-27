@@ -104,5 +104,10 @@ Done when: both reviews of one order are saved, and a test shows that the score 
 Who: `web`, `mobile`, then `tester` and `reviewer`. The business opens the contract on the card of a confirmed booking, changes the starting text and sends it.
 Done when: a business writes and sends a contract for a confirmed booking, and the customer approves or declines it, on web and mobile.
 
+## 20. ایرادهای ظاهر وب — IN REVIEW
+Who: `web`, then `tester` and `reviewer`. Seen on 2026-12-27 when Amir asked to see the app: amounts 100 times too small on the dashboard and in Finance (also the monthly revenue in the mobile app), an empty client list, a bottom bar over the buttons, a painted phone frame and clock.
+Done when: these are right on screen at phone size and on a wide screen, with tests.
+Seen but not done: the general request limit is 60 a minute for each address, which someone who opens pages quickly reaches (an order then reads "Order Not Found"); long order ids as titles; the empty weather card; time fields cut off in the setup wizard; `CRMPage.tsx` and `HomeScreen.tsx` are used nowhere and still have the old amounts and clock.
+
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.

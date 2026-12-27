@@ -1,41 +1,32 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
-import { StatusBar } from '../../components/ui/phone/StatusBar'
+import { formatDollars } from '../../lib/money'
 import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav'
 
 interface CustomerDetail {
   customer: {
-    userId: string
+    id: string
     displayName: string | null
     firstName: string | null
     lastName: string | null
     avatarUrl: string | null
     email: string
     phone: string | null
-    totalOrders: number
-    totalSpent: number
-    completedOrders: number
-    lastOrderDate: string | null
   }
-  orderHistory: Array<{
+  orders: Array<{
     id: string
-    title: string
+    serviceName: string
+    packageName: string | null
+    amount: number
     status: string
-    total: number
     createdAt: string
-    serviceName: string | null
-  }>
-  reviews: Array<{
-    id: string
-    rating: number
-    comment: string | null
-    createdAt: string
+    review: { rating: number; text: string | null; createdAt: string } | null
   }>
   notes: Array<{
     id: string
     content: string
-    authorName: string | null
+    author: { displayName: string | null } | null
     createdAt: string
     updatedAt: string
     archivedAt: string | null
@@ -103,20 +94,18 @@ export default function ClientDetail() {
     }
   }
 
-  const formatCurrency = (cents: number) => {
-    return '$' + (cents / 100).toFixed(2)
-  }
-
   const formatDate = (iso: string) => {
     return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
   }
 
   const customer = data?.customer
+  const orders = data?.orders ?? []
+  const reviews = orders.flatMap(({ id, review }) => (review ? [{ id, ...review }] : []))
+  const totalSpent = orders.reduce((sum, order) => sum + order.amount, 0)
+  const completedOrders = orders.filter(({ status }) => status === 'completed' || status === 'closed').length
 
   return (
     <div className="relative h-full flex flex-col bg-nh-bg">
-      <StatusBar title="9:41" showNotifDot />
-
       {/* Header */}
       <div className="bg-nh-bg px-[18px] py-[14px] border-b border-nh-border">
         <div className="flex items-center gap-3">
@@ -166,15 +155,15 @@ export default function ClientDetail() {
                 {/* Stats Row */}
                 <div className="flex gap-4 mt-[14px] pt-[14px] border-t border-nh-border">
                   <div className="flex-1 text-center">
-                    <div className="text-lg font-bold text-nh-text">{customer.totalOrders}</div>
+                    <div className="text-lg font-bold text-nh-text">{orders.length}</div>
                     <div className="text-[10px] text-nh-text-muted mt-0.5">Orders</div>
                   </div>
                   <div className="flex-1 text-center">
-                    <div className="text-lg font-bold text-nh-success">{formatCurrency(customer.totalSpent)}</div>
+                    <div className="text-lg font-bold text-nh-success">{formatDollars(totalSpent)}</div>
                     <div className="text-[10px] text-nh-text-muted mt-0.5">Total Spent</div>
                   </div>
                   <div className="flex-1 text-center">
-                    <div className="text-lg font-bold text-nh-primary">{customer.completedOrders}</div>
+                    <div className="text-lg font-bold text-nh-primary">{completedOrders}</div>
                     <div className="text-[10px] text-nh-text-muted mt-0.5">Completed</div>
                   </div>
                 </div>
@@ -204,21 +193,21 @@ export default function ClientDetail() {
               {/* Orders Tab */}
               {activeTab === 'orders' && (
                 <div>
-                  {data.orderHistory.length === 0 ? (
+                  {orders.length === 0 ? (
                     <div className="text-center py-[30px] text-xs text-nh-text-muted">No orders yet.</div>
                   ) : (
-                    data.orderHistory.map((order) => (
+                    orders.map((order) => (
                       <div key={order.id} className="bg-nh-surface rounded-xl p-3 mt-2 border border-nh-border">
                         <div className="flex justify-between items-start">
                           <div className="flex-1">
-                            <div className="text-[13px] font-semibold text-nh-text">{order.title}</div>
-                            {order.serviceName && (
-                              <div className="text-[11px] text-nh-text-muted mt-0.5">{order.serviceName}</div>
+                            <div className="text-[13px] font-semibold text-nh-text">{order.serviceName}</div>
+                            {order.packageName && (
+                              <div className="text-[11px] text-nh-text-muted mt-0.5">{order.packageName}</div>
                             )}
                             <div className="text-[11px] text-nh-text-muted mt-0.5">{formatDate(order.createdAt)}</div>
                           </div>
                           <div className="text-right ml-3">
-                            <div className="text-sm font-bold text-nh-text">{formatCurrency(order.total)}</div>
+                            <div className="text-sm font-bold text-nh-text">{formatDollars(order.amount)}</div>
                             <div className={`text-[10px] font-semibold mt-0.5 capitalize ${orderStatusColor(order.status)}`}>
                               {order.status.replace(/_/g, ' ')}
                             </div>
@@ -262,7 +251,7 @@ export default function ClientDetail() {
                             <div className="flex-1">
                               <div className="text-xs text-nh-text whitespace-pre-wrap leading-relaxed">{note.content}</div>
                               <div className="text-[10px] text-nh-text-muted mt-1.5">
-                                {note.authorName ?? 'Unknown'} · {formatDate(note.createdAt)}
+                                {note.author?.displayName ?? 'Unknown'} · {formatDate(note.createdAt)}
                                 {note.updatedAt !== note.createdAt && ' (edited)'}
                               </div>
                             </div>
@@ -286,17 +275,17 @@ export default function ClientDetail() {
               {/* Reviews Tab */}
               {activeTab === 'reviews' && (
                 <div>
-                  {data.reviews.length === 0 ? (
+                  {reviews.length === 0 ? (
                     <div className="text-center py-[30px] text-xs text-nh-text-muted">No reviews yet.</div>
                   ) : (
-                    data.reviews.map((review) => (
+                    reviews.map((review) => (
                       <div key={review.id} className="bg-nh-surface rounded-xl p-3 mt-2 border border-nh-border">
                         <div className="flex items-center gap-1.5">
                           <span className="text-sm">{'⭐'.repeat(review.rating)}</span>
                           <span className="text-[11px] text-nh-text-muted">{formatDate(review.createdAt)}</span>
                         </div>
-                        {review.comment && (
-                          <div className="text-xs text-nh-text-secondary mt-1.5 leading-relaxed">{review.comment}</div>
+                        {review.text && (
+                          <div className="text-xs text-nh-text-secondary mt-1.5 leading-relaxed">{review.text}</div>
                         )}
                       </div>
                     ))
@@ -305,7 +294,7 @@ export default function ClientDetail() {
               )}
             </div>
 
-            <div className="h-[100px]" />
+            <div className="h-4" />
           </>
         )}
       </div>

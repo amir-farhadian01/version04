@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
-import { StatusBar } from '../../components/ui/phone/StatusBar'
+import { formatDollars } from '../../lib/money'
 import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav'
 
 interface FinanceData {
@@ -81,20 +81,12 @@ export default function Finance() {
       .finally(() => setLoading(false))
   }, [workspaceId])
 
-  const formatCurrency = (cents: number) => {
-    const abs = Math.abs(cents)
-    const formatted = '$' + (abs / 100).toFixed(2)
-    return cents < 0 ? `-${formatted}` : formatted
-  }
-
   const formatDate = (iso: string) => {
     return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   }
 
   return (
     <div className="relative h-full flex flex-col bg-nh-bg">
-      <StatusBar title="9:41" showNotifDot />
-
       {/* Header */}
       <div className="bg-nh-bg px-[18px] py-[14px] border-b border-nh-border">
         <div className="flex items-center gap-3">
@@ -125,11 +117,11 @@ export default function Finance() {
             {/* Summary Cards */}
             <div className="grid grid-cols-2 gap-2.5 p-[14px]">
               <div className="bg-nh-surface rounded-[14px] p-[14px] border border-nh-border">
-                <div className="text-[22px] font-bold font-heading text-nh-success mb-1">{formatCurrency(data.summary.estimatedEarnings)}</div>
+                <div className="text-[22px] font-bold font-heading text-nh-success mb-1">{formatDollars(data.summary.estimatedEarnings)}</div>
                 <div className="text-[11px] text-nh-text-muted">Estimated Earnings</div>
               </div>
               <div className="bg-nh-surface rounded-[14px] p-[14px] border border-nh-border">
-                <div className="text-[22px] font-bold font-heading text-nh-warning mb-1">{formatCurrency(data.summary.pendingAmount)}</div>
+                <div className="text-[22px] font-bold font-heading text-nh-warning mb-1">{formatDollars(data.summary.pendingAmount)}</div>
                 <div className="text-[11px] text-nh-text-muted">Pending Amount</div>
               </div>
               <div className="bg-nh-surface rounded-[14px] p-[14px] border border-nh-border">
@@ -158,7 +150,7 @@ export default function Finance() {
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="text-xs text-nh-text-muted">{stage.count} order{stage.count !== 1 ? 's' : ''}</span>
-                          <span className="text-[13px] font-bold text-nh-text">{formatCurrency(stage.total)}</span>
+                          <span className="text-[13px] font-bold text-nh-text">{formatDollars(stage.total)}</span>
                         </div>
                       </div>
                       {/* Progress Bar */}
@@ -207,7 +199,7 @@ export default function Finance() {
                           <div className="text-[11px] text-nh-text-muted mt-0.5">{entry.kind.replace(/_/g, ' ')} · {formatDate(entry.at)}</div>
                         </div>
                         <div className={`text-sm font-bold ml-3 ${entry.flow === 'credit' ? 'text-nh-success' : entry.flow === 'debit' ? 'text-nh-danger' : 'text-nh-text-muted'}`}>
-                          {entry.flow === 'credit' ? '+' : entry.flow === 'debit' ? '-' : ''}{formatCurrency(entry.amount)}
+                          {entry.flow === 'credit' ? '+' : entry.flow === 'debit' ? '-' : ''}{formatDollars(entry.amount)}
                         </div>
                       </div>
                     ))
@@ -228,7 +220,7 @@ export default function Finance() {
                           <div className="text-[11px] text-nh-text-muted mt-0.5">{inv.customerLabel} · {formatDate(inv.updatedAt)}</div>
                         </div>
                         <div className="text-right ml-3">
-                          <div className="text-sm font-bold text-nh-text">{formatCurrency(inv.amount)}</div>
+                          <div className="text-sm font-bold text-nh-text">{formatDollars(inv.amount)}</div>
                           <div className={`text-[10px] font-semibold mt-0.5 ${invoiceStatusColor(inv.orderStatus)}`}>{inv.orderStatus.replace(/_/g, ' ')}</div>
                         </div>
                       </div>
@@ -238,7 +230,7 @@ export default function Finance() {
               )}
             </div>
 
-            <div className="h-[100px]" />
+            <div className="h-4" />
           </>
         )}
       </div>

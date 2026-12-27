@@ -1,11 +1,11 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
-import { StatusBar } from '../../components/ui/phone/StatusBar'
+import { formatDollars } from '../../lib/money'
 import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav'
 
 interface CustomerRow {
-  userId: string
+  id: string
   displayName: string | null
   firstName: string | null
   lastName: string | null
@@ -18,6 +18,8 @@ interface CustomerRow {
   lastOrderDate: string | null
 }
 
+const PAGE_SIZE = 20
+
 export default function Clients() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const navigate = useNavigate()
@@ -25,32 +27,38 @@ export default function Clients() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [page, setPage] = useState(1)
-  const [totalPages, setTotalPages] = useState(1)
+  const [total, setTotal] = useState(0)
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
-  const fetchCustomers = useCallback(() => {
+  useEffect(() => {
     if (!workspaceId) return
+    let active = true
     setLoading(true)
-    const params: Record<string, string | number> = { page, limit: 20 }
-    if (search.trim()) params.search = search.trim()
+    setError(null)
+    const params: Record<string, string | number> = { page, pageSize: PAGE_SIZE }
+    if (query) params.search = query
     api.get(`/workspace/${workspaceId}/crm/customers`, { params })
       .then((res) => {
-        setCustomers(res.data.customers ?? [])
-        setTotalPages(res.data.totalPages ?? 1)
+        if (!active) return
+        setCustomers(res.data.data ?? [])
+        setTotal(res.data.total ?? 0)
       })
-      .catch((err) => setError(err?.response?.data?.error ?? 'Failed to load customers'))
-      .finally(() => setLoading(false))
-  }, [page, search, workspaceId])
-
-  useEffect(() => { fetchCustomers() }, [fetchCustomers])
+      .catch((err) => {
+        if (!active) return
+        setCustomers([])
+        setError(err?.response?.data?.error ?? 'Failed to load customers')
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [page, query, attempt, workspaceId])
 
   const handleSearch = () => {
     setPage(1)
-    fetchCustomers()
-  }
-
-  const formatCurrency = (cents: number) => {
-    return '$' + (cents / 100).toFixed(2)
+    setQuery(search.trim())
+    setAttempt((n) => n + 1)
   }
 
   const formatDate = (iso: string | null) => {
@@ -60,8 +68,6 @@ export default function Clients() {
 
   return (
     <div className="relative h-full flex flex-col bg-nh-bg">
-      <StatusBar title="9:41" showNotifDot />
-
       {/* Header */}
       <div className="bg-nh-bg px-[18px] py-[14px] border-b border-nh-border">
         <div className="flex items-center gap-3">
@@ -72,7 +78,7 @@ export default function Clients() {
           </div>
           <div className="flex-1">
             <div className="font-heading text-lg font-bold text-nh-text">My Clients</div>
-            <div className="text-xs text-nh-text-muted mt-0.5">{customers.length} customer{customers.length !== 1 ? 's' : ''}</div>
+            <div className="text-xs text-nh-text-muted mt-0.5">{total} customer{total !== 1 ? 's' : ''}</div>
           </div>
         </div>
       </div>
@@ -103,15 +109,15 @@ export default function Clients() {
       <div className="flex-1 overflow-y-auto scrollbar-none px-[14px]">
         {loading ? (
           <div className="text-center py-10 text-[13px] text-nh-text-muted">Loading customers...</div>
-        ) : customers.length === 0 ? (
+        ) : customers.length === 0 && !error ? (
           <div className="text-center py-10 text-[13px] text-nh-text-muted">
-            {search.trim() ? 'No customers match your search.' : 'No customers yet. Orders will appear here once customers start booking.'}
+            {query ? 'No customers match your search.' : 'No customers yet. Orders will appear here once customers start booking.'}
           </div>
         ) : (
           customers.map((c) => (
             <div
-              key={c.userId}
-              onClick={() => navigate(`/business/${workspaceId}/clients/${c.userId}`)}
+              key={c.id}
+              onClick={() => navigate(`/business/${workspaceId}/clients/${c.id}`)}
               className="bg-nh-surface rounded-xl p-3 mb-2 flex items-center gap-2.5 border border-nh-border cursor-pointer"
             >
               {/* Avatar */}
@@ -130,7 +136,7 @@ export default function Clients() {
                 <div className="text-[11px] text-nh-text-muted mt-0.5">{c.email}</div>
                 <div className="flex gap-3 mt-1 text-[11px] text-nh-text-secondary">
                   <span>{c.totalOrders} order{c.totalOrders !== 1 ? 's' : ''}</span>
-                  <span>{formatCurrency(c.totalSpent)}</span>
+                  <span>{formatDollars(c.totalSpent)}</span>
                   <span>Last: {formatDate(c.lastOrderDate)}</span>
                 </div>
               </div>
@@ -163,7 +169,7 @@ export default function Clients() {
           </div>
         )}
 
-        <div className="h-[100px]" />
+        <div className="h-4" />
       </div>
 
       {/* Bottom Nav */}

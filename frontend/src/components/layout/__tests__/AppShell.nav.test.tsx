@@ -85,14 +85,14 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
     expect(screen.getByRole('button', { name: 'Legacy footer action' })).toBeInTheDocument()
   })
 
-  it('reserves content scroll-end space for the one floating bar (104px measured inset)', () => {
+  it('gives the bar its own row, so it never covers the page', () => {
     const { container } = renderShellAtLegacy()
 
-    const scrollContainer = container.querySelector('.flex-1.overflow-auto')
-    expect(scrollContainer).not.toBeNull()
-    const spacer = scrollContainer!.querySelector('.h-\\[104px\\]')
-    expect(spacer).not.toBeNull()
-    expect(spacer).toHaveAttribute('aria-hidden', 'true')
+    const content = container.querySelector('.flex-1.overflow-auto')
+    const bar = screen.getByRole('navigation', { name: /main/i }).parentElement
+    expect(content?.nextElementSibling).toBe(bar)
+    expect(bar).toHaveClass('shrink-0')
+    expect(bar).not.toHaveClass('absolute')
   })
 
   it('still renders BottomNav normally outside the shell (standalone usage)', () => {

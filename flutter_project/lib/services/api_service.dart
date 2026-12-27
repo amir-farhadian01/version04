@@ -1250,7 +1250,8 @@ class ApiService
       activeOrders: countOf('activeOrders'),
       pendingQuotes: countOf('pendingQuotes'),
       todayAppointments: countOf('todayAppointments'),
-      revenueThisMonthMinor: revenue is num ? revenue.toInt() : null,
+      // The server sends dollars.
+      revenueThisMonthMinor: revenue is num ? (revenue * 100).round() : null,
       upcomingAppointments: listOf('upcomingAppointments'),
       recentOrders: listOf('recentOrders'),
       staff: listOf('staff'),

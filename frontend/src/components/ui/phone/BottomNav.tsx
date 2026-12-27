@@ -113,10 +113,10 @@ export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
   }
 
   return (
-    <nav className="px-10 pb-6" aria-label="Main">
+    <nav className={isShellOwned ? undefined : 'px-10 pb-6'} aria-label="Main">
       <div
-        className="relative rounded-[28px] backdrop-blur-[20px]"
-        style={{
+        className={isShellOwned ? undefined : 'relative rounded-[28px] backdrop-blur-[20px]'}
+        style={isShellOwned ? undefined : {
           background: 'rgba(18, 18, 26, 0.85)',
           boxShadow: '0 4px 24px rgba(0,0,0,0.4)',
           border: '1px solid rgba(255,255,255,0.08)',

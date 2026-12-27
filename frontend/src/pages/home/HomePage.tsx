@@ -58,7 +58,7 @@ export default function HomePage() {
       {/* Content */}
       <div className="flex-1 overflow-auto">
         {activeSubTab === 'home' && (
-          <div className="px-4 pt-3 pb-20 space-y-4">
+          <div className="px-4 pt-3 pb-4 space-y-4">
             <PublishedHomeBanner />
 
             {/* Neighbourhood Banner */}

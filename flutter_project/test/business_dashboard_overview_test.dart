@@ -18,7 +18,7 @@ void main() {
     'activeOrders': 2,
     'pendingQuotes': 1,
     'todayAppointments': 3,
-    'revenueThisMonth': 124050,
+    'revenueThisMonth': 1240.5,
     'upcomingAppointments': <Map<String, dynamic>>[
       <String, dynamic>{
         'id': 'apt1',

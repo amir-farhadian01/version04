@@ -5,11 +5,11 @@ interface PhoneContainerProps {
   className?: string
 }
 
+/** The whole screen on a phone; on a wider screen a framed column of phone size. */
 export function PhoneContainer({ children, className = '' }: PhoneContainerProps) {
   return (
     <div
-      className={`relative shrink-0 overflow-hidden rounded-[44px] border-[1.5px] border-nh-border bg-nh-bg shadow-[0_32px_80px_rgba(0,0,0,0.6)] ${className}`}
-      style={{ width: 375, height: 812 }}
+      className={`relative h-dvh w-full shrink-0 overflow-hidden bg-nh-bg sm:h-[812px] sm:w-[375px] sm:rounded-[44px] sm:border-[1.5px] sm:border-nh-border sm:shadow-[0_32px_80px_rgba(0,0,0,0.6)] ${className}`}
     >
       <div className="absolute inset-0 overflow-y-auto overflow-x-hidden scrollbar-hide">
         {children}

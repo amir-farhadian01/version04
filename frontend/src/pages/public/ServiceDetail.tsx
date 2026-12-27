@@ -212,7 +212,7 @@ export default function ServiceDetail() {
           <div className="text-nh-primary text-xl">›</div>
         </div>
 
-        <div className="h-[100px]" /> {/* space for floating nav */}
+        <div className="h-4" />
       </div>
 
     </div>

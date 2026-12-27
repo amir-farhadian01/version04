@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { StatusBar } from '../../components/ui/phone/StatusBar'
 import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav'
 import api from '../../lib/api'
 import {
@@ -411,7 +410,6 @@ export default function UpgradeToBusiness() {
 
   return (
     <div className="relative h-full flex flex-col bg-nh-bg">
-      <StatusBar title="9:41" showNotifDot />
       <div className="flex items-center px-4 py-2.5 border-b border-nh-border gap-3 bg-nh-bg">
         <svg width="20" height="20" viewBox="0 0 24 24" className="fill-nh-text-secondary cursor-pointer" onClick={() => submitSuccess ? navigate('/app/profile') : prevStep()}>
           <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
@@ -426,7 +424,7 @@ export default function UpgradeToBusiness() {
       )}
       {error && <div className="mx-[18px] mb-2 p-2.5 bg-nh-danger/10 rounded-lg border border-nh-danger text-xs text-nh-danger">{error}</div>}
       <div className="flex-1 overflow-auto">{renderStep()}</div>
-      <div className="h-20" />
+      <div className="h-4" />
       <BottomNav
         items={[
           { id: 'home', label: 'Home', icon: NavIcons.home },

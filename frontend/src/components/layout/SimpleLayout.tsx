@@ -7,7 +7,7 @@ import { PublicInfoLinks } from '../ui/PublicInfoLinks.js'
  * SimpleLayout — Light chrome wrapper for standalone pages.
  *
  * Provides:
- * - PhoneContainer framing (375×812)
+ * - PhoneContainer: the whole screen on a phone, a framed column on a wider one
  * - Consistent sticky PageHeader with auto-derived title + back button
  * - Scrollable content area via <Outlet />
  * - Minimal footer with brand mark
@@ -39,7 +39,7 @@ export function SimpleLayout() {
   const { title, showBack } = getRouteMeta(location.pathname)
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-nh-bg px-4 py-5 pb-10 font-sans">
+    <div className="flex min-h-dvh items-center justify-center bg-nh-bg sm:px-4 sm:py-5 font-sans">
       <PhoneContainer>
         <div className="relative h-full flex flex-col bg-nh-bg">
           {/* ── Header ── */}

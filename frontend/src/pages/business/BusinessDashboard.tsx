@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
+import { formatDollars } from '../../lib/money'
 import { useAuthStore } from '../../store/authStore'
-import { StatusBar } from '../../components/ui/phone/StatusBar'
 import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav'
 
 interface StaffMember {
@@ -202,10 +202,6 @@ export default function BusinessDashboard() {
     )
   }
 
-  const formatCurrency = (cents: number) => {
-    return '$' + (cents / 100).toFixed(2)
-  }
-
   const formatDate = (iso: string) => {
     return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   }
@@ -259,16 +255,14 @@ export default function BusinessDashboard() {
   const stats = data ? [
     { num: String(data.todayAppointments), lbl: "Today's Appointments", trend: `${data.upcomingAppointments.length} upcoming`, accent: 'text-nh-primary' },
     { num: String(data.pendingQuotes), lbl: 'Pending Quotes', trend: 'Awaiting response', accent: 'text-nh-warning' },
-    { num: formatCurrency(data.revenueThisMonth), lbl: 'Revenue This Month', trend: `${data.activeOrders} active orders`, accent: 'text-nh-success' },
+    { num: formatDollars(data.revenueThisMonth), lbl: 'Revenue This Month', trend: `${data.activeOrders} active orders`, accent: 'text-nh-success' },
     { num: `${data.staff.length}`, lbl: 'Staff Members', trend: `${data.activeOrders} active orders`, accent: 'text-nh-purple' },
   ] : []
 
   return (
     <div className="relative h-full flex flex-col bg-nh-bg">
-      <StatusBar title="9:41" showNotifDot />
-
       {/* Dashboard Header */}
-      <div className="bg-nh-bg px-4 sm:px-6 lg:px-8 py-3 sm:py-4 border-b border-nh-border">
+      <div className="bg-nh-bg px-4 py-3 sm:py-4 border-b border-nh-border">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -306,7 +300,7 @@ export default function BusinessDashboard() {
         ) : (
           <div className="max-w-5xl mx-auto">
             {/* Stats Grid - responsive columns */}
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 p-4 sm:p-6 lg:p-8">
+            <div className="grid grid-cols-2 gap-3 p-4">
               {stats.map((stat, i) => (
                 <div key={i} className="bg-nh-surface rounded-xl sm:rounded-2xl p-4 sm:p-5 border border-nh-border flex flex-col transition hover:border-nh-border-elevated">
                   <div className={`text-2xl sm:text-[26px] font-bold font-heading ${stat.accent} mb-1`}>{stat.num}</div>
@@ -317,7 +311,7 @@ export default function BusinessDashboard() {
             </div>
 
             {/* Quick Links */}
-            <div className="flex gap-2 sm:gap-3 px-4 sm:px-6 lg:px-8 pb-3 sm:pb-4">
+            <div className="flex gap-2 px-4 pb-3">
               <Link to={`/business/${workspaceId}/clients`} className={`flex-1 bg-nh-surface rounded-xl px-3 sm:px-4 py-3 border border-nh-border flex items-center gap-2 no-underline hover:border-nh-primary/30 transition ${focusRing}`}>
                 <span className="text-lg">👤</span>
                 <span className="text-xs sm:text-sm font-semibold text-nh-text">My Clients</span>
@@ -334,7 +328,7 @@ export default function BusinessDashboard() {
 
             {/* Pipeline Section */}
             {data?.pipeline && data.pipeline.length > 0 && (
-              <div className="px-4 sm:px-6 lg:px-8 mb-3 sm:mb-4">
+              <div className="px-4 mb-3 sm:mb-4">
                 <div className="text-xs sm:text-[13px] font-semibold text-nh-text-secondary mb-2">Pipeline</div>
                 <div className="flex gap-1.5 sm:gap-2 overflow-x-auto">
                   {data.pipeline.slice(0, 6).map((stage) => (
@@ -347,59 +341,9 @@ export default function BusinessDashboard() {
               </div>
             )}
 
-            {/* Desktop/Tablet: side by side sections */}
-            <div className="hidden lg:grid lg:grid-cols-2 lg:gap-6 px-6 lg:px-8">
-              <div>
-                {/* Upcoming Appointments */}
-                <div className="flex justify-between items-center py-2.5">
-                  <span className="text-[13px] font-semibold text-nh-text-secondary">Upcoming Appointments</span>
-                  <Link to={`/business/${workspaceId}/calendar`} aria-label="See all upcoming appointments" className={`text-[11px] text-nh-primary no-underline hover:underline rounded ${focusRing}`}>See all →</Link>
-                </div>
-                {data?.upcomingAppointments && data.upcomingAppointments.length > 0 ? (
-                  data.upcomingAppointments.slice(0, 5).map((apt) => (
-                    <div key={apt.id} className="bg-nh-surface rounded-xl p-3 mb-2 flex items-center gap-2 border border-nh-border" style={{ borderLeft: `3px solid var(--${statusColor(apt.status).replace('text-', '')})` }}>
-                      <div className="text-[11px] text-nh-text-muted w-10 shrink-0 leading-snug">{formatTime(apt.scheduledAt)}</div>
-                      <div className="flex-1">
-                        <div className="text-[13px] font-semibold text-nh-text">{apt.customerName}</div>
-                        <div className="text-[11px] text-nh-text-secondary mt-0.5">{apt.title}</div>
-                      </div>
-                      <div className={`text-[11px] font-semibold rounded-md px-2 py-0.5 ${statusBg(apt.status)} ${statusColor(apt.status)}`}>
-                        {statusLabel(apt.status)}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-5 text-xs text-nh-text-muted">No upcoming appointments.</div>
-                )}
-              </div>
-              <div>
-                {/* Recent Orders */}
-                <div className="flex justify-between items-center py-2.5">
-                  <span className="text-[13px] font-semibold text-nh-text-secondary">Recent Orders</span>
-                </div>
-                {data?.recentOrders && data.recentOrders.length > 0 ? (
-                  data.recentOrders.slice(0, 5).map((order) => (
-                    <div key={order.id} className="bg-nh-surface rounded-xl p-3 mb-2 flex justify-between items-center border border-nh-border">
-                      <div className="flex-1">
-                        <div className="text-[13px] font-semibold text-nh-text">{order.title}</div>
-                        <div className="text-[11px] text-nh-text-muted mt-0.5">{order.description || formatDate(order.createdAt)}</div>
-                      </div>
-                      <div className="text-right ml-3">
-                        <div className="text-sm font-bold text-nh-text">{formatCurrency(order.total)}</div>
-                        <div className={`text-[10px] mt-0.5 capitalize ${orderStatusColor(order.status)}`}>{order.status.replace(/_/g, ' ')}</div>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-5 text-xs text-nh-text-muted">No recent orders.</div>
-                )}
-              </div>
-            </div>
-
-            {/* Mobile: stacked sections */}
-            <div className="lg:hidden">
+            <div>
               {/* Upcoming Appointments */}
-              <div className="px-4 sm:px-6">
+              <div className="px-4">
                 <div className="flex justify-between items-center py-2.5">
                   <span className="text-[13px] font-semibold text-nh-text-secondary">Upcoming Appointments</span>
                   <Link to={`/business/${workspaceId}/calendar`} aria-label="See all upcoming appointments" className={`text-[11px] text-nh-primary no-underline hover:underline rounded ${focusRing}`}>See all →</Link>
@@ -423,7 +367,7 @@ export default function BusinessDashboard() {
               </div>
 
               {/* Recent Orders */}
-              <div className="px-4 sm:px-6">
+              <div className="px-4">
                 <div className="flex justify-between items-center py-2.5">
                   <span className="text-[13px] font-semibold text-nh-text-secondary">Recent Orders</span>
                 </div>
@@ -435,7 +379,7 @@ export default function BusinessDashboard() {
                         <div className="text-[11px] text-nh-text-muted mt-0.5">{order.description || formatDate(order.createdAt)}</div>
                       </div>
                       <div className="text-right ml-3">
-                        <div className="text-sm font-bold text-nh-text">{formatCurrency(order.total)}</div>
+                        <div className="text-sm font-bold text-nh-text">{formatDollars(order.total)}</div>
                         <div className={`text-[10px] mt-0.5 capitalize ${orderStatusColor(order.status)}`}>{order.status.replace(/_/g, ' ')}</div>
                       </div>
                     </div>
@@ -447,13 +391,13 @@ export default function BusinessDashboard() {
             </div>
 
             {/* Staff Section */}
-            <div className="px-4 sm:px-6 lg:px-8">
+            <div className="px-4">
               <div className="flex justify-between items-center py-2.5">
                 <span className="text-[13px] font-semibold text-nh-text-secondary">Staff</span>
                 <Link to={`/business/${workspaceId}/staff`} aria-label="Manage staff" className={`text-[11px] text-nh-primary no-underline hover:underline rounded ${focusRing}`}>Manage →</Link>
               </div>
               {data?.staff && data.staff.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-2">
                   {data.staff.map((member) => (
                     <div key={member.id} className="bg-nh-surface rounded-xl p-3 flex items-center gap-2.5 border border-nh-border">
                       <div className={`w-9 h-9 rounded-full bg-nh-surface-elevated flex items-center justify-center text-xs font-semibold text-nh-text-secondary overflow-hidden shrink-0 border-2 ${member.active ? 'border-nh-success' : 'border-nh-border'}`}
@@ -481,11 +425,11 @@ export default function BusinessDashboard() {
 
             {/* Top Customers */}
             {data?.topCustomers && data.topCustomers.length > 0 && (
-              <div className="px-4 sm:px-6 lg:px-8">
+              <div className="px-4">
                 <div className="flex justify-between items-center py-2.5">
                   <span className="text-[13px] font-semibold text-nh-text-secondary">Top Customers</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2">
                   {data.topCustomers.slice(0, 5).map((c, i) => (
                     <Link key={c.userId} to={`/business/${workspaceId}/clients/${c.userId}`} className={`bg-nh-surface rounded-xl p-3 flex items-center gap-2.5 border border-nh-border no-underline hover:border-nh-primary/30 transition ${focusRing}`}>
                       <div className="w-5 text-xs font-bold text-nh-text-muted text-center">#{i + 1}</div>
@@ -493,14 +437,14 @@ export default function BusinessDashboard() {
                         <div className="text-[13px] font-semibold text-nh-text">{c.displayName ?? `Customer #${c.userId.slice(0, 6)}`}</div>
                         <div className="text-[11px] text-nh-text-muted mt-0.5">{c.orderCount} orders</div>
                       </div>
-                      <div className="text-sm font-bold text-nh-success">{formatCurrency(c.totalSpent)}</div>
+                      <div className="text-sm font-bold text-nh-success">{formatDollars(c.totalSpent)}</div>
                     </Link>
                   ))}
                 </div>
               </div>
             )}
 
-            <div className="h-24 lg:h-16" />
+            <div className="h-4" />
           </div>
         )}
       </div>

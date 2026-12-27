@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
 import type { CancelledBy, TimeProposal } from '../../services/orders'
-import { StatusBar } from '../../components/ui/phone/StatusBar'
 import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav'
 import ActiveOffersTab from './tabs/ActiveOffersTab'
 import OffersHistoryTab from './tabs/OffersHistoryTab'
@@ -282,8 +281,6 @@ export default function BusinessMessages() {
 
   return (
     <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
-      <StatusBar title="9:41" showNotifDot />
-
       {/* Header */}
       <div style={{ background: 'var(--bg)', padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

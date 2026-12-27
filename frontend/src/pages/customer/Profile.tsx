@@ -1,7 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { NavIcons } from '../../components/ui/phone/BottomNav'
 import { useAuthStore } from '../../store/authStore'
 import api from '../../lib/api'
 import { Dialog } from '../../components/ui/dialog/Dialog'
@@ -251,10 +250,6 @@ export default function Profile() {
   const userId = userData?.id ?? ''
   const username = userData?.username ?? userId
   const initial = displayName.charAt(0).toUpperCase()
-  const hasBizRole = user?.roles?.some((role: string) =>
-    ['provider', 'owner', 'platform_admin', 'developer', 'support', 'finance'].includes(role.toLowerCase())
-  ) ?? false
-
   const profileDeepLink = `neighborly://user/${username}`
   const shareText = `Add me on Neighborly! My profile: ${profileDeepLink}`
   const supportsWebShare = typeof navigator !== 'undefined' && !!navigator.share
@@ -511,7 +506,7 @@ export default function Profile() {
           )}
         </div>
         {addresses.length > 0 && (
-          <div className="fixed bottom-6 right-6">
+          <div className="absolute bottom-20 right-5">
             <button onClick={event => openAddrModal(undefined, event.currentTarget)} className="w-14 h-14 bg-nh-primary text-white border-0 rounded-full flex items-center justify-center shadow-lg cursor-pointer">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             </button>
@@ -557,7 +552,7 @@ export default function Profile() {
           )}
         </div>
         {cars.length > 0 && (
-          <div className="fixed bottom-6 right-6">
+          <div className="absolute bottom-20 right-5">
             <button onClick={event => openCarModal(undefined, event.currentTarget)} className="w-14 h-14 bg-nh-primary text-white border-0 rounded-full flex items-center justify-center shadow-lg cursor-pointer">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             </button>
@@ -583,7 +578,7 @@ export default function Profile() {
     <div className="relative h-full flex flex-col bg-nh-bg text-nh-text font-sans">
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto pb-28 pt-8">
+      <div className="flex-1 overflow-y-auto pb-4 pt-8">
         {/* ═══ Profile Avatar Section (centered, with glow) ═══ */}
         <div className="flex flex-col items-center px-5 pb-6">
           <div className="relative inline-block mb-4">
@@ -682,28 +677,6 @@ export default function Profile() {
           </button>
         </div>
         <div className="h-12" />
-      </div>
-
-      {/* Bottom Nav */}
-      <div className="fixed bottom-6 left-0 right-0 flex justify-center pointer-events-none z-50">
-        <div className="bg-nh-surface/95 backdrop-blur-xl border border-nh-border rounded-2xl px-2 py-2 flex items-center gap-1 shadow-lg shadow-black/20 pointer-events-auto">
-          {[
-            { id: 'home', label: 'Home', icon: NavIcons.home },
-            { id: 'social', label: 'Social', icon: NavIcons.social },
-            { id: 'activity', label: 'Activity', icon: NavIcons.activity },
-            ...(hasBizRole ? [{ id: 'biz', label: 'Business', isBiz: true, icon: NavIcons.business }] : []),
-          ].map(item => (
-            <button key={item.id}
-              onClick={() => {
-                const routes: Record<string, string> = { home: '/app/home', social: '/app/social', activity: '/app/activity', biz: '/app/dashboard' }
-                window.location.href = routes[item.id]
-              }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-nh-text-muted hover:text-nh-text transition-colors"
-            >
-              <span className="w-[22px] h-[22px] flex items-center justify-center">{item.icon}</span>
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* ── Edit Profile Modal ── */}

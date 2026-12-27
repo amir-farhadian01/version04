@@ -3,21 +3,15 @@ import { describe, it, expect, vi } from 'vitest'
 import { StatusBar } from '../StatusBar'
 
 describe('StatusBar', () => {
-  it('renders default title "9:41" when no title provided', () => {
-    render(<StatusBar />)
-    expect(screen.getByText('9:41')).toBeInTheDocument()
+  it('shows no invented clock, signal or battery', () => {
+    const { container } = render(<StatusBar />)
+    expect(container).toHaveTextContent('')
+    expect(container.querySelector('svg')).toBeNull()
   })
 
   it('renders custom title', () => {
     render(<StatusBar title="Home" />)
     expect(screen.getByText('Home')).toBeInTheDocument()
-  })
-
-  it('renders wifi and battery icons', () => {
-    const { container } = render(<StatusBar />)
-    const svgs = container.querySelectorAll('svg')
-    // wifi + battery = 2 svgs
-    expect(svgs.length).toBeGreaterThanOrEqual(2)
   })
 
   it('does not render notification bell when onNotifClick is not provided', () => {
@@ -34,8 +28,8 @@ describe('StatusBar', () => {
 
   it('calls onNotifClick when notification bell is clicked', () => {
     const handleClick = vi.fn()
-    render(<StatusBar onNotifClick={handleClick} />)
-    const notifBell = screen.getByText('9:41').parentElement?.querySelector('.notif-bell')
+    const { container } = render(<StatusBar onNotifClick={handleClick} />)
+    const notifBell = container.querySelector('.notif-bell')
     expect(notifBell).toBeInTheDocument()
     fireEvent.click(notifBell!)
     expect(handleClick).toHaveBeenCalledTimes(1)

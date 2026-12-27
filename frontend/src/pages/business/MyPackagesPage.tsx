@@ -1,7 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../lib/api';
-import { StatusBar } from '../../components/ui/phone/StatusBar';
 import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -433,8 +432,6 @@ export default function MyPackagesPage() {
 
   return (
     <div className="relative h-full flex flex-col bg-background">
-      <StatusBar title="9:41" showNotifDot />
-
       {/* Header */}
       <div className="bg-background py-3.5 px-[18px] border-b border-border flex items-center gap-3">
         <div
@@ -470,7 +467,7 @@ export default function MyPackagesPage() {
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto scrollbar-none pb-24">
+      <div className="flex-1 overflow-y-auto scrollbar-none pb-4">
         {isLoading ? (
           <div className="text-center py-12 text-muted-foreground text-sm">Loading packages...</div>
         ) : isError ? (

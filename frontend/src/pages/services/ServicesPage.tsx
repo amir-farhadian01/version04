@@ -72,7 +72,7 @@ export default function ServicesPage() {
   }
 
   return (
-    <div className="flex flex-col h-full px-4 pt-4 pb-20">
+    <div className="flex flex-col h-full px-4 pt-4 pb-4">
       {/* Page Header */}
       <div className="mb-4">
         <h1 className="text-2xl font-bold text-nh-text">Services</h1>

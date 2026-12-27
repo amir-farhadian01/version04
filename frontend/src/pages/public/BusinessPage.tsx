@@ -476,7 +476,7 @@ export default function BusinessPage() {
         )}
 
         </div>
-        <div className="h-[100px]" /> {/* space for floating nav */}
+        <div className="h-4" />
       </div>
 
     </div>

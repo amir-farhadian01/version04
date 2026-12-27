@@ -187,7 +187,7 @@ export default function Explore() {
       <button
         type="button"
         onClick={(event) => { createPostTriggerRef.current = event.currentTarget; setShowCreatePost(true) }}
-        className="absolute bottom-[110px] right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full border-0 p-0 cursor-pointer text-2xl text-white shadow-lg"
+        className="absolute bottom-20 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full border-0 p-0 cursor-pointer text-2xl text-white shadow-lg"
         style={{ background: 'linear-gradient(135deg, var(--nh-primary), var(--nh-accent))' }}
         title="Create Post"
         aria-label="Create post"

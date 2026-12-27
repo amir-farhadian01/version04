@@ -24,7 +24,7 @@ describe('PhoneContainer', () => {
     expect(phone.className).toContain('custom-class')
   })
 
-  it('has correct dimensions via inline style', () => {
+  it('fills a phone and has a fixed size on a wider screen', () => {
     const { container } = render(
       <PhoneContainer>
         <div />
@@ -32,8 +32,7 @@ describe('PhoneContainer', () => {
     )
 
     const phone = container.firstChild as HTMLElement
-    expect(phone.style.width).toBe('375px')
-    expect(phone.style.height).toBe('812px')
+    expect(phone).toHaveClass('w-full', 'h-dvh', 'sm:w-[375px]', 'sm:h-[812px]')
   })
 
   it('has dark theme styling with NeighborHub tokens', () => {
@@ -46,7 +45,7 @@ describe('PhoneContainer', () => {
     const phone = container.firstChild as HTMLElement
     expect(phone.className).toContain('bg-nh-bg')
     expect(phone.className).toContain('border-nh-border')
-    expect(phone.className).toContain('rounded-[44px]')
+    expect(phone.className).toContain('sm:rounded-[44px]')
   })
 
   it('renders scrollable inner container', () => {

@@ -9,19 +9,16 @@ import { AccountAvatarBadge } from '../ui/AccountAvatarBadge'
  * AppShell — Persistent shared shell for all main pages.
  *
  * Provides:
- * - PhoneContainer framing (375×812)
+ * - PhoneContainer: the whole screen on a phone, a framed column on a wider one
  * - Sticky header with StatusBar + user avatar
  * - Scrollable content area via <Outlet />
- * - THE single persistent floating bottom navigation bar. Shell nav ownership
+ * - THE single persistent bottom navigation bar. Shell nav ownership
  *   is enforced via ShellNavOwnershipProvider (see BottomNav.tsx): the bar
  *   below is marked isShellOwned, while page-rendered BottomNav copies inside
  *   this shell suppress themselves — exactly one bar is visible. The shell
  *   derives the bar's active item from useLocation for its destination route
  *   families (R1).
- * - 104px scroll-end reservation for the floating bar (same measured inset as
- *   the onboarding wizard) so page footer actions stay pointer-reachable. The
- *   reservation is a spacer sibling after <Outlet /> — not container padding —
- *   so height:100% page roots keep their calibrated size.
+ * - The bar has its own row under the content, so it never covers a page.
  *
  * Auth pages (Login) and full-screen flows (OrderWizard) are excluded
  * from this shell by using different layouts.
@@ -74,7 +71,7 @@ export function AppShell() {
   }, [])
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-nh-bg px-4 py-5 pb-10 font-sans">
+    <div className="flex min-h-dvh items-center justify-center bg-nh-bg sm:px-4 sm:py-5 font-sans">
       <PhoneContainer>
         <ShellNavOwnershipProvider>
           <div className="relative h-full flex flex-col bg-nh-bg">
@@ -90,15 +87,10 @@ export function AppShell() {
             {/* ── Content ── */}
             <div className="flex-1 overflow-auto">
               <Outlet />
-              {/* Scroll-end reservation for the floating nav overlay (measured
-                  104px inset — see OnboardingWizard calibration) so page footer
-                  actions stay pointer-reachable. Spacer sibling, not container
-                  padding, so height:100% page roots keep their size. */}
-              <div aria-hidden="true" className="h-[104px]" />
             </div>
 
             {/* ── Bottom Nav (single shell-owned instance) ── */}
-            <div className="absolute left-0 right-0 bottom-6 z-50 px-10">
+            <div className="shrink-0 border-t border-nh-border bg-nh-bg pb-[env(safe-area-inset-bottom)]">
               <BottomNav
                 isShellOwned
                 items={[

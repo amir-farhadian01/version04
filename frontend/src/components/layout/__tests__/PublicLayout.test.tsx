@@ -47,6 +47,6 @@ describe('PublicLayout', () => {
     )
 
     const outer = container.firstChild as HTMLElement
-    expect(outer.className).toContain('min-h-screen')
+    expect(outer.className).toContain('min-h-dvh')
   })
 })

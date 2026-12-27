@@ -217,7 +217,7 @@ export default function Activity() {
             )
           })}
         {/* Bottom spacing for floating nav */}
-        <div className="h-20" />
+        <div className="h-4" />
       </div>
 
     </div>
