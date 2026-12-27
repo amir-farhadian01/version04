@@ -65,6 +65,9 @@ export default function NeighbourhoodBanner({
     if (!expanded) onExpand?.()
   }
 
+  const hasAlerts = activeAlerts.length + warningAlerts.length > 0
+  if (!hasWeather && !hasAlerts && !weatherLoading && !alertsLoading) return null
+
   if (weatherLoading && alertsLoading) {
     return (
       <div className="relative h-[20vh] min-h-[180px] rounded-2xl overflow-hidden bg-gradient-to-br from-nh-surface to-nh-surface-elevated animate-pulse">
@@ -133,8 +136,6 @@ export default function NeighbourhoodBanner({
             ))}
           </div>
         )}
-
-        <p className="text-xs text-white/60">Hourly forecast unavailable</p>
 
         {/* Tap hint */}
         <button type="button" onClick={toggleExpanded}

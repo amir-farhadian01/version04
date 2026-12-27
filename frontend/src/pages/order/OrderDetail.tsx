@@ -175,10 +175,10 @@ export default function OrderDetail() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-xl font-bold text-nh-text">
-            Order {order.id.slice(0, 8)}...
+            {order.serviceCatalog?.name ?? 'Your order'}
           </h1>
           <p className="text-nh-muted text-sm mt-1">
-            Created {new Date(order.createdAt).toLocaleDateString()}
+            {new Date(order.createdAt).toLocaleDateString('en-US', { dateStyle: 'medium' })} · No. {order.id.slice(-6).toUpperCase()}
           </p>
         </div>
         <span className={cn('px-3 py-1 text-xs font-medium rounded-full', statusColor)}>
@@ -343,12 +343,6 @@ export default function OrderDetail() {
       )}
       {!paidOnline && order.status !== 'cancelled' && <OfflinePaymentNotice viewer={isCustomer ? 'customer' : 'business'} />}
 
-      {isCustomer && CANCELLABLE.has(order.status) && (
-        <NHCard className="p-4">
-          <CancelOrder orderId={order.id} onSettled={() => void refetch()} />
-        </NHCard>
-      )}
-
       {/* Tabs */}
       <div className="flex border-b border-nh-border">
         {TABS.map((tab) => (
@@ -371,6 +365,8 @@ export default function OrderDetail() {
       {activeTab === 'details' && <OrderDetailsTab order={order} />}
       {activeTab === 'contract' && <OrderContractTab orderId={order.id} order={order} />}
       {activeTab === 'chat' && <OrderChatTab orderId={order.id} order={order} />}
+
+      {isCustomer && CANCELLABLE.has(order.status) && <CancelOrder orderId={order.id} onSettled={() => void refetch()} />}
     </div>
   );
 }

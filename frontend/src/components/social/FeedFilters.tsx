@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import api from '../../lib/api'
-import { NHBadge } from '../ui/NHBadge'
 
 interface CategoryChip {
   id: string
@@ -13,20 +12,29 @@ interface FeedFiltersProps {
   onFollowingChange: (v: boolean) => void
   city: string
   onCityChange: (v: string) => void
+  sort: 'recent' | 'popular'
+  onSortChange: (v: 'recent' | 'popular') => void
   categoryId: string | undefined
   onCategoryChange: (id: string | undefined) => void
   isAuthenticated: boolean
 }
 
+const chip = (active: boolean) =>
+  `flex-shrink-0 rounded-full border px-3.5 py-2 text-sm font-medium cursor-pointer transition-colors ${
+    active ? 'border-nh-primary bg-nh-primary text-white' : 'border-nh-border bg-nh-surface text-nh-text-secondary'
+  }`
+
 /**
  * FeedFilters — Horizontal filter bar for the Explorer feed.
- * Provides Following toggle, city search, and interest chips.
+ * City, order of the posts, Following, and interest chips.
  */
 export default function FeedFilters({
   followingOnly,
   onFollowingChange,
   city,
   onCityChange,
+  sort,
+  onSortChange,
   categoryId,
   onCategoryChange,
   isAuthenticated,
@@ -66,22 +74,8 @@ export default function FeedFilters({
 
   return (
     <div className="px-[14px] pt-2.5 pb-1.5 space-y-2">
-      {/* Row 1: Following toggle + City input */}
       <div className="flex items-center gap-2">
-        {isAuthenticated && (
-          <div
-            onClick={() => onFollowingChange(!followingOnly)}
-            className={`flex-shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold cursor-pointer select-none transition-colors duration-150 border ${
-              followingOnly
-                ? 'bg-nh-primary text-white border-nh-primary'
-                : 'bg-nh-surface text-nh-text-secondary border-nh-border'
-            }`}
-          >
-            {followingOnly ? '✓ Following' : 'Following'}
-          </div>
-        )}
-
-        <div className="flex-1 bg-nh-surface rounded-full px-3 py-1.5 flex items-center gap-1.5 border border-nh-border">
+        <div className="flex-1 min-w-0 h-10 bg-nh-surface rounded-full px-3 flex items-center gap-1.5 border border-nh-border">
           <svg width="12" height="12" viewBox="0 0 24 24" className="fill-nh-text-muted flex-shrink-0">
             <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
           </svg>
@@ -89,44 +83,49 @@ export default function FeedFilters({
             type="text"
             value={cityInput}
             onChange={(e) => handleCityChange(e.target.value)}
-            placeholder="City..."
-            className="flex-1 bg-transparent text-[12px] text-nh-text placeholder:text-nh-text-muted outline-none border-none p-0"
+            aria-label="City"
+            placeholder="Any city"
+            className="flex-1 min-w-0 bg-transparent text-base text-nh-text placeholder:text-nh-text-muted outline-none border-none p-0"
           />
           {cityInput && (
-            <div
+            <button
+              type="button"
+              aria-label="Clear city"
               onClick={() => {
                 setCityInput('')
                 onCityChange('')
               }}
-              className="text-nh-text-muted cursor-pointer text-sm leading-none px-0.5"
+              className="border-0 bg-transparent px-2 py-2 text-sm leading-none text-nh-text-muted cursor-pointer"
             >
               ✕
-            </div>
+            </button>
           )}
         </div>
+
+        <select
+          aria-label="Order of posts"
+          value={sort}
+          onChange={(e) => onSortChange(e.target.value as 'recent' | 'popular')}
+          className="h-10 rounded-full border border-nh-border bg-nh-surface px-3 text-sm text-nh-text"
+        >
+          <option value="recent">Newest</option>
+          <option value="popular">Popular</option>
+        </select>
       </div>
 
-      {/* Row 2: Interest chips (horizontal scroll) */}
-      {visibleCategories.length > 0 && (
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-[14px] px-[14px]">
+      {(isAuthenticated || visibleCategories.length > 0) && (
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-[14px] px-[14px]">
+          {isAuthenticated && (
+            <button type="button" aria-pressed={followingOnly} onClick={() => onFollowingChange(!followingOnly)} className={chip(followingOnly)}>
+              Following
+            </button>
+          )}
           {visibleCategories.map((cat) => {
             const active = categoryId === cat.id
             return (
-              <div
-                key={cat.id}
-                onClick={() => onCategoryChange(active ? undefined : cat.id)}
-                className="flex-shrink-0 cursor-pointer select-none"
-              >
-                <NHBadge
-                  variant="category"
-                  label={cat.name}
-                  className={
-                    active
-                      ? 'bg-nh-primary/15 text-nh-primary border border-nh-primary/30'
-                      : ''
-                  }
-                />
-              </div>
+              <button type="button" key={cat.id} aria-pressed={active} onClick={() => onCategoryChange(active ? undefined : cat.id)} className={chip(active)}>
+                {cat.name}
+              </button>
             )
           })}
         </div>

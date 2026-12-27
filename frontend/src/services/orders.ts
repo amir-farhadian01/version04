@@ -9,6 +9,7 @@ export type OrderDetailData = {
   jobId: string | null;
   customerId: string;
   serviceCatalogId: string;
+  serviceCatalog?: { id: string; name: string } | null;
   description: string;
   descriptionAiAssisted: boolean;
   scheduledAt: string | null;
@@ -125,6 +126,8 @@ export type OrderListItem = {
   updatedAt: string
   urgency: string
   budget: number | null
+  scheduledAt?: string | null
+  scheduleFlexibility?: string | null
   serviceCatalog: {
     id: string
     name: string

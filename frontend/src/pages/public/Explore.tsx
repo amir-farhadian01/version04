@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import StoriesRow from '../../components/social/StoriesRow'
 import PostCard from '../../components/social/PostCard'
@@ -7,8 +8,8 @@ import FeedFilters from '../../components/social/FeedFilters'
 import { useFeedPostsInfinite, type FeedQueryParams, type FeedPost } from '../../services/socialFeedApi'
 
 const PILL_TABS = [
-  { key: 'general' as const, label: 'General' },
-  { key: 'business' as const, label: 'Business' },
+  { key: 'general' as const, label: 'Everyone' },
+  { key: 'business' as const, label: 'Businesses' },
 ]
 
 /**
@@ -17,6 +18,7 @@ const PILL_TABS = [
  */
 export default function Explore() {
   const { user } = useAuthStore()
+  const [searchParams] = useSearchParams()
   const [activeTab, setActiveTab] = useState<'general' | 'business'>('general')
   const [sort, setSort] = useState<'recent' | 'popular'>('recent')
   const [showCreatePost, setShowCreatePost] = useState(false)
@@ -25,7 +27,7 @@ export default function Explore() {
   // Feed filter state
   const [followingOnly, setFollowingOnly] = useState(false)
   const [city, setCity] = useState('')
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>(undefined)
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>(searchParams.get('category') ?? undefined)
 
   const params: Omit<FeedQueryParams, 'page'> = {
     pageSize: 10,
@@ -146,39 +148,18 @@ export default function Explore() {
         })}
       </div>
 
-      {/* Location bar */}
-      <div className="px-[14px] pt-2 flex items-center">
-        <svg width="16" height="16" viewBox="0 0 24 24" className="fill-nh-primary">
-          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
-        </svg>
-        <span className="text-[13px] font-semibold text-nh-primary ml-1.5 flex-1">
-          Nearby
-        </span>
-      </div>
-
-      {/* Feed Filters (Following, City, Interest chips) */}
+      <ExploreSearchBox />
       <FeedFilters
         followingOnly={followingOnly}
         onFollowingChange={setFollowingOnly}
         city={city}
         onCityChange={setCity}
+        sort={sort}
+        onSortChange={setSort}
         categoryId={selectedCategoryId}
         onCategoryChange={setSelectedCategoryId}
         isAuthenticated={!!user}
       />
-
-      {/* Search + Sort Filter */}
-      <ExploreSearchBox />
-      <div className="px-[14px] pt-1 flex gap-2 items-center">
-        {/* Sort toggle */}
-        <button
-          type="button"
-          onClick={() => setSort(sort === 'recent' ? 'popular' : 'recent')}
-          className="bg-nh-surface rounded-[10px] border border-nh-border px-3 py-2.5 text-[11px] font-semibold text-nh-text-secondary cursor-pointer whitespace-nowrap"
-        >
-          {sort === 'recent' ? '🔥 Popular' : '🕐 Recent'}
-        </button>
-      </div>
 
       {/* Stories Row */}
       <StoriesRow onAddStory={(trigger) => { createPostTriggerRef.current = trigger; setShowCreatePost(true) }} />
@@ -360,8 +341,9 @@ function ExploreSearchBox() {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search services..."
-          className="flex-1 bg-transparent text-[12px] sm:text-[13px] text-nh-text placeholder-nh-text-muted outline-none min-w-0"
+          aria-label="Search for a service"
+          placeholder="Search for a service"
+          className="flex-1 bg-transparent text-base text-nh-text placeholder-nh-text-muted outline-none min-w-0"
         />
         {loading && (
           <div className="w-3 h-3 sm:w-3.5 sm:h-3.5 border-2 border-nh-primary border-t-transparent rounded-full animate-spin flex-shrink-0" />

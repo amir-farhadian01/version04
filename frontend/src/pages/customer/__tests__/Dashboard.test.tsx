@@ -99,7 +99,7 @@ describe('CustomerDashboard', () => {
     })
 
     expect(screen.getByText('Electrical Work')).toBeInTheDocument()
-    expect(screen.getByText('Active Orders (2)')).toBeInTheDocument()
+    expect(screen.getByText('Active (2)')).toBeInTheDocument()
   })
 
   it('shows empty state when no orders', async () => {
@@ -138,10 +138,10 @@ describe('CustomerDashboard', () => {
     renderDashboard()
 
     await waitFor(() => {
-      expect(screen.getByText('Active Orders (2)')).toBeInTheDocument()
+      expect(screen.getByText('Active (2)')).toBeInTheDocument()
     })
 
-    expect(screen.getByText('Past Orders (2)')).toBeInTheDocument()
+    expect(screen.getByText('Past (2)')).toBeInTheDocument()
   })
 
   it('polls for updates every 10 seconds', async () => {
@@ -196,63 +196,40 @@ describe('CustomerDashboard', () => {
     renderDashboard()
 
     await waitFor(() => {
-      expect(screen.getByText('In Progress')).toBeInTheDocument()
+      expect(screen.getByText('In progress')).toBeInTheDocument()
     })
 
-    const badge = screen.getByText('In Progress')
+    const badge = screen.getByText('In progress')
     expect(badge.className).toContain('bg-cyan-500/20')
     expect(badge.className).toContain('text-cyan-300')
   })
 
   // ── New F1 Tests ──────────────────────────────────────────────────────────
 
-  it('displays phase label in Persian for active orders', async () => {
-    const order = createMockOrder({
-      id: '1',
-      status: 'matching',
-      updatedAt: new Date().toISOString(),
-      urgency: 'standard',
-    })
-    mockGetMyOrders.mockResolvedValue(createMockResponse([order]))
+  it('shows the time and price of a booking and invents no progress', async () => {
+    mockGetMyOrders.mockResolvedValue(createMockResponse([createMockOrder({
+      status: 'contracted',
+      scheduleFlexibility: 'asap',
+      matchedSummary: {
+        provider: { id: 'p1', displayName: 'Mike R.' },
+        workspace: { id: 'w1', name: "Mike's Plumbing" },
+        package: { id: 'pkg1', name: 'Standard Fix', finalPrice: 149, currency: 'CAD' },
+      },
+    })]))
 
     renderDashboard()
 
-    await waitFor(() => {
-      expect(screen.getByText('Finding provider')).toBeInTheDocument()
-    })
+    expect(await screen.findByText('As soon as possible · CAD 149.00')).toBeInTheDocument()
+    expect(screen.queryByText(/completed|remaining/)).toBeNull()
   })
 
-  it('shows progress bar with percentage text for active orders', async () => {
-    // Use a status with non-zero duration so percentage is computed
-    const order = createMockOrder({
-      id: '1',
-      status: 'matching',
-      updatedAt: new Date(Date.now() - 60_000).toISOString(), // 1 min ago (6.67% of 15 min)
-      urgency: 'standard',
-    })
-    mockGetMyOrders.mockResolvedValue(createMockResponse([order]))
+  it('says what to do when a business waits for the answer of the customer', async () => {
+    mockGetMyOrders.mockResolvedValue(createMockResponse([createMockOrder({ status: 'matched' })]))
 
     renderDashboard()
 
-    await waitFor(() => {
-      expect(screen.getByText(/% completed/)).toBeInTheDocument()
-    })
-  })
-
-  it('shows remaining time text for active orders', async () => {
-    const order = createMockOrder({
-      id: '1',
-      status: 'matching',
-      updatedAt: new Date().toISOString(),
-      urgency: 'standard',
-    })
-    mockGetMyOrders.mockResolvedValue(createMockResponse([order]))
-
-    renderDashboard()
-
-    await waitFor(() => {
-      expect(screen.getByText(/remaining/)).toBeInTheDocument()
-    })
+    expect(await screen.findByText('Needs your answer')).toBeInTheDocument()
+    expect(screen.getByText(/accept this business or look for another/)).toBeInTheDocument()
   })
 
   it('displays payment info when payment is available', async () => {
@@ -276,29 +253,6 @@ describe('CustomerDashboard', () => {
     })
 
     expect(screen.getByText('CAPTURED')).toBeInTheDocument()
-  })
-
-  it('does not show progress bar or phase label for past/terminal orders', async () => {
-    const order = createMockOrder({
-      id: '1',
-      status: 'completed',
-      updatedAt: new Date().toISOString(),
-      urgency: 'standard',
-    })
-    mockGetMyOrders.mockResolvedValue(createMockResponse([order]))
-
-    renderDashboard()
-
-    await waitFor(() => {
-      expect(screen.getByText('Past Orders (1)')).toBeInTheDocument()
-    })
-
-    // Phase label should NOT appear for completed orders
-    expect(screen.queryByText('تکمیل شده')).not.toBeInTheDocument()
-    // Progress bar should NOT appear
-    expect(screen.queryByText(/% completed/)).not.toBeInTheDocument()
-    // Remaining time should NOT appear
-    expect(screen.queryByText(/remaining/)).not.toBeInTheDocument()
   })
 
   it('shows payment status with correct color class', async () => {

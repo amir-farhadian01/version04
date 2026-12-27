@@ -78,7 +78,8 @@ api.interceptors.response.use(
       // Never redirect when already on an auth page — otherwise a failed
       // refresh while on /auth/login would reload the page forever.
       if (!window.location.pathname.startsWith('/auth/')) {
-        window.location.href = '/auth/login'
+        const { pathname, search } = window.location
+        window.location.href = `/auth/login?next=${encodeURIComponent(pathname + search)}`
       }
     }
 

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { PhoneContainer } from '../ui/phone/PhoneContainer'
 import { BottomNav, NavIcons, ShellNavOwnershipProvider } from '../ui/phone/BottomNav'
@@ -77,9 +77,12 @@ export function AppShell() {
           <div className="relative h-full flex flex-col bg-nh-bg">
             {/* ── Header ── */}
             <div className="sticky top-0 z-50 bg-nh-bg/90 backdrop-blur-lg border-b border-nh-border shrink-0">
-              <div className="flex items-center justify-end px-4 py-2">
-                {user && (
+              <div className="flex items-center justify-between px-4 py-2">
+                <Link to="/" className="font-heading text-base font-bold text-nh-text no-underline">Neighborly</Link>
+                {user ? (
                   <AccountAvatarBadge user={user} size="sm" />
+                ) : (
+                  <Link to="/auth/login" className="rounded-full bg-nh-primary px-4 py-2 text-sm font-semibold text-white no-underline">Sign in</Link>
                 )}
               </div>
             </div>

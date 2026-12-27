@@ -1,12 +1,13 @@
 import { NHCard } from '../../../components/ui/NHCard.js';
 import { cn } from '../../../lib/cn.js';
 import type { OrderDetailData } from '../../../services/orders.js';
+import { bookingTime } from '../../../lib/bookingTime.js';
 
 const STATUS_TIMELINE: Record<string, { label: string; order: number }> = {
   draft: { label: 'Draft created', order: 0 },
   submitted: { label: 'Order submitted', order: 1 },
-  matching: { label: 'Finding providers', order: 2 },
-  matched: { label: 'Provider matched', order: 3 },
+  matching: { label: 'Finding a business', order: 2 },
+  matched: { label: 'Business found', order: 3 },
   contracted: { label: 'Booking confirmed', order: 4 },
   paid: { label: 'Payment received', order: 5 },
   in_progress: { label: 'Job in progress', order: 6 },
@@ -45,7 +46,7 @@ export default function OrderDetailsTab({ order }: Props) {
 
       {/* Status Timeline */}
       <NHCard className="p-4">
-        <h3 className="text-sm font-semibold text-nh-muted mb-4">Status Timeline</h3>
+        <h3 className="text-sm font-semibold text-nh-muted mb-4">Progress</h3>
         <div className="relative">
           {timelineSteps.map(([status, info], idx) => {
             const isComplete = info.order <= activeStep;
@@ -97,17 +98,9 @@ export default function OrderDetailsTab({ order }: Props) {
 
       {/* Order Info */}
       <NHCard className="p-4 space-y-3">
-        <h3 className="text-sm font-semibold text-nh-muted mb-2">Order Info</h3>
-        <InfoRow label="Status" value={order.status} />
-        <InfoRow label="Urgency" value={order.urgency} />
+        <h3 className="text-sm font-semibold text-nh-muted mb-2">Order info</h3>
         <InfoRow label="Address" value={order.address} />
-        {order.scheduledAt && (
-          <InfoRow
-            label="Scheduled"
-            value={new Date(order.scheduledAt).toLocaleString()}
-          />
-        )}
-        <InfoRow label="Schedule Flexibility" value={order.scheduleFlexibility} />
+        <InfoRow label="Time" value={bookingTime(order.scheduledAt, order.scheduleFlexibility)} />
         {order.budget != null && (
           <InfoRow label="Budget" value={`${order.matchedSummary?.package.currency ?? 'CAD'} ${(order.budget / 100).toFixed(2)}`} />
         )}
@@ -117,8 +110,7 @@ export default function OrderDetailsTab({ order }: Props) {
             value={`${order.matchedSummary?.package.currency ?? 'CAD'} ${(order.budgetMin / 100).toFixed(2)} - ${(order.budgetMax / 100).toFixed(2)}`}
           />
         )}
-        <InfoRow label="Order ID" value={order.id} mono />
-        {order.jobId && <InfoRow label="Job ID" value={order.jobId} mono />}
+        <InfoRow label="Full order number" value={order.id} mono />
         {order.assignedStaff && (
           <div className="flex items-center justify-between py-1">
             <span className="text-nh-muted text-sm">Assigned Staff</span>

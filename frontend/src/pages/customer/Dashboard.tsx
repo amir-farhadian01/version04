@@ -1,22 +1,9 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { getMyOrders } from '../../services/orders';
 import type { OrderListItem, OrderStatus } from '../../services/orders';
+import { bookingTime } from '../../lib/bookingTime';
 import { useTabVisibility } from '../../hooks/useVisibilityAwarePolling.js';
-
-// ─── Phase Labels ────────────────────────────────────────────────────────────
-
-const PHASE_LABELS: Record<string, string> = {
-  matching: 'Finding provider',
-  quoting: 'Waiting for quote',
-  negotiation: 'In negotiation',
-  contracted: 'Booking confirmed',
-  paid: 'Paid',
-  in_progress: 'In progress',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-  disputed: 'Disputed',
-};
 
 // ─── Status Badge Config ─────────────────────────────────────────────────────
 
@@ -35,12 +22,12 @@ const STATUS_COLORS: Record<OrderStatus, { bg: string; text: string }> = {
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   draft: 'Draft',
-  submitted: 'Submitted',
-  matching: 'Finding Provider',
-  matched: 'Provider Found',
-  contracted: 'Booking Confirmed',
+  submitted: 'Request saved',
+  matching: 'Finding a business',
+  matched: 'Needs your answer',
+  contracted: 'Confirmed',
   paid: 'Paid',
-  in_progress: 'In Progress',
+  in_progress: 'In progress',
   completed: 'Completed',
   cancelled: 'Cancelled',
   closed: 'Closed',
@@ -56,125 +43,6 @@ const PAYMENT_STATUS_COLORS: Record<string, string> = {
   REFUNDED: 'bg-nh-danger/20 text-nh-danger',
   FAILED: 'bg-nh-danger/20 text-nh-danger',
 };
-
-// ─── Duration Tables (mirrors lib/orderTimeEstimate.ts) ──────────────────────
-
-const PHASE_DURATIONS: Record<string, Record<string, number>> = {
-  matching: { low: 30, standard: 15, urgent: 5, emergency: 2 },
-  quoting: { low: 60, standard: 30, urgent: 15, emergency: 5 },
-  negotiation: { low: 120, standard: 60, urgent: 30, emergency: 15 },
-  contracted: { low: 1440, standard: 720, urgent: 360, emergency: 120 },
-  paid: { low: 0, standard: 0, urgent: 0, emergency: 0 },
-  in_progress: { low: 120, standard: 120, urgent: 120, emergency: 120 },
-  completed: { low: 0, standard: 0, urgent: 0, emergency: 0 },
-  cancelled: { low: 0, standard: 0, urgent: 0, emergency: 0 },
-  disputed: { low: 0, standard: 0, urgent: 0, emergency: 0 },
-};
-
-// ─── Status → Time Estimate Phase Mapping ────────────────────────────────────
-
-function statusToTimeEstimatePhase(status: OrderStatus): string {
-  switch (status) {
-    case 'draft':
-    case 'submitted':
-      return 'quoting';
-    case 'matching':
-      return 'matching';
-    case 'matched':
-      return 'negotiation';
-    case 'contracted':
-      return 'contracted';
-    case 'paid':
-      return 'paid';
-    case 'in_progress':
-      return 'in_progress';
-    case 'completed':
-      return 'completed';
-    case 'cancelled':
-      return 'cancelled';
-    case 'closed':
-    case 'disputed' as OrderStatus:
-      return 'disputed';
-    default:
-      return 'quoting';
-  }
-}
-
-// ─── Time Estimation Hook ────────────────────────────────────────────────────
-
-interface TimeEstimate {
-  remainingMs: number;
-  totalMs: number;
-  elapsedMs: number;
-  percentage: number;
-  label: string;
-  remainingText: string;
-}
-
-function useTimeEstimate(
-  status: OrderStatus,
-  urgency: string,
-  updatedAt: string,
-): TimeEstimate {
-  const [now, setNow] = useState(Date.now());
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  return useMemo(() => {
-    const phase = statusToTimeEstimatePhase(status);
-    const label = PHASE_LABELS[phase] ?? phase;
-
-    const urgencyKey = urgency in (PHASE_DURATIONS[phase] ?? {}) ? urgency : 'standard';
-    const totalMinutes = PHASE_DURATIONS[phase]?.[urgencyKey] ?? 0;
-    const totalMs = totalMinutes * 60 * 1000;
-
-    if (totalMs === 0) {
-      return { remainingMs: 0, totalMs: 0, elapsedMs: 0, percentage: 100, label, remainingText: '' };
-    }
-
-    const updatedAtMs = new Date(updatedAt).getTime();
-    const elapsedMs = Math.max(0, now - updatedAtMs);
-    const remainingMs = Math.max(0, totalMs - elapsedMs);
-    const percentage = Math.min(100, Math.round((elapsedMs / totalMs) * 100));
-
-    const remainingText = formatRemainingTime(remainingMs);
-
-    return { remainingMs, totalMs, elapsedMs, percentage, label, remainingText };
-  }, [status, urgency, updatedAt, now]);
-}
-
-function formatRemainingTime(ms: number): string {
-  if (ms < 60_000) {
-    return 'Less than a minute';
-  }
-
-  const totalMinutes = Math.ceil(ms / 60_000);
-
-  if (totalMinutes < 60) {
-    return `${totalMinutes} min`;
-  }
-
-  if (totalMinutes < 1440) {
-    const hours = Math.floor(totalMinutes / 60);
-    const mins = totalMinutes % 60;
-    return mins > 0 ? `${hours} hr ${mins} min` : `${hours} hr`;
-  }
-
-  const days = Math.floor(totalMinutes / 1440);
-  const remainingHours = Math.floor((totalMinutes % 1440) / 60);
-  return remainingHours > 0 ? `${days} day ${remainingHours} hr` : `${days} day`;
-}
-
-// ─── Progress Bar Color ──────────────────────────────────────────────────────
-
-function progressBarColor(percentage: number): string {
-  if (percentage > 80) return 'bg-nh-danger';
-  if (percentage > 50) return 'bg-nh-warning';
-  return 'bg-nh-success';
-}
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
@@ -240,7 +108,7 @@ export default function CustomerDashboard() {
       {activeOrders.length > 0 && (
         <section className="mb-8">
           <h2 className="text-lg font-semibold text-nh-text-secondary mb-3">
-            Active Orders ({activeOrders.length})
+            Active ({activeOrders.length})
           </h2>
           <div className="space-y-3">
             {activeOrders.map((order) => (
@@ -254,7 +122,7 @@ export default function CustomerDashboard() {
       {pastOrders.length > 0 && (
         <section>
           <h2 className="text-lg font-semibold text-nh-text-secondary mb-3">
-            Past Orders ({pastOrders.length})
+            Past ({pastOrders.length})
           </h2>
           <div className="space-y-2">
             {pastOrders.map((order) => (
@@ -291,8 +159,6 @@ function OrderCard({ order, compact = false }: { order: OrderListItem; compact?:
   };
   const statusLabel = STATUS_LABELS[order.status] ?? order.status;
 
-  const timeEstimate = useTimeEstimate(order.status, order.urgency, order.updatedAt);
-
   const isActive = !TERMINAL_STATUSES.includes(order.status);
 
   return (
@@ -311,19 +177,24 @@ function OrderCard({ order, compact = false }: { order: OrderListItem; compact?:
           >
             {order.serviceCatalog?.name || 'Service Order'}
           </h3>
-          {!compact && order.matchedSummary?.package?.name && (
-            <p className="text-sm text-nh-text-secondary mt-1">
-              {order.matchedSummary.package.name}
-            </p>
-          )}
           {order.matchedSummary?.workspace?.name && (
             <p className="text-sm text-nh-text-secondary">
-              Provider: {order.matchedSummary.workspace.name}
+              {order.matchedSummary.workspace.name}
             </p>
           )}
-          <p className="text-xs text-nh-text-muted mt-1">
-            {new Date(order.createdAt).toLocaleDateString()}
-          </p>
+          {compact ? (
+            <p className="text-xs text-nh-text-muted mt-1">
+              {new Date(order.createdAt).toLocaleDateString('en-US', { dateStyle: 'medium' })}
+            </p>
+          ) : (
+            <p className="text-sm text-nh-text-secondary mt-1">
+              {bookingTime(order.scheduledAt, order.scheduleFlexibility)}
+              {order.matchedSummary && ` · ${order.matchedSummary.package.currency} ${order.matchedSummary.package.finalPrice.toFixed(2)}`}
+            </p>
+          )}
+          {order.status === 'matched' && (
+            <p className="text-sm text-nh-text mt-1">Open it to accept this business or look for another.</p>
+          )}
         </div>
         <div className="ml-3 flex flex-col items-end gap-1">
           <span
@@ -331,31 +202,8 @@ function OrderCard({ order, compact = false }: { order: OrderListItem; compact?:
           >
             {statusLabel}
           </span>
-          {isActive && timeEstimate.label && (
-            <span className="text-xs text-nh-text-secondary font-medium">
-              {timeEstimate.label}
-            </span>
-          )}
         </div>
       </div>
-
-      {/* Progress Bar + Remaining Time (active orders only) */}
-      {isActive && timeEstimate.totalMs > 0 && (
-        <div className="mt-3 space-y-1">
-          <div className="w-full bg-nh-surface-elevated rounded-full h-2 overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-1000 ease-linear ${progressBarColor(timeEstimate.percentage)}`}
-              style={{ width: `${timeEstimate.percentage}%` }}
-            />
-          </div>
-          <div className="flex justify-between text-xs text-nh-text-muted">
-            <span>{timeEstimate.percentage}% completed</span>
-            {timeEstimate.remainingText && (
-              <span>{timeEstimate.remainingText} remaining</span>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Payment Info */}
       {!compact && order.payment && (

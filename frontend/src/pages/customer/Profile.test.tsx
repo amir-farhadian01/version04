@@ -39,33 +39,15 @@ it('routes the two established menu destinations as real links', () => {
   expect(help.getAttribute('href')).toBe('/contact')
 })
 
-it('marks the four unsupported actions as explicitly pending, not silent no-ops', () => {
+it('leads to the orders and shows no menu item that does nothing yet', () => {
   renderProfile()
-  for (const title of ['My Appointments', 'Saved Businesses', 'Payments & Wallet', 'Settings']) {
-    const row = screen.getByRole('button', { name: new RegExp(title) })
-    expect(row.getAttribute('aria-disabled')).toBe('true')
-    expect(row.textContent).toContain('Coming soon')
-  }
+  expect(screen.getByRole('link', { name: 'My Orders' }).getAttribute('href')).toBe('/app/orders')
+  expect(screen.queryByText('Coming soon')).toBeNull()
 })
 
 it('never renders a fabricated notification badge', () => {
   renderProfile()
   expect(screen.queryByText('3')).toBeNull()
-})
-
-it('explains honestly when a pending control is activated', () => {
-  renderProfile()
-  fireEvent.click(screen.getByRole('button', { name: /Payments & Wallet/ }))
-  expect(screen.getByText(/Payments & Wallet is not available yet/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: /Saved Businesses/ }))
-  expect(screen.getByText(/Saved Businesses is not available yet/)).toBeTruthy()
-})
-
-it('keeps pending rows keyboard focusable', () => {
-  renderProfile()
-  const settings = screen.getByRole('button', { name: /Settings/ })
-  settings.focus()
-  expect(document.activeElement).toBe(settings)
 })
 
 it('preserves the working in-page actions (addresses, cars, clear cache)', async () => {

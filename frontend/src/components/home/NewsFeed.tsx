@@ -157,8 +157,8 @@ export default function NewsFeed() {
       ) : (
         <div className="rounded-2xl border border-nh-border bg-nh-surface p-8 text-center">
           <div className="text-3xl mb-3">📰</div>
-          <p className="text-sm text-nh-text-secondary">No news articles yet</p>
-          <p className="text-[11px] text-nh-text-muted mt-1">Check back later for local updates</p>
+          <p className="text-sm text-nh-text-secondary">Nothing in this category yet</p>
+          <p className="text-[11px] text-nh-text-muted mt-1">Choose another category</p>
         </div>
       )}
     </div>

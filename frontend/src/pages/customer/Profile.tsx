@@ -600,7 +600,7 @@ export default function Profile() {
            <p className="text-[13px] text-nh-text-muted mt-1 text-center">{email}</p>
            <div className="flex items-center justify-center gap-3 mt-3">
              <button onClick={event => openEditProfile(event.currentTarget)} className="px-4 py-2 rounded-[12px] bg-nh-primary text-white text-sm font-medium border-0 cursor-pointer flex items-center gap-1.5 hover:bg-nh-primary/90 active:scale-[0.95] transition-all duration-150">
-               {icons.edit} Edit
+               <span className="[&_svg]:text-white">{icons.edit}</span> Edit
              </button>
              <button
                onClick={event => { shareTriggerRef.current = event.currentTarget; setShowShare(true) }}
@@ -611,14 +611,10 @@ export default function Profile() {
            </div>
         </div>
 
-        {/* ═══ Section 1: MY SERVICES ═══ */}
-        <SectionHeader title="My Services" />
+        {/* ═══ Section 1: MY ORDERS ═══ */}
+        <SectionHeader title="Orders" />
         <div className="mx-[18px] bg-[#1A1A1A] rounded-[20px] border-[0.5px] border-[#2A2A2A] overflow-hidden animate-fade-in" style={{ animationDelay: '0ms' }}>
-          <MenuItem icon={icons.calendar} title="My Appointments" pending />
-          <Divider />
-          <MenuItem icon={icons.heart} title="Saved Businesses" pending />
-          <Divider />
-          <MenuItem icon={icons.wallet} title="Payments & Wallet" pending />
+          <MenuItem icon={icons.calendar} title="My Orders" to="/app/orders" />
         </div>
 
         {/* ═══ Section 2: PERSONAL INFO (Accordion) ═══ */}
@@ -666,9 +662,6 @@ export default function Profile() {
 
         {/* ═══ Bottom Section ═══ */}
         <div className="mt-4 mx-[18px] mb-4 animate-fade-in" style={{ animationDelay: '300ms' }}>
-          <div className="bg-[#1A1A1A] rounded-[20px] border-[0.5px] border-[#2A2A2A] overflow-hidden">
-            <MenuItem icon={icons.settings} title="Settings" pending />
-          </div>
           <button
             onClick={() => { logout(); navigate('/auth/login', { replace: true }) }}
             className="w-full mt-3 py-[14px] bg-nh-danger/5 border border-nh-danger rounded-[12px] text-nh-danger font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer hover:bg-nh-danger/10 transition-colors"

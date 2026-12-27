@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useHomeSearch } from '../../services/homeContentApi.js'
 
 interface SearchResult {
@@ -27,30 +27,13 @@ const TYPE_LABELS: Record<string, string> = {
   skill: 'Skill',
 }
 
-const FILTER_OPTIONS = [
-  { key: 'distance', label: 'Distance' },
-  { key: 'rating', label: 'Rating' },
-  { key: 'price', label: 'Price' },
-  { key: 'available', label: 'Available Now' },
-] as const
-
 export default function SearchBox() {
   const [query, setQuery] = useState('')
-  const [activeFilters, setActiveFilters] = useState<Set<string>>(new Set())
   const [showResults, setShowResults] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
 
   const { data: results, isLoading } = useHomeSearch(query)
-
-  const toggleFilter = useCallback((filter: string) => {
-    setActiveFilters((prev) => {
-      const next = new Set(prev)
-      if (next.has(filter)) next.delete(filter)
-      else next.add(filter)
-      return next
-    })
-  }, [])
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -84,7 +67,7 @@ export default function SearchBox() {
         window.location.href = `/explore?category=${result.id}`
         break
       case 'business':
-        window.location.href = `/business/${result.id}`
+        window.location.href = `/biz/${result.id}`
         break
       case 'skill':
       default:
@@ -96,8 +79,8 @@ export default function SearchBox() {
   return (
     <div className="relative w-full" ref={wrapperRef}>
       {/* Search input */}
-      <div className="rounded-2xl border border-nh-border bg-nh-surface p-3 sm:p-4 shadow-lg">
-        <div className="flex items-center gap-2 sm:gap-3 bg-nh-bg rounded-xl px-3 sm:px-4 py-2.5 sm:py-3.5 border border-nh-border transition-all focus-within:border-nh-primary">
+      <div>
+        <div className="flex items-center gap-3 bg-nh-surface rounded-2xl px-4 py-3.5 border border-nh-border transition-all focus-within:border-nh-primary">
           <svg
             className="w-4 h-4 sm:w-5 sm:h-5 text-nh-text-muted flex-shrink-0"
             viewBox="0 0 24 24"
@@ -113,8 +96,9 @@ export default function SearchBox() {
             value={query}
             onChange={handleChange}
             onFocus={handleFocus}
-            placeholder="Search services, businesses, skills near you..."
-            className="flex-1 bg-transparent text-[13px] sm:text-sm text-nh-text placeholder-nh-text-muted outline-none"
+            aria-label="Search for a service"
+            placeholder="Search for a service"
+            className="flex-1 bg-transparent min-w-0 text-base text-nh-text placeholder-nh-text-muted outline-none"
           />
           {query && (
             <button
@@ -130,30 +114,6 @@ export default function SearchBox() {
               </svg>
             </button>
           )}
-        </div>
-
-        {/* Filter chips */}
-        <div className="flex gap-1.5 sm:gap-2 mt-2 sm:mt-3 overflow-x-auto scrollbar-none pb-0.5">
-          {FILTER_OPTIONS.map((filter) => {
-            const isActive = activeFilters.has(filter.key)
-            return (
-              <button
-                key={filter.key}
-                aria-pressed={isActive}
-                onClick={() => toggleFilter(filter.key)}
-                className={`flex-shrink-0 rounded-full px-2.5 sm:px-3 py-1 sm:py-1.5 text-[10px] sm:text-[11px] font-medium transition-all ${
-                  isActive
-                    ? 'bg-nh-primary text-white border border-nh-primary'
-                    : 'border border-nh-border text-nh-text-secondary hover:border-nh-border-elevated hover:text-nh-text'
-                }`}
-              >
-                {filter.label}
-                {filter.key === 'available' && isActive && (
-                  <span className="ml-1 text-emerald-400">●</span>
-                )}
-              </button>
-            )
-          })}
         </div>
       </div>
 

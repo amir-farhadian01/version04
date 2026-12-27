@@ -9,14 +9,16 @@ it('shows current weather without inventing future observations', () => {
   expect(screen.getByText('12°')).toBeTruthy()
   expect(screen.queryByText('+1h')).toBeNull()
   expect(screen.queryByText('13°')).toBeNull()
-  expect(screen.getByText('Hourly forecast unavailable')).toBeTruthy()
 })
-it('uses a native disclosure button, preserves heading semantics and hides disabled weather', () => {
+it('shows nothing when there is no weather and no alert', () => {
   weather.data.enabled = false
+  const { container } = render(<NeighbourhoodBanner neighbourhoodName="Local area" />)
+  expect(container.firstChild).toBeNull()
+})
+it('uses a native disclosure button and preserves heading semantics', () => {
   const onExpand = vi.fn()
   render(<NeighbourhoodBanner neighbourhoodName="Local area" onExpand={onExpand} />)
   const control = screen.getByRole('button', { name: 'Show details: weather and alerts for Local area' })
-  expect(screen.queryByText('12°')).toBeNull()
   fireEvent.click(control)
   expect(control.getAttribute('aria-expanded')).toBe('true')
   expect(onExpand).toHaveBeenCalledTimes(1)
