@@ -8,7 +8,7 @@ const address = (allowed: RegExp, message: string) =>
 const webAddress = address(/^https?:\/\/\S+$/i, 'Use an address that starts with http:// or https://');
 const picture = address(/^(https?:\/\/\S+|\/(?!\/)\S*)$/i, 'Use the address of a picture');
 /** An account name or a web address. */
-const socialLink = z.string().trim().max(2000).regex(/^(https?:\/\/\S+|@?[\p{L}\p{N}_.-][\p{L}\p{N}_.\/-]*|)$/iu, 'Use a web address or an account name');
+const socialLink = z.string().trim().max(2000).regex(/^(https?:\/\/\S+|@?[\p{L}\p{N}_.-][\p{L}\p{N}_./-]*|)$/iu, 'Use a web address or an account name');
 
 /**
  * What the owner may change about a business. Everything else has its own route and its own checks
