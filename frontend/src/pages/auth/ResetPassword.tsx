@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 import api from '../../lib/api.js'
+import { useAuthStore } from '../../store/authStore.js'
 import { apiErrorMessage } from '../../lib/apiError.js'
 import { AuthShell } from '../../components/auth/AuthShell.js'
 import { PasswordField } from '../../components/auth/AuthField.js'
@@ -12,6 +13,7 @@ const MIN_PASSWORD = 8
 export default function ResetPassword() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const logout = useAuthStore((state) => state.logout)
   const token = params.get('token') ?? ''
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -28,6 +30,8 @@ export default function ResetPassword() {
     setError('')
     try {
       await api.post('/auth/reset-password', { token, newPassword: password })
+      // The new password ended every session, so a session in this browser ends too.
+      logout()
       navigate('/auth/login?reset=1', { replace: true })
     } catch (err) {
       setError(apiErrorMessage(err, 'This reset link is invalid or has expired.'))

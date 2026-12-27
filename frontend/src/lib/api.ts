@@ -64,8 +64,16 @@ api.interceptors.response.use(
       originalRequest._retry = true
       isRefreshing = true
 
-      const refreshed = await useAuthStore.getState().refresh()
-      isRefreshing = false
+      let refreshed: boolean
+      try {
+        refreshed = await useAuthStore.getState().refresh()
+      } catch {
+        // No answer about the session (offline, busy server): keep the person signed in.
+        processQueue(error, null)
+        return Promise.reject(error)
+      } finally {
+        isRefreshing = false
+      }
 
       if (refreshed) {
         const newToken = useAuthStore.getState().token!

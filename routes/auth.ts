@@ -873,6 +873,9 @@ router.put('/me', authenticate, async (req: AuthRequest, res: Response) => {
         return res.status(400).json({ error: 'Display name must be at least 2 characters' });
       }
       data.displayName = displayName.trim();
+      const [firstName, ...rest] = displayName.trim().split(/\s+/);
+      data.firstName = firstName;
+      data.lastName = rest.join(' ') || null;
       // Two neighbours may share a name; only the first one keeps the legacy unique field.
       const normalizedDisplayName = displayName.trim().toLowerCase();
       const holder = await prisma.user.findUnique({ where: { normalizedDisplayName }, select: { id: true } });

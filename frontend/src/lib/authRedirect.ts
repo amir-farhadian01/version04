@@ -10,6 +10,7 @@ const ROLE_REDIRECTS: Array<[string, string]> = [
   ['provider', '/business'],
   ['owner', '/business'],
   ['employee', '/business'],
+  ['staff', '/business'],
   ['customer', '/app/home'],
 ]
 
@@ -28,6 +29,18 @@ export function resolveRedirect(roles: string[] | undefined, companyId?: string 
 export function signInPath({ pathname, search }: { pathname: string; search: string }): string {
   if (pathname === '/' || pathname === '/home') return '/auth/login'
   return `/auth/login?next=${encodeURIComponent(pathname + search)}`
+}
+
+/** The page to come back to after signing in, from the address or from the router state. */
+export function returnPath(search: string, state?: unknown): string | null {
+  const params = new URLSearchParams(search)
+  const from = (state as { from?: unknown } | null | undefined)?.from
+  return safeNextPath(params.get('next')) ?? safeNextPath(params.get('returnTo')) ?? safeNextPath(typeof from === 'string' ? from : null)
+}
+
+/** Another sign-in page that still knows the page to come back to. */
+export function authPagePath(page: 'login' | 'register' | 'forgot-password', next: string | null): string {
+  return `/auth/${page}${next ? `?next=${encodeURIComponent(next)}` : ''}`
 }
 
 /** Only same-site paths are honoured as a return target. */

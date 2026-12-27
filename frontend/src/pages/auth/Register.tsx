@@ -1,9 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Lock, Mail, Phone, User } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore.js'
 import { apiErrorMessage } from '../../lib/apiError.js'
-import { resolveRedirect, safeNextPath } from '../../lib/authRedirect.js'
+import { authPagePath, resolveRedirect, returnPath } from '../../lib/authRedirect.js'
 import { AuthShell } from '../../components/auth/AuthShell.js'
 import { AuthField, PasswordField } from '../../components/auth/AuthField.js'
 import { FormAlert, SubmitButton } from '../../components/auth/SubmitButton.js'
@@ -15,7 +15,8 @@ const MIN_PASSWORD = 8
 export default function Register() {
   const register = useAuthStore((state) => state.register)
   const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const location = useLocation()
+  const next = returnPath(location.search, location.state)
   const pending = useRef(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -33,7 +34,6 @@ export default function Register() {
   const blur = (key: string) => () => setTouched((t) => ({ ...t, [key]: true }))
 
   function goOn() {
-    const next = safeNextPath(params.get('next')) ?? safeNextPath(params.get('returnTo'))
     const user = useAuthStore.getState?.().user
     navigate(next ?? (user ? resolveRedirect(user.roles, user.companyId) : '/app/home'), { replace: true })
   }
@@ -63,7 +63,7 @@ export default function Register() {
     <AuthShell
       title="Create your account"
       subtitle="Join your neighbours. It takes less than a minute."
-      footer={<>Already have an account? <Link to="/auth/login" className="font-semibold text-nh-primary hover:underline">Sign in</Link></>}
+      footer={<>Already have an account? <Link to={authPagePath('login', next)} className="font-semibold text-nh-primary hover:underline">Sign in</Link></>}
     >
       <SocialSignIn mode="signup" onSignedIn={goOn} onError={setError} />
       <form onSubmit={submit} noValidate>
@@ -80,8 +80,8 @@ export default function Register() {
             placeholder={`At least ${MIN_PASSWORD} characters`} />
           <AuthField label="Phone (optional)" icon={<Phone size={18} />} type="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} placeholder="+1 416 555 0100" />
           <SubmitButton loading={loading} loadingText="Creating account…">Create account</SubmitButton>
-          <p className="text-center text-[12px] leading-relaxed text-nh-text-secondary">
-            By creating an account you agree to our <Link to="/terms" className="underline hover:text-nh-text-secondary">Terms</Link> and <Link to="/privacy" className="underline hover:text-nh-text-secondary">Privacy Policy</Link>.
+          <p className="text-center text-sm leading-relaxed text-nh-text-secondary">
+            By creating an account you agree to our <Link to="/terms" target="_blank" className="underline hover:text-nh-text">Terms</Link> and <Link to="/privacy" target="_blank" className="underline hover:text-nh-text">Privacy Policy</Link>.
           </p>
         </fieldset>
       </form>

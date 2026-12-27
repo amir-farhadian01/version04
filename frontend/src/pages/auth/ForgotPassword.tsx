@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ArrowLeft, Mail, MailCheck } from 'lucide-react'
 import api from '../../lib/api.js'
 import { apiErrorMessage } from '../../lib/apiError.js'
+import { authPagePath, returnPath } from '../../lib/authRedirect.js'
 import { AuthShell } from '../../components/auth/AuthShell.js'
 import { AuthField } from '../../components/auth/AuthField.js'
 import { FormAlert, SubmitButton } from '../../components/auth/SubmitButton.js'
 
 export default function ForgotPassword() {
+  const location = useLocation()
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
@@ -28,7 +30,7 @@ export default function ForgotPassword() {
     }
   }
 
-  const back = <Link to="/auth/login" className="inline-flex items-center gap-1.5 font-semibold text-nh-primary hover:underline"><ArrowLeft size={16} aria-hidden="true" /> Back to sign in</Link>
+  const back = <Link to={authPagePath('login', returnPath(location.search, location.state))} className="inline-flex items-center gap-1.5 font-semibold text-nh-primary hover:underline"><ArrowLeft size={16} aria-hidden="true" /> Back to sign in</Link>
 
   if (sent) {
     return (

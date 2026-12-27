@@ -16,7 +16,7 @@ const auth = {
   logout: vi.fn(),
 }
 
-vi.mock('../../store/authStore.js', () => ({ useAuthStore: () => auth }))
+vi.mock('../../store/authStore.js', () => ({ useAuthStore: () => auth, AUTH_STORAGE_KEY: 'neighborly-auth' }))
 
 afterEach(() => {
   cleanup()
@@ -62,4 +62,41 @@ it('preserves the working in-page actions (addresses, cars, clear cache)', async
   fireEvent.click(screen.getByRole('button', { name: 'My Addresses' }))
   expect(await screen.findByText('No addresses yet')).toBeTruthy()
   expect(mockedGet).toHaveBeenCalledWith('/user-addresses')
+})
+
+it('clears the cache without touching the session, the look or an unsent request', () => {
+  const keep = { 'neighborly-auth': 'a', 'neighborly-ui': 'b', orderDraft: 'c' }
+  Object.entries({ ...keep, other: 'x' }).forEach(([key, value]) => localStorage.setItem(key, value))
+  renderProfile()
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Cache' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  expect({ ...localStorage }).toEqual(keep)
+  localStorage.clear()
+})
+
+it('offers to change the password only to people who have one', () => {
+  renderProfile()
+  expect(screen.queryByRole('button', { name: 'Change password' })).toBeNull()
+  cleanup()
+  Object.assign(auth.user, { hasPassword: true })
+  renderProfile()
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+  expect(screen.getByRole('dialog', { name: 'Change password' })).toBeInTheDocument()
+})
+
+it('keeps the car form open with what was typed when saving fails', async () => {
+  mockedGet.mockResolvedValue({ data: { items: [] } })
+  vi.mocked(api.post).mockRejectedValue({ response: { data: { error: 'Failed to create car' } } })
+  renderProfile()
+  fireEvent.click(screen.getByRole('button', { name: 'My Cars' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Add Car' }))
+  for (const [label, value] of [['Label', 'Mine'], ['Make', 'Honda'], ['Model', 'Civic'], ['Year', 'old']]) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(screen.getByText('Enter the year with 4 digits, such as 2020.')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Year'), { target: { value: '2020' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(await screen.findByText('Failed to create car')).toBeInTheDocument()
+  expect(screen.getByLabelText('Make')).toHaveValue('Honda')
 })

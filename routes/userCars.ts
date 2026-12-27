@@ -77,9 +77,9 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
     if (label !== undefined) data.label = String(label).trim();
     if (make !== undefined) data.make = String(make).trim();
     if (model !== undefined) data.model = String(model).trim();
-    if (year !== undefined) data.year = Number(year);
-    if (color !== undefined) data.color = String(color).trim();
-    if (plate !== undefined) data.plate = String(plate).trim();
+    if (year !== undefined) data.year = year === null ? null : Number(year);
+    if (color !== undefined) data.color = color === null ? null : String(color).trim();
+    if (plate !== undefined) data.plate = plate === null ? null : String(plate).trim();
 
     // Handle default toggle
     if (isDefault === true) {

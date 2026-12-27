@@ -3,6 +3,8 @@ import { persist } from 'zustand/middleware'
 import api from '../lib/api'
 import { apiErrorMessage } from '../lib/apiError'
 
+export const AUTH_STORAGE_KEY = 'neighborly-auth'
+
 export interface User {
   id: string
   email: string
@@ -14,6 +16,8 @@ export interface User {
   avatarUrl?: string | null
   phone?: string | null
   companyId?: string | null
+  /** False for an account that only signs in with Google or Apple; missing until the server has told. */
+  hasPassword?: boolean
 }
 
 interface LoginPayload {
@@ -44,8 +48,10 @@ interface AuthState {
   login: (payload: LoginPayload) => Promise<void>
   register: (payload: RegisterPayload) => Promise<void>
   socialLogin: (provider: 'google' | 'apple', payload: SocialPayload) => Promise<{ needsOnboarding: boolean }>
+  /** True: there is a new token. False: the session has ended. Rejects when the server could not tell. */
   refresh: () => Promise<boolean>
   refreshUser: () => Promise<void>
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   logout: () => void
   clearError: () => void
 }
@@ -63,6 +69,7 @@ function mapBackendUser(backendUser: {
   avatarUrl?: string | null
   phone?: string | null
   companyId?: string | null
+  hasPassword?: boolean
 }): User {
   // Split displayName into firstName/lastName if firstName/lastName not provided
   const firstName = backendUser.firstName || backendUser.displayName?.split(' ')[0] || ''
@@ -80,6 +87,7 @@ function mapBackendUser(backendUser: {
     avatarUrl: backendUser.avatarUrl ?? null,
     phone: backendUser.phone ?? null,
     companyId: backendUser.companyId ?? null,
+    hasPassword: backendUser.hasPassword,
   }
 }
 
@@ -183,23 +191,27 @@ export const useAuthStore = create<AuthState>()(
         // the store never holds it. The cookie must travel with the request
         // (credentials: 'include') and the response only carries a new
         // accessToken.
-        try {
-          const res = await fetch(
-            `${import.meta.env.VITE_API_URL ?? '/api'}/auth/refresh`,
-            {
-              method: 'POST',
-              credentials: 'include',
-              headers: { 'Content-Type': 'application/json' },
-            }
-          )
-          if (!res.ok) return false
-          const data = (await res.json()) as { accessToken?: string }
-          if (!data.accessToken) return false
-          set({ token: data.accessToken })
-          return true
-        } catch {
-          return false
+        const before = get().token
+        const res = await fetch(
+          `${import.meta.env.VITE_API_URL ?? '/api'}/auth/refresh`,
+          {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+          }
+        )
+        if (res.status === 401 || res.status === 403) {
+          // Another tab may have renewed the shared cookie a moment earlier.
+          await useAuthStore.persist.rehydrate()
+          const now = get().token
+          return now !== null && now !== before
         }
+        // Too many requests or a server that is down says nothing about the session.
+        if (!res.ok) throw new Error(`Session refresh failed (${res.status})`)
+        const data = (await res.json()) as { accessToken?: string }
+        if (!data.accessToken) return false
+        set({ token: data.accessToken })
+        return true
       },
 
       refreshUser: async () => {
@@ -218,6 +230,12 @@ export const useAuthStore = create<AuthState>()(
         } catch {
           // silently fail — token might be expired
         }
+      },
+
+      changePassword: async (currentPassword, newPassword) => {
+        const { data } = await api.put<{ accessToken: string }>('/auth/me/password', { currentPassword, newPassword })
+        // Every older session ended, the one of this device too: go on with the new one.
+        set({ token: data.accessToken })
       },
 
       logout: () => {
@@ -245,6 +263,21 @@ export const useAuthStore = create<AuthState>()(
 
       clearError: () => set({ error: null }),
     }),
-    { name: 'neighborly-auth' }
+    {
+      name: AUTH_STORAGE_KEY,
+      partialize: ({ token, refreshToken, user }) => ({ token, refreshToken, user }),
+    }
   )
 )
+
+// Tabs share one browser session, so signing in or out in one tab counts for all of them.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== AUTH_STORAGE_KEY) return
+    const before = useAuthStore.getState().user?.id
+    void useAuthStore.persist.rehydrate()
+    const now = useAuthStore.getState().user?.id
+    // Somebody else signed in: nothing of the first person may stay on this page.
+    if (before && now && before !== now) window.location.reload()
+  })
+}

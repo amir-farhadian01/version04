@@ -60,7 +60,7 @@ describe('the account of a signed-in person', () => {
   it('accepts a name that somebody else has too', async () => {
     db.user.findUnique.mockImplementation(async ({ where }: Where) => (where.normalizedDisplayName ? { id: 'other' } : me));
     await call('put', '/api/auth/me').send({ displayName: 'Sara K' }).expect(200);
-    expect(db.user.update.mock.calls[0][0].data).toEqual({ displayName: 'Sara K', normalizedDisplayName: null });
+    expect(db.user.update.mock.calls[0][0].data).toEqual({ displayName: 'Sara K', firstName: 'Sara', lastName: 'K', normalizedDisplayName: null });
   });
 
   it('says whether there is a password, never the password', async () => {

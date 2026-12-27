@@ -115,9 +115,9 @@ export const router = createBrowserRouter([
       { path: '/orders/:id', element: <OrderDetail /> },
     ],
   },
-  // Customer routes (auth required) — with AppShell
+  // Personal pages: for everybody who is signed in, whatever their role — with AppShell
   {
-    element: <RequireAuth roles={['customer', 'provider']}><CustomerLayout /></RequireAuth>,
+    element: <RequireAuth><CustomerLayout /></RequireAuth>,
     errorElement: <ErrorBoundary />,
     children: [
       { path: '/app/home', element: <HomePage /> },
@@ -137,7 +137,7 @@ export const router = createBrowserRouter([
   // Business routes (auth required)
   {
     path: '/business/:workspaceId',
-    element: <RequireAuth roles={['BUSINESS_OWNER', 'SOLO_PROVIDER', 'EMPLOYEE', 'provider']}><BusinessLayout /></RequireAuth>,
+    element: <RequireAuth roles={['BUSINESS_OWNER', 'SOLO_PROVIDER', 'EMPLOYEE', 'provider', 'owner', 'staff']}><BusinessLayout /></RequireAuth>,
     errorElement: <ErrorBoundary />,
     children: [
       { index: true, element: <BusinessDashboard /> },
@@ -158,7 +158,7 @@ export const router = createBrowserRouter([
   // Flutter-compatible dashboard route
   {
     path: '/dashboard',
-    element: <RequireAuth roles={['BUSINESS_OWNER', 'SOLO_PROVIDER', 'EMPLOYEE', 'provider', 'owner', 'platform_admin']}><BusinessLayout /></RequireAuth>,
+    element: <RequireAuth roles={['BUSINESS_OWNER', 'SOLO_PROVIDER', 'EMPLOYEE', 'provider', 'owner', 'staff', 'platform_admin']}><BusinessLayout /></RequireAuth>,
     errorElement: <ErrorBoundary />,
     children: [
       { index: true, element: <BusinessDashboard /> },

@@ -11,6 +11,7 @@ vi.mock('../../lib/api', () => ({
 }))
 
 vi.mock('../../store/authStore', () => ({
+  AUTH_STORAGE_KEY: 'neighborly-auth',
   useAuthStore: () => ({
     user: { id: 'u1', displayName: 'Amir Test', email: 'amir@example.com', roles: ['customer'] },
     refreshUser: vi.fn(),
