@@ -4,11 +4,12 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import api from '../../lib/api.js';
 import { NHCard } from '../../components/ui/NHCard.js';
 import { NHButton } from '../../components/ui/NHButton.js';
+import { CancelOrder } from '../../components/orders/CancelOrder.js';
 import { OfflinePaymentNotice } from '../../components/orders/OfflinePaymentNotice.js';
-import { apiErrorMessage } from '../../lib/apiError.js';
+import { apiErrorCode, apiErrorMessage } from '../../lib/apiError.js';
 import { bookingTime } from '../../lib/bookingTime.js';
 import { cn } from '../../lib/cn.js';
-import type { OrderDetailData } from '../../services/orders.js';
+import { refuseMatch, type OrderDetailData } from '../../services/orders.js';
 import OrderDetailsTab from './tabs/OrderDetailsTab.js';
 import OrderContractTab from './tabs/OrderContractTab.js';
 import OrderChatTab from './tabs/OrderChatTab.js';
@@ -58,6 +59,16 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled: 'text-red-400 bg-red-400/10',
 };
 
+/** Until the work starts; after that nobody can cancel. */
+const CANCELLABLE = new Set(['draft', 'submitted', 'matching', 'matched', 'contracted', 'paid']);
+
+function cancelledText(by: OrderDetailData['cancelledBy'], isCustomer: boolean): string {
+  if (by === 'support') return 'This order was cancelled by support.';
+  if (by === 'business') return isCustomer ? 'This order was cancelled by the business.' : 'Your business cancelled this order.';
+  if (by === 'customer') return isCustomer ? 'You cancelled this order.' : 'This order was cancelled by the customer.';
+  return 'This order was cancelled.';
+}
+
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -98,6 +109,12 @@ export default function OrderDetail() {
     },
     onSettled: () => refetch(),
   });
+  const refusal = useMutation({
+    mutationFn: (packageId: string) => refuseMatch(id!, packageId),
+    // The answer to an earlier business does not belong to the next one.
+    onMutate: () => confirmation.reset(),
+    onSettled: () => refetch(),
+  });
 
   if (isLoading) {
     return (
@@ -130,6 +147,7 @@ export default function OrderDetail() {
   }
 
   const order = data;
+  const isCustomer = order.customerId === userId;
   const paidOnline = order.status === 'paid' || order.payment?.status === 'paid';
   const statusLabel = STATUS_LABELS[order.status] ?? order.status;
   const statusColor = STATUS_COLORS[order.status] ?? 'text-nh-muted bg-nh-muted/10';
@@ -162,6 +180,23 @@ export default function OrderDetail() {
         </span>
       </div>
 
+      {order.status === 'cancelled' && (
+        <NHCard className="p-4 space-y-1">
+          <p className="text-nh-text font-semibold">{cancelledText(order.cancelledBy, isCustomer)}</p>
+          {order.cancelReason && <p className="text-sm text-nh-muted">Reason: {order.cancelReason}</p>}
+        </NHCard>
+      )}
+
+      {isCustomer && order.status === 'submitted' && (
+        <NHCard className="p-4">
+          <p role="status" className="text-sm text-nh-text">
+            {order.lastSubmitMatchOutcome === 'capacity_exceeded'
+              ? 'Your request is saved, but no business has room at this time.'
+              : 'Your request is saved, but no business is available for it right now.'}
+          </p>
+        </NHCard>
+      )}
+
       {canSelectProvider && (
         <NHCard className="p-4 space-y-3">
           <h2 className="text-nh-text font-semibold">Provider offers</h2>
@@ -191,7 +226,13 @@ export default function OrderDetail() {
               </NHButton>
             </div>
           ))}
-          {selection.isError && <p role="alert">Could not select this offer. Check the latest offers and try again.</p>}
+          {selection.isError && (
+            <p role="alert" className="text-sm text-nh-danger">
+              {apiErrorCode(selection.error) === 'CAPACITY_EXCEEDED'
+                ? 'This business is full at the time you chose. Your request and the other offers are still open: choose another business.'
+                : 'Could not select this offer. Check the latest offers and try again.'}
+            </p>
+          )}
           {selection.isSuccess && <p role="status">Provider selected. <button onClick={() => void refetch()}>Refresh order</button></p>}
         </NHCard>
       )}
@@ -225,19 +266,37 @@ export default function OrderDetail() {
           <p className="text-sm text-nh-muted">
             Time: <span className="text-nh-text">{bookingTime(order.scheduledAt, order.scheduleFlexibility)}</span>
           </p>
-          {order.status === 'matched' && order.customerId === userId && (
+          {order.status === 'matched' && isCustomer && (
             <div className="space-y-2">
               <p className="text-sm text-nh-text">This business was found for you. The booking is confirmed only after you accept it.</p>
-              <NHButton
-                loading={confirmation.isPending}
-                onClick={() => order.matchedPackageId && confirmation.mutate(order.matchedPackageId)}
-              >
-                Confirm booking
-              </NHButton>
+              {confirmation.isError && (
+                <p role="alert" className="text-sm text-nh-danger">
+                  {apiErrorCode(confirmation.error) === 'CAPACITY_EXCEEDED'
+                    ? 'This business is full at the time you chose. Your request is still open: look for another business.'
+                    : apiErrorMessage(confirmation.error, 'Could not confirm the booking. Try again.')}
+                </p>
+              )}
+              {refusal.isError && (
+                <p role="alert" className="text-sm text-nh-danger">{apiErrorMessage(refusal.error, 'Could not look for another business. Try again.')}</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <NHButton
+                  loading={confirmation.isPending}
+                  disabled={refusal.isPending}
+                  onClick={() => order.matchedPackageId && confirmation.mutate(order.matchedPackageId)}
+                >
+                  Confirm booking
+                </NHButton>
+                <NHButton
+                  variant="secondary"
+                  loading={refusal.isPending}
+                  disabled={confirmation.isPending}
+                  onClick={() => order.matchedPackageId && refusal.mutate(order.matchedPackageId)}
+                >
+                  Look for another business
+                </NHButton>
+              </div>
             </div>
-          )}
-          {confirmation.isError && (
-            <p role="alert" className="text-sm text-nh-danger">{apiErrorMessage(confirmation.error, 'Could not confirm the booking. Try again.')}</p>
           )}
           {order.status === 'contracted' && order.customerContract?.currentVersion?.status === 'sent' && (
             <p className="text-sm text-nh-text">
@@ -249,7 +308,13 @@ export default function OrderDetail() {
           )}
         </NHCard>
       )}
-      {!paidOnline && order.status !== 'cancelled' && <OfflinePaymentNotice viewer={order.customerId === userId ? 'customer' : 'business'} />}
+      {!paidOnline && order.status !== 'cancelled' && <OfflinePaymentNotice viewer={isCustomer ? 'customer' : 'business'} />}
+
+      {isCustomer && CANCELLABLE.has(order.status) && (
+        <NHCard className="p-4">
+          <CancelOrder orderId={order.id} onSettled={() => void refetch()} />
+        </NHCard>
+      )}
 
       {/* Tabs */}
       <div className="flex border-b border-nh-border">

@@ -1,3 +1,11 @@
+import type { CancelledBy } from '../../../services/orders'
+
+const CANCELLED_BY: Record<CancelledBy, string> = {
+  business: 'Cancelled by your business',
+  customer: 'Cancelled by the customer',
+  support: 'Cancelled by support',
+}
+
 interface HistoryOffer {
   id: string
   title: string
@@ -9,6 +17,8 @@ interface HistoryOffer {
   phase: string
   declinedAt: string | null
   declineReason: string | null
+  cancelReason: string | null
+  cancelledBy: CancelledBy | null
   matchedAt: string | null
   createdAt: string
   completedAt: string | null
@@ -44,7 +54,10 @@ export default function OffersHistoryTab({ offers, loading, error }: Props) {
     if (offer.status === 'completed') {
       return { label: 'Won ✅', bg: 'rgba(15,201,138,0.12)', color: 'var(--secondary)' }
     }
-    if (offer.status === 'cancelled' || offer.declineReason) {
+    if (offer.status === 'cancelled') {
+      return { label: 'Cancelled', bg: 'rgba(255,59,48,0.12)', color: 'var(--red)' }
+    }
+    if (offer.declineReason) {
       return { label: 'Lost ❌', bg: 'rgba(255,59,48,0.12)', color: 'var(--red)' }
     }
     if (offer.status === 'contracted' || offer.matchedAt) {
@@ -140,6 +153,8 @@ export default function OffersHistoryTab({ offers, loading, error }: Props) {
             {/* Budget + dates */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ fontSize: 12, color: 'var(--text3)' }}>
+                {offer.cancelledBy && <div>{CANCELLED_BY[offer.cancelledBy]}</div>}
+                {offer.status === 'cancelled' && offer.cancelReason && <div>Reason: {offer.cancelReason}</div>}
                 {offer.declineReason && (
                   <span style={{ color: 'var(--red)' }}>Reason: {offer.declineReason}</span>
                 )}

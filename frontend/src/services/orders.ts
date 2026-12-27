@@ -33,6 +33,8 @@ export type OrderDetailData = {
   budgetMax: number | null;
   cancelReason: string | null;
   cancelledAt: string | null;
+  cancelledBy?: CancelledBy | null;
+  lastSubmitMatchOutcome?: 'no_eligible_providers' | 'match_error' | 'capacity_exceeded' | null;
   submittedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -82,6 +84,8 @@ export type OrderStatus =
   | 'completed'
   | 'closed'
   | 'cancelled'
+
+export type CancelledBy = 'customer' | 'business' | 'support'
 
 export type OrderPhase = 'offer' | 'order' | 'job'
 
@@ -156,4 +160,8 @@ export async function getMyOrders(params: MyOrdersParams = {}): Promise<MyOrders
 
 export async function cancelOrder(orderId: string, reason: string): Promise<void> {
   await api.post(`/orders/${orderId}/cancel`, { reason })
+}
+
+export async function refuseMatch(orderId: string, packageId: string): Promise<void> {
+  await api.post(`/orders/${orderId}/refuse-match`, { packageId })
 }

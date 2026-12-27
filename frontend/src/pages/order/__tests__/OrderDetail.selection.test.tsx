@@ -135,3 +135,80 @@ it('does not offer the confirmation to the business', async () => {
   await screen.findByText('Oil change')
   expect(screen.queryByRole('button', { name: 'Confirm booking' })).not.toBeInTheDocument()
 })
+
+const refusal = (code: string, message = 'From the server') => ({ response: { data: { code, message } } })
+const click = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }))
+
+it('says that the chosen business is full and lets the customer pick another one', async () => {
+  const offer = (n: number) => ({ attemptId: `attempt-${n}`, providerName: `Provider ${n}`, workspaceName: 'Workspace', packageName: 'Package', packageFinalPrice: 42, packageCurrency: 'CAD' })
+  mocks.get.mockImplementation(async (url: string) => ({ data: url.endsWith('/candidates') ? { candidates: [offer(1), offer(2)] } : matchingOrder }))
+  mocks.post.mockRejectedValueOnce(refusal('CAPACITY_EXCEEDED')).mockResolvedValue({ data: {} })
+  renderDetail()
+  await click('Select Provider 1')
+  expect(await screen.findByRole('alert')).toHaveTextContent('This business is full at the time you chose. Your request and the other offers are still open')
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Select Provider 2' })).toBeEnabled())
+  await click('Select Provider 2')
+  await waitFor(() => expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/select-provider', { attemptId: 'attempt-2' }))
+})
+
+it('looks for another business when the one that was found is full', async () => {
+  let order: object = matchedOrder
+  mocks.get.mockImplementation(async (url: string) => ({ data: url.endsWith('/candidates') ? { candidates: [] } : order }))
+  mocks.post.mockRejectedValueOnce(refusal('CAPACITY_EXCEEDED'))
+  renderDetail()
+  await click('Confirm booking')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Your request is still open: look for another business.')
+  mocks.post.mockImplementation(async () => { order = { ...matchingOrder, status: 'submitted', lastSubmitMatchOutcome: 'no_eligible_providers' }; return { data: {} } })
+  await click('Look for another business')
+  expect(await screen.findByText('Your request is saved, but no business is available for it right now.')).toBeInTheDocument()
+  expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/refuse-match', { packageId: 'package-1' })
+  expect(screen.getByRole('button', { name: 'Cancel order' })).toBeInTheDocument()
+})
+
+it('cancels with a reason and shows who cancelled', async () => {
+  let order: object = confirmedOrder
+  mocks.get.mockImplementation(async () => ({ data: order }))
+  mocks.post.mockRejectedValueOnce(refusal('ORDER_CHANGED', 'The order changed in the meantime.'))
+  renderDetail()
+  await click('Cancel order')
+  await click('Confirm cancellation')
+  expect(screen.getByRole('alert')).toHaveTextContent('at least 5 characters')
+  expect(mocks.post).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: ' Changed my plans ' } })
+  await click('Confirm cancellation')
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('The order changed in the meantime.'))
+  mocks.post.mockImplementation(async () => { order = { ...confirmedOrder, status: 'cancelled', cancelReason: 'Changed my plans', cancelledBy: 'customer' }; return { data: {} } })
+  await click('Confirm cancellation')
+  expect(await screen.findByText('You cancelled this order.')).toBeInTheDocument()
+  expect(screen.getByText('Reason: Changed my plans')).toBeInTheDocument()
+  expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/cancel', { reason: 'Changed my plans' })
+  expect(screen.queryByRole('button', { name: /Cancel order|Confirm cancellation/ })).not.toBeInTheDocument()
+})
+
+it.each([
+  ['customer-1', 'business', 'This order was cancelled by the business.'],
+  ['provider-1', 'customer', 'This order was cancelled by the customer.'],
+  ['provider-1', 'business', 'Your business cancelled this order.'],
+  ['customer-1', 'support', 'This order was cancelled by support.'],
+  ['customer-1', null, 'This order was cancelled.'],
+])('tells %s about a cancellation by %s', async (viewer, cancelledBy, text) => {
+  mocks.currentUser = { id: viewer }
+  mocks.get.mockResolvedValue({ data: { ...confirmedOrder, status: 'cancelled', cancelReason: 'No staff', cancelledBy } })
+  renderDetail()
+  expect(await screen.findByText(text)).toBeInTheDocument()
+})
+
+it.each(['in_progress', 'completed', 'closed', 'cancelled'])('offers no cancellation for a %s order', async (status) => {
+  mocks.get.mockResolvedValue({ data: { ...confirmedOrder, status } })
+  renderDetail()
+  await screen.findByText('Oil change')
+  expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument()
+})
+
+it('offers the refusal and the cancellation of the customer to nobody else', async () => {
+  mocks.currentUser = { id: 'provider-1' }
+  mocks.get.mockResolvedValue({ data: matchedOrder })
+  renderDetail()
+  await screen.findByText('Oil change')
+  expect(screen.queryByRole('button', { name: /Look for another|Cancel order/ })).not.toBeInTheDocument()
+})

@@ -93,12 +93,6 @@ export default function OrderDetailsTab({ order }: Props) {
             );
           })}
         </div>
-        {order.status === 'cancelled' && order.cancelReason && (
-          <div className="mt-3 p-3 rounded-md bg-red-400/10 border border-red-400/20">
-            <p className="text-xs text-red-400 font-medium">Cancellation Reason</p>
-            <p className="text-sm text-nh-text mt-1">{order.cancelReason}</p>
-          </div>
-        )}
       </NHCard>
 
       {/* Order Info */}

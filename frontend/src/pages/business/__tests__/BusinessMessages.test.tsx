@@ -148,6 +148,39 @@ describe('actions of the business', () => {
     expect(screen.getByRole('button', { name: 'Start work' })).toBeEnabled()
   })
 
+  it('cancels a confirmed booking with a reason, and keeps the reason when it is refused', async () => {
+    get.mockResolvedValue(order(confirmed))
+    post.mockRejectedValueOnce(refusal({ code: 'WORK_STARTED', error: 'The work has already started' })).mockResolvedValue({ data: {} })
+    openMessages()
+    await click('Cancel booking')
+    await click('Confirm cancellation')
+    expect(await screen.findByRole('alert')).toHaveTextContent('at least 5 characters')
+    expect(post).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'No staff that day' } })
+    await click('Confirm cancellation')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('The work has already started'))
+    expect(screen.getByRole('textbox')).toHaveValue('No staff that day')
+    get.mockResolvedValue({ data: emptyOrdersFixture })
+    await click('Confirm cancellation')
+    expect(await screen.findByText('No active offers')).toBeInTheDocument()
+    expect(post).toHaveBeenLastCalledWith('/orders/order-1/cancel', { reason: 'No staff that day' })
+  })
+
+  it.each([['in_progress'], ['matched'], ['matching']])('offers no cancellation while the order is %s', async (status) => {
+    get.mockResolvedValue(order({ ...confirmed, status }))
+    openMessages()
+    await screen.findByText('Oil service', { exact: false })
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+  })
+
+  it('shows who cancelled an order and why', async () => {
+    get.mockResolvedValue(order({ ...confirmed, status: 'cancelled', cancelReason: 'Changed my plans', cancelledBy: 'customer' }))
+    openMessages()
+    await click('History')
+    expect(await screen.findByText('Cancelled by the customer')).toBeInTheDocument()
+    expect(screen.getByText('Reason: Changed my plans')).toBeInTheDocument()
+  })
+
   it('shows the package price of a finished order', async () => {
     get.mockResolvedValue(order({ ...confirmed, status: 'completed' }))
     openMessages()

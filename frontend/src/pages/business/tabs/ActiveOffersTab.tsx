@@ -4,6 +4,7 @@ import { AsyncState } from '../../../components/ui/AsyncState'
 import { OfflinePaymentNotice } from '../../../components/orders/OfflinePaymentNotice'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { bookingTime } from '../../../lib/bookingTime'
+import { cancelOrder } from '../../../services/orders'
 
 interface ActiveOffer {
   id: string
@@ -26,7 +27,7 @@ interface ActiveOffer {
   scheduleFlexibility: string | null
 }
 
-type OfferAction = 'accepting' | 'declining' | 'starting' | 'finishing'
+type OfferAction = 'accepting' | 'declining' | 'starting' | 'finishing' | 'cancelling'
 
 /** The order has this business: the invitation is over. A match still waits for the customer. */
 const CONFIRMED_LABELS: Record<string, string> = {
@@ -34,6 +35,80 @@ const CONFIRMED_LABELS: Record<string, string> = {
   contracted: 'Booking confirmed',
   paid: 'Booking confirmed',
   in_progress: 'Work in progress',
+}
+
+interface ReasonFormProps {
+  placeholder: string
+  confirmLabel: string
+  busyLabel: string
+  busy: boolean
+  reason: string
+  onReason: (reason: string) => void
+  onConfirm: () => void
+  onBack: () => void
+}
+
+/** Declining an invitation and cancelling a booking both need a reason for the customer. */
+function ReasonForm({ placeholder, confirmLabel, busyLabel, busy, reason, onReason, onConfirm, onBack }: ReasonFormProps) {
+  return (
+    <div style={{ marginTop: 6 }}>
+      <textarea
+        aria-label={placeholder}
+        placeholder={placeholder}
+        maxLength={500}
+        value={reason}
+        onChange={(e) => onReason(e.target.value)}
+        style={{
+          width: '100%',
+          padding: '8px 10px',
+          borderRadius: 8,
+          border: '1px solid var(--border)',
+          background: 'var(--bg)',
+          color: 'var(--text)',
+          fontSize: 12,
+          resize: 'vertical',
+          minHeight: 56,
+          fontFamily: 'inherit',
+          boxSizing: 'border-box',
+        }}
+      />
+      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+        <button
+          onClick={onConfirm}
+          disabled={busy}
+          style={{
+            flex: 1,
+            padding: '8px 12px',
+            borderRadius: 8,
+            border: 'none',
+            background: 'var(--red)',
+            color: '#fff',
+            fontSize: 12,
+            fontWeight: 600,
+            cursor: 'pointer',
+            opacity: busy ? 0.6 : 1,
+          }}
+        >
+          {busy ? busyLabel : confirmLabel}
+        </button>
+        <button
+          onClick={onBack}
+          style={{
+            padding: '8px 16px',
+            borderRadius: 8,
+            border: '1px solid var(--border)',
+            background: 'transparent',
+            color: 'var(--text2)',
+            fontSize: 12,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          Back
+        </button>
+      </div>
+    </div>
+  )
 }
 
 interface Props {
@@ -46,8 +121,9 @@ interface Props {
 export default function ActiveOffersTab({ offers, loading, error, onRefresh }: Props) {
   const [actionState, setActionState] = useState<Record<string, OfferAction | undefined>>({})
   const [actionErrors, setActionErrors] = useState<Record<string, string | undefined>>({})
-  const [declineOrderId, setDeclineOrderId] = useState<string | null>(null)
-  const [declineReason, setDeclineReason] = useState('')
+  /** The card whose reason is being written: a decline or, for a booking, a cancellation. */
+  const [reasonOrderId, setReasonOrderId] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
 
   const formatCurrency = (cents: number | null) => {
     if (cents == null) return '—'
@@ -80,8 +156,8 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
     setActionError(orderId)
     try {
       await request()
-      setDeclineOrderId(null)
-      setDeclineReason('')
+      setReasonOrderId(null)
+      setReason('')
       onRefresh()
     } catch (err: unknown) {
       setActionError(orderId, apiErrorMessage(err, fallback))
@@ -93,13 +169,24 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
   const handleAccept = (orderId: string) =>
     runAction(orderId, 'accepting', () => api.post(`/orders/${orderId}/accept-invite`, { accepted: true }), 'Failed to accept')
 
+  /** The trimmed reason, or nothing after telling the user that it is too short. */
+  const checkedReason = (orderId: string) => {
+    const text = reason.trim()
+    if (text.length >= 5) return text
+    setActionError(orderId, 'Please provide a reason (at least 5 characters)')
+    return undefined
+  }
+
   const handleDecline = (orderId: string) => {
-    const reason = declineReason.trim()
-    if (reason.length < 5) {
-      setActionError(orderId, 'Please provide a reason (at least 5 characters)')
-      return
-    }
-    return runAction(orderId, 'declining', () => api.post(`/orders/${orderId}/accept-invite`, { accepted: false, declineReason: reason }), 'Failed to decline')
+    const declineReason = checkedReason(orderId)
+    if (!declineReason) return
+    return runAction(orderId, 'declining', () => api.post(`/orders/${orderId}/accept-invite`, { accepted: false, declineReason }), 'Failed to decline')
+  }
+
+  const handleCancel = (orderId: string) => {
+    const cancelReason = checkedReason(orderId)
+    if (!cancelReason) return
+    return runAction(orderId, 'cancelling', () => cancelOrder(orderId, cancelReason), 'Failed to cancel the booking')
   }
 
   const handleStart = (orderId: string) =>
@@ -108,9 +195,10 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
   const handleFinish = (orderId: string) =>
     runAction(orderId, 'finishing', () => api.post(`/orders/${orderId}/complete`), 'Failed to finish the work')
 
-  const openDeclineDialog = (orderId: string) => {
-    setDeclineOrderId(orderId)
-    setDeclineReason('')
+  const openReasonForm = (orderId: string) => {
+    setReasonOrderId(orderId)
+    setReason('')
+    setActionError(orderId)
   }
 
   return (
@@ -242,62 +330,17 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
             {/* Action Buttons */}
             {!isExpired && !confirmedLabel && (
               <>
-                {declineOrderId === offer.id ? (
-                  <div style={{ marginTop: 6 }}>
-                    <textarea
-                      placeholder="Why are you declining? (min 5 chars)..."
-                      value={declineReason}
-                      onChange={(e) => setDeclineReason(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '8px 10px',
-                        borderRadius: 8,
-                        border: '1px solid var(--border)',
-                        background: 'var(--bg)',
-                        color: 'var(--text)',
-                        fontSize: 12,
-                        resize: 'vertical',
-                        minHeight: 56,
-                        fontFamily: 'inherit',
-                        boxSizing: 'border-box',
-                      }}
-                    />
-                    <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                      <button
-                        onClick={() => handleDecline(offer.id)}
-                        disabled={acting === 'declining'}
-                        style={{
-                          flex: 1,
-                          padding: '8px 12px',
-                          borderRadius: 8,
-                          border: 'none',
-                          background: 'var(--red)',
-                          color: '#fff',
-                          fontSize: 12,
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          opacity: acting === 'declining' ? 0.6 : 1,
-                        }}
-                      >
-                        {acting === 'declining' ? 'Declining...' : 'Confirm Decline'}
-                      </button>
-                      <button
-                        onClick={() => setDeclineOrderId(null)}
-                        style={{
-                          padding: '8px 16px',
-                          borderRadius: 8,
-                          border: '1px solid var(--border)',
-                          background: 'transparent',
-                          color: 'var(--text2)',
-                          fontSize: 12,
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
+                {reasonOrderId === offer.id ? (
+                  <ReasonForm
+                    placeholder="Why are you declining? (min 5 chars)..."
+                    confirmLabel="Confirm Decline"
+                    busyLabel="Declining..."
+                    busy={acting === 'declining'}
+                    reason={reason}
+                    onReason={setReason}
+                    onConfirm={() => handleDecline(offer.id)}
+                    onBack={() => setReasonOrderId(null)}
+                  />
                 ) : (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                     <button
@@ -320,7 +363,7 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
                       {acting === 'accepting' ? 'Accepting...' : '✅ Accept'}
                     </button>
                     <button
-                      onClick={() => openDeclineDialog(offer.id)}
+                      onClick={() => openReasonForm(offer.id)}
                       style={{
                         flex: '1 1 calc(50% - 3px)',
                         minWidth: 90,
@@ -400,6 +443,36 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
                 >
                   💬 Open Chat
                 </button>
+                {(offer.status === 'contracted' || offer.status === 'paid') && (reasonOrderId === offer.id ? (
+                  <ReasonForm
+                    placeholder="Why do you cancel? The customer sees this (min 5 chars)..."
+                    confirmLabel="Confirm cancellation"
+                    busyLabel="Cancelling..."
+                    busy={acting === 'cancelling'}
+                    reason={reason}
+                    onReason={setReason}
+                    onConfirm={() => handleCancel(offer.id)}
+                    onBack={() => setReasonOrderId(null)}
+                  />
+                ) : (
+                  <button
+                    onClick={() => openReasonForm(offer.id)}
+                    disabled={Boolean(acting)}
+                    style={{
+                      width: '100%',
+                      padding: '9px 0',
+                      borderRadius: 10,
+                      border: '1px solid var(--red)',
+                      background: 'transparent',
+                      color: 'var(--red)',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cancel booking
+                  </button>
+                ))}
               </div>
             )}
           </div>
