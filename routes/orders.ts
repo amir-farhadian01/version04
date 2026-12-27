@@ -2645,6 +2645,13 @@ router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {
     const accepted = body.accepted === true;
     const declineReason = typeof body.declineReason === 'string' ? body.declineReason : undefined;
 
+    // Accepting means accepting the package price; another amount must not be dropped silently.
+    if (body.counterOfferAmount !== undefined) {
+      return res.status(400).json({
+        code: 'COUNTER_OFFER_NOT_SUPPORTED',
+        error: 'A counter-offer is not supported. Accept the invitation at the package price or decline it.',
+      });
+    }
     if (!accepted && !declineReason) {
       return res.status(400).json({ error: 'declineReason is required when declining an invitation' });
     }
