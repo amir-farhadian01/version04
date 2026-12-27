@@ -329,7 +329,7 @@ stateDiagram-v2
   matching --> submitted : Auto-match exhausted (reverts)
 
   matching --> contracted : Customer picks the business (booking confirmed)
-  matched --> contracted : Booking confirmed
+  matched --> contracted : Customer confirms the business (booking confirmed)
   matched --> cancelled : Customer cancels
 
   contracted --> paid : Customer pays
@@ -390,7 +390,7 @@ stateDiagram-v2
 - `submitted → matching`: Auto-matching engine begins
 - `matching → matched`: Provider found via auto or manual match
 - `matching → contracted`: Customer picks the business; the booking is confirmed and a contract is optional
-- `matched → contracted`: Booking confirmed after an automatic or manual match
+- `matched → contracted`: After an automatic or manual match the customer confirms the business (`POST /api/orders/:id/confirm-booking`); the business alone cannot
 - `contracted → paid`: Customer pays (platform payment)
 - `contracted → in_progress`: Provider starts job; a contract that was sent must be approved first
 - `paid → in_progress`: Provider starts job after an online payment
@@ -497,7 +497,7 @@ flowchart LR
     N8[orders.matched]
     N9[orders.auto_matched]
     N10[orders.auto_match_exhausted]
-    N11[orders.provider_acknowledged]
+    N11[orders.customer_confirmed_match]
     N12[orders.provider_declined]
     N13[orders.completed]
     N14[kyc.personal.submitted]
@@ -554,7 +554,7 @@ flowchart LR
 | `orders.matched` | [`lib/matching/orchestrator.ts`](lib/matching/orchestrator.ts) | `{ orderId, attemptId, packageId, providerId, workspaceId, score }` |
 | `orders.auto_matched` | [`lib/matching/orchestrator.ts`](lib/matching/orchestrator.ts) | Same as `orders.matched` |
 | `orders.auto_match_exhausted` | [`lib/matching/orchestrator.ts`](lib/matching/orchestrator.ts) | `{ orderId, depth }` |
-| `orders.provider_acknowledged` | Matching engine | Provider accepted match |
+| `orders.customer_confirmed_match` | [`routes/orders.ts`](routes/orders.ts) | `{ orderId }` |
 | `orders.provider_declined` | Matching engine | Provider declined match |
 | `orders.completed` | Order lifecycle | `{ orderId }` |
 | `kyc.personal.submitted` | [`routes/kycUser.ts`](routes/kycUser.ts) | `{ userId, submissionId }` |

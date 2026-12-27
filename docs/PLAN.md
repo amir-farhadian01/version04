@@ -33,23 +33,24 @@ Done when: every new rule has a test that fails on the old code, and the normal 
 
 Tasks 5 to 14 come from `docs/product/booking.md`, which says when each one is finished. The first version uses ready package prices only (Amir, 2026-12-26); custom quotes come later.
 
-## 5. برداشتن دکمه Counter-offer در وب — IN REVIEW
+## 5. برداشتن دکمه Counter-offer در وب — DONE
 Who: `web`, then `tester`. The button must not accept an invitation by accident.
 
-## 6. شروع و پایان کار بدون پرداخت آنلاین — IN REVIEW
+## 6. شروع و پایان کار بدون پرداخت آنلاین — DONE
 Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. Show the text for payment by agreement.
 
-## 7. قطعی شدن رزرو با انتخاب کسب‌وکار — IN REVIEW
+## 7. قطعی شدن رزرو با انتخاب کسب‌وکار — DONE
 Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. The contract is optional: only where the business asks for one.
 
-## 8. ثبت درخواست در موبایل — WAITING
-Who: `mobile`, then `tester`.
+## 8. ثبت درخواست در موبایل — IN REVIEW
+Who: `mobile`, then `tester`. The request is really sent, with the package price and the text for payment by agreement.
+With it, on the server, web and mobile: after an automatic or admin match the customer confirms the business; the business alone cannot.
 
-## 9. پذیرش و رد دعوت برای کسب‌وکار در موبایل — WAITING
-Who: `mobile`, then `tester`.
+## 9. پذیرش و رد دعوت برای کسب‌وکار در موبایل — IN REVIEW
+Who: `mobile`, then `tester`. Also start and finish the work, and approve or reject a sent contract as the customer.
 
 ## 10. لغو برای مشتری و کسب‌وکار — WAITING
-Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. Before the work starts, with a reason.
+Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. Before the work starts, with a reason. Stock comes back only when it was really taken, which happens at the start of the work.
 
 ## 11. پیام ظرفیت پر — WAITING
 Who: `web`, `mobile`, then `tester`.
@@ -65,14 +66,17 @@ Who: `tester`. The whole path, cancel, refusal and full slot, on sample data.
 
 ## 15. قانون‌های باقی‌مانده رزرو — WAITING
 Who: `backend`, then `tester`, `reviewer` and `security`. Rules to add, each with a test:
-- Acknowledging an order, approving a contract and accepting through a CRM stage use the eligibility check too. Decide first whether an admin may override it in a manual match.
-- Rejecting a quote changes only an order that is still waiting. Needed before the quotes router is connected.
+- Approving a contract uses the eligibility check too. Decide first whether an admin may override it in a manual match.
+- Rejecting a quote changes only an order that is still waiting. Needed before the quotes router is connected. `routes/quotes.ts` writes contract amounts in cents while contracts use dollars; use one unit first.
 - Automatic matching checks the business and the provider again when it saves. This is in `lib/matching/`: ask Amir first.
 - A selection and a suspension at the same moment are saved one after the other.
 - An open dispute ends only through the dispute flow, not through a CRM stage.
 - Guest checkout and walk-in accept the package ids that the database really uses; today they expect another format.
 - A guest can turn the guest account into a full account after proving the email address.
 - A started order of any kind cannot be cancelled by first moving it to an earlier stage.
+- A booking keeps the package price the customer agreed to, also when the business changes the package later. This probably needs a schema change: ask Amir first.
+- Writing and sending a contract is for the business side of a workspace, not for its members with the `client` role.
+- The order list of a business shows the name of the customer, really filters by phase and can load more than the newest 50.
 
 ## 16. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — WAITING
 Who: `devops`, then `security`. Known places: `scripts/p1.1-verify.ts:13`, `frontend/e2e/utils/auth.ts:150`.
@@ -83,3 +87,11 @@ Done when: no password is written in the code, the scan catches a single-quoted 
 Who: `devops`, then `tester` and `reviewer`.
 `release:manifest-check` makes every old ledger entry match the newest migrations. Only the newest entry should have to match.
 Done when: adding a migration leaves old entries unchanged and the check passes, with a test for it.
+
+## 18. امتیاز مشتری و امتیاز کسب‌وکار از هم جدا شوند — WAITING, must be finished before public release
+Who: `backend`, then `tester` and `reviewer`.
+A review by the business about a customer and a review by the customer about the business are two different things. Each order can hold both, and only reviews by customers count in the score and on the page of the business. Probably needs a schema change: ask Amir first.
+Done when: both reviews of one order are saved, and a test shows that the score of the business uses only the ones by customers.
+
+## Conditions for later work
+- Online payment: a payment that arrives late never moves started or finished work back to `paid`. Add this rule and its test before any online payment work.
