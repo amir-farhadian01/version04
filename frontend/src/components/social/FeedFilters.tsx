@@ -71,6 +71,8 @@ export default function FeedFilters({
   })
 
   const visibleCategories = (categories ?? []).slice(0, 12)
+  // Search can lead here with a category that has no chip of its own.
+  const otherCategory = categoryId && !visibleCategories.some((cat) => cat.id === categoryId)
 
   return (
     <div className="px-[14px] pt-2.5 pb-1.5 space-y-2">
@@ -113,11 +115,16 @@ export default function FeedFilters({
         </select>
       </div>
 
-      {(isAuthenticated || visibleCategories.length > 0) && (
+      {(isAuthenticated || visibleCategories.length > 0 || otherCategory) && (
         <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-[14px] px-[14px]">
           {isAuthenticated && (
             <button type="button" aria-pressed={followingOnly} onClick={() => onFollowingChange(!followingOnly)} className={chip(followingOnly)}>
               Following
+            </button>
+          )}
+          {otherCategory && (
+            <button type="button" aria-label="Clear chosen category" onClick={() => onCategoryChange(undefined)} className={chip(true)}>
+              {categories?.find((cat) => cat.id === categoryId)?.name ?? 'Chosen category'} ✕
             </button>
           )}
           {visibleCategories.map((cat) => {

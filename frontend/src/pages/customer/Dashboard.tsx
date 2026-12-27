@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getMyOrders } from '../../services/orders';
 import type { OrderListItem, OrderStatus } from '../../services/orders';
 import { bookingTime } from '../../lib/bookingTime';
+import { orderStatusLabel } from '../../lib/orderStatus';
 import { useTabVisibility } from '../../hooks/useVisibilityAwarePolling.js';
 
 // ─── Status Badge Config ─────────────────────────────────────────────────────
@@ -18,22 +19,11 @@ const STATUS_COLORS: Record<OrderStatus, { bg: string; text: string }> = {
   completed: { bg: 'bg-nh-success/20', text: 'text-nh-success' },
   cancelled: { bg: 'bg-nh-danger/20', text: 'text-nh-danger' },
   closed: { bg: 'bg-nh-surface-elevated', text: 'text-nh-text-muted' },
+  disputed: { bg: 'bg-nh-warning/20', text: 'text-nh-warning' },
+  expired: { bg: 'bg-nh-surface-elevated', text: 'text-nh-text-muted' },
 };
 
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  draft: 'Draft',
-  submitted: 'Request saved',
-  matching: 'Finding a business',
-  matched: 'Needs your answer',
-  contracted: 'Confirmed',
-  paid: 'Paid',
-  in_progress: 'In progress',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-  closed: 'Closed',
-};
-
-const TERMINAL_STATUSES: OrderStatus[] = ['completed', 'cancelled', 'closed'];
+const TERMINAL_STATUSES: OrderStatus[] = ['completed', 'cancelled', 'closed', 'expired'];
 
 // ─── Payment Status Badge Config ─────────────────────────────────────────────
 
@@ -157,7 +147,7 @@ function OrderCard({ order, compact = false }: { order: OrderListItem; compact?:
     bg: 'bg-nh-surface-elevated',
     text: 'text-nh-text-muted',
   };
-  const statusLabel = STATUS_LABELS[order.status] ?? order.status;
+  const statusLabel = orderStatusLabel(order.status);
 
   const isActive = !TERMINAL_STATUSES.includes(order.status);
 

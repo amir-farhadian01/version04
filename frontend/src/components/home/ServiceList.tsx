@@ -14,11 +14,20 @@ const SHORT = 6
 /** The services that can be booked; a tap starts the request. */
 export default function ServiceList() {
   const [all, setAll] = useState(false)
-  const { data: services = [] } = useQuery<Service[]>({
+  const { data: services = [], isLoading, isError, refetch } = useQuery<Service[]>({
     queryKey: ['service-catalog'],
     queryFn: async () => (await api.get<{ items: Service[] }>('/service-catalog')).data.items,
     staleTime: 5 * 60 * 1000,
   })
+  if (isLoading) return <div role="status" aria-label="Loading services" className="h-60 animate-pulse rounded-2xl bg-nh-surface" />
+  if (isError) {
+    return (
+      <div className="rounded-2xl border border-nh-border bg-nh-surface px-4 py-4 text-sm text-nh-text-secondary">
+        We could not load the services.{' '}
+        <button type="button" onClick={() => void refetch()} className="border-0 bg-transparent p-1 font-semibold text-nh-primary cursor-pointer">Try again</button>
+      </div>
+    )
+  }
   if (services.length === 0) return null
 
   return (

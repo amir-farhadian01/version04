@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import api from '../../lib/api'
 import { useAuthStore } from '../../store/authStore'
@@ -16,12 +16,19 @@ function open(news: unknown[]) {
   vi.mocked(api.get).mockImplementation(async (url: string) => {
     if (url === '/home/news') return { data: { data: news, total: news.length } }
     if (url === '/home/weather') return { data: { data: { enabled: false } } }
+    if (url === '/home/search') return { data: { data: [{ id: 'b1', type: 'business', title: 'Prime Services', subtitle: null, imageUrl: null }] } }
     if (url === '/service-catalog') return { data: { items: Array.from({ length: 7 }, (_, i) => ({ id: `s${i}`, name: `Service ${i}`, category: 'Home' })) } }
     return { data: { data: [] } }
   })
+  show()
+}
+
+const Place = () => <p>at {useLocation().pathname}</p>
+
+function show() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter><HomePage /></MemoryRouter>
+      <MemoryRouter><Routes><Route path="/" element={<HomePage />} /><Route path="*" element={<Place />} /></Routes></MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -44,6 +51,28 @@ it('lists services that start a request', async () => {
   expect(screen.queryByText('Service 6')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Show all 7 services' }))
   expect(screen.getByText('Service 6')).toBeInTheDocument()
+})
+
+it('says when the services did not load and tries again', async () => {
+  open([])
+  await screen.findByText('Service 0')
+  cleanup()
+  let failed = false
+  vi.mocked(api.get).mockImplementation(async (url: string) => {
+    if (url !== '/service-catalog') return { data: { data: [] } }
+    if (!failed) { failed = true; throw new Error('429') }
+    return { data: { items: [{ id: 's9', name: 'Service 9', category: null }] } }
+  })
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('Service 9')).toBeInTheDocument()
+})
+
+it('opens a business that was found', async () => {
+  open([])
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search for a service' }), { target: { value: 'Prime' } })
+  fireEvent.click(await screen.findByText('Prime Services', undefined, { timeout: 3000 }))
+  expect(await screen.findByText('at /biz/b1')).toBeInTheDocument()
 })
 
 it('shows the news when there is some', async () => {

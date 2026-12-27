@@ -231,11 +231,20 @@ export default function Explore() {
           <div className="px-[14px] py-10 text-center">
             <div className="text-[48px] mb-3">📍</div>
             <div className="text-sm font-semibold text-nh-text-secondary mb-1">
-              No content in your area
+              No posts here yet
             </div>
             <div className="text-xs text-nh-text-muted mb-3">
-              {city ? `No posts found in "${city}". Try a different city or explore all areas.` : 'Be the first to create a post in your neighbourhood!'}
+              {city ? `No posts found in "${city}". Try a different city or explore all areas.` : selectedCategoryId || followingOnly ? 'Nothing matches this choice. Clear it to see everything.' : 'Be the first to create a post in your neighbourhood!'}
             </div>
+            {!city && (selectedCategoryId || followingOnly) && (
+              <button
+                type="button"
+                onClick={() => { setSelectedCategoryId(undefined); setFollowingOnly(false) }}
+                className="rounded-lg border border-nh-border bg-nh-surface px-4 py-2 text-sm font-medium text-nh-text-secondary cursor-pointer"
+              >
+                Show everything
+              </button>
+            )}
             {city && (
               <button
                 type="button"

@@ -28,11 +28,19 @@ export interface OrderDraft {
 const DRAFT_KEY = 'orderDraft';
 const AUTOSAVE_INTERVAL_MS = 30_000;
 
+type StoredDraft = OrderDraft & { ownerId?: string };
+
+/** Who the open draft belongs to; stays known when the session ends while the page is open. */
+let ownerId: string | undefined;
+
+/** A draft with an owner is only given back to that person. One made before signing in has none. */
 export function loadDraft(): OrderDraft | null {
+  ownerId = useAuthStore.getState().user?.id;
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
-    const draft = JSON.parse(raw) as OrderDraft;
+    const { ownerId: savedBy, ...draft } = JSON.parse(raw) as StoredDraft;
+    if (savedBy && savedBy !== ownerId) return null;
     // Expire drafts older than 7 days
     const age = Date.now() - new Date(draft.updatedAt).getTime();
     if (age > 7 * 24 * 60 * 60 * 1000) {
@@ -47,8 +55,9 @@ export function loadDraft(): OrderDraft | null {
 }
 
 export function saveDraftLocally(draft: OrderDraft): void {
+  ownerId = useAuthStore.getState().user?.id ?? ownerId;
   try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, ownerId }));
   } catch {
     // localStorage full or unavailable — silently skip
   }

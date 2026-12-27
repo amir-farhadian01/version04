@@ -21,9 +21,10 @@ function getTimelineStep(activeStatus: string): number {
 
 interface Props {
   order: OrderDetailData;
+  viewer?: 'customer' | 'business';
 }
 
-export default function OrderDetailsTab({ order }: Props) {
+export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
   const activeStep = getTimelineStep(order.status);
   // Most orders are paid by agreement: show a payment only when it really happened online.
   const paidOnline = order.status === 'paid' || order.payment?.status === 'paid';
@@ -99,6 +100,7 @@ export default function OrderDetailsTab({ order }: Props) {
       {/* Order Info */}
       <NHCard className="p-4 space-y-3">
         <h3 className="text-sm font-semibold text-nh-muted mb-2">Order info</h3>
+        {viewer === 'business' && order.urgency && <InfoRow label="Urgency" value={order.urgency.charAt(0).toUpperCase() + order.urgency.slice(1)} />}
         <InfoRow label="Address" value={order.address} />
         <InfoRow label="Time" value={bookingTime(order.scheduledAt, order.scheduleFlexibility)} />
         {order.budget != null && (

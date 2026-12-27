@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useHomeSearch } from '../../services/homeContentApi.js'
 
 interface SearchResult {
@@ -28,6 +29,7 @@ const TYPE_LABELS: Record<string, string> = {
 }
 
 export default function SearchBox() {
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [showResults, setShowResults] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -61,17 +63,17 @@ export default function SearchBox() {
     setQuery('')
     switch (result.type) {
       case 'service':
-        window.location.href = `/order/new?serviceId=${result.id}`
+        navigate(`/order/new?serviceId=${result.id}`)
         break
       case 'category':
-        window.location.href = `/explore?category=${result.id}`
+        navigate(`/explore?category=${result.id}`)
         break
       case 'business':
-        window.location.href = `/biz/${result.id}`
+        navigate(`/biz/${result.id}`)
         break
       case 'skill':
       default:
-        window.location.href = `/order/new?serviceId=${result.id}`
+        navigate(`/order/new?serviceId=${result.id}`)
         break
     }
   }

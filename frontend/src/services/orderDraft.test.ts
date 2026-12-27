@@ -172,6 +172,39 @@ describe('draft local persistence', () => {
   });
 });
 
+describe('who a saved draft belongs to', () => {
+  const signIn = (id: string | null) => useAuthStore.setState({ user: id ? ({ id } as never) : null });
+  beforeEach(() => { clearDraft(); signIn(null); loadDraft(); });
+  afterEach(() => { clearDraft(); signIn(null); });
+
+  it('is not shown to another person, and comes back to its owner', () => {
+    signIn('a');
+    saveDraftLocally(makeDraft());
+    signIn('b');
+    expect(loadDraft()).toBeNull();
+    signIn(null);
+    expect(loadDraft()).toBeNull();
+    signIn('a');
+    expect(loadDraft()).toMatchObject({ step: 4 });
+    expect(loadDraft()).not.toHaveProperty('ownerId');
+  });
+
+  it('keeps its owner when the session ends while the page is open', () => {
+    signIn('a');
+    loadDraft();
+    signIn(null);
+    saveDraftLocally(makeDraft());
+    signIn('b');
+    expect(loadDraft()).toBeNull();
+  });
+
+  it('follows a guest who signs in', () => {
+    saveDraftLocally(makeDraft());
+    signIn('a');
+    expect(loadDraft()).toMatchObject({ step: 4 });
+  });
+});
+
 describe('answers extraction', () => {
   it('collects questionnaire answers by field id and excludes wizard metadata', () => {
     const draft = {

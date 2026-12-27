@@ -7,7 +7,7 @@ interface OrdersTabProps {
   onNavigate: (orderId: string) => void;
 }
 
-const TERMINAL_STATUSES: OrderStatus[] = ['completed', 'cancelled', 'closed'];
+const TERMINAL_STATUSES: OrderStatus[] = ['completed', 'cancelled', 'closed', 'expired'];
 
 const STATUS_LABELS: Record<OrderStatus, { label: string; color: string }> = {
   draft: { label: 'Draft', color: 'bg-gray-100 text-gray-700' },
@@ -20,6 +20,8 @@ const STATUS_LABELS: Record<OrderStatus, { label: string; color: string }> = {
   completed: { label: 'Completed', color: 'bg-green-100 text-green-700' },
   cancelled: { label: 'Cancelled', color: 'bg-red-100 text-red-700' },
   closed: { label: 'Closed', color: 'bg-gray-100 text-gray-700' },
+  disputed: { label: 'Under review', color: 'bg-gray-100 text-gray-700' },
+  expired: { label: 'Expired', color: 'bg-gray-100 text-gray-700' },
 };
 
 type SegmentId = 'active' | 'completed';

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
+import { signInPath } from '../../lib/authRedirect'
 import { PhoneContainer } from '../ui/phone/PhoneContainer'
 import { BottomNav, NavIcons, ShellNavOwnershipProvider } from '../ui/phone/BottomNav'
 import { AccountAvatarBadge } from '../ui/AccountAvatarBadge'
@@ -50,7 +51,8 @@ function matchesNavRouteFamily(itemId: string, pathname: string): boolean {
 
 export function AppShell() {
   const { user, token, refreshUser } = useAuthStore()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
 
   // Active route indication (R2): the shell nav is the only bar inside the
   // shell, so the shell derives each item's active state from the current
@@ -82,7 +84,7 @@ export function AppShell() {
                 {user ? (
                   <AccountAvatarBadge user={user} size="sm" />
                 ) : (
-                  <Link to="/auth/login" className="rounded-full bg-nh-primary px-4 py-2 text-sm font-semibold text-white no-underline">Sign in</Link>
+                  <Link to={signInPath(location)} className="rounded-full bg-nh-primary px-4 py-2 text-sm font-semibold text-white no-underline">Sign in</Link>
                 )}
               </div>
             </div>

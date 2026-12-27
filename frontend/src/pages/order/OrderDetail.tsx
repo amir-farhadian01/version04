@@ -11,6 +11,7 @@ import { apiErrorCode, apiErrorMessage } from '../../lib/apiError.js';
 import { bookingTime } from '../../lib/bookingTime.js';
 import { cn } from '../../lib/cn.js';
 import { refuseMatch, type OrderDetailData } from '../../services/orders.js';
+import { orderStatusLabel } from '../../lib/orderStatus.js';
 import OrderDetailsTab from './tabs/OrderDetailsTab.js';
 import OrderContractTab from './tabs/OrderContractTab.js';
 import OrderChatTab from './tabs/OrderChatTab.js';
@@ -34,19 +35,6 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'chat', label: 'Chat' },
 ];
 
-const STATUS_LABELS: Record<string, string> = {
-  draft: 'Draft',
-  submitted: 'Submitted',
-  matching: 'Matching',
-  matched: 'Waiting for customer confirmation',
-  contracted: 'Booking confirmed',
-  paid: 'Paid',
-  in_progress: 'In Progress',
-  completed: 'Completed',
-  closed: 'Closed',
-  cancelled: 'Cancelled',
-};
-
 const STATUS_COLORS: Record<string, string> = {
   draft: 'text-nh-muted bg-nh-muted/10',
   submitted: 'text-blue-400 bg-blue-400/10',
@@ -58,6 +46,7 @@ const STATUS_COLORS: Record<string, string> = {
   completed: 'text-green-400 bg-green-400/10',
   closed: 'text-nh-text bg-nh-surface',
   cancelled: 'text-red-400 bg-red-400/10',
+  disputed: 'text-amber-400 bg-amber-400/10',
 };
 
 /** Until the work starts; after that nobody can cancel. */
@@ -155,7 +144,7 @@ export default function OrderDetail() {
   const order = data;
   const isCustomer = order.customerId === userId;
   const paidOnline = order.status === 'paid' || order.payment?.status === 'paid';
-  const statusLabel = STATUS_LABELS[order.status] ?? order.status;
+  const statusLabel = orderStatusLabel(order.status, isCustomer ? 'customer' : 'business');
   const statusColor = STATUS_COLORS[order.status] ?? 'text-nh-muted bg-nh-muted/10';
 
   return (
@@ -362,7 +351,7 @@ export default function OrderDetail() {
       </div>
 
       {/* Tab content */}
-      {activeTab === 'details' && <OrderDetailsTab order={order} />}
+      {activeTab === 'details' && <OrderDetailsTab order={order} viewer={isCustomer ? 'customer' : 'business'} />}
       {activeTab === 'contract' && <OrderContractTab orderId={order.id} order={order} />}
       {activeTab === 'chat' && <OrderChatTab orderId={order.id} order={order} />}
 

@@ -24,6 +24,12 @@ export function resolveRedirect(roles: string[] | undefined, companyId?: string 
   return '/app/home'
 }
 
+/** The sign-in page, with the page to come back to. Home needs none: it depends on the role. */
+export function signInPath({ pathname, search }: { pathname: string; search: string }): string {
+  if (pathname === '/' || pathname === '/home') return '/auth/login'
+  return `/auth/login?next=${encodeURIComponent(pathname + search)}`
+}
+
 /** Only same-site paths are honoured as a return target. */
 export function safeNextPath(value: string | null | undefined): string | null {
   if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/auth')) return null

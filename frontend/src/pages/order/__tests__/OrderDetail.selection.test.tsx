@@ -64,7 +64,7 @@ it('does not request or reveal candidates when the signed-in user does not own t
   mocks.get.mockResolvedValue({ data: matchingOrder })
   renderDetail()
 
-  await screen.findByText('Matching')
+  await screen.findByText('Finding a business')
   expect(screen.queryByText('Provider offers')).not.toBeInTheDocument()
   expect(mocks.get).toHaveBeenCalledWith('/orders/order-1')
   expect(mocks.get).not.toHaveBeenCalledWith('/orders/order-1/candidates')
@@ -84,7 +84,7 @@ it('shows a confirmed booking with business, package, price, time and the offici
   mocks.get.mockResolvedValue({ data: confirmedOrder })
   renderDetail()
   expect(await screen.findByText('Your booking is confirmed')).toBeInTheDocument()
-  for (const text of ['Booking confirmed', 'Workspace', 'Oil change', 'CAD 79.00', notice, /Jan 5, 2027/]) {
+  for (const text of ['Confirmed', 'Workspace', 'Oil change', 'CAD 79.00', notice, /Jan 5, 2027/]) {
     expect(screen.getByText(text)).toBeInTheDocument()
   }
   expect(screen.queryByText(/Contracted|Contract approved|Work starts after you approve/)).not.toBeInTheDocument()
@@ -288,4 +288,12 @@ it('says that the earlier business could not take the new request', async () => 
   mocks.get.mockResolvedValue({ data: { ...matchedOrder, rebookedFrom: { businessName: 'Quick Fix', asked: false } } })
   renderDetail()
   expect(await screen.findByText(/Quick Fix was not asked for this request/)).toBeInTheDocument()
+})
+
+it('names the order by its service and uses the words of the order list', async () => {
+  mocks.get.mockImplementation((url: string) => Promise.resolve({ data: url === '/orders/order-1' ? { ...matchingOrder, serviceCatalog: { name: 'Home Cleaning' } } : { candidates: [] } }))
+  renderDetail()
+  expect(await screen.findByRole('heading', { name: 'Home Cleaning' })).toBeInTheDocument()
+  expect(screen.getByText('Finding a business')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Cancel order/ })).toBeInTheDocument()
 })

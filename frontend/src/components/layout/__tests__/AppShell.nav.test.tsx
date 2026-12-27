@@ -124,6 +124,12 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
     expect(homeButton.className).toContain('focus-visible:outline')
   })
 
+  it('brings a guest back to the same page after signing in', () => {
+    useAuthStore.setState({ user: null, token: null })
+    renderShellAt('/biz/b1?tab=services')
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/login?next=%2Fbiz%2Fb1%3Ftab%3Dservices')
+  })
+
   it('activates the existing Home destination with keyboard Enter', () => {
     renderShellAtLegacy()
 

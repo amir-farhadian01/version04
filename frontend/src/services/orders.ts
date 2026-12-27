@@ -84,6 +84,8 @@ export type OrderStatus =
   | 'submitted'
   | 'matching'
   | 'matched'
+  | 'disputed'
+  | 'expired'
   | 'contracted'
   | 'paid'
   | 'in_progress'
