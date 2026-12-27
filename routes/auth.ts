@@ -11,12 +11,14 @@ import {
 } from '@simplewebauthn/server';
 import type { RegistrationResponseJSON, AuthenticationResponseJSON } from '@simplewebauthn/types';
 import prisma from '../lib/db.js';
-import { generateTokenPair, verifyRefreshToken } from '../lib/jwt.js';
+import { generateTokenPair, verifyAccessToken, verifyRefreshToken } from '../lib/jwt.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { publish } from '../lib/bus.js';
 import { authLimiter } from '../lib/rateLimiter.js';
-import { blacklistToken } from '../lib/tokenBlacklist.js';
-import { createPasswordResetToken, consumePasswordResetToken } from '../lib/passwordReset.js';
+import { blacklistToken, isTokenBlacklisted } from '../lib/tokenBlacklist.js';
+import { EmailError } from '../lib/emailSender.js';
+import { consumePasswordResetToken } from '../lib/passwordReset.js';
+import { isPasswordResetEmailReady, sendPasswordResetEmail } from '../lib/passwordResetEmail.js';
 import { verifyAppleIdentityToken } from '../lib/appleIdentityToken.js';
 import {
   normalizeUsername,
@@ -25,6 +27,7 @@ import {
   suggestUsername,
 } from '../lib/username.js';
 import { normalizeEmail } from '../lib/accountEmail.js';
+import { normalizePhone, phoneSpellings } from '../lib/phone.js';
 
 const router = Router();
 
@@ -173,6 +176,11 @@ async function allocateUsername(firstName?: string | null, lastName?: string | n
   return `${candidate.slice(0, 22)}-${randomBytes(3).toString('hex')}`;
 }
 
+/** Somebody who has this phone number, however it was written when it was saved. */
+function findUserByPhone(phone: string): Promise<User | null> {
+  return prisma.user.findFirst({ where: { phone: { in: phoneSpellings(phone) } } });
+}
+
 function publicUser(user: User) {
   return {
     id: user.id,
@@ -312,7 +320,7 @@ router.post('/update-profile', authenticate, async (req: AuthRequest, res: Respo
   try {
     const user = await prisma.user.update({
       where: { id: req.user!.userId },
-      data: { displayName: displayName.trim(), isVerified: true },
+      data: { displayName: displayName.trim() },
     });
 
     res.json({
@@ -340,7 +348,8 @@ router.post('/register', authLimiter, async (req: Request, res: Response) => {
   const password = typeof body.password === 'string' ? body.password : '';
   const firstName = str('firstName');
   const lastName = str('lastName');
-  const phone = str('phone');
+  const phoneText = str('phone');
+  const phone = phoneText ? normalizePhone(phoneText) : null;
   const username = str('username');
   const displayName = str('displayName') || [firstName, lastName].filter(Boolean).join(' ');
 
@@ -354,13 +363,16 @@ router.post('/register', authLimiter, async (req: Request, res: Response) => {
     return res.status(400).json({ error: `Password must be ${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} characters.`, code: 'WEAK_PASSWORD' });
   }
 
+  if (phoneText && !phone) {
+    return res.status(400).json({ error: 'Enter a valid phone number, or leave it empty.', code: 'INVALID_PHONE' });
+  }
+
   try {
     if (await findUserByEmail(email)) {
       return res.status(409).json({ error: 'An account with this email already exists. Try signing in.', code: 'EMAIL_TAKEN' });
     }
     if (phone) {
-      const existingPhone = await prisma.user.findUnique({ where: { phone } });
-      if (existingPhone) return res.status(409).json({ error: 'Phone number already registered', code: 'PHONE_TAKEN' });
+      if (await findUserByPhone(phone)) return res.status(409).json({ error: 'Phone number already registered', code: 'PHONE_TAKEN' });
     }
 
     let chosenUsername: string;
@@ -398,7 +410,7 @@ router.post('/register', authLimiter, async (req: Request, res: Response) => {
         normalizedUsername: chosenUsername,
         firstName: firstName || null,
         lastName: lastName || null,
-        phone: phone || null,
+        phone,
         role: 'customer',
         isVerified: false,
         registrationIp: getRequestIp(req) ?? null,
@@ -438,7 +450,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
       user =
         (await prisma.user.findUnique({ where: { normalizedUsername: normalizeUsername(lowered) } })) ??
         (await prisma.user.findUnique({ where: { normalizedDisplayName: lowered } })) ??
-        (await prisma.user.findFirst({ where: { phone: identifier } }));
+        (await findUserByPhone(identifier));
     }
 
     // One generic answer for unknown accounts, social-only accounts and wrong
@@ -456,24 +468,32 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
 
 // ─── Forgot / Reset Password ────────────────────────────────────────────────
 router.post('/forgot-password', authLimiter, async (req: Request, res: Response) => {
-  const { email } = req.body as { email?: string };
-  if (!email) return res.status(400).json({ error: 'Email is required' });
+  const { email } = (req.body ?? {}) as { email?: unknown };
+  if (typeof email !== 'string' || !email.trim()) return res.status(400).json({ error: 'Email is required' });
+
+  // Checked before the account lookup, so this answer is the same for every address.
+  if (!isPasswordResetEmailReady()) {
+    return res.status(503).json({
+      error: 'Password reset emails are unavailable right now. Please try again later.',
+      code: 'EMAIL_NOT_CONFIGURED',
+    });
+  }
 
   try {
     const user = await findUserByEmail(email);
 
-    // Always return the same generic response to prevent email enumeration.
-    if (!user || !user.password) {
-      return res.json({ success: true });
+    // Always return the same generic response to prevent email enumeration. The
+    // send is not awaited, so neither its result nor its timing reveals whether
+    // the account exists. sendEmail records provider failures in the logs and
+    // the email_failures_total metric.
+    if (user?.password) {
+      sendPasswordResetEmail(user).catch((err: unknown) => {
+        if (!(err instanceof EmailError)) console.error('[auth] Password reset could not be prepared');
+      });
     }
 
-    // Tokens must only be delivered through a dedicated private transport.
-    // Until one is configured, create the single-use token without exposing it
-    // through application logs or the HTTP response.
-    await createPasswordResetToken(user.id);
-
     res.json({ success: true });
-  } catch (err: any) {
+  } catch {
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
@@ -786,17 +806,30 @@ router.post('/refresh', authLimiter, async (req: Request, res: Response) => {
 });
 
 // ─── Logout ──────────────────────────────────────────────────────────────────
-router.post('/logout', authenticate, async (req: AuthRequest, res: Response) => {
+// Works without a valid access token too: a session that is left open for more
+// than 15 minutes must still end here, not only in the browser.
+router.post('/logout', async (req: Request, res: Response) => {
   try {
-    // Blacklist the access token so it can't be used after logout
     const authHeader = req.headers.authorization;
-    if (authHeader?.startsWith('Bearer ')) {
-      const token = authHeader.slice(7);
-      // Blacklist for 15 minutes (matching ACCESS_EXPIRY)
-      await blacklistToken(token, 15 * 60);
+    const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+    if (token && !(await isTokenBlacklisted(token))) {
+      let userId: string | null = null;
+      try {
+        userId = verifyAccessToken(token).userId;
+      } catch {
+        // Expired: the refresh cookie below still ends the session.
+      }
+      if (userId) {
+        // Blacklist for 15 minutes (matching ACCESS_EXPIRY)
+        await blacklistToken(token, 15 * 60);
+        await prisma.user.updateMany({ where: { id: userId }, data: { refreshToken: null } });
+      }
     }
 
-    await prisma.user.update({ where: { id: req.user!.userId }, data: { refreshToken: null } });
+    const refreshToken = req.cookies?.refreshToken;
+    if (typeof refreshToken === 'string' && refreshToken) {
+      await prisma.user.updateMany({ where: { refreshToken }, data: { refreshToken: null } });
+    }
     res.clearCookie('refreshToken');
     res.json({ success: true });
   } catch {
@@ -814,12 +847,12 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response) => {
         role: true, status: true,
         companyId: true, isVerified: true, avatarUrl: true, bio: true, location: true, phone: true, address: true,
         mfaEnabled: true, createdAt: true, googleId: true, accountPreferences: true,
-        onboardingCompletedAt: true,
+        onboardingCompletedAt: true, password: true,
       },
     });
     if (!user) return res.status(404).json({ error: 'User not found' });
-    const { googleId, ...rest } = user;
-    res.json({ ...rest, googleLinked: !!googleId });
+    const { googleId, password, ...rest } = user;
+    res.json({ ...rest, googleLinked: !!googleId, hasPassword: !!password });
   } catch (err: any) {
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
@@ -840,7 +873,10 @@ router.put('/me', authenticate, async (req: AuthRequest, res: Response) => {
         return res.status(400).json({ error: 'Display name must be at least 2 characters' });
       }
       data.displayName = displayName.trim();
-      data.normalizedDisplayName = displayName.trim().toLowerCase();
+      // Two neighbours may share a name; only the first one keeps the legacy unique field.
+      const normalizedDisplayName = displayName.trim().toLowerCase();
+      const holder = await prisma.user.findUnique({ where: { normalizedDisplayName }, select: { id: true } });
+      data.normalizedDisplayName = !holder || holder.id === req.user!.userId ? normalizedDisplayName : null;
     }
     if (bio !== undefined) data.bio = bio;
     if (address !== undefined) data.address = address;
@@ -864,17 +900,19 @@ router.put('/me', authenticate, async (req: AuthRequest, res: Response) => {
 // ─── Update Phone ────────────────────────────────────────────────────────────
 router.put('/me/phone', authenticate, async (req: AuthRequest, res: Response) => {
   try {
-    const { phone } = req.body as { phone?: string };
-    if (!phone || phone.trim().length < 5) {
-      return res.status(400).json({ error: 'Valid phone number is required' });
+    const { phone: text } = (req.body ?? {}) as { phone?: unknown };
+    // An empty text takes the number off the account.
+    const phone = typeof text === 'string' && text.trim() ? normalizePhone(text) : null;
+    if (typeof text !== 'string' || (text.trim() && !phone)) {
+      return res.status(400).json({ error: 'Enter a valid phone number.', code: 'INVALID_PHONE' });
     }
-    const existing = await prisma.user.findUnique({ where: { phone: phone.trim() } });
-    if (existing && existing.id !== req.user!.userId) {
-      return res.status(409).json({ error: 'Phone number already in use' });
+    if (phone) {
+      const existing = await prisma.user.findFirst({ where: { phone: { in: phoneSpellings(phone) }, NOT: { id: req.user!.userId } } });
+      if (existing) return res.status(409).json({ error: 'Phone number already in use', code: 'PHONE_TAKEN' });
     }
     const user = await prisma.user.update({
       where: { id: req.user!.userId },
-      data: { phone: phone.trim() },
+      data: { phone },
       select: { phone: true },
     });
     res.json(user);
@@ -914,7 +952,7 @@ router.put('/me/email', authenticate, async (req: AuthRequest, res: Response) =>
 });
 
 // ─── Change Password ─────────────────────────────────────────────────────────
-router.put('/me/password', authenticate, async (req: AuthRequest, res: Response) => {
+router.put('/me/password', authLimiter, authenticate, async (req: AuthRequest, res: Response) => {
   try {
     const { currentPassword, newPassword } = req.body as {
       currentPassword?: string;
@@ -931,14 +969,13 @@ router.put('/me/password', authenticate, async (req: AuthRequest, res: Response)
     }
     const valid = await bcrypt.compare(currentPassword, user.password);
     if (!valid) {
-      return res.status(401).json({ error: 'Current password is incorrect' });
+      // Not 401: that means an ended session, and the app would sign the person out.
+      return res.status(400).json({ error: 'Current password is incorrect', code: 'WRONG_PASSWORD' });
     }
     const hashed = await bcrypt.hash(newPassword as string, 12);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { password: hashed, refreshToken: null },
-    });
-    res.json({ success: true, message: 'Password changed successfully. Please log in again.' });
+    const updated = await prisma.user.update({ where: { id: user.id }, data: { password: hashed } });
+    // A new session for this device; its refresh token takes the place of every older one.
+    return issueSession(req, res, updated);
   } catch (err: any) {
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }

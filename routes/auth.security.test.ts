@@ -1,7 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   passwordCompare: vi.fn(),
@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   generateAuthenticationOptions: vi.fn(),
   verifyAuthenticationResponse: vi.fn(),
   createPasswordResetToken: vi.fn(),
+  sendEmail: vi.fn(),
+  isEmailConfigured: vi.fn(),
 }));
 
 vi.mock('bcrypt', () => ({ default: { hash: vi.fn().mockResolvedValue('password-hash'), compare: mocks.passwordCompare } }));
@@ -57,6 +59,12 @@ vi.mock('../lib/tokenBlacklist.js', () => ({ blacklistToken: vi.fn(), isTokenBla
 vi.mock('../lib/passwordReset.js', () => ({
   createPasswordResetToken: mocks.createPasswordResetToken,
   consumePasswordResetToken: vi.fn(),
+  PASSWORD_RESET_TTL_MS: 15 * 60 * 1000,
+}));
+vi.mock('../lib/emailSender.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/emailSender.js')>()),
+  sendEmail: mocks.sendEmail,
+  isEmailConfigured: mocks.isEmailConfigured,
 }));
 vi.mock('../lib/username.js', () => ({
   normalizeUsername: (value: string) => value,
@@ -67,6 +75,7 @@ vi.mock('../lib/username.js', () => ({
 vi.mock('../lib/appleIdentityToken.js', () => ({ verifyAppleIdentityToken: vi.fn() }));
 
 import authRouter from './auth.js';
+import { EmailError } from '../lib/emailSender.js';
 
 function app() {
   const instance = express();
@@ -95,7 +104,11 @@ describe('authentication security boundaries', () => {
     }));
     mocks.credentialFindMany.mockResolvedValue([]);
     mocks.createPasswordResetToken.mockResolvedValue('sensitive-reset-token');
+    mocks.sendEmail.mockResolvedValue(undefined);
+    mocks.isEmailConfigured.mockReturnValue(true);
+    vi.stubEnv('APP_URL', 'https://web.example.test/');
   });
+  afterEach(() => vi.unstubAllEnvs());
 
   it.each([null, new Date('2026-11-01T12:00:00Z')])('reports server onboarding state after password login: %s', async (completedAt) => {
     mocks.userFindUnique.mockResolvedValue({
@@ -205,5 +218,44 @@ describe('authentication security boundaries', () => {
     } finally {
       log.mockRestore();
     }
+  });
+
+  const forgot = (email: string) => request(app()).post('/api/auth/forgot-password').send({ email });
+
+  it('emails a working reset link to the account owner', async () => {
+    mocks.userFindUnique.mockResolvedValue({ id: 'user-1', email: 'private-user@example.test', password: 'hash' });
+    const response = await forgot('private-user@example.test');
+    expect(response.status).toBe(200);
+    await vi.waitFor(() => expect(mocks.sendEmail).toHaveBeenCalledTimes(1));
+    expect(mocks.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      purpose: 'password_reset',
+      to: 'private-user@example.test',
+      text: expect.stringContaining('https://web.example.test/auth/reset-password?token=sensitive-reset-token'),
+    }));
+    expect(JSON.stringify(response.body)).not.toContain('sensitive-reset-token');
+  });
+
+  it('gives the same answer for unknown accounts and for a failed send', async () => {
+    const unknown = await forgot('nobody@example.test');
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+
+    mocks.userFindUnique.mockResolvedValue({ id: 'user-1', email: 'private-user@example.test', password: 'hash' });
+    mocks.sendEmail.mockRejectedValue(new EmailError('EMAIL_DELIVERY_FAILED'));
+    const failed = await forgot('private-user@example.test');
+    await vi.waitFor(() => expect(mocks.sendEmail).toHaveBeenCalledTimes(1));
+    expect([failed.status, failed.body]).toEqual([unknown.status, unknown.body]);
+  });
+
+  it.each([
+    ['the provider settings are missing', false, 'https://web.example.test'],
+    ['APP_URL is still the placeholder', true, 'MY_APP_URL'],
+  ])('reports that reset emails are unavailable, before any account lookup, when %s', async (_case, configured, appUrl) => {
+    mocks.isEmailConfigured.mockReturnValue(configured);
+    vi.stubEnv('APP_URL', appUrl);
+    const response = await forgot('private-user@example.test');
+    expect(response.status).toBe(503);
+    expect(response.body.code).toBe('EMAIL_NOT_CONFIGURED');
+    expect(mocks.userFindUnique).not.toHaveBeenCalled();
+    expect(mocks.userFindFirst).not.toHaveBeenCalled();
   });
 });

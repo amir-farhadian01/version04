@@ -1,8 +1,8 @@
 import { Router, Response } from 'express';
-import bcrypt from 'bcrypt';
 import prisma from '../lib/db.js';
-import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { authenticate, optionalAuthenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { isAdminRole } from '../lib/profileVisibility.js';
+import { normalizePhone, phoneSpellings } from '../lib/phone.js';
 import { setUserLocation } from '../lib/locationCache.js';
 import {
   normalizeUsername,
@@ -73,8 +73,8 @@ router.get('/me/stats', authenticate, async (req: AuthRequest, res: Response) =>
       rating: avgRating._avg?.rating ?? 0,
       reviewsCount: reviewsCount._sum?.reviewsCount ?? 0,
     });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -93,32 +93,8 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response) => {
     if (!user) return res.status(404).json({ error: 'User not found' });
     const { googleId, ...rest } = user;
     res.json({ ...rest, googleLinked: !!googleId });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// POST /api/users/me/change-password
-router.post('/me/change-password', authenticate, async (req: AuthRequest, res: Response) => {
-  const { currentPassword, newPassword } = req.body as { currentPassword?: string; newPassword?: string };
-  if (!currentPassword || !newPassword) {
-    return res.status(400).json({ error: 'currentPassword and newPassword are required' });
-  }
-  if (String(newPassword).length < 8) {
-    return res.status(400).json({ error: 'New password must be at least 8 characters' });
-  }
-  try {
-    const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
-    if (!user?.password) {
-      return res.status(400).json({ error: 'Password is not set for this account. Use Google or reset first.' });
-    }
-    const valid = await bcrypt.compare(currentPassword, user.password);
-    if (!valid) return res.status(401).json({ error: 'Current password is incorrect' });
-    const hashed = await bcrypt.hash(newPassword, 12);
-    await prisma.user.update({ where: { id: user.id }, data: { password: hashed } });
-    res.json({ success: true });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -130,8 +106,8 @@ router.get('/me/account-preferences', authenticate, async (req: AuthRequest, res
       select: { accountPreferences: true },
     });
     res.json((user?.accountPreferences as object) || {});
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -148,26 +124,32 @@ router.put('/me/account-preferences', authenticate, async (req: AuthRequest, res
       select: { accountPreferences: true },
     });
     res.json(user.accountPreferences || {});
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
-// PUT /api/users/me
+// PUT /api/users/me. The password is changed with PUT /api/auth/me/password, which asks for the current one.
 router.put('/me', authenticate, async (req: AuthRequest, res: Response) => {
-  const { displayName, firstName, lastName, phone, bio, location, address, avatarUrl, password, mfaEnabled, lat, lng } = req.body;
+  const { displayName, firstName, lastName, phone, bio, location, address, avatarUrl, mfaEnabled, lat, lng } = req.body;
   try {
     const data: any = {};
     if (displayName !== undefined) data.displayName = displayName;
     if (firstName !== undefined) data.firstName = firstName;
     if (lastName !== undefined) data.lastName = lastName;
-    if (phone !== undefined) data.phone = phone;
+    if (phone !== undefined) {
+      const saved = typeof phone === 'string' && phone.trim() ? normalizePhone(phone) : null;
+      if (phone && !saved) return res.status(400).json({ error: 'Enter a valid phone number.', code: 'INVALID_PHONE' });
+      if (saved && (await prisma.user.findFirst({ where: { phone: { in: phoneSpellings(saved) }, NOT: { id: req.user!.userId } } }))) {
+        return res.status(409).json({ error: 'Phone number already in use', code: 'PHONE_TAKEN' });
+      }
+      data.phone = saved;
+    }
     if (bio !== undefined) data.bio = bio;
     if (location !== undefined) data.location = location;
     if (address !== undefined) data.address = typeof address === 'string' ? address : null;
     if (avatarUrl !== undefined) data.avatarUrl = avatarUrl;
     if (mfaEnabled !== undefined) data.mfaEnabled = Boolean(mfaEnabled);
-    if (password) data.password = await bcrypt.hash(password, 12);
 
     // If lat/lng are provided, update the new locationLat/locationLng fields
     const hasCoords = typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng);
@@ -209,8 +191,8 @@ router.put('/me', authenticate, async (req: AuthRequest, res: Response) => {
 
     const { googleId, ...rest } = user;
     res.json({ ...rest, googleLinked: !!googleId });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -233,34 +215,15 @@ router.post('/me/become-provider', authenticate, async (req: AuthRequest, res: R
       },
     });
     res.json(user);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// GET /api/users/:id
-router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
-  try {
-    const user = await prisma.user.findUnique({
-      where: { id: req.params.id },
-      select: {
-        id: true, email: true, displayName: true, role: true, status: true,
-        companyId: true, isVerified: true, avatarUrl: true, bio: true, createdAt: true,
-      },
-    });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    // The email is a contact detail: the user and the administrators see it, nobody else.
-    const { email, ...profile } = user;
-    const seesEmail = user.id === req.user!.userId || isAdminRole(req.user!.role);
-    res.json(seesEmail ? { ...profile, email } : profile);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
 // ─── Validate Username ──────────────────────────────────────────────────────
 // GET /api/users/validate-username?username=value
-router.get('/validate-username', async (req: AuthRequest, res: Response) => {
+// Above /:id, which would read the word as an id.
+router.get('/validate-username', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
   const raw = (req.query.username as string) || '';
   const normalized = normalizeUsername(raw);
 
@@ -273,14 +236,10 @@ router.get('/validate-username', async (req: AuthRequest, res: Response) => {
   }
 
   try {
-    // Check against current users (exclude current user if logged in)
+    // Check against current users (their own current one is fine)
     const currentUserId = req.user?.userId ?? null;
-    const existingUser = await prisma.user.findFirst({
-      where: {
-        normalizedUsername: normalized,
-        ...(currentUserId ? { NOT: { id: currentUserId } } : {}),
-      },
-    });
+    const existingUser = await prisma.user.findUnique({ where: { normalizedUsername: normalized }, select: { id: true } });
+    if (existingUser && existingUser.id === currentUserId) return res.json({ available: true, normalized });
 
     // Check against username history (burned usernames)
     const existingHistory = await prisma.usernameHistory.findUnique({
@@ -300,8 +259,28 @@ router.get('/validate-username', async (req: AuthRequest, res: Response) => {
       available: true,
       normalized,
     });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+});
+
+// GET /api/users/:id
+router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.params.id },
+      select: {
+        id: true, email: true, displayName: true, role: true, status: true,
+        companyId: true, isVerified: true, avatarUrl: true, bio: true, createdAt: true,
+      },
+    });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    // The email is a contact detail: the user and the administrators see it, nobody else.
+    const { email, ...profile } = user;
+    const seesEmail = user.id === req.user!.userId || isAdminRole(req.user!.role);
+    res.json(seesEmail ? { ...profile, email } : profile);
+  } catch {
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -367,13 +346,12 @@ router.patch('/username', authenticate, async (req: AuthRequest, res: Response) 
     const result = await prisma.$transaction(async (tx) => {
       // Deactivate old username in history
       if (oldUsername) {
-        await tx.usernameHistory.create({
-          data: {
-            userId,
-            username: oldUsername,
-            isActive: false,
-            releasedAt: new Date(),
-          },
+        // Signing up has already put it there; older accounts may miss it.
+        const released = { userId, isActive: false, releasedAt: new Date() };
+        await tx.usernameHistory.upsert({
+          where: { username: oldUsername },
+          create: { username: oldUsername, ...released },
+          update: released,
         });
       }
 
@@ -404,9 +382,10 @@ router.patch('/username', authenticate, async (req: AuthRequest, res: Response) 
       newUsername: result.username,
       oldUsername,
     });
-  } catch (err: any) {
-    console.error('Username update error:', err.message);
-    res.status(500).json({ error: err.message });
+  } catch (err: unknown) {
+    if ((err as { code?: string })?.code === 'P2002') return res.status(409).json({ error: 'Username already taken' });
+    console.error('Username update error:', (err as Error)?.message);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
