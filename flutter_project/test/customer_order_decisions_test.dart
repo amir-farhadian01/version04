@@ -59,6 +59,19 @@ class _FakeApi implements OrderJourneyApi, OrderDecisionApi {
   );
 
   @override
+  Future<void> proposeTime(String orderId, DateTime startAt) => _act(
+    'propose $orderId ${startAt.toIso8601String()}',
+    () => order = _booking(_proposal('customer')),
+  );
+
+  @override
+  Future<void> answerTimeProposal(
+    String orderId,
+    String proposalId,
+    String answer,
+  ) => _act('$answer $orderId $proposalId', () => order = _booking());
+
+  @override
   Future<Map<String, dynamic>> getOrderContracts(String orderId) async => {
     'versions': versions,
   };
@@ -97,6 +110,21 @@ final _match = {
     'workspace': {'name': 'Sample Business'},
     'package': {'name': 'Fast', 'finalPrice': 79, 'currency': 'CAD'},
   },
+};
+
+Map<String, dynamic> _booking([Map<String, dynamic>? proposal]) =>
+    _order('contracted', {
+      ..._match,
+      'viewerSide': 'customer',
+      'scheduledAt': '2027-01-05T15:30:00.000',
+      'timeProposal': proposal,
+    });
+
+Map<String, dynamic> _proposal(String by, [String status = 'open']) => {
+  'id': 'proposal-1',
+  'status': status,
+  'proposedBy': by,
+  'startAt': '2027-01-08T12:00:00.000',
 };
 
 Map<String, dynamic> _version(int number, String status) => {
@@ -415,5 +443,111 @@ void main() {
     await tap(tester, 'Contract');
     expect(find.text('Contract 2'), findsOneWidget);
     expect(find.text('Approve contract'), findsNothing);
+  });
+
+  Future<void> press(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text).last);
+    await tester.tap(find.text(text).last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('proposes another time and can withdraw it', (tester) async {
+    final api = _FakeApi(_booking());
+    await open(tester, api);
+    await press(tester, 'Propose another time');
+    await press(tester, 'OK');
+    await press(tester, 'OK');
+    expect(api.calls, isEmpty);
+    expect(
+      find.text('The booking changes only when the business accepts.'),
+      findsOneWidget,
+    );
+    await press(tester, 'Send proposal');
+    expect(api.calls.single, startsWith('propose order-1 '));
+    expect(find.textContaining('You proposed a new time: '), findsOneWidget);
+    expect(
+      find.textContaining('the current time stays: Tue, Jan 5'),
+      findsOneWidget,
+    );
+    await press(tester, 'Withdraw proposal');
+    expect(api.calls.last, 'withdraw order-1 proposal-1');
+    expect(find.text('Propose another time'), findsOneWidget);
+  });
+
+  testWidgets('says when the proposed time is full; it can be declined', (
+    tester,
+  ) async {
+    final api = _FakeApi(_booking(_proposal('business')))
+      ..failure = ApiException(
+        statusCode: 409,
+        message: 'Full',
+        body: {'code': 'CAPACITY_EXCEEDED'},
+      );
+    await open(tester, api);
+    expect(
+      find.textContaining('The business proposes a new time: Fri, Jan 8'),
+      findsOneWidget,
+    );
+    await press(tester, 'Accept new time');
+    expect(
+      find.textContaining('This business is full at the proposed time.'),
+      findsOneWidget,
+    );
+    api.failure = null;
+    await press(tester, 'Decline new time');
+    expect(api.calls, [
+      'accept order-1 proposal-1',
+      'decline order-1 proposal-1',
+    ]);
+  });
+
+  testWidgets('offers no other time before the booking or to others', (
+    tester,
+  ) async {
+    for (final order in [
+      {..._booking(), 'status': 'matched'},
+      {..._booking(), 'status': 'in_progress'},
+      {..._booking(), 'viewerSide': null},
+    ]) {
+      await open(tester, _FakeApi(order));
+      expect(find.text('Propose another time'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('books a finished or cancelled order again', (tester) async {
+    for (final status in ['completed', 'closed', 'cancelled']) {
+      Object? arguments;
+      await open(
+        tester,
+        _FakeApi(_order(status, _match)),
+        onGenerateRoute: (settings) {
+          if (settings.name != '/order/new') return null;
+          arguments = settings.arguments;
+          return MaterialPageRoute(builder: (_) => const Text('new request'));
+        },
+      );
+      await press(tester, 'Book again');
+      expect(arguments, {'originalOrderId': 'order-1'});
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('says that the earlier business could not take the request', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      _FakeApi(
+        _order('matched', {
+          ..._match,
+          'rebookedFrom': {'businessName': 'Old Business', 'asked': false},
+        }),
+      ),
+    );
+    expect(
+      find.textContaining('Old Business could not take this request'),
+      findsOneWidget,
+    );
   });
 }

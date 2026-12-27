@@ -21,6 +21,7 @@ class _FakeApi implements BusinessBookingsApi {
   String? cancelledBy;
   final List<String> calls = [];
   Object? failure;
+  Map<String, dynamic>? timeProposal;
 
   /// A second package of the same business for the same order.
   bool twoPackages = false;
@@ -81,6 +82,7 @@ class _FakeApi implements BusinessBookingsApi {
           'matchedWorkspaceId': orderWorkspace,
           'serviceCatalog': {'name': 'Oil change'},
           'scheduleFlexibility': 'asap',
+          'timeProposal': timeProposal,
           'matchedSummary': {
             'package': {'name': 'Fast', 'finalPrice': 79, 'currency': 'CAD'},
           },
@@ -118,6 +120,19 @@ class _FakeApi implements BusinessBookingsApi {
         cancelReason = reason;
         cancelledBy = 'business';
       });
+
+  @override
+  Future<void> proposeTime(String orderId, DateTime startAt) => _act(
+    'propose $orderId ${startAt.toIso8601String()}',
+    () => timeProposal = null,
+  );
+
+  @override
+  Future<void> answerTimeProposal(
+    String orderId,
+    String proposalId,
+    String answer,
+  ) => _act('$answer $orderId $proposalId', () => timeProposal = null);
 }
 
 void main() {
@@ -405,5 +420,28 @@ void main() {
     await tester.tap(find.text('Invitations and bookings'));
     await tester.pumpAndSettle();
     expect((arguments as Map)['id'], 'w1');
+  });
+
+  testWidgets('answers a new time of the customer, also in French', (
+    tester,
+  ) async {
+    final api = _FakeApi(order: 'contracted')
+      ..timeProposal = {
+        'id': 'proposal-1',
+        'status': 'open',
+        'proposedBy': 'customer',
+        'startAt': '2027-01-08T12:00:00.000',
+      };
+    await open(tester, api, locale: const Locale('fr'));
+    expect(
+      find.textContaining('Le client propose une nouvelle heure'),
+      findsOneWidget,
+    );
+    final accept = find.text('Accepter la nouvelle heure');
+    await tester.ensureVisible(accept);
+    await tester.tap(accept);
+    await tester.pumpAndSettle();
+    expect(api.calls, ['accept order-1 proposal-1']);
+    expect(find.text('Proposer une autre heure'), findsOneWidget);
   });
 }

@@ -22,6 +22,21 @@ bool isAnswerEmpty(Object? answer) =>
     (answer is Iterable && answer.isEmpty) ||
     (answer is Map && answer.isEmpty);
 
+/// An answer of an earlier order, when the field of [question] can show it.
+/// The website saves numbers and yes/no as text.
+Object? usableAnswer(Map<String, dynamic> question, Object? answer) =>
+    switch (question['type']) {
+      'photo' => null,
+      'number' ||
+      'measurement_weight' => answer is num ? answer : num.tryParse('$answer'),
+      'boolean' => answer is bool ? answer : bool.tryParse('$answer'),
+      'multiselect' => answer is List ? answer : null,
+      'measurement_dimensions' => answer is Map ? answer : null,
+      'date' ||
+      'datetime' => DateTime.tryParse('$answer') == null ? null : answer,
+      _ => answer is String ? answer : null,
+    };
+
 String _optionLabel(Map<String, dynamic> question, Object? value) {
   for (final option in question['options'] as List<dynamic>? ?? const []) {
     if (option is Map && option['value'] == value) return '${option['label']}';

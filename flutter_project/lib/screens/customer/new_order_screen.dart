@@ -10,7 +10,7 @@ import '../../widgets/service_question_field.dart';
 /// A new request: service, questions, time and address, check, send.
 ///
 /// Optional route arguments: `serviceCatalogId` or `serviceId`, `packageId`
-/// and `description`. After sending, the order page follows the request.
+/// and `description`, or `originalOrderId` to book an earlier order again. After sending, the order page follows the request.
 class NewOrderScreen extends StatefulWidget {
   const NewOrderScreen({super.key, this.api, this.pickPhoto});
 
@@ -82,7 +82,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     _description.text = text('description') ?? '';
     final serviceId = text('serviceCatalogId') ?? text('serviceId');
     final packageId = text('packageId');
-    if (packageId != null) {
+    final originalOrderId = text('originalOrderId');
+    if (originalOrderId != null) {
+      _openEarlierOrder(originalOrderId);
+    } else if (packageId != null) {
       _openPackage(packageId);
     } else if (serviceId != null) {
       _openService(serviceId);
@@ -149,6 +152,44 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
   });
 
+  /// Everything of the earlier order except its time and its price.
+  Future<void> _openEarlierOrder(String orderId) => _loadService(() async {
+    final earlier = await _api.getRebooking(orderId);
+    final package = (earlier['business'] as Map?)?['package'] as Map?;
+    final showService = await _serviceLoaded(
+      earlier['serviceCatalogId'] as String,
+      price: package == null
+          ? null
+          : formatMoney(package['price'], package['currency']),
+      rebooking: earlier,
+    );
+    return () {
+      showService();
+      final answers = earlier['answers'] as Map;
+      final photoQuestions = [
+        for (final question in _questions)
+          if (question['type'] == 'photo') question['id'] as String,
+      ];
+      for (final question in _questions) {
+        final answer = usableAnswer(question, answers[question['id']]);
+        if (answer != null) _answers[question['id'] as String] = answer;
+      }
+      for (final photo in (earlier['photos'] as List).cast<Map>()) {
+        final question = photo['fieldId'] ?? photoQuestions.firstOrNull;
+        if (question is! String) continue;
+        _photos.putIfAbsent(question, () => []).add({
+          ...photo.cast<String, dynamic>(),
+          'fieldId': question,
+        });
+      }
+      _description.text = earlier['description'] as String? ?? '';
+      _typedAddress.text = earlier['address'] as String? ?? '';
+      _savedAddress = null;
+      _flexibility = 'specific';
+      _time = null;
+    };
+  });
+
   Future<void> _openService(String serviceId) =>
       _loadService(() => _serviceLoaded(serviceId));
 
@@ -157,7 +198,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     return _load(load);
   }
 
-  Future<VoidCallback> _serviceLoaded(String serviceId, {String? price}) async {
+  Future<VoidCallback> _serviceLoaded(
+    String serviceId, {
+    String? price,
+    Map<String, dynamic>? rebooking,
+  }) async {
     final loaded = await Future.wait([
       _api.getCatalogSchema(serviceId),
       _api.getCatalogSummary(serviceId),
@@ -166,13 +211,14 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     final questions = [...?fields?.cast<Map<String, dynamic>>()]
       ..sort((a, b) => (a['order'] as num).compareTo(b['order'] as num));
     return () {
-      if (_serviceId != serviceId) {
+      if (_serviceId != serviceId || _rebooking != rebooking) {
         _answers.clear();
         _photos.clear();
         _draftId = null;
         _sendError = null;
       }
       _serviceId = serviceId;
+      _rebooking = rebooking;
       _serviceName = loaded[1]['name'] as String? ?? '';
       _price =
           price ??
@@ -187,6 +233,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   }
 
   bool _priceIsLowest = true;
+
+  /// The earlier order that this request books again.
+  Map<String, dynamic>? _rebooking;
 
   Future<void> _loadAddresses() async {
     try {
@@ -321,8 +370,17 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     final visible = {
       for (final question in _visibleQuestions) question['id'] as String,
     };
-    final latitude = _savedAddress?['latitude'];
-    final longitude = _savedAddress?['longitude'];
+    // The place of the earlier order belongs to its address.
+    final sameAddress =
+        _savedAddress == null &&
+        _rebooking != null &&
+        _address == _rebooking!['address'];
+    final latitude = sameAddress
+        ? _rebooking!['locationLat']
+        : _savedAddress?['latitude'];
+    final longitude = sameAddress
+        ? _rebooking!['locationLng']
+        : _savedAddress?['longitude'];
     // An address saved without a position has 0/0: a real point far from everyone.
     final hasLocation =
         latitude is num &&
@@ -363,13 +421,15 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       _sendError = null;
     });
     try {
-      _draftId ??=
-          (await _api.createDraftOrder({
-                'serviceCatalogId': _serviceId,
-                'entryPoint': 'wizard',
-                'prefill': <String, dynamic>{},
-              }))['id']
-              as String;
+      final originalOrderId = _rebooking?['originalOrderId'];
+      _draftId ??= originalOrderId is String
+          ? await _api.createRebookingDraft(originalOrderId)
+          : (await _api.createDraftOrder({
+                  'serviceCatalogId': _serviceId,
+                  'entryPoint': 'wizard',
+                  'prefill': <String, dynamic>{},
+                }))['id']
+                as String;
       await _api.submitDraftOrder(_draftId!, _requestBody());
       _openOrder();
     } on ApiException catch (error) {
@@ -421,7 +481,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       child: Column(
         children: [
           BookingHeader(
-            title: strings.newRequest,
+            title: _rebooking == null ? strings.newRequest : strings.bookAgain,
             subtitle: strings.stepOf(_step.index + 1, _Step.values.length),
             onBack: _back,
           ),
@@ -558,15 +618,30 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       ? strings.priceFrom(_price!)
       : _price;
 
+  Widget? _whoAndPrice(OrderLocalizations strings) {
+    if (_rebooking != null) {
+      final business = _rebooking!['business'] as Map?;
+      return BookingText(
+        strings.whoGetsRebooking(
+          business?['name'] as String?,
+          bookable: business?['package'] != null,
+          askedFirst: business?['askedFirst'] == true,
+        ),
+      );
+    }
+    // The request goes to every business, not only to the one of this package.
+    return _price != null && !_priceIsLowest
+        ? BookingText(strings.priceMayDiffer)
+        : null;
+  }
+
   List<Widget> _questionsStep(OrderLocalizations strings) => [
     BookingCard(
       children: [
         BookingRow(strings.service, _serviceName),
         if (_price != null)
           BookingRow(strings.selectedPrice, _priceText(strings)!),
-        // The request goes to every business, not only to the one of this package.
-        if (_price != null && !_priceIsLowest)
-          BookingText(strings.priceMayDiffer),
+        ?_whoAndPrice(strings),
       ],
     ),
     if (_sendError != null && _questionErrors.isNotEmpty)
@@ -600,21 +675,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   ];
 
   Future<void> _pickTime() async {
-    final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _time ?? now.add(const Duration(days: 1)),
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(const Duration(days: 365)),
-    );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_time ?? now),
-    );
+    final time = await pickDateTime(context, _time);
     if (time == null || !mounted) return;
     setState(() {
-      _time = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _time = time;
       _timeError = false;
     });
   }
@@ -683,9 +747,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         BookingRow(strings.service, _serviceName),
         if (_price != null)
           BookingRow(strings.selectedPrice, _priceText(strings)!),
-        // The request goes to every business, not only to the one of this package.
-        if (_price != null && !_priceIsLowest)
-          BookingText(strings.priceMayDiffer),
+        ?_whoAndPrice(strings),
         for (final question in _visibleQuestions)
           if (_answerText(question, strings) case final String answer)
             BookingRow(question['label'] as String, answer),
@@ -699,7 +761,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         BookingRow(strings.description, _description.text.trim()),
       ],
     ),
-    BookingText(strings.whoGetsRequest),
+    if (_rebooking == null) BookingText(strings.whoGetsRequest),
     BookingText(strings.offlinePaymentNotice),
     if (_sendError != null)
       BookingError(bookingErrorText(_sendError!, strings)),

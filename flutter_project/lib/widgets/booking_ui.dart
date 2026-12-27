@@ -45,6 +45,25 @@ String formatDateTime(BuildContext context, DateTime time) {
       '${material.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
 }
 
+/// Asks for a date and then a time within the next year.
+Future<DateTime?> pickDateTime(BuildContext context, DateTime? current) async {
+  final now = DateTime.now();
+  final date = await showDatePicker(
+    context: context,
+    initialDate: current ?? now.add(const Duration(days: 1)),
+    firstDate: DateTime(now.year, now.month, now.day),
+    lastDate: now.add(const Duration(days: 365)),
+  );
+  if (date == null || !context.mounted) return null;
+  final time = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay.fromDateTime(current ?? now),
+  );
+  return time == null
+      ? null
+      : DateTime(date.year, date.month, date.day, time.hour, time.minute);
+}
+
 /// The chosen time of an order, or how flexible it is.
 String formatBookingTime(BuildContext context, Map<String, dynamic> order) {
   final raw = order['scheduledAt'];

@@ -111,6 +111,39 @@ class _FakeApi implements OrderRequestApi {
     return {'id': orderId};
   }
 
+  final List<String> rebooked = [];
+  bool failEarlier = false;
+  final Map<String, dynamic> earlier = {
+    'originalOrderId': 'order-9',
+    'serviceCatalogId': 'service-1',
+    'serviceName': 'Oil change',
+    'description': _description,
+    'address': '9 Old St',
+    'locationLat': 43.1,
+    'locationLng': -79.1,
+    'answers': {'size': 'l', 'rooms': '3'},
+    'photos': <Map<String, dynamic>>[],
+    'business': {
+      'name': 'Old Business',
+      'askedFirst': true,
+      'package': {'name': 'Fast', 'price': 95, 'currency': 'CAD'},
+    },
+  };
+
+  @override
+  Future<Map<String, dynamic>> getRebooking(String orderId) async {
+    if (failEarlier) {
+      throw ApiException(statusCode: 409, message: 'No longer offered');
+    }
+    return earlier;
+  }
+
+  @override
+  Future<String> createRebookingDraft(String orderId) async {
+    rebooked.add(orderId);
+    return 'order-again';
+  }
+
   @override
   Future<String> uploadImageBytes(String fileName, List<int> bytes) async =>
       '/uploads/$fileName';
@@ -437,13 +470,66 @@ void main() {
     expect(find.text('Auto'), findsOneWidget);
   });
 
-  testWidgets('opens the list of services for the reorder arguments', (
+  const again = {'originalOrderId': 'order-9'};
+
+  testWidgets('books an earlier order again, at a new time and today’s price', (
     tester,
   ) async {
-    await open(
-      tester,
-      arguments: {'originalOrderId': 'order-9', 'prefill': true},
+    api.fields[1].remove('showIf');
+    await open(tester, arguments: again);
+    expect(find.text('Book again'), findsOneWidget);
+    expect(find.text('CAD 95.00'), findsOneWidget);
+    expect(find.textContaining('which is asked first'), findsOneWidget);
+    await tap(tester, 'Next');
+    await tap(tester, 'Next');
+    expect(find.text('Choose a date and time in the future.'), findsOneWidget);
+    await tap(tester, 'Choose a date');
+    await tap(tester, 'OK');
+    await tap(tester, 'OK');
+    await tap(tester, 'Next');
+    expect(find.text('Large'), findsOneWidget);
+    expect(find.text('CAD 95.00'), findsOneWidget);
+    await tap(tester, 'Send request');
+    expect(api.drafts, isEmpty);
+    expect(api.rebooked, ['order-9']);
+    expect(api.sentTo, ['order-again']);
+    expect(api.sent.single, {
+      'description': _description,
+      'address': '9 Old St',
+      'locationLat': 43.1,
+      'locationLng': -79.1,
+      'scheduleFlexibility': 'specific',
+      'scheduledAt': isA<String>(),
+      // The website saved the number as text.
+      'answers': {'size': 'l', 'rooms': 3},
+      'photos': [],
+    });
+    expect(opened, ['order-again']);
+  });
+
+  testWidgets('says when the earlier business can no longer be booked', (
+    tester,
+  ) async {
+    api.earlier['business'] = {
+      'name': 'Old Business',
+      'askedFirst': false,
+      'package': null,
+    };
+    await open(tester, arguments: again);
+    expect(
+      find.textContaining('Old Business can no longer be booked'),
+      findsOneWidget,
     );
+    expect(find.text('From CAD 79.00'), findsOneWidget);
+  });
+
+  testWidgets('shows why an earlier order cannot be booked again', (
+    tester,
+  ) async {
+    api.failEarlier = true;
+    await open(tester, arguments: again);
+    expect(find.text('No longer offered'), findsOneWidget);
+    await tap(tester, 'Choose a service');
     expect(find.text('Auto'), findsOneWidget);
   });
 

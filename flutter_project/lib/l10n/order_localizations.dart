@@ -286,6 +286,84 @@ class OrderLocalizations {
   String get matchFull => _isFrench
       ? 'Cette entreprise est complète au moment choisi. Votre demande reste ouverte : cherchez une autre entreprise.'
       : 'This business is full at the time you chose. Your request is still open: look for another business.';
+
+  // Booking again, and another time for a confirmed booking.
+  String get bookAgain => _isFrench ? 'Réserver à nouveau' : 'Book again';
+  String whoGetsRebooking(
+    String? business, {
+    required bool bookable,
+    required bool askedFirst,
+  }) {
+    if (business == null) {
+      return _isFrench
+          ? 'Votre demande est envoyée aux entreprises qui offrent ce service.'
+          : 'Your request goes to the businesses that offer this service.';
+    }
+    if (!bookable) {
+      return _isFrench
+          ? '$business ne peut plus être réservée pour ce service. Votre demande est envoyée à d’autres entreprises.'
+          : '$business can no longer be booked for this service. Your request goes to other businesses.';
+    }
+    if (askedFirst) {
+      return _isFrench
+          ? 'C’est le prix actuel de $business, qui est demandée en premier. Si elle n’est pas libre à votre heure, une autre entreprise est cherchée, peut-être à un autre prix. Rien n’est réservé avant votre confirmation.'
+          : 'This is the price of today of $business, which is asked first. If it cannot take your time, another business is searched, which may have another price. Nothing is booked before you confirm.';
+    }
+    return _isFrench
+        ? 'C’est le prix actuel de $business, qui peut être une des entreprises invitées. Une autre peut avoir un autre prix. Rien n’est réservé avant votre choix.'
+        : 'This is the price of today of $business, which can be one of the invited businesses. Another one may have another price. Nothing is booked before you choose.';
+  }
+
+  String earlierBusinessNotFree(String business) => _isFrench
+      ? '$business n’a pas pu prendre cette demande : d’autres entreprises ont été cherchées.'
+      : '$business could not take this request, so other businesses were searched.';
+  String get proposeOtherTime =>
+      _isFrench ? 'Proposer une autre heure' : 'Propose another time';
+  String get newTime => _isFrench ? 'Nouvelle heure' : 'New time';
+  String get sendProposal =>
+      _isFrench ? 'Envoyer la proposition' : 'Send proposal';
+  String get keepTime =>
+      _isFrench ? 'Garder l’heure actuelle' : 'Keep current time';
+  String get withdrawProposal =>
+      _isFrench ? 'Retirer la proposition' : 'Withdraw proposal';
+  String get acceptNewTime =>
+      _isFrench ? 'Accepter la nouvelle heure' : 'Accept new time';
+  String get declineNewTime =>
+      _isFrench ? 'Refuser la nouvelle heure' : 'Decline new time';
+  String changesWhenAccepted({required bool isCustomer}) => isCustomer
+      ? (_isFrench
+            ? 'La réservation ne change que si l’entreprise accepte.'
+            : 'The booking changes only when the business accepts.')
+      : (_isFrench
+            ? 'La réservation ne change que si le client accepte.'
+            : 'The booking changes only when the customer accepts.');
+  String youProposed(String time, {required bool isCustomer}) => isCustomer
+      ? (_isFrench
+            ? 'Vous avez proposé une nouvelle heure : $time. En attente de l’entreprise.'
+            : 'You proposed a new time: $time. Waiting for the business.')
+      : (_isFrench
+            ? 'Vous avez proposé une nouvelle heure : $time. En attente du client.'
+            : 'You proposed a new time: $time. Waiting for the customer.');
+  String otherProposed(String time, {required bool byCustomer}) => byCustomer
+      ? (_isFrench
+            ? 'Le client propose une nouvelle heure : $time.'
+            : 'The customer proposes a new time: $time.')
+      : (_isFrench
+            ? 'L’entreprise propose une nouvelle heure : $time.'
+            : 'The business proposes a new time: $time.');
+  String currentTimeStays(String time) => _isFrench
+      ? 'Sans accord, l’heure actuelle reste : $time.'
+      : 'Without an agreement the current time stays: $time.';
+  String timeDeclined(String time) => _isFrench
+      ? 'L’heure proposée ($time) a été refusée. La réservation garde son heure actuelle.'
+      : 'The proposed time ($time) was declined. The booking keeps its current time.';
+  String proposedTimeFull({required bool isCustomer}) => isCustomer
+      ? (_isFrench
+            ? 'Cette entreprise est complète à l’heure proposée. La réservation garde son heure actuelle : refusez, puis proposez une autre heure.'
+            : 'This business is full at the proposed time. The booking keeps its current time: decline, then propose another time.')
+      : (_isFrench
+            ? 'Votre entreprise est déjà complète à l’heure proposée. La réservation garde son heure actuelle : refusez, puis proposez une autre heure.'
+            : 'Your business is already full at the proposed time. The booking keeps its current time: decline, then propose another time.');
   String get startWork => _isFrench ? 'Commencer le travail' : 'Start work';
   String get finishWork => _isFrench ? 'Terminer le travail' : 'Finish work';
   String get offlinePaymentNoticeForBusiness => _isFrench

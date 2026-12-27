@@ -3,6 +3,7 @@ import '../../theme/app_theme.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../l10n/order_localizations.dart';
+import '../../widgets/booking_time_change.dart';
 import '../../widgets/booking_ui.dart';
 
 /// Order detail screen with Details, Contract, and Chat tabs.
@@ -450,7 +451,25 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
               BookingText(strings.reasonGiven(o['cancelReason'] as String)),
             const SizedBox(height: 16),
           ],
+          if (_isCustomer &&
+              const ['submitted', 'matching', 'matched'].contains(status) &&
+              (o['rebookedFrom'] as Map?)?['asked'] == false)
+            BookingText(
+              strings.earlierBusinessNotFree(
+                (o['rebookedFrom'] as Map)['businessName'] as String,
+              ),
+            ),
           if (_isCustomer) ..._customerNextStep(o, strings),
+          if (o['viewerSide'] != null &&
+              const ['contracted', 'paid'].contains(status)) ...[
+            BookingTimeChange(
+              order: o,
+              isCustomer: o['viewerSide'] == 'customer',
+              api: _decisions,
+              onChanged: _loadOrder,
+            ),
+            const SizedBox(height: 10),
+          ],
           if (_canSelectProvider) ...[
             _buildOffers(),
             const SizedBox(height: 16),
@@ -471,35 +490,6 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
             _contactTile(Icons.phone, o['providerPhone'].toString(), 'Call'),
           if (o['providerEmail'] != null)
             _contactTile(Icons.email, o['providerEmail'].toString(), 'Email'),
-          // Reorder button for completed orders
-          if ((o['status'] as String?)?.toLowerCase() == 'completed') ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.pushNamed(
-                    context,
-                    '/order/new',
-                    arguments: {
-                      'originalOrderId': widget.orderId,
-                      'prefill': true,
-                    },
-                  );
-                },
-                icon: const Icon(Icons.replay, size: 18),
-                label: const Text('Reorder'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.secondary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -541,10 +531,12 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
           onPressed: () => Navigator.pushReplacementNamed(
             context,
             '/order/new',
-            arguments: <String, dynamic>{
-              'serviceCatalogId': order['serviceCatalogId'],
-              'description': order['description'],
-            },
+            arguments: order['originalOrderId'] is String
+                ? <String, dynamic>{'originalOrderId': order['originalOrderId']}
+                : <String, dynamic>{
+                    'serviceCatalogId': order['serviceCatalogId'],
+                    'description': order['description'],
+                  },
           ),
         ),
         const SizedBox(height: 16),
@@ -579,6 +571,17 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
           onPressed: _confirming || _refusing || packageId is! String
               ? null
               : () => _answerMatch(packageId, confirm: false),
+        ),
+        const SizedBox(height: 16),
+      ],
+      'completed' || 'closed' || 'cancelled' => [
+        BookingButton(
+          label: strings.bookAgain,
+          onPressed: () => Navigator.pushNamed(
+            context,
+            '/order/new',
+            arguments: <String, dynamic>{'originalOrderId': widget.orderId},
+          ),
         ),
         const SizedBox(height: 16),
       ],

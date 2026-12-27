@@ -15,8 +15,8 @@ interface Props {
 }
 
 const FULL: Record<BookingSide, string> = {
-  customer: 'This business is full at the proposed time. The booking keeps its current time: decline, or propose another time.',
-  business: 'Your business is already full at the proposed time. The booking keeps its current time: decline, or propose another time.',
+  customer: 'This business is full at the proposed time. The booking keeps its current time: decline, then propose another time.',
+  business: 'Your business is already full at the proposed time. The booking keeps its current time: decline, then propose another time.',
 };
 
 /** Either side proposes another time before the work starts; it changes only when the other side accepts. */

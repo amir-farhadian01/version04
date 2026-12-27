@@ -2360,7 +2360,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
       timeProposal,
       viewerSide,
       ...(order.customerId === userId
-        ? { lastSubmitMatchOutcome: customerLastSubmitMatchOutcome(order), rebookedFrom: await rebookedFrom(order) }
+        ? { lastSubmitMatchOutcome: customerLastSubmitMatchOutcome(order), originalOrderId: order.originalOrderId ?? null, rebookedFrom: await rebookedFrom(order) }
         : {}),
       serviceCatalog: order.serviceCatalog,
       schema: resolved.schema,

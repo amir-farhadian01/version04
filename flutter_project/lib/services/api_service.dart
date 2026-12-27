@@ -33,10 +33,28 @@ abstract interface class OrderRequestApi {
     Map<String, dynamic> body,
   );
   Future<String> uploadImageBytes(String fileName, List<int> bytes);
+
+  /// What a new request from a finished or cancelled order starts with.
+  Future<Map<String, dynamic>> getRebooking(String orderId);
+
+  /// The id of a draft that belongs to that earlier order.
+  Future<String> createRebookingDraft(String orderId);
+}
+
+/// Another time for a confirmed booking; the other side has to accept it.
+abstract interface class BookingTimeApi {
+  Future<void> proposeTime(String orderId, DateTime startAt);
+
+  /// [answer] is `accept`, `decline` or `withdraw`.
+  Future<void> answerTimeProposal(
+    String orderId,
+    String proposalId,
+    String answer,
+  );
 }
 
 /// What the customer decides after a business was found.
-abstract interface class OrderDecisionApi {
+abstract interface class OrderDecisionApi implements BookingTimeApi {
   Future<void> confirmBooking(String orderId, String packageId);
 
   /// Refuses the business that was found and looks for another one.
@@ -48,7 +66,7 @@ abstract interface class OrderDecisionApi {
 }
 
 /// Invitations and bookings of one business.
-abstract interface class BusinessBookingsApi {
+abstract interface class BusinessBookingsApi implements BookingTimeApi {
   Future<Map<String, dynamic>> getWorkspaceInbox(
     String workspaceId,
     List<String> statuses,
@@ -745,6 +763,32 @@ class ApiService
     '/orders/$orderId/confirm-booking',
     body: <String, dynamic>{'packageId': packageId},
   );
+
+  @override
+  Future<Map<String, dynamic>> getRebooking(String orderId) =>
+      get('/orders/$orderId/rebooking');
+
+  @override
+  Future<String> createRebookingDraft(String orderId) async {
+    final response = await post(
+      '/orders/$orderId/reorder',
+      body: <String, dynamic>{},
+    );
+    return (response['data'] as Map)['id'] as String;
+  }
+
+  @override
+  Future<void> proposeTime(String orderId, DateTime startAt) => post(
+    '/orders/$orderId/time-proposals',
+    body: <String, dynamic>{'startAt': startAt.toUtc().toIso8601String()},
+  );
+
+  @override
+  Future<void> answerTimeProposal(
+    String orderId,
+    String proposalId,
+    String answer,
+  ) => post('/orders/$orderId/time-proposals/$proposalId/$answer');
 
   @override
   Future<void> refuseMatch(String orderId, String packageId) => post(

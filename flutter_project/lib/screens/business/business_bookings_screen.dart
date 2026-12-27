@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/order_localizations.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/booking_time_change.dart';
 import '../../widgets/booking_ui.dart';
 
 /// Invitations and bookings of one business: answer, start and finish.
@@ -409,6 +410,14 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
           ),
         ],
         if (status == 'contracted' || status == 'paid') ...[
+          const SizedBox(height: 10),
+          BookingTimeChange(
+            key: ValueKey('time $orderId'),
+            order: order,
+            isCustomer: false,
+            api: _api,
+            onChanged: _load,
+          ),
           const SizedBox(height: 10),
           if (_reasonForId == orderId)
             _reasonForm(

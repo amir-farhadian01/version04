@@ -213,6 +213,7 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen>
     final service =
         order['serviceName'] as String? ??
         order['title'] as String? ??
+        (order['serviceCatalog'] as Map?)?['name'] as String? ??
         'Service';
     final provider = order['providerName'] as String? ?? '';
     final status = order['status'] as String? ?? 'pending';
