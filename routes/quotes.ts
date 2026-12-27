@@ -3,9 +3,10 @@ import { OrderStatus, Prisma, QuoteStatus } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
-import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import { resolveEffectiveBookingMode } from '../lib/matching/eligibility.js';
 import { publish } from '../lib/bus.js';
+import { scheduleJob } from '../lib/orderJob.js';
 import {
   assertBookingPartyEligible,
   ProviderNotEligibleError,
@@ -103,6 +104,7 @@ async function acceptSentQuote(
     data: { ...orderData, status: OrderStatus.contracted },
   });
   if (claimed.count !== 1) throw new QuoteAcceptConflict();
+  await scheduleJob(tx, await tx.order.findUniqueOrThrow({ where: { id: quote.orderId }, select: { id: true, scheduledAt: true } }));
   return tx.quote.update({
     where: { id: quote.id, status: QuoteStatus.SENT },
     data: { status: QuoteStatus.ACCEPTED, respondedAt: new Date() },
@@ -194,7 +196,7 @@ router.get('/order/:orderId', authenticate, async (req: AuthRequest, res: Respon
     let isMember = false;
     if (order.matchedWorkspaceId) {
       try {
-        await assertWorkspaceMember(userId, order.matchedWorkspaceId);
+        await assertWorkspaceCrmAccess(userId, order.matchedWorkspaceId);
         isMember = true;
       } catch (e) {
         if (!(e instanceof WorkspaceAccessError)) throw e;
@@ -239,7 +241,7 @@ router.post('/order/:orderId', authenticate, async (req: AuthRequest, res: Respo
 
     // Verify user is a workspace member
     try {
-      await assertWorkspaceMember(userId, order.matchedWorkspaceId);
+      await assertWorkspaceCrmAccess(userId, order.matchedWorkspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ code: 'FORBIDDEN', message: 'Only workspace members can create quotes' });
@@ -327,7 +329,7 @@ router.get('/:quoteId', authenticate, async (req: AuthRequest, res: Response, ne
     let isMember = false;
     if (quote.order.matchedWorkspaceId) {
       try {
-        await assertWorkspaceMember(userId, quote.order.matchedWorkspaceId);
+        await assertWorkspaceCrmAccess(userId, quote.order.matchedWorkspaceId);
         isMember = true;
       } catch (e) {
         if (!(e instanceof WorkspaceAccessError)) throw e;
@@ -337,7 +339,9 @@ router.get('/:quoteId', authenticate, async (req: AuthRequest, res: Response, ne
       return res.status(403).json({ code: 'FORBIDDEN', message: 'Not authorized' });
     }
 
-    res.json({ data: quote });
+    // A quote waits for the customer, so the business does not receive the id of the customer with it.
+    const { customerId, ...order } = quote.order;
+    res.json({ data: { ...quote, order: isCustomer ? { ...order, customerId } : order } });
   } catch (err) {
     next(err);
   }
@@ -365,7 +369,7 @@ router.put('/:quoteId', authenticate, async (req: AuthRequest, res: Response, ne
     // Verify workspace membership
     if (existing.order.matchedWorkspaceId) {
       try {
-        await assertWorkspaceMember(userId, existing.order.matchedWorkspaceId);
+        await assertWorkspaceCrmAccess(userId, existing.order.matchedWorkspaceId);
       } catch (e) {
         if (e instanceof WorkspaceAccessError) {
           return res.status(403).json({ code: 'FORBIDDEN', message: 'Only workspace members can edit quotes' });
@@ -449,7 +453,7 @@ router.post('/:quoteId/send', authenticate, async (req: AuthRequest, res: Respon
     // Verify workspace membership
     if (quote.order.matchedWorkspaceId) {
       try {
-        await assertWorkspaceMember(userId, quote.order.matchedWorkspaceId);
+        await assertWorkspaceCrmAccess(userId, quote.order.matchedWorkspaceId);
       } catch (e) {
         if (e instanceof WorkspaceAccessError) {
           return res.status(403).json({ code: 'FORBIDDEN', message: 'Only workspace members can send quotes' });

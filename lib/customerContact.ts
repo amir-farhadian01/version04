@@ -46,7 +46,7 @@ export function pickedWorkspaceWhere(workspaceId: string): Prisma.OrderWhereInpu
 const COUNTRY = /^(canada|ca)$/i;
 const POSTAL_CODE = /\b[a-z]\d[a-z][\s-]?\d[a-z]\d\b/gi;
 const STREET_NAME =
-  /(^(rue|avenue|av|boulevard|boul|chemin|ch|route|place|allée|montée|rang)\.?\s)|(\s(street|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|way|court|ct|crescent|cres|place|pl|circle|cir|highway|hwy|parkway|pkwy|terrace|trail|square|sq)\.?(\s(n|s|e|w|ne|nw|se|sw|north|south|east|west))?$)/i;
+  /(^(rue|avenue|av|boulevard|boul|chemin|ch|route|place|allée|montée|rang)\.?\s)|(\s(street|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|way|court|ct|crescent|cres|place|pl|circle|cir|highway|hwy|parkway|pkwy|terrace|trail|square|sq|grove|gardens|mews)\.?(\s(n|s|e|w|ne|nw|se|sw|north|south|east|west))?$)/i;
 
 /** City and province of an address written by hand. Empty when they cannot be told from the street. */
 export function areaOfAddress(address: string | null | undefined): string {
@@ -54,19 +54,23 @@ export function areaOfAddress(address: string | null | undefined): string {
     .split(/[,\n]/)
     .slice(1) // The first part is the street, also when it has no number.
     .map((part) => part.replace(POSTAL_CODE, '').trim())
-    .filter((part) => part && !/\d/.test(part) && !STREET_NAME.test(part) && !COUNTRY.test(part));
+    .filter((part) => part && !/\d/.test(part) && !UNIT.test(part) && !STREET_NAME.test(part) && !COUNTRY.test(part));
   return parts.slice(-2).join(', ');
 }
 
 const EMAIL = /[\w.%+-]+@[\w-]+(\.[\w-]+)+/g;
 const PHONE = /(?<![\w/.-])(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?![\w-])/g;
+/** Other ways to write a number: with a country code, or in small groups. A date is not one. */
+const LONG_NUMBER = /(?<![\w-])(?!\d{4}-\d{2}-\d{2})\+?\(?\d(?:[\s().-]{0,2}\d){9,13}(?!\w)/g;
+const UNIT = /^(apt|apartment|unit|suite|floor|appartement|bureau|app)\b/i;
 const HIDDEN = '•••';
 
 /** Free text of the customer, without an email, a phone number or the address of the order. */
-function hideInText(text: string, address: string | null | undefined): string {
-  let shown = text.replace(EMAIL, HIDDEN).replace(PHONE, HIDDEN).replace(POSTAL_CODE, HIDDEN);
-  const street = (address ?? '').split(/[,\n]/)[0]!.trim();
-  for (const known of [address?.trim() ?? '', street]) {
+export function hideInText(text: string, address: string | null | undefined): string {
+  let shown = text.replace(EMAIL, HIDDEN).replace(PHONE, HIDDEN).replace(LONG_NUMBER, HIDDEN).replace(POSTAL_CODE, HIDDEN);
+  const parts = (address ?? '').split(/[,\n]/).map((part) => part.trim());
+  const streets = parts.filter((part, index) => index === 0 || /\d/.test(part) || STREET_NAME.test(part));
+  for (const known of [address?.trim() ?? '', ...streets]) {
     if (known.length < 5) continue;
     const literal = known.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     shown = shown.replace(new RegExp(literal, 'gi'), HIDDEN);
@@ -74,7 +78,7 @@ function hideInText(text: string, address: string | null | undefined): string {
   return shown;
 }
 
-const CONTACT_FIELD = /phone|mobile|e-?mail|courriel|téléphone|address|adresse|postal|street|surname|last.?name|full.?name/i;
+const CONTACT_FIELD = /^(your |the |customer |client )?name$|contact|\bcell|\btel\b|^(lat|lng|lon|latitude|longitude)$|phone|mobile|e-?mail|courriel|téléphone|address|adresse|postal|street|surname|last.?name|full.?name/i;
 
 /** Questions of the form that ask for contact details, by their type or their label. */
 function contactFieldIds(schema: unknown): Set<string> {
@@ -89,6 +93,7 @@ function contactFieldIds(schema: unknown): Set<string> {
 
 function hideInAnswers(value: unknown, address: string | null | undefined, hiddenIds: Set<string>): unknown {
   if (typeof value === 'string') return hideInText(value, address);
+  if (typeof value === 'number') return Math.abs(value) >= 1e9 ? HIDDEN : value;
   if (Array.isArray(value)) return value.map((item) => hideInAnswers(item, address, hiddenIds));
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(
@@ -134,7 +139,7 @@ type CustomerName = {
 
 function firstNameOf(customer: CustomerName): string {
   const first = (customer.firstName?.trim() || customer.displayName?.trim() || '').split(/\s+/)[0]!;
-  return !first || /[@\d]/.test(first) ? 'Customer' : first;
+  return !first || /[@\d._]/.test(first) ? 'Customer' : first;
 }
 
 /** The customer as a business may see it: everything after the choice, the first name before it. */

@@ -9,7 +9,7 @@ import prisma from '../lib/db.js';
 import { publish } from '../lib/bus.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { phaseFromStatus } from '../lib/orderPhase.js';
-import { customerForBusiness, customerPickedBusiness, hideContactInOrder } from '../lib/customerContact.js';
+import { customerForBusiness, customerPickedBusiness, hideContactInOrder, hideInText } from '../lib/customerContact.js';
 import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import { userHasActiveInboxAttemptForOrder } from '../lib/orderNegotiationAccess.js';
 import { generateContractDraft } from '../lib/contractDraft.js';
@@ -21,7 +21,7 @@ import {
   lockProviderCalendar,
   ProviderCapacityExceededError,
 } from '../lib/bookingCapacity.js';
-import { scheduleJob } from '../lib/orderJob.js';
+import { lastMatchEndedAt, scheduleJob } from '../lib/orderJob.js';
 import { notifyBusinessBookingConfirmed } from '../lib/orderLifecycleNotifications.js';
 import {
   assertBookingPartyEligible,
@@ -142,6 +142,39 @@ function orderForBusiness(order: OrderForContracts): OrderForContracts {
   if (customerPickedBusiness(order)) return order;
   const customer = { ...customerForBusiness(order.customer, false), id: order.customer.id, email: '' };
   return { ...hideContactInOrder(order), customerId: order.customerId, customer };
+}
+
+/** For the text of a contract, which stays the same after the choice. */
+function orderForContractText(order: OrderForContracts): OrderForContracts {
+  const shown = orderForBusiness(order);
+  if (customerPickedBusiness(order)) return shown;
+  const place = 'The exact address is the one in the order. The business receives it when the booking is confirmed.';
+  return { ...shown, address: shown.address ? `${shown.address}. ${place}` : place };
+}
+
+/**
+ * The contracts of an order as its business may read them: only what was written in its own match,
+ * and before the choice without the id of the customer and without contact details in the notes.
+ */
+async function contractsForBusiness(order: OrderForContracts): Promise<OrderForContracts['orderContract']> {
+  const shell = order.orderContract;
+  if (!shell) return null;
+  const endedAt = await lastMatchEndedAt(prisma, order.id);
+  const own = ({ createdAt }: { createdAt: Date }) => !endedAt || createdAt > endedAt;
+  const picked = customerPickedBusiness(order);
+  const id = (value: string) => (picked || value !== order.customerId ? value : '');
+  const note = (value: string | null) => (picked || value === null ? value : hideInText(value, order.address));
+  const version = (row: (typeof shell.versions)[number]) => ({
+    ...row,
+    reviewedById: row.reviewedById === null ? null : id(row.reviewedById) || null,
+    reviewNote: note(row.reviewNote),
+  });
+  return {
+    ...shell,
+    currentVersion: shell.currentVersion && own(shell.currentVersion) ? version(shell.currentVersion) : null,
+    versions: shell.versions.filter(own).map(version),
+    events: shell.events.filter(own).map((event) => ({ ...event, actorId: id(event.actorId), note: note(event.note) })),
+  };
 }
 
 function contractsGate(order: { matchedProviderId: string | null; status: OrderStatus }): {
@@ -298,7 +331,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       return res.status(gate.status).json({ error: gate.message, ...(gate.code ? { code: gate.code } : {}) });
     }
 
-    const shell = order.orderContract;
+    const shell = role === 'provider' ? await contractsForBusiness(order) : order.orderContract;
     if (!shell) {
       return res.json({ contract: null, versions: [], events: [] });
     }
@@ -327,7 +360,7 @@ router.post('/draft-from-ai', async (req: AuthRequest, res: Response) => {
     const loaded = await loadOrderForContracts(orderId);
     if (!loaded) return res.status(404).json({ error: 'Order not found' });
     const role = await resolveParticipantRole(loaded, req);
-    const order = orderForBusiness(loaded);
+    const order = orderForContractText(loaded);
     if (role === 'invited_provider') {
       return res.status(403).json({
         error: 'AI draft is available after your workspace is the matched provider.',
@@ -563,7 +596,7 @@ router.post('/draft-from-template', async (req: AuthRequest, res: Response) => {
     const loaded = await loadOrderForContracts(orderId);
     if (!loaded) return res.status(404).json({ error: 'Order not found' });
     const role = await resolveParticipantRole(loaded, req);
-    const order = orderForBusiness(loaded);
+    const order = orderForContractText(loaded);
     if (role === 'invited_provider') {
       return res.status(403).json({
         error: 'Template drafts are available after your workspace is the matched provider.',
@@ -960,11 +993,9 @@ router.get('/:versionId', async (req: AuthRequest, res: Response) => {
     if (!gate.ok) {
       return res.status(gate.status).json({ error: gate.message, ...(gate.code ? { code: gate.code } : {}) });
     }
-    const shell = order.orderContract;
+    const shell = role === 'provider' ? await contractsForBusiness(order) : order.orderContract;
     if (!shell) return res.status(404).json({ error: 'No contract for this order' });
-    const version = await prisma.contractVersion.findFirst({
-      where: { id: versionId, contractId: shell.id },
-    });
+    const version = shell.versions.find(({ id }) => id === versionId);
     if (!version) return res.status(404).json({ error: 'Version not found' });
     return res.json(version);
   } catch (err: unknown) {

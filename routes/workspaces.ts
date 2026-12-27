@@ -546,6 +546,11 @@ function pickedThisWorkspace(
   return offer.matchedWorkspaceId === workspaceId && customerPickedBusiness(offer);
 }
 
+/** Whole kilometres: exact distances to several places of a business give the position. */
+function distanceForInbox(picked: boolean, km: number | null): number | null {
+  return km === null || picked ? km : Math.round(km);
+}
+
 /** The schema tells which answers are contact details; the list itself does not send it. */
 function orderForInbox<T extends object>(picked: boolean, order: T, schemaSnapshot: unknown): T {
   if (picked) return order;
@@ -632,7 +637,7 @@ async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
         workspaceId: a.workspaceId,
         status: a.status,
         score: a.score,
-        distanceKm: a.distanceKm,
+        distanceKm: distanceForInbox(picked, a.distanceKm),
         invitedAt: a.invitedAt.toISOString(),
         matchedAt: a.matchedAt?.toISOString() ?? null,
         respondedAt: a.respondedAt?.toISOString() ?? null,
@@ -641,7 +646,7 @@ async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
         supersededAt: a.supersededAt?.toISOString() ?? null,
         lostReason: a.lostReason ?? null,
         lostFeedback: a.lostFeedback ?? null,
-        metadata: a.metadata,
+        metadata: picked ? a.metadata : null,
         package: a.package,
         order: orderForInbox(picked, {
           id: a.offer.id,
@@ -747,7 +752,7 @@ router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
       workspaceId: row.workspaceId,
       status: row.status,
       score: row.score,
-      distanceKm: row.distanceKm,
+      distanceKm: distanceForInbox(picked, row.distanceKm),
       invitedAt: row.invitedAt.toISOString(),
       matchedAt: row.matchedAt?.toISOString() ?? null,
       respondedAt: row.respondedAt?.toISOString() ?? null,
@@ -756,7 +761,7 @@ router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
       supersededAt: row.supersededAt?.toISOString() ?? null,
       lostReason: row.lostReason ?? null,
       lostFeedback: row.lostFeedback ?? null,
-      metadata: row.metadata,
+      metadata: picked ? row.metadata : null,
       package: row.package,
       order: orderForInbox(picked, {
         id: row.offer.id,

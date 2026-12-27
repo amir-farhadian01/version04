@@ -45,6 +45,14 @@ async function requireWorkspaceMembership(
   next();
 }
 
+/** The customer picked the business that gave out the work, and not another one afterwards. */
+function pickedPrime(item: {
+  primeWorkspaceId: string;
+  order: Parameters<typeof customerPickedBusiness>[0] & { matchedWorkspaceId: string | null };
+}): boolean {
+  return item.order.matchedWorkspaceId === item.primeWorkspaceId && customerPickedBusiness(item.order);
+}
+
 // ─── Routes ──────────────────────────────────────────────────────────────────
 
 /**
@@ -176,7 +184,7 @@ router.get(
           include: {
             order: {
               select: {
-                id: true, status: true, orderKind: true, description: true, scheduledAt: true, address: true,
+                id: true, status: true, orderKind: true, matchedWorkspaceId: true, description: true, scheduledAt: true, address: true,
                 jobRecord: { select: { id: true } },
                 serviceCatalog: { select: { name: true, category: true } },
                 customer: { select: { id: true, firstName: true, avatarUrl: true } },
@@ -191,7 +199,7 @@ router.get(
 
       // A subcontractor receives the address and the name after it accepted, not with the question.
       const data = items.map((item) => {
-        const picked = customerPickedBusiness(item.order) && !['pending', 'rejected'].includes(item.status);
+        const picked = pickedPrime(item) && !['pending', 'rejected'].includes(item.status);
         const { customer, ...order } = { ...item.order, jobRecord: undefined };
         return {
           ...item,
@@ -230,7 +238,7 @@ router.get(
           include: {
             order: {
               select: {
-                id: true, status: true, orderKind: true, description: true, scheduledAt: true, address: true,
+                id: true, status: true, orderKind: true, matchedWorkspaceId: true, description: true, scheduledAt: true, address: true,
                 jobRecord: { select: { id: true } },
                 serviceCatalog: { select: { name: true, category: true } },
               },
@@ -244,7 +252,7 @@ router.get(
 
       const data = items.map((item) => {
         const order = { ...item.order, jobRecord: undefined };
-        return { ...item, order: customerPickedBusiness(item.order) ? order : hideContactInOrder(order) };
+        return { ...item, order: pickedPrime(item) ? order : hideContactInOrder(order) };
       });
       res.json({ data, total, page: Number(page), pageSize: Number(pageSize) });
     } catch (error) {

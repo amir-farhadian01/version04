@@ -7,7 +7,10 @@ import { BookingMode, ContractVersionStatus, MatchAttemptStatus, OrderStatus } f
 import prisma from '../../lib/db.js';
 import ordersRoutes from '../orders.js';
 import orderContractsRoutes from '../orderContracts.js';
+import orderPaymentsRoutes from '../orderPayments.js';
+import quotesRoutes from '../quotes.js';
 import usersRoutes from '../users.js';
+import serviceCatalogRoutes from '../serviceCatalog.js';
 import workspaceCrmRoutes from '../workspaceCrm.js';
 import workspaceDashboardRoutes from '../workspaceDashboard.js';
 import workspacesRoutes from '../workspaces.js';
@@ -27,7 +30,10 @@ const describePostgres = process.env.RUN_POSTGRES_ORDER_SELECTION === '1' && iso
 const app = express();
 app.use(express.json());
 app.use('/api/orders/:orderId/contracts', orderContractsRoutes);
+app.use('/api/orders/:orderId/payments', orderPaymentsRoutes);
 app.use('/api/orders', ordersRoutes);
+app.use('/api/quotes', quotesRoutes);
+app.use('/api/service-catalog', serviceCatalogRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/workspaces', workspaceCrmRoutes);
 app.use('/api/workspaces', workspaceDashboardRoutes);
@@ -148,6 +154,13 @@ describePostgres('Contact details of the customer and contracts of the business 
     expect((await get(`orders/${id}`)).body.address).toBe(full);
   });
 
+  it('names the category of a service without its own questions', async () => {
+    const category = await prisma.category.create({ data: { name: `Category ${suffix}` } });
+    await prisma.serviceCatalog.update({ where: { id: catalog }, data: { categoryId: category.id } });
+    const { body } = await get(`service-catalog/${catalog}/schema`, customer);
+    expect(body).toMatchObject({ schema: null, breadcrumbs: [{ name: `Category ${suffix}` }] });
+  });
+
   it('gives the customer the whole order, and the email of a user to nobody else', async () => {
     const { id } = await order(OrderStatus.matched, MatchAttemptStatus.matched);
     expect((await get(`orders/${id}`, customer)).body).toMatchObject({ address: `${street}, Toronto, ON M5V 2T6`, customerId: customer });
@@ -178,6 +191,52 @@ describePostgres('Contact details of the customer and contracts of the business 
       status: OrderStatus.contracted, matchedProviderId: nextOwner, matchedWorkspaceId: nextWorkspace, matchedPackageId: packages[nextWorkspace]!,
     } });
     expect((await post(`orders/${id}/start-job`, nextOwner)).status).toBe(200);
+  });
+
+  it('hides who answered a contract and contact details in the answer until the choice', async () => {
+    const { id } = await order(OrderStatus.matched, MatchAttemptStatus.matched);
+    const version = await sendContract(id, owner);
+    const note = `Call me at ${phone} about ${street}`;
+    expect((await post(`orders/${id}/contracts/${version.id}/reject`, customer, { note, requestEdit: true })).status).toBe(200);
+    for (const path of [`orders/${id}/contracts`, `orders/${id}/contracts/${version.id}`]) {
+      const { status, body } = await get(path);
+      expect([path, status, leaks(body)]).toEqual([path, 200, []]);
+      expect(JSON.stringify(body)).toContain('Call me at •••');
+      expect(JSON.stringify((await get(path, customer)).body)).toContain(note);
+    }
+  });
+
+  it('does not show the next business what the earlier one wrote', async () => {
+    const { id, attemptId } = await order(OrderStatus.matched, MatchAttemptStatus.matched);
+    const earlier = await sendContract(id, owner);
+    expect((await post(`workspaces/${workspace}/inbox/${attemptId}/decline`, owner, { reason: 'No staff that day' })).status).toBe(200);
+    await prisma.order.update({ where: { id }, data: {
+      status: OrderStatus.matched, matchedProviderId: nextOwner, matchedWorkspaceId: nextWorkspace, matchedPackageId: packages[nextWorkspace]!,
+    } });
+    const own = await sendContract(id, nextOwner);
+    const { body } = await get(`orders/${id}/contracts`, nextOwner);
+    expect(body.versions.map((version: { id: string }) => version.id)).toEqual([own.id]);
+    expect((await get(`orders/${id}/contracts/${earlier.id}`, nextOwner)).status).toBe(404);
+  });
+
+  it('writes a contract before the choice without the address, and says where it is', async () => {
+    const { id } = await order(OrderStatus.matched, MatchAttemptStatus.matched);
+    const templateId = (await get(`orders/${id}/contracts/templates`)).body.templates[0].id;
+    const { status, body } = await post(`orders/${id}/contracts/draft-from-template`, owner, { templateId });
+    expect([status, leaks(body)]).toEqual([201, []]);
+    expect(JSON.stringify(body)).toContain('The exact address is the one in the order.');
+  });
+
+  it('gives a quote to the business without the id of the customer, and not to a client', async () => {
+    const { id } = await order(OrderStatus.matched, MatchAttemptStatus.matched);
+    const quote = await prisma.quote.create({ data: {
+      orderId: id, workspaceId: workspace, createdById: owner, title: 'Quote', lineItems: [], subtotal: 100, tax: 0, total: 100, status: 'SENT',
+    } });
+    const { status, body } = await get(`quotes/${quote.id}`);
+    expect([status, leaks(body)]).toEqual([200, []]);
+    expect((await get(`quotes/${quote.id}`, customer)).body.data.order.customerId).toBe(customer);
+    expect((await get(`quotes/${quote.id}`, client)).status).toBe(403);
+    expect((await get(`orders/${id}/payments/status`, client)).status).toBe(403);
   });
 
   it('still waits for the approval of a contract that the next business sent', async () => {

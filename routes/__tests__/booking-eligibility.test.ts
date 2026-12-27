@@ -9,7 +9,7 @@ import { MatchAttemptStatus, OrderStatus, QuoteStatus } from '@prisma/client';
 const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn(), count: vi.fn() },
   company: { count: vi.fn(), findUniqueOrThrow: vi.fn() },
-  order: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
+  order: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
   providerServicePackage: { findFirst: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), count: vi.fn() },
   serviceCatalog: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },
   offerMatchAttempt: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
@@ -35,6 +35,7 @@ vi.mock('../../lib/bus.js', () => ({ publish: vi.fn() }));
 vi.mock('../../lib/tokenBlacklist.js', () => ({ isTokenBlacklisted: async () => false }));
 vi.mock('../../lib/locationCache.js', () => ({ setOrderLocation: vi.fn() }));
 vi.mock('../../lib/workspaceAccess.js', () => ({
+  assertWorkspaceCrmAccess: vi.fn(),
   assertWorkspaceMember: vi.fn(),
   WorkspaceAccessError: class WorkspaceAccessError extends Error {},
 }));
@@ -131,6 +132,7 @@ function expectRefused(response: request.Response) {
 beforeEach(() => {
   vi.resetAllMocks();
   row = eligibleRow();
+  db.order.findUniqueOrThrow.mockResolvedValue({ id: 'order-1', scheduledAt: null });
   db.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({
     role: where.id.startsWith('provider') ? 'provider' : 'customer',
   }));

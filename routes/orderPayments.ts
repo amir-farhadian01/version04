@@ -13,7 +13,7 @@ import {
 import { phaseFromStatus } from '../lib/orderPhase.js';
 import { capturePaymentForOrder, initiatePaymentForOrder } from '../lib/stripeService.js';
 import { paymentProviders } from '../lib/paymentProvider.js';
-import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import { userHasActiveInboxAttemptForOrder } from '../lib/orderNegotiationAccess.js';
 
 const router = Router({ mergeParams: true });
@@ -33,7 +33,7 @@ async function paymentStatusAudience(
   if (uid === order.customerId || uid === order.matchedProviderId || STAFF_ROLES.has(role)) return 'full';
   if (order.matchedWorkspaceId) {
     try {
-      await assertWorkspaceMember(uid, order.matchedWorkspaceId);
+      await assertWorkspaceCrmAccess(uid, order.matchedWorkspaceId);
       return 'full';
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {

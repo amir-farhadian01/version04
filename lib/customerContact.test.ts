@@ -20,6 +20,8 @@ describe('areaOfAddress', () => {
     ['Unit 4, 12 King St W, Toronto, ON', 'Toronto, ON'],
     ['King Street, Queen Avenue, Toronto', 'Toronto'],
     ['12 rue Principale, Montréal, QC H2X 1Y4', 'Montréal, QC'],
+    ['12 King St, Apt B, Toronto', 'Toronto'],
+    ['Sunset House, Elm Grove, Toronto', 'Toronto'],
     ['12 King St W', ''], ['', ''], [null, ''],
   ])('%s: %s', (address, area) => expect(areaOfAddress(address)).toBe(area));
 });
@@ -38,10 +40,26 @@ it('hides contact details in the text and the answers of an order, and keeps the
   expect(hideContactInOrder({ answers: { email: 'x' } }).answers).toEqual({});
 });
 
+it.each([
+  ['Unit 5, 12 Main St, Toronto', 'Come to 12 Main St', 'Come to •••'],
+  ['', '+44 20 7946 0958 or 416 555 12 34', '••• or •••'],
+  ['', 'On 2027-01-05 10:30, budget 1500', 'On 2027-01-05 10:30, budget 1500'],
+])('hides other ways to write a contact detail (%s)', (address, description, shown) => {
+  expect(hideContactInOrder({ address, description }).description).toBe(shown);
+});
+
+it('hides answers that are a name, a number to call or a place on the map', () => {
+  expect(hideContactInOrder({
+    answers: { q1: 'Sample Person', q2: 4165550199, q3: { lat: 43.7, lng: -79.4 }, contact_name: 'Sample Person', q4: 4165550199, brand_name: 'Acme' },
+    schemaSnapshot: { fields: [{ id: 'q1', label: 'Contact name' }, { id: 'q2', label: 'Cell' }] },
+  }).answers).toEqual({ q3: {}, q4: '•••', brand_name: 'Acme' });
+});
+
 it('shows the first name before the choice and everything after it', () => {
   const customer = { id: 'customer-1', displayName: 'Sample Person', firstName: null, lastName: 'Person', phone: '1' };
   expect(customerForBusiness(customer, true)).toBe(customer);
   expect(customerForBusiness(customer, false)).toEqual({ id: null, displayName: 'Sample', firstName: 'Sample', lastName: null, phone: null });
   expect(customerNameForBusiness({ displayName: 'sample@example.com' }, false)).toBe('Customer');
+  expect(customerNameForBusiness({ firstName: 'sample.person' }, false)).toBe('Customer');
   expect(customerNameForBusiness(customer, true)).toBe('Sample Person');
 });
