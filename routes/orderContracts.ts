@@ -74,7 +74,7 @@ async function loadOrderForContracts(orderId: string) {
         },
       },
       matchedWorkspace: { select: { id: true, name: true } },
-      lineItems: { select: { totalPriceCents: true, packageSnapshot: true } },
+      lineItems: { select: { title: true, totalPriceCents: true, packageSnapshot: true } },
       orderContract: {
         include: {
           currentVersion: true,
@@ -680,9 +680,11 @@ router.post('/draft-from-template', async (req: AuthRequest, res: Response) => {
       .reverse()
       .join('\n---\n');
 
-    const ctx = buildContractTemplateContext(order, chatSummary);
+    // A custom bundle has several packages: the text names them all and their total.
+    const total = bundlePrice(order.lineItems);
+    const pkg = order.matchedPackage ?? (total && { ...total, name: order.lineItems.map(({ title }) => title).join(', ') });
+    const ctx = buildContractTemplateContext({ ...order, matchedPackage: pkg }, chatSummary);
     const rendered = renderContractTemplate(def, ctx);
-    const pkg = order.matchedPackage ?? bundlePrice(order.lineItems);
     const amount =
       pkg?.finalPrice != null && Number.isFinite(pkg.finalPrice) ? pkg.finalPrice : null;
     const currency = pkg?.currency ?? 'CAD';

@@ -72,11 +72,11 @@ export const apiLimiter = rateLimit({
 
 /**
  * File upload endpoints — prevent upload abuse.
- * 10 requests per minute per IP.
+ * 30 requests per minute per IP: a request with all its photos, sent twice, still fits.
  */
 export const uploadLimiter = rateLimit({
   windowMs: 60_000,
-  max: 10,
+  max: 30,
   standardHeaders: true,
   legacyHeaders: false,
   skip: skipInTest,

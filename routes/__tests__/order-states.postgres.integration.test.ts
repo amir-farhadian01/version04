@@ -9,6 +9,7 @@ import adminOrdersRoutes from '../adminOrders.js';
 import ordersRoutes from '../orders.js';
 import orderContractsRoutes from '../orderContracts.js';
 import orderPaymentsRoutes from '../orderPayments.js';
+import { CONTRACT_TEMPLATE_DEFINITIONS } from '../../lib/contractTemplateCatalog.js';
 import { signAccessToken } from '../../lib/jwt.js';
 
 const capture = vi.hoisted(() => vi.fn());
@@ -125,11 +126,16 @@ describePostgres('States of an order (PostgreSQL, opt-in disposable target only)
       customerId: ids.customer, type: 'income', amount: 79, category: 'order_payment_capture', description: `order:${paid.id}|currency:CAD|`,
     } });
     expect((await match(paid.id)).status).toBe(409);
+    // The money was taken, but the order was not saved after it.
+    const interrupted = await order(OrderStatus.contracted, { payment: { create: { amount: 7900, commission: 0, deduction: 0, status: 'captured' } } });
+    await approvedContract(interrupted.id);
+    expect((await match(interrupted.id)).status).toBe(409);
+    expect((await call(`orders/${interrupted.id}/payments/session`, 'customer')).body.code).toBe('ALREADY_PAID');
     expect((await match((await order(OrderStatus.contracted)).id)).status).toBe(200);
   });
 
   it('writes the total of a custom bundle into its contract', async () => {
-    const item = (totalPriceCents: number, currency: string) => ({ title: 'Item', unitPriceCents: totalPriceCents, totalPriceCents, packageSnapshot: { currency } });
+    const item = (totalPriceCents: number, currency: string) => ({ title: `Item ${totalPriceCents}`, unitPriceCents: totalPriceCents, totalPriceCents, packageSnapshot: { currency } });
     const bundle = (...items: ReturnType<typeof item>[]) => order(OrderStatus.submitted, {
       matchedPackageId: null, orderKind: OrderKind.custom_bundle, lineItems: { create: items },
     });
@@ -141,6 +147,10 @@ describePostgres('States of an order (PostgreSQL, opt-in disposable target only)
     const { id } = await bundle(item(7950, 'USD'), item(2000, 'USD'));
     expect(await draft(id)).toEqual([99.5, 'USD']);
     expect(await draft(id, { amount: 90, currency: 'USD' })).toEqual([90, 'USD']);
+    const template = await call(`orders/${id}/contracts/draft-from-template`, 'provider', { templateId: CONTRACT_TEMPLATE_DEFINITIONS[0]!.id });
+    expect(template.body.version).toMatchObject({ amount: 99.5, currency: 'USD' });
+    expect(`${template.body.version.termsMarkdown}${template.body.version.scopeSummary}`).toContain('99.50 USD');
+    expect(`${template.body.version.termsMarkdown}${template.body.version.scopeSummary}`).toContain('Item 7950, Item 2000');
     expect((await draft((await bundle(item(100, 'USD'), item(100, 'CAD'))).id))[0]).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import fs from 'fs/promises';
+import path from 'path';
 
 /** The files the app shows: photos, videos and PDF. A page or a script is never one of them. */
 export type UploadedFileType = { extension: string; mimeType: string };
@@ -8,6 +9,12 @@ const TYPES = {
   mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
   pdf: 'application/pdf',
 } as const;
+
+/** By the name of a stored file; `jpeg` is in the names of older uploads. */
+export function isShownInBrowser(filePath: string): boolean {
+  const extension = path.extname(filePath).slice(1).toLowerCase();
+  return extension === 'jpeg' || extension in TYPES;
+}
 
 const HEIC_BRANDS = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1']);
 const AVIF_BRANDS = new Set(['avif', 'avis']);
@@ -41,8 +48,8 @@ export function detectUploadedType(head: Buffer): UploadedFileType | null {
   return extension && { extension, mimeType: TYPES[extension] };
 }
 
-export async function readUploadedType(path: string): Promise<UploadedFileType | null> {
-  const file = await fs.open(path, 'r');
+export async function readUploadedType(filePath: string): Promise<UploadedFileType | null> {
+  const file = await fs.open(filePath, 'r');
   try {
     const head = Buffer.alloc(64);
     const { bytesRead } = await file.read(head, 0, head.length, 0);

@@ -25,7 +25,7 @@ import {
 } from '../lib/matching/roundRobin.js';
 import { closeContracts } from '../lib/orderCancellation.js';
 import { invitedPackage } from '../lib/agreedPrice.js';
-import { getCapturedPayment } from '../lib/orderPayments.js';
+import { isPaidOnline } from '../lib/orderPayments.js';
 
 const router = Router();
 
@@ -495,7 +495,7 @@ router.post('/:id/match-override', requireRole('owner', 'platform_admin'), async
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
-    if (!MATCH_OVERRIDE_STATUSES.includes(order.status) || (await getCapturedPayment(id))) {
+    if (!MATCH_OVERRIDE_STATUSES.includes(order.status) || (await isPaidOnline(id))) {
       return res.status(409).json({
         code: 'ORDER_STATE',
         error: 'Another business can only be matched to an open request, before a payment and before the work starts',

@@ -4,6 +4,7 @@ import path from "path";
 import multer from "multer";
 import { Router, Response } from "express";
 import { authenticate, AuthRequest } from "../lib/auth.middleware.js";
+import { uploadLimiter } from "../lib/rateLimiter.js";
 import { addMediaAsset } from "../lib/mediaDb.js";
 import { readUploadedType } from "../lib/uploadedFile.js";
 
@@ -23,7 +24,7 @@ const storage = multer.diskStorage({
 // Allow larger media uploads for Explorer videos.
 const upload = multer({ storage, limits: { fileSize: 512 * 1024 * 1024 } });
 
-router.post("/", authenticate, upload.single("file"), async (req: AuthRequest, res: Response) => {
+router.post("/", uploadLimiter, authenticate, upload.single("file"), async (req: AuthRequest, res: Response) => {
   if (!req.file) return res.status(400).json({ error: "No file" });
   const type = await readUploadedType(req.file.path).catch(() => null);
   if (!type) {

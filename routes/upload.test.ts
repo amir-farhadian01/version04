@@ -1,10 +1,14 @@
 // @vitest-environment node
+import { once } from 'events';
 import fs from 'fs';
+import net from 'net';
 import os from 'os';
 import path from 'path';
 import express from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { isShownInBrowser } from '../lib/uploadedFile.js';
 
 const addMediaAsset = vi.hoisted(() => vi.fn());
 vi.mock('../lib/mediaDb.js', () => ({ addMediaAsset }));
@@ -55,5 +59,27 @@ describe('POST /api/upload', () => {
     expect([response.status, response.body.code]).toEqual([415, 'FILE_TYPE_NOT_ALLOWED']);
     expect(saved()).toEqual(before);
     expect(addMediaAsset).not.toHaveBeenCalled();
+  });
+
+  it('keeps nothing of an upload that stops halfway', async () => {
+    const before = saved();
+    const server = app.listen(0, '127.0.0.1');
+    try {
+      await once(server, 'listening');
+      const socket = net.connect((server.address() as net.AddressInfo).port, '127.0.0.1');
+      socket.write('POST /api/upload HTTP/1.1\r\nHost: x\r\nContent-Type: multipart/form-data; boundary=b\r\nContent-Length: 1000000\r\n\r\n'
+        + '--b\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n');
+      socket.write(Buffer.alloc(200_000));
+      await vi.waitFor(() => { expect(saved().length).toBe(before.length + 1); });
+      socket.destroy();
+      await vi.waitFor(() => { expect(saved()).toEqual(before); });
+    } finally {
+      server.close();
+    }
+  });
+
+  it('opens only the types of today in the browser', () => {
+    expect(['/a/x.png', '/a/old.JPEG', '/a/x.mp4', '/a/x.pdf'].map(isShownInBrowser)).toEqual([true, true, true, true]);
+    expect(['/a/x.html', '/a/x.svg', '/a/x'].map(isShownInBrowser)).toEqual([false, false, false]);
   });
 });

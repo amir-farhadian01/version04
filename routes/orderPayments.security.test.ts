@@ -28,7 +28,7 @@ vi.mock('../lib/db.js', () => ({
 vi.mock('../lib/orderPayments.js', () => ({
   evaluateOrderPaymentGate: mocks.evaluateOrderPaymentGate,
   getOrderPaymentSummary: vi.fn(),
-  getCapturedPayment: vi.fn().mockResolvedValue(null),
+  isPaidOnline: vi.fn().mockResolvedValue(false),
   createEscrowPayment: vi.fn(),
   PAYMENT_GATE_CODE_CONTRACT_APPROVAL_REQUIRED: 'CONTRACT_APPROVAL_REQUIRED',
 }));

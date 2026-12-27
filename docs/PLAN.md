@@ -79,6 +79,8 @@ Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-
 - The pages for group and repeated sessions of an order let nobody in; repair them with the same rule for who acts for a business.
 - Order chat: a business sees the same limited data as in its inbox until the customer picks it, and members with the `client` role do not read it. These are chat files: ask Amir first.
 - The name on a public profile, the staff who can be assigned to an order, and the reason of a cancellation follow the same contact rule. Also check the older direct requests, tickets and delivery routes.
+- The documents of a verification check the type from the content too (`lib/uploadedFile.ts`), and uploads get a limit per account.
+- Decide how long a driver reads the exact address after a finished delivery.
 - Photos of an order lose their hidden data (place, device) at upload. Decide what happens to photos already stored.
 - Subcontracting: its sign-in check never lets anybody in. Repair it together with the role check, and end an assignment when the match ends.
 - A contract made from an accepted quote names its sender, so the customer can approve it.
@@ -103,4 +105,4 @@ Who: `web`, `mobile`, then `tester` and `reviewer`. The business opens the contr
 Done when: a business writes and sends a contract for a confirmed booking, and the customer approves or declines it, on web and mobile.
 
 ## Conditions for later work
-- Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. Add this rule and its test before any online payment work.
+- Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.

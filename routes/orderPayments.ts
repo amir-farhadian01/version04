@@ -7,7 +7,7 @@ import {
 } from '../lib/orderLifecycleNotifications.js';
 import {
   evaluateOrderPaymentGate,
-  getCapturedPayment,
+  isPaidOnline,
   getOrderPaymentSummary,
   PAYMENT_GATE_CODE_CONTRACT_APPROVAL_REQUIRED,
 } from '../lib/orderPayments.js';
@@ -125,7 +125,7 @@ router.post('/session', async (req: AuthRequest, res: Response) => {
         code: PAYMENT_GATE_CODE_CONTRACT_APPROVAL_REQUIRED,
       });
     }
-    if (await getCapturedPayment(orderId)) {
+    if (await isPaidOnline(orderId)) {
       return res.status(409).json({ error: 'This order is paid already', code: 'ALREADY_PAID' });
     }
     if (!paymentProviders.stripe.availability().enabled) {

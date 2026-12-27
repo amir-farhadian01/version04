@@ -91,6 +91,13 @@ export async function getCapturedPayment(orderId: string): Promise<{ amount: num
   return capture && { amount: capture.amount, currency: parseOrderPayment(capture).currency };
 }
 
+/** Also true when the money was taken but the order and the ledger were not saved after that. */
+export async function isPaidOnline(orderId: string): Promise<boolean> {
+  const payment = await prisma.payment.findUnique({ where: { orderId }, select: { status: true } });
+  if (payment && payment.status !== PaymentStatus.pending && payment.status !== PaymentStatus.failed) return true;
+  return (await getCapturedPayment(orderId)) !== null;
+}
+
 export async function getOrderPaymentSummary(orderId: string): Promise<OrderPaymentSummary> {
   const txs = await prisma.transaction.findMany({
     where: {

@@ -17,6 +17,7 @@ import { incrementOperationalMetric, installObservability } from "./lib/observab
 import { resolveApiVersion } from "./lib/releaseInfo.js";
 import { apiLimiter, adminLimiter } from "./lib/rateLimiter.js";
 import { ensureMediaSchema } from "./lib/mediaDb.js";
+import { isShownInBrowser } from "./lib/uploadedFile.js";
 import { startLocationFlusher, stopLocationFlusher } from "./lib/locationCache.js";
 import { autoReleaseEscrow } from "./scripts/autoReleaseEscrow.js";
 import { expireMatchingWindows } from "./scripts/matchingWindowExpiry.js";
@@ -282,6 +283,10 @@ function createWebApp(opts?: { adminOnly?: boolean }): Express {
     express.static(uploadsDir, {
       fallthrough: false,
       maxAge: "7d",
+      // Older uploads kept the name of the sender: only the types of today open in the browser.
+      setHeaders: (res, filePath) => {
+        if (!isShownInBrowser(filePath)) res.setHeader("Content-Disposition", "attachment");
+      },
     }),
   );
 
