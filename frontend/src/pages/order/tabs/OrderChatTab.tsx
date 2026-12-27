@@ -10,7 +10,7 @@ import type { OrderDetailData } from '../../../services/orders.js';
 interface ChatMessage {
   id: string;
   threadId: string;
-  senderId: string;
+  senderId: string | null;
   senderRole: string;
   type: string;
   displayText: string;
@@ -23,7 +23,7 @@ interface ChatMessage {
 }
 
 interface ChatThreadData {
-  thread: { id: string; orderId: string; customerId: string; providerId: string; isClosed: boolean };
+  thread: { id: string; orderId: string; customerId: string | null; providerId: string; isClosed: boolean };
   messages: ChatMessage[];
   role: string;
   readOnly: boolean;

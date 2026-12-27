@@ -1,7 +1,9 @@
 import { MatchAttemptStatus, OrderStatus, Prisma } from '@prisma/client';
 import prisma from '../db.js';
 import { publish } from '../bus.js';
+import { holdRequest, SEARCHING } from '../openOrder.js';
 import { phaseFromStatus } from '../orderPhase.js';
+import { ProviderNotEligibleError, requireBookablePackage } from '../providerEligibility.js';
 import {
   findEligibleNegotiationPackagesForOffer,
   type EligibilityQueryOptions,
@@ -43,6 +45,32 @@ export function parseOrderPriorityWeights(
   return Object.keys(out).length ? out : null;
 }
 
+type Candidate = { package: { id: string; providerId: string; workspaceId: string } };
+
+/** The business may have lost its eligibility since the list of candidates was read. */
+async function stillBookable(tx: Prisma.TransactionClient, { package: pkg }: Candidate): Promise<boolean> {
+  try {
+    await requireBookablePackage(tx, { packageId: pkg.id, providerId: pkg.providerId, workspaceId: pkg.workspaceId });
+    return true;
+  } catch (err) {
+    if (err instanceof ProviderNotEligibleError) return false;
+    throw err;
+  }
+}
+
+/** Nobody can be invited. An order that was cancelled or chosen in the meantime stays as it is. */
+async function markNobodyToInvite(orderId: string): Promise<void> {
+  await prisma.order.updateMany({
+    where: { id: orderId, status: { in: [...SEARCHING] }, matchedProviderId: null },
+    data: {
+      autoMatchExhausted: true,
+      status: OrderStatus.submitted,
+      phase: phaseFromStatus(OrderStatus.submitted),
+      matchingExpiresAt: null,
+    },
+  });
+}
+
 /**
  * Sprint J: invite top negotiation-eligible providers into a matching pool.
  */
@@ -78,23 +106,22 @@ export async function roundRobinInviteOffer(
   const attempted = [...new Set(attemptedRows.map((r) => r.packageId))];
   const eligible = await findEligibleNegotiationPackagesForOffer(orderId, attempted, weightMultipliers, options);
   const pool = Number.isFinite(POOL_SIZE) && POOL_SIZE > 0 ? POOL_SIZE : 5;
-  const picked = eligible.slice(0, pool);
 
-  if (picked.length === 0) {
-    await prisma.order.update({
-      where: { id: orderId },
-      data: {
-        autoMatchExhausted: true,
-        status: OrderStatus.submitted,
-        phase: phaseFromStatus(OrderStatus.submitted),
-        matchingExpiresAt: null,
-      },
-    });
+  if (eligible.length === 0) {
+    await markNobodyToInvite(orderId);
     return { invitedCount: 0, attemptIds: [] };
   }
 
   const expiresAt = new Date(now.getTime() + (Number.isFinite(WINDOW_MS) && WINDOW_MS > 0 ? WINDOW_MS : 86400000));
   const created = await prisma.$transaction(async (tx) => {
+    if (!(await holdRequest(tx, orderId))) return 'order_changed' as const;
+    const picked: typeof eligible = [];
+    for (const row of eligible) {
+      if (picked.length === pool) break;
+      if (await stillBookable(tx, row)) picked.push(row);
+    }
+    if (picked.length === 0) return [];
+
     const attempts = await Promise.all(
       picked.map((row) =>
         tx.offerMatchAttempt.create({
@@ -141,6 +168,11 @@ export async function roundRobinInviteOffer(
     });
     return attempts;
   });
+  if (created === 'order_changed') return { invitedCount: 0, attemptIds: [] };
+  if (created.length === 0) {
+    await markNobodyToInvite(orderId);
+    return { invitedCount: 0, attemptIds: [] };
+  }
 
   try {
     await publish('orders.round_robin_started', {
@@ -176,31 +208,31 @@ export async function replaceAttempt(
     include: { customer: { select: { orderPriorities: true } } },
   });
   const weightMultipliers = parseOrderPriorityWeights(order?.customer?.orderPriorities ?? null);
-  const [eligible] = await findEligibleNegotiationPackagesForOffer(orderId, attempted, weightMultipliers);
-  if (!eligible) {
-    await prisma.order.update({
-      where: { id: orderId },
-      data: { autoMatchExhausted: true },
-    });
+  const candidates = await findEligibleNegotiationPackagesForOffer(orderId, attempted, weightMultipliers);
+  return prisma.$transaction(async (tx) => {
+    if (!(await holdRequest(tx, orderId, [OrderStatus.matching]))) return { reMatched: false };
+    for (const candidate of candidates) {
+      if (!(await stillBookable(tx, candidate))) continue;
+      const created = await tx.offerMatchAttempt.create({
+        data: {
+          offerId: orderId,
+          packageId: candidate.package.id,
+          providerId: candidate.package.providerId,
+          workspaceId: candidate.package.workspaceId,
+          status: MatchAttemptStatus.invited,
+          score: candidate.score,
+          distanceKm: candidate.distanceKm,
+          invitedAt: new Date(),
+          expiresAt: keepExpiresAt,
+          metadata: candidate.breakdown as Prisma.InputJsonValue,
+        },
+        select: { id: true },
+      });
+      return { reMatched: true, newAttemptId: created.id };
+    }
+    await tx.order.update({ where: { id: orderId }, data: { autoMatchExhausted: true } });
     return { reMatched: false };
-  }
-
-  const created = await prisma.offerMatchAttempt.create({
-    data: {
-      offerId: orderId,
-      packageId: eligible.package.id,
-      providerId: eligible.package.providerId,
-      workspaceId: eligible.package.workspaceId,
-      status: MatchAttemptStatus.invited,
-      score: eligible.score,
-      distanceKm: eligible.distanceKm,
-      invitedAt: new Date(),
-      expiresAt: keepExpiresAt,
-      metadata: eligible.breakdown as Prisma.InputJsonValue,
-    },
-    select: { id: true },
   });
-  return { reMatched: true, newAttemptId: created.id };
 }
 
 /**
@@ -223,10 +255,12 @@ export async function expireStaleAttempts(
 
   let replaced = 0;
   for (const row of stale) {
-    await prisma.offerMatchAttempt.update({
-      where: { id: row.id },
+    // The business may have answered in the meantime.
+    const expired = await prisma.offerMatchAttempt.updateMany({
+      where: { id: row.id, status: MatchAttemptStatus.invited },
       data: { status: MatchAttemptStatus.expired, respondedAt: now },
     });
+    if (expired.count === 0) continue;
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       select: { matchingExpiresAt: true },

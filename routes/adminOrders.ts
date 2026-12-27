@@ -16,7 +16,7 @@ import {
   findEligiblePackagesForOffer,
   findEligibleNegotiationPackagesForOffer,
 } from '../lib/matching/eligibility.js';
-import { manualMatchOffer } from '../lib/matching/orchestrator.js';
+import { MANUAL_MATCH_STATUSES, manualMatchOffer } from '../lib/matching/orchestrator.js';
 import {
   expireStaleAttempts,
   parseOrderPriorityWeights,
@@ -24,6 +24,7 @@ import {
   RoundRobinValidationError,
 } from '../lib/matching/roundRobin.js';
 import { closeContracts } from '../lib/orderCancellation.js';
+import { OrderNotOpenError } from '../lib/openOrder.js';
 import { invitedPackage } from '../lib/agreedPrice.js';
 import { isPaidOnline } from '../lib/orderPayments.js';
 
@@ -479,10 +480,10 @@ router.get('/:id/eligibility', async (req: AuthRequest, res: Response) => {
   }
 });
 
-/** Later the customer has paid or the work has started: a new match would lose the refund or the work. */
-const MATCH_OVERRIDE_STATUSES: OrderStatus[] = [
-  OrderStatus.submitted, OrderStatus.matching, OrderStatus.matched, OrderStatus.contracted,
-];
+const MANUAL_MATCH_REFUSED = {
+  code: 'ORDER_STATE',
+  error: 'Another business can only be matched to an open request, before a payment and before the work starts',
+} as const;
 
 router.post('/:id/match-override', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
@@ -495,11 +496,8 @@ router.post('/:id/match-override', requireRole('owner', 'platform_admin'), async
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
-    if (!MATCH_OVERRIDE_STATUSES.includes(order.status) || (await isPaidOnline(id))) {
-      return res.status(409).json({
-        code: 'ORDER_STATE',
-        error: 'Another business can only be matched to an open request, before a payment and before the work starts',
-      });
+    if (!MANUAL_MATCH_STATUSES.includes(order.status) || (await isPaidOnline(id))) {
+      return res.status(409).json(MANUAL_MATCH_REFUSED);
     }
     try {
       const { attemptId } = await manualMatchOffer(id, packageId, req.user!.userId);
@@ -513,6 +511,7 @@ router.post('/:id/match-override', requireRole('owner', 'platform_admin'), async
       });
       res.json({ attemptId });
     } catch (e: unknown) {
+      if (e instanceof OrderNotOpenError) return res.status(409).json(MANUAL_MATCH_REFUSED);
       const msg = e instanceof Error ? e.message : 'match failed';
       return res.status(400).json({ error: msg });
     }

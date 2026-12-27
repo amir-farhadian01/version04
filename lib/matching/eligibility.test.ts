@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 const db = vi.hoisted(() => ({
-  order: { findUnique: vi.fn(), update: vi.fn() },
+  order: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   providerServicePackage: { findMany: vi.fn() },
   offerMatchAttempt: { findFirst: vi.fn(), findMany: vi.fn(), groupBy: vi.fn() },
   service: { groupBy: vi.fn(), aggregate: vi.fn() },
@@ -84,13 +84,14 @@ describe('submit-only matching error propagation', () => {
       db.providerServicePackage.findMany.mockRejectedValueOnce(failure);
       await expect(roundRobinInviteOffer('order', strict)).rejects.toBe(failure);
       expect(db.order.update).not.toHaveBeenCalled();
+      expect(db.order.updateMany).not.toHaveBeenCalled();
     } finally { log.mockRestore(); }
   });
 
   it('still records matching exhaustion when the negotiation search actually returns no packages', async () => {
     db.providerServicePackage.findMany.mockResolvedValue([]);
     await expect(roundRobinInviteOffer('order', strict)).resolves.toEqual({ invitedCount: 0, attemptIds: [] });
-    expect(db.order.update).toHaveBeenCalledWith(expect.objectContaining({
+    expect(db.order.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ autoMatchExhausted: true }),
     }));
   });

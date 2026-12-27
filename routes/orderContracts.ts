@@ -147,6 +147,11 @@ function orderForBusiness(order: OrderForContracts): OrderForContracts {
   return { ...hideContactInOrder(order), customerId: order.customerId, customer };
 }
 
+/** The chat as a business may read it and write it into a contract. */
+function chatTextForBusiness(order: OrderForContracts, text: string): string {
+  return customerPickedBusiness(order) ? text : hideInText(text, order.address);
+}
+
 /** For the text of a contract, which stays the same after the choice. */
 function orderForContractText(order: OrderForContracts): OrderForContracts {
   const shown = orderForBusiness(order);
@@ -307,7 +312,9 @@ router.get('/context', async (req: AuthRequest, res: Response) => {
         },
       },
     });
-    const messages = (thread?.messages ?? []).reverse();
+    const messages = (thread?.messages ?? []).reverse().map((message) => (
+      role === 'provider' ? { ...message, displayText: chatTextForBusiness(loaded, message.displayText) } : message
+    ));
 
     const orderSummary = [
       order.description,
@@ -413,7 +420,7 @@ router.post('/draft-from-ai', async (req: AuthRequest, res: Response) => {
       },
     });
     const chatSummary = (thread?.messages ?? [])
-      .map((m) => m.displayText)
+      .map((m) => chatTextForBusiness(loaded, m.displayText))
       .reverse()
       .join('\n---\n');
 
@@ -536,7 +543,7 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
       },
     });
     const chatSummary = (thread?.messages ?? [])
-      .map((m) => m.displayText)
+      .map((m) => chatTextForBusiness(order, m.displayText))
       .reverse()
       .join('\n---\n');
     const mismatchWarnings = analyzeMismatch({
@@ -676,7 +683,7 @@ router.post('/draft-from-template', async (req: AuthRequest, res: Response) => {
       },
     });
     const chatSummary = (thread?.messages ?? [])
-      .map((m) => m.displayText)
+      .map((m) => chatTextForBusiness(loaded, m.displayText))
       .reverse()
       .join('\n---\n');
 

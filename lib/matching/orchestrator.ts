@@ -1,7 +1,9 @@
 import { MatchAttemptStatus, OrderStatus, Prisma } from '@prisma/client';
 import prisma from '../db.js';
 import { publish } from '../bus.js';
+import { holdOrder, OrderNotOpenError, SEARCHING } from '../openOrder.js';
 import { phaseFromStatus } from '../orderPhase.js';
+import { ProviderNotEligibleError, requireBookablePackage } from '../providerEligibility.js';
 import {
   findEligiblePackagesForOffer,
   scoreProviderPackageForOrder,
@@ -9,19 +11,15 @@ import {
 } from './eligibility.js';
 
 async function markOrderAutoMatchExhausted(orderId: string, depth: number): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    await tx.order.update({
-      where: { id: orderId },
-      data: {
-        status: OrderStatus.submitted,
-        phase: phaseFromStatus(OrderStatus.submitted),
-        autoMatchExhausted: true,
-        matchedPackageId: null,
-        matchedProviderId: null,
-        matchedWorkspaceId: null,
-      },
-    });
+  const { count } = await prisma.order.updateMany({
+    where: { id: orderId, status: { in: [...SEARCHING] }, matchedProviderId: null },
+    data: {
+      status: OrderStatus.submitted,
+      phase: phaseFromStatus(OrderStatus.submitted),
+      autoMatchExhausted: true,
+    },
   });
+  if (count === 0) return;
   try {
     await publish('orders.auto_match_exhausted', { orderId, depth });
   } catch {
@@ -75,6 +73,13 @@ export async function autoMatchOffer(
           return { kind: 'order_changed' } as const;
         }
 
+        // The business may have lost its eligibility since the list was read.
+        const bookable = () => requireBookablePackage(tx, { packageId: pkg.id, providerId: pkg.providerId, workspaceId: pkg.workspaceId })
+          .catch((err: unknown) => {
+            if (err instanceof ProviderNotEligibleError) return null;
+            throw err;
+          });
+
         if (order.scheduledAt) {
           // Preserve the calendar-day and minute semantics of the slot precheck.
           // The matched order itself is the durable claim; Redis is not authoritative.
@@ -89,10 +94,7 @@ export async function autoMatchOffer(
           const lockKey = JSON.stringify(['direct-booking', pkg.providerId]);
           await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
 
-          const currentPackage = await tx.providerServicePackage.findFirst({
-            where: { id: pkg.id, providerId: pkg.providerId, isActive: true, archivedAt: null },
-            select: { maxDailyBookings: true },
-          });
+          const currentPackage = await bookable();
           if (!currentPackage) return { kind: 'package_unavailable' } as const;
 
           const confirmed = {
@@ -112,6 +114,8 @@ export async function autoMatchOffer(
           })) {
             return { kind: 'capacity_conflict' } as const;
           }
+        } else if (!(await bookable())) {
+          return { kind: 'package_unavailable' } as const;
         }
 
         const claimed = await tx.order.updateMany({
@@ -214,6 +218,11 @@ export async function autoMatchOffer(
   }
 }
 
+/** Later the customer has paid or the work has started: a new match would lose the refund or the work. */
+export const MANUAL_MATCH_STATUSES: readonly OrderStatus[] = [
+  OrderStatus.submitted, OrderStatus.matching, OrderStatus.matched, OrderStatus.contracted,
+];
+
 export async function manualMatchOffer(
   orderId: string,
   packageId: string,
@@ -251,6 +260,7 @@ export async function manualMatchOffer(
     } as Prisma.InputJsonValue;
 
     const attempt = await prisma.$transaction(async (tx) => {
+      if (!(await holdOrder(tx, orderId, MANUAL_MATCH_STATUSES))) throw new OrderNotOpenError();
       await tx.offerMatchAttempt.updateMany({
         where: {
           offerId: orderId,

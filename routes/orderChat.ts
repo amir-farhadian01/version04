@@ -1,10 +1,11 @@
 import { Router, Response } from 'express';
-import { ChatMessageType, ChatModerationStatus, MatchAttemptStatus, OrderStatus, Prisma } from '@prisma/client';
+import { ChatMessageType, ChatModerationStatus, MatchAttemptStatus, OrderKind, OrderStatus, Prisma, type OrderChatMessage, type OrderChatThread } from '@prisma/client';
 import prisma from '../lib/db.js';
 import { publish } from '../lib/bus.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { moderateMessage } from '../lib/chatModeration.js';
 import { translateText } from '../lib/chatTranslate.js';
+import { customerPickedBusiness, hideInText } from '../lib/customerContact.js';
 import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import { userHasActiveInboxAttemptForOrder } from '../lib/orderNegotiationAccess.js';
 
@@ -82,6 +83,30 @@ async function resolveChatRole(
   return 'forbidden';
 }
 
+type ChatOrder = Parameters<typeof customerPickedBusiness>[0] & { customerId: string; address: string | null };
+
+/** A business that the customer has not picked reads the chat by the rule of `lib/customerContact.ts`. */
+function hidesContact(roleKind: RoleKind, order: ChatOrder): boolean {
+  return roleKind === 'invited_provider' || (roleKind === 'provider' && !customerPickedBusiness(order));
+}
+
+function messageFor(roleKind: RoleKind, order: ChatOrder, message: OrderChatMessage) {
+  if (!hidesContact(roleKind, order)) return message;
+  const text = hideInText(message.displayText, order.address);
+  return {
+    ...message,
+    senderId: message.senderId === order.customerId ? null : message.senderId,
+    displayText: text,
+    originalText: text,
+    // A translation can write a number or an address in a way that the rule does not find.
+    translatedText: null,
+  };
+}
+
+function threadFor(roleKind: RoleKind, order: ChatOrder, thread: OrderChatThread) {
+  return hidesContact(roleKind, order) ? { ...thread, customerId: null } : thread;
+}
+
 async function ensureThread(
   orderId: string,
   req: AuthRequest,
@@ -95,6 +120,9 @@ async function ensureThread(
         status: OrderStatus;
         matchedWorkspaceId: string | null;
         serviceCatalogId: string;
+        orderKind: OrderKind;
+        address: string | null;
+        jobRecord: { id: string } | null;
       };
       roleKind: RoleKind;
     }
@@ -109,6 +137,9 @@ async function ensureThread(
       status: true,
       matchedWorkspaceId: true,
       serviceCatalogId: true,
+      orderKind: true,
+      address: true,
+      jobRecord: { select: { id: true } },
     },
   });
   if (!order) return { error: { status: 404, body: { error: 'Order not found' } } as const };
@@ -164,8 +195,8 @@ router.get('/thread', async (req: AuthRequest, res: Response) => {
       take: 50,
     });
     return res.json({
-      thread: result.thread,
-      messages: messages.reverse(),
+      thread: threadFor(result.roleKind, result.order, result.thread),
+      messages: messages.reverse().map((message) => messageFor(result.roleKind, result.order, message)),
       role: result.roleKind,
       readOnly: result.roleKind === 'invited_provider',
     });
@@ -200,7 +231,7 @@ router.get('/messages', async (req: AuthRequest, res: Response) => {
       take: limit,
     });
     const nextCursor = rows.length === limit ? rows[rows.length - 1]?.id ?? null : null;
-    return res.json({ items: rows.reverse(), nextCursor });
+    return res.json({ items: rows.reverse().map((message) => messageFor(result.roleKind, result.order, message)), nextCursor });
   } catch (err: unknown) {
     console.error(err);
     return res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
@@ -305,7 +336,7 @@ router.post('/messages', async (req: AuthRequest, res: Response) => {
       senderRole: created.senderRole,
       moderationStatus: created.moderationStatus,
     });
-    return res.status(201).json(created);
+    return res.status(201).json(messageFor(result.roleKind, result.order, created));
   } catch (err: unknown) {
     console.error(err);
     return res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
@@ -337,6 +368,18 @@ router.post('/messages/:id/translate', async (req: AuthRequest, res: Response) =
       where: { id: messageId, threadId: result.thread.id },
     });
     if (!msg) return res.status(404).json({ error: 'Message not found' });
+
+    if (hidesContact(result.roleKind, result.order)) {
+      // Not saved: the customer and a business that was picked get the whole text.
+      const { displayText, sourceLang } = messageFor(result.roleKind, result.order, msg);
+      const shown = await translateText({ text: displayText, sourceLang: sourceLang ?? undefined, targetLang });
+      return res.json({
+        messageId: msg.id,
+        translatedText: shown.translatedText,
+        detectedSourceLang: shown.detectedSourceLang ?? sourceLang ?? null,
+        cached: false,
+      });
+    }
 
     if (msg.targetLang === targetLang && msg.translatedText) {
       return res.json({
