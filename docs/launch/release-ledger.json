@@ -76,6 +76,35 @@
         "prisma": "5.22.0",
         "note": "Local WSL test environment; CI pins Node 22.14.0 and postgres:16.8-alpine."
       }
+    },
+    {
+      "id": "candidate-2026-12-27-booking-time-local",
+      "status": "candidate",
+      "createdAt": "2026-12-27",
+      "testedShaBaseline": "856476e9f8e85d18bb160f7fcc665ea297cfa209",
+      "gitSha": null,
+      "gitShaReason": "Assigned by CI from the pushed commit at image-build time; a commit cannot contain its own SHA.",
+      "migrations": {
+        "latest": "20261227090000_add_booking_time_proposals",
+        "count": 71
+      },
+      "migrationRehearsal": "Local only: 71/71 on an empty database and on a restored copy of the local sample database, with unchanged row counts and no schema difference.",
+      "tests": {
+        "status": "pass",
+        "evidencePath": "docs/launch/evidence/2026-12-27-booking-time-migration.md"
+      },
+      "targetEnvironment": "staging",
+      "deployedAt": null,
+      "imageDigest": null,
+      "imageDigestReason": "Local rehearsal only; no image was built or published and nothing was deployed.",
+      "rollbackRehearsal": "Not rehearsed for this candidate.",
+      "observed": {
+        "node": "20.20.2",
+        "npm": "10.8.2",
+        "postgresql": "16.14 (disposable local cluster)",
+        "prisma": "5.22.0",
+        "note": "Developer computer (WSL); CI pins other versions."
+      }
     }
   ]
 }
