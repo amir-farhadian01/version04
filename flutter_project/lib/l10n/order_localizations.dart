@@ -36,6 +36,14 @@ class OrderLocalizations {
       _isFrench ? 'Détails du contrat' : 'Contract details';
   String get status => _isFrench ? 'Statut' : 'Status';
   String orderStatusLabel(String status) => switch (status) {
+    'draft' => _isFrench ? 'Pas encore envoyée' : 'Not sent yet',
+    'submitted' => _isFrench ? 'Demande enregistrée' : 'Request saved',
+    'matching' =>
+      _isFrench ? 'En attente des entreprises' : 'Waiting for businesses',
+    'matched' =>
+      _isFrench
+          ? 'En attente de votre confirmation'
+          : 'Waiting for your confirmation',
     'contracted' => _isFrench ? 'Réservation confirmée' : 'Booking confirmed',
     'in_progress' => _isFrench ? 'Travail en cours' : 'Work in progress',
     'completed' => _isFrench ? 'Travail terminé' : 'Work finished',
@@ -97,6 +105,153 @@ class OrderLocalizations {
   String get selectionUnavailable => _isFrench
       ? 'Cette offre n’est plus disponible. Actualisez et réessayez.'
       : 'This offer is no longer available. Refresh and try again.';
+
+  // Sending a request and answering it.
+  String get newRequest => _isFrench ? 'Nouvelle demande' : 'New request';
+  String get chooseService =>
+      _isFrench ? 'Choisissez un service' : 'Choose a service';
+  String get chooseCategoryFirst => _isFrench
+      ? 'Choisissez une catégorie pour voir ses services.'
+      : 'Choose a category to see its services.';
+  String get noServicesHere => _isFrench
+      ? 'Aucun service dans cette catégorie.'
+      : 'There are no services in this category.';
+  String get couldNotLoadServices => _isFrench
+      ? 'Impossible de charger les services.'
+      : 'Could not load the services.';
+  String get couldNotLoadForm => _isFrench
+      ? 'Impossible de charger les questions de ce service.'
+      : 'Could not load the questions for this service.';
+  String get change => _isFrench ? 'Modifier' : 'Change';
+  String get back => _isFrench ? 'Retour' : 'Back';
+  String get next => _isFrench ? 'Suivant' : 'Next';
+  String get yes => _isFrench ? 'Oui' : 'Yes';
+  String get no => _isFrench ? 'Non' : 'No';
+  String get questions => _isFrench ? 'À propos du travail' : 'About the job';
+  String get describeJob =>
+      _isFrench ? 'Décrivez votre besoin' : 'Describe what you need';
+  String get describeJobHint =>
+      _isFrench ? 'Au moins 20 caractères' : 'At least 20 characters';
+  String get descriptionTooShort => _isFrench
+      ? 'Décrivez le travail en 20 caractères au minimum.'
+      : 'Describe the job with at least 20 characters.';
+  String get requiredField =>
+      _isFrench ? 'Ce champ est obligatoire' : 'This field is required';
+  String get mustBeNumber =>
+      _isFrench ? 'Doit être un nombre' : 'Must be a number';
+  String get addPhoto => _isFrench ? 'Ajouter une photo' : 'Add a photo';
+  String get photoFailed => _isFrench
+      ? 'La photo n’a pas pu être envoyée. Réessayez.'
+      : 'The photo could not be uploaded. Try again.';
+  String get remove => _isFrench ? 'Retirer' : 'Remove';
+  String get chooseDate => _isFrench ? 'Choisir une date' : 'Choose a date';
+  String get chooseTime => _isFrench ? 'Choisir une heure' : 'Choose a time';
+  String get width => _isFrench ? 'Largeur' : 'Width';
+  String get height => _isFrench ? 'Hauteur' : 'Height';
+  String get depth => _isFrench ? 'Profondeur' : 'Depth';
+  String get whenAndWhere => _isFrench ? 'Date et adresse' : 'Time and address';
+  String get specificTime =>
+      _isFrench ? 'Date et heure précises' : 'Date and time';
+  String get chooseFutureTime => _isFrench
+      ? 'Choisissez une date et une heure à venir.'
+      : 'Choose a date and time in the future.';
+  String get address => _isFrench ? 'Adresse' : 'Address';
+  String get otherAddress =>
+      _isFrench ? 'Une autre adresse' : 'Another address';
+  String get enterAddress => _isFrench
+      ? 'Entrez l’adresse du travail.'
+      : 'Enter the address of the job.';
+  String get couldNotLoadAddresses => _isFrench
+      ? 'Impossible de charger vos adresses. Vous pouvez en saisir une.'
+      : 'Could not load your saved addresses. You can type one.';
+  String get checkRequest =>
+      _isFrench ? 'Vérifiez votre demande' : 'Check your request';
+  String get service => _isFrench ? 'Service' : 'Service';
+  String get description => _isFrench ? 'Description' : 'Description';
+  String get whoGetsRequest => _isFrench
+      ? 'Votre demande est envoyée aux entreprises qui offrent ce service. Vous choisissez parmi celles qui répondent.'
+      : 'Your request goes to the businesses that offer this service. You choose one of those that answer.';
+  String get sendRequest => _isFrench ? 'Envoyer la demande' : 'Send request';
+  String get sending => _isFrench ? 'Envoi…' : 'Sending…';
+  String get checkAnswers => _isFrench
+      ? 'Certaines réponses sont à corriger.'
+      : 'Some answers need a correction.';
+  String get noConnection => _isFrench
+      ? 'Serveur injoignable. Vos données sont conservées; réessayez.'
+      : 'Could not reach the server. Your entries are kept; try again.';
+  String get signInAgain => _isFrench
+      ? 'Votre session a expiré. Reconnectez-vous.'
+      : 'Your session has expired. Sign in again.';
+  String get draftNotSent => _isFrench
+      ? 'Cette demande n’a pas encore été envoyée.'
+      : 'This request has not been sent yet.';
+  String get continueRequest =>
+      _isFrench ? 'Continuer la demande' : 'Continue the request';
+  String get noBusinessYet => _isFrench
+      ? 'Votre demande est enregistrée, mais aucune entreprise n’est disponible pour le moment.'
+      : 'Your request is saved, but no business is available for it right now.';
+  String get noCapacityYet => _isFrench
+      ? 'Votre demande est enregistrée, mais aucune entreprise n’a de place à ce moment.'
+      : 'Your request is saved, but no business has room at this time.';
+  String get confirmMatchText => _isFrench
+      ? 'Cette entreprise a été trouvée pour vous. La réservation n’est confirmée qu’après votre accord.'
+      : 'This business was found for you. The booking is confirmed only after you accept it.';
+  String get confirmBooking =>
+      _isFrench ? 'Confirmer la réservation' : 'Confirm booking';
+  String get confirming => _isFrench ? 'Confirmation…' : 'Confirming…';
+  String get contractTerms => _isFrench ? 'Conditions' : 'Terms';
+  String get contractScope => _isFrench ? 'Étendue' : 'Scope';
+  String get couldNotLoadContract => _isFrench
+      ? 'Impossible de charger le contrat.'
+      : 'Could not load the contract.';
+  String get approveContract =>
+      _isFrench ? 'Approuver le contrat' : 'Approve contract';
+  String get rejectContract =>
+      _isFrench ? 'Refuser le contrat' : 'Decline contract';
+  String get contractNote =>
+      _isFrench ? 'Motif pour l’entreprise' : 'Reason for the business';
+  String get invitationsAndBookings =>
+      _isFrench ? 'Invitations et réservations' : 'Invitations and bookings';
+  String get invitations => _isFrench ? 'Invitations' : 'Invitations';
+  String get noInvitations =>
+      _isFrench ? 'Aucune nouvelle invitation.' : 'No new invitations.';
+  String get waitingForChoice => _isFrench
+      ? 'En attente du choix du client'
+      : 'Waiting for the customer to choose';
+  String get waitingForConfirmation => _isFrench
+      ? 'En attente de la confirmation du client'
+      : 'Waiting for the customer to confirm';
+  String get bookings => _isFrench ? 'Réservations' : 'Bookings';
+  String get noBookings =>
+      _isFrench ? 'Aucune réservation pour le moment.' : 'No bookings yet.';
+  String get finishedWork => _isFrench ? 'Travaux terminés' : 'Finished work';
+  String get couldNotLoadBookings => _isFrench
+      ? 'Impossible de charger les invitations et réservations.'
+      : 'Could not load the invitations and bookings.';
+  String get newestOnly => _isFrench
+      ? 'Seuls les plus récents sont affichés.'
+      : 'Only the newest are shown.';
+  String get customer => _isFrench ? 'Client' : 'Customer';
+  String get answerBefore => _isFrench ? 'Répondre avant' : 'Answer before';
+  String get accept => _isFrench ? 'Accepter' : 'Accept';
+  String get decline => _isFrench ? 'Refuser' : 'Decline';
+  String get declineReason => _isFrench
+      ? 'Motif (au moins 5 caractères)'
+      : 'Reason (at least 5 characters)';
+  String get declineReasonTooShort => _isFrench
+      ? 'Donnez un motif d’au moins 5 caractères.'
+      : 'Give a reason of at least 5 characters.';
+  String get confirmDecline => _isFrench ? 'Envoyer le refus' : 'Send decline';
+  String get cancel => _isFrench ? 'Annuler' : 'Cancel';
+  String get startWork => _isFrench ? 'Commencer le travail' : 'Start work';
+  String get finishWork => _isFrench ? 'Terminer le travail' : 'Finish work';
+  String get offlinePaymentNoticeForBusiness => _isFrench
+      ? 'Le paiement de cette commande se fait d’un commun accord ou en personne entre vous et le client. Aucun paiement en ligne n’est nécessaire.'
+      : 'Payment for this order is made by agreement or in person between you and the customer. No online payment is needed.';
+  String stepOf(int step, int total) =>
+      _isFrench ? 'Étape $step sur $total' : 'Step $step of $total';
+  String priceFrom(String price) =>
+      _isFrench ? 'À partir de $price' : 'From $price';
 }
 
 class _OrderLocalizationsDelegate

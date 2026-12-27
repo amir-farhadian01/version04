@@ -19,8 +19,51 @@ abstract interface class OrderJourneyApi {
   Future<void> selectOrderProvider(String orderId, String attemptId);
 }
 
+/// Sending a new request: the services, their questions and the draft.
+abstract interface class OrderRequestApi {
+  Future<List<Map<String, dynamic>>> getCategories({bool tree});
+  Future<List<Map<String, dynamic>>> getCatalogServices(String categoryId);
+  Future<Map<String, dynamic>> getCatalogSchema(String serviceCatalogId);
+  Future<Map<String, dynamic>> getCatalogSummary(String serviceCatalogId);
+  Future<Map<String, dynamic>> getCatalogPackage(String packageId);
+  Future<List<Map<String, dynamic>>> getAddresses();
+  Future<Map<String, dynamic>> createDraftOrder(Map<String, dynamic> body);
+  Future<Map<String, dynamic>> submitDraftOrder(
+    String orderId,
+    Map<String, dynamic> body,
+  );
+  Future<String> uploadImageBytes(String fileName, List<int> bytes);
+}
+
+/// What the customer decides after a business was found.
+abstract interface class OrderDecisionApi {
+  Future<void> confirmBooking(String orderId, String packageId);
+  Future<Map<String, dynamic>> getOrderContracts(String orderId);
+  Future<void> approveContract(String orderId, String versionId);
+  Future<void> rejectContract(String orderId, String versionId, String note);
+}
+
+/// Invitations and bookings of one business.
+abstract interface class BusinessBookingsApi {
+  Future<Map<String, dynamic>> getWorkspaceInbox(
+    String workspaceId,
+    List<String> statuses,
+  );
+  Future<Map<String, dynamic>> getProviderOrders(List<String> statuses);
+  Future<void> acceptInvitation(String orderId);
+  Future<void> declineInvitation(String orderId, String reason);
+  Future<void> startJob(String orderId);
+  Future<void> completeJob(String orderId);
+}
+
 /// Centralized API service for the Flutter app.
-class ApiService implements KycVerificationApi, OrderJourneyApi {
+class ApiService
+    implements
+        KycVerificationApi,
+        OrderJourneyApi,
+        OrderRequestApi,
+        OrderDecisionApi,
+        BusinessBookingsApi {
   static const List<String> activeOrderStatuses = <String>[
     'draft',
     'submitted',
@@ -243,9 +286,11 @@ class ApiService implements KycVerificationApi, OrderJourneyApi {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return body;
     }
+    final message = body['error'] ?? body['message'];
     throw ApiException(
       statusCode: response.statusCode,
-      message: body['error'] as String? ?? 'Request failed',
+      message: message is String ? message : 'Request failed',
+      body: body,
     );
   }
 
@@ -328,6 +373,7 @@ class ApiService implements KycVerificationApi, OrderJourneyApi {
   // USER ADDRESSES
   // ═══════════════════════════════════════════════════════════════════════════
 
+  @override
   Future<List<Map<String, dynamic>>> getAddresses() async {
     final result = await get('/user-addresses');
     return (result['items'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
@@ -642,6 +688,7 @@ class ApiService implements KycVerificationApi, OrderJourneyApi {
 
   /// Create a draft order — Phase 1 (Intent Capture)
   /// Body: { serviceCatalogId, entryPoint, prefill: { description?, ... } }
+  @override
   Future<Map<String, dynamic>> createDraftOrder(
     Map<String, dynamic> body,
   ) async {
@@ -649,12 +696,90 @@ class ApiService implements KycVerificationApi, OrderJourneyApi {
   }
 
   /// Submit a draft order — Phase 2 (triggers matching engine)
+  @override
   Future<Map<String, dynamic>> submitDraftOrder(
     String orderId,
     Map<String, dynamic> body,
   ) async {
     return await post(draftSubmitPath(orderId), body: body);
   }
+
+  @override
+  Future<List<Map<String, dynamic>>> getCatalogServices(
+    String categoryId,
+  ) async {
+    final result = await get('/service-catalog/by-category/$categoryId?deep=1');
+    return (result['items'] as List<dynamic>).cast<Map<String, dynamic>>();
+  }
+
+  @override
+  Future<Map<String, dynamic>> getCatalogSchema(String serviceCatalogId) =>
+      get('/service-catalog/$serviceCatalogId/schema');
+
+  /// Name and lowest ready package price of a service.
+  @override
+  Future<Map<String, dynamic>> getCatalogSummary(String serviceCatalogId) =>
+      get('/service-catalog/$serviceCatalogId');
+
+  @override
+  Future<Map<String, dynamic>> getCatalogPackage(String packageId) async {
+    final result = await get('/service-catalog/package/$packageId');
+    return result['data'] as Map<String, dynamic>;
+  }
+
+  @override
+  Future<void> confirmBooking(String orderId, String packageId) => post(
+    '/orders/$orderId/confirm-booking',
+    body: <String, dynamic>{'packageId': packageId},
+  );
+
+  @override
+  Future<Map<String, dynamic>> getOrderContracts(String orderId) =>
+      get('/orders/$orderId/contracts');
+
+  @override
+  Future<void> approveContract(String orderId, String versionId) =>
+      post('/orders/$orderId/contracts/$versionId/approve');
+
+  @override
+  Future<void> rejectContract(String orderId, String versionId, String note) =>
+      post(
+        '/orders/$orderId/contracts/$versionId/reject',
+        body: <String, dynamic>{'note': note, 'requestEdit': false},
+      );
+
+  static String _listPath(String path, List<String> statuses) => Uri(
+    path: path,
+    queryParameters: <String, dynamic>{'status': statuses, 'pageSize': '100'},
+  ).toString();
+
+  @override
+  Future<Map<String, dynamic>> getWorkspaceInbox(
+    String workspaceId,
+    List<String> statuses,
+  ) => get(_listPath('/workspaces/$workspaceId/inbox', statuses));
+
+  @override
+  Future<Map<String, dynamic>> getProviderOrders(List<String> statuses) =>
+      get(_listPath('/orders/provider/me', statuses));
+
+  @override
+  Future<void> acceptInvitation(String orderId) => post(
+    '/orders/$orderId/accept-invite',
+    body: <String, dynamic>{'accepted': true},
+  );
+
+  @override
+  Future<void> declineInvitation(String orderId, String reason) => post(
+    '/orders/$orderId/accept-invite',
+    body: <String, dynamic>{'accepted': false, 'declineReason': reason},
+  );
+
+  @override
+  Future<void> startJob(String orderId) => post('/orders/$orderId/start-job');
+
+  @override
+  Future<void> completeJob(String orderId) => post('/orders/$orderId/complete');
 
   /// Get eligible providers preview for a draft order
   Future<Map<String, dynamic>> getMatchedProviders(String orderId) async {
@@ -743,6 +868,7 @@ class ApiService implements KycVerificationApi, OrderJourneyApi {
     }).toList();
   }
 
+  @override
   Future<List<Map<String, dynamic>>> getCategories({bool tree = false}) async {
     final response = await http.get(
       uriFor(tree ? '/categories/tree' : '/categories'),
@@ -810,6 +936,7 @@ class ApiService implements KycVerificationApi, OrderJourneyApi {
   }
 
   /// Upload image bytes directly.
+  @override
   Future<String> uploadImageBytes(String fileName, List<int> bytes) async {
     final uri = uriFor('/upload');
     final request = http.MultipartRequest('POST', uri);
@@ -986,7 +1113,14 @@ class ApiException implements Exception {
   final int statusCode;
   final String message;
 
-  ApiException({required this.statusCode, required this.message});
+  /// The whole answer, for example `errors` per field or a saved `order`.
+  final Map<String, dynamic> body;
+
+  ApiException({
+    required this.statusCode,
+    required this.message,
+    this.body = const <String, dynamic>{},
+  });
 
   @override
   String toString() => 'ApiException($statusCode): $message';

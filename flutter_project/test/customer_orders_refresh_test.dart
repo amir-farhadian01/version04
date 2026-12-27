@@ -260,13 +260,13 @@ void main() {
     final api = _FakeOrdersApi();
     await tester.pumpWidget(_app(api, GlobalKey<NavigatorState>()));
     await tester.pumpAndSettle();
-    expect(find.text('MATCHING'), findsOneWidget);
+    expect(find.text('Waiting for businesses'), findsOneWidget);
     await _openDetail(tester);
     await tester.tap(find.text('Return from detail'));
     await tester.pumpAndSettle();
     expect(find.text('Booking confirmed'), findsOneWidget);
     expect(find.text('CONTRACTED'), findsNothing);
-    expect(find.text('MATCHING'), findsNothing);
+    expect(find.text('Waiting for businesses'), findsNothing);
     expect(find.text(r'$0'), findsNothing);
     expect(api.activeCalls, 2);
     expect(api.completedCalls, 2);

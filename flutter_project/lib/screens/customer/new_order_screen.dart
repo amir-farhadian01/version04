@@ -1,713 +1,692 @@
 import 'package:flutter/material.dart';
-import '../../theme/app_theme.dart';
-import '../../services/api_service.dart';
+import 'package:image_picker/image_picker.dart';
 
-/// New Order screen — entry point for placing a service order.
-/// Opens from "Book Now" buttons on BusinessPageScreen, Order Service buttons in Social/Explorer feeds.
+import '../../l10n/order_localizations.dart';
+import '../../services/api_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/booking_ui.dart';
+import '../../widgets/service_question_field.dart';
+
+/// A new request: service, questions, time and address, check, send.
 ///
-/// Accepts optional arguments via ModalRoute.of(context)?.settings.arguments:
-///   { 'serviceCatalogId': String, 'packageId': String?, 'providerId': String?, 'prefill': Map? }
-///
-/// Flow (per ORDER_FLOW.md Phase 1-2):
-///   1. User selects service/category and fills description
-///   2. POST /orders/draft → creates draft order
-///   3. Navigate to review screen where the draft can be submitted via
-///      POST /orders/draft/:id/submit
+/// Optional route arguments: `serviceCatalogId` or `serviceId`, `packageId`
+/// and `description`. After sending, the order page follows the request.
 class NewOrderScreen extends StatefulWidget {
-  const NewOrderScreen({super.key});
+  const NewOrderScreen({super.key, this.api, this.pickPhoto});
+
+  final OrderRequestApi? api;
+  final Future<XFile?> Function()? pickPhoto;
 
   @override
   State<NewOrderScreen> createState() => _NewOrderScreenState();
 }
 
-class _NewOrderScreenState extends State<NewOrderScreen> {
-  final ApiService _api = ApiService();
-  final TextEditingController _descriptionController = TextEditingController();
-  bool _loading = false;
-  bool _submitting = false;
-  List<Map<String, dynamic>> _categories = [];
-  List<Map<String, dynamic>> _services = [];
-  String? _selectedCategoryId;
-  String? _selectedServiceId;
+enum _Step { service, questions, whenAndWhere, check }
 
-  // Pre-filled from business page "Book Now" arguments
-  String? _prefillServiceCatalogId;
-  String? _prefillPackageId;
-  String? _prefillProviderId;
-  Map<String, dynamic>? _prefillData;
+class _NewOrderScreenState extends State<NewOrderScreen> {
+  OrderRequestApi get _api => widget.api ?? ApiService();
+
+  _Step _step = _Step.service;
+  bool _argumentsRead = false;
+  bool _loading = false;
+  Object? _loadError;
+  VoidCallback? _retryLoad;
+
+  /// Only the newest load may change the screen.
+  int _loadSequence = 0;
+
+  List<Map<String, dynamic>> _categories = const [];
+  List<Map<String, dynamic>> _services = const [];
+  String? _categoryId;
+
+  String? _serviceId;
+  String _serviceName = '';
+  String? _price;
+  List<Map<String, dynamic>> _questions = const [];
+  final Map<String, Object?> _answers = {};
+  final Map<String, List<Map<String, dynamic>>> _photos = {};
+  Map<String, String> _questionErrors = const {};
+  String? _uploadingQuestion;
+  final _description = TextEditingController();
+  bool _descriptionError = false;
+
+  String _flexibility = 'asap';
+  DateTime? _time;
+  bool _timeError = false;
+  List<Map<String, dynamic>> _addresses = const [];
+  bool _addressesFailed = false;
+  Map<String, dynamic>? _savedAddress;
+  final _typedAddress = TextEditingController();
+  bool _addressError = false;
+
+  /// Kept for a retry, so an answer lost on the way never sends two requests.
+  String? _draftId;
+  bool _sending = false;
+  Object? _sendError;
 
   @override
-  void initState() {
-    super.initState();
-    _parseArguments();
-    _loadCategories();
-  }
-
-  void _parseArguments() {
-    final args = ModalRoute.of(context)?.settings.arguments;
-    if (args is Map<String, dynamic>) {
-      _prefillServiceCatalogId = args['serviceCatalogId'] as String?;
-      _prefillPackageId = args['packageId'] as String?;
-      _prefillProviderId = args['providerId'] as String?;
-      _prefillData = args['prefill'] as Map<String, dynamic>?;
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_argumentsRead) return;
+    _argumentsRead = true;
+    final arguments = ModalRoute.of(context)?.settings.arguments;
+    final values = arguments is Map ? arguments : const <String, Object?>{};
+    String? text(String key) {
+      final value = values[key];
+      return value is String && value.isNotEmpty ? value : null;
     }
+
+    _description.text = text('description') ?? '';
+    final serviceId = text('serviceCatalogId') ?? text('serviceId');
+    final packageId = text('packageId');
+    if (packageId != null) {
+      _openPackage(packageId);
+    } else if (serviceId != null) {
+      _openService(serviceId);
+    } else {
+      _loadCategories();
+    }
+    _loadAddresses();
   }
 
   @override
   void dispose() {
-    _descriptionController.dispose();
+    _description.dispose();
+    _typedAddress.dispose();
     super.dispose();
   }
 
-  Future<void> _loadCategories() async {
+  Future<void> _load(Future<VoidCallback> Function() load) async {
+    final sequence = ++_loadSequence;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+      _retryLoad = () => _load(load);
+    });
+    VoidCallback? apply;
+    Object? failure;
     try {
-      _categories = await _api.getCategories();
-      setState(() {});
-    } catch (_) {
-      setState(() => _categories = _mockCategories());
+      apply = await load();
+    } catch (error) {
+      failure = error;
     }
+    if (!mounted || sequence != _loadSequence) return;
+    setState(() {
+      _loading = false;
+      _loadError = failure;
+      apply?.call();
+    });
   }
 
-  Future<void> _loadServices(String categoryId) async {
-    setState(() => _loading = true);
-    try {
-      _services = await _api.getServicesByCategory(categoryId);
-      setState(() {});
-    } catch (_) {
-      setState(() => _services = _mockServices());
-    }
-    setState(() => _loading = false);
+  Future<void> _loadCategories() => _load(() async {
+    final categories = await _api.getCategories(tree: true);
+    return () => _categories = categories;
+  });
+
+  void _chooseCategory(String id) {
+    setState(() {
+      _categoryId = id;
+      _services = const [];
+    });
+    _load(() async {
+      final services = await _api.getCatalogServices(id);
+      return () => _services = services;
+    });
   }
 
-  List<Map<String, dynamic>> _mockCategories() => [
-    {'id': 'cat-auto', 'name': '🚗 Auto Services'},
-    {'id': 'cat-beauty', 'name': '💅 Beauty & Wellness'},
-    {'id': 'cat-building', 'name': '🏗️ Building & Construction'},
-    {'id': 'cat-health', 'name': '🏥 Health & Medical'},
-    {'id': 'cat-transport', 'name': '🚚 Transport & Delivery'},
-  ];
-
-  List<Map<String, dynamic>> _mockServices() => [
-    {
-      'id': 'svc-1',
-      'name': 'Oil Change',
-      'price': 6900,
-      'provider': 'AutoFix Vaughan',
-    },
-    {
-      'id': 'svc-2',
-      'name': 'Full Vehicle Service',
-      'price': 14900,
-      'provider': 'AutoFix Vaughan',
-    },
-    {
-      'id': 'svc-3',
-      'name': 'Tire Rotation',
-      'price': 4000,
-      'provider': 'AutoFix Vaughan',
-    },
-    {
-      'id': 'svc-4',
-      'name': 'Brake Inspection',
-      'price': 2500,
-      'provider': 'AutoFix Vaughan',
-    },
-  ];
-
-  /// Phase 1: Create draft order → then navigate to review/confirmation screen
-  Future<void> _submitOrder() async {
-    // Validate required fields
-    final serviceId = _prefillServiceCatalogId ?? _selectedServiceId;
-    if (serviceId == null) {
-      _showError('Please select a service first.');
-      return;
-    }
-    final description = _descriptionController.text.trim();
-    if (description.length < 20) {
-      _showError(
-        'Please describe your job in more detail (at least 20 characters).',
-      );
-      return;
-    }
-    if (description.length > 2000) {
-      _showError('Description is too long (max 2000 characters).');
-      return;
-    }
-
-    setState(() => _submitting = true);
-    try {
-      final body = ApiService.draftOrderBody(
-        serviceCatalogId: serviceId,
-        entryPoint: _prefillProviderId != null ? 'direct' : 'explorer',
-        description: description,
-        packageId: _prefillPackageId,
-        prefill: _prefillData,
-      );
-
-      final result = await _api.createDraftOrder(body);
-      final orderId =
-          (result['id'] ?? result['orderId'] ?? result['offerId']) as String?;
-
-      if (!mounted) return;
-      setState(() => _submitting = false);
-
-      if (orderId != null) {
-        _showSuccess('Draft created! Review and submit to find providers.');
-        // Navigate to order detail/review screen
-        Navigator.pushReplacementNamed(
-          context,
-          '/customer/order-detail',
-          arguments: orderId,
-        );
-      } else {
-        _showError('Order created but no ID returned.');
-      }
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      if (e.statusCode == 401) {
-        _showError('Please log in to place an order.');
-        Navigator.pushReplacementNamed(context, '/auth');
-      } else {
-        _showError(e.message);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      _showError('Failed to create order. Please try again.');
-    }
-  }
-
-  void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message, style: const TextStyle(color: Colors.white)),
-        backgroundColor: Colors.red.shade700,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
+  Future<void> _openPackage(String packageId) => _load(() async {
+    final package = await _api.getCatalogPackage(packageId);
+    return _serviceLoaded(
+      package['serviceId'] as String,
+      price: formatMoney(package['price'], package['currency']),
     );
+  });
+
+  Future<void> _openService(String serviceId) =>
+      _load(() => _serviceLoaded(serviceId));
+
+  Future<VoidCallback> _serviceLoaded(String serviceId, {String? price}) async {
+    final loaded = await Future.wait([
+      _api.getCatalogSchema(serviceId),
+      _api.getCatalogSummary(serviceId),
+    ]);
+    final fields = (loaded[0]['schema'] as Map?)?['fields'] as List<dynamic>?;
+    final questions = [...?fields?.cast<Map<String, dynamic>>()]
+      ..sort((a, b) => (a['order'] as num).compareTo(b['order'] as num));
+    return () {
+      if (_serviceId != serviceId) {
+        _answers.clear();
+        _photos.clear();
+        _draftId = null;
+        _sendError = null;
+      }
+      _serviceId = serviceId;
+      _serviceName = loaded[1]['name'] as String? ?? '';
+      _price =
+          price ??
+          (loaded[1]['price'] is num
+              ? formatMoney(loaded[1]['price'], null)
+              : null);
+      _priceIsLowest = price == null;
+      _questions = questions;
+      _questionErrors = const {};
+      _step = _Step.questions;
+    };
   }
 
-  void _showSuccess(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message, style: const TextStyle(color: Colors.white)),
-        backgroundColor: AppColors.secondary,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
+  bool _priceIsLowest = true;
+
+  Future<void> _loadAddresses() async {
+    try {
+      final addresses = await _api.getAddresses();
+      if (!mounted) return;
+      setState(() {
+        _addresses = addresses;
+        if (_typedAddress.text.isEmpty) _savedAddress = addresses.firstOrNull;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _addressesFailed = true);
+    }
+  }
+
+  List<Map<String, dynamic>> get _visibleQuestions => [
+    for (final question in _questions)
+      if (isQuestionVisible(question, _answers)) question,
+  ];
+
+  static String _addressText(Map<String, dynamic> address) => [
+    address['street'],
+    address['city'],
+    [
+      address['province'],
+      address['postalCode'],
+    ].whereType<String>().where((part) => part.isNotEmpty).join(' '),
+  ].whereType<String>().where((part) => part.isNotEmpty).join(', ');
+
+  String get _address => _savedAddress != null
+      ? _addressText(_savedAddress!)
+      : _typedAddress.text.trim();
+
+  Future<void> _addPhoto(String questionId) async {
+    if (_uploadingQuestion != null) return;
+    setState(() {
+      _uploadingQuestion = questionId;
+      _questionErrors = {..._questionErrors}..remove(questionId);
+    });
+    String? failure;
+    try {
+      final pick =
+          widget.pickPhoto ??
+          () => ImagePicker().pickImage(
+            source: ImageSource.gallery,
+            maxWidth: 1600,
+          );
+      final file = await pick();
+      if (file != null) {
+        final bytes = await file.readAsBytes();
+        final url = await _api.uploadImageBytes(file.name, bytes);
+        _photos.putIfAbsent(questionId, () => []).add({
+          'url': url,
+          'fileName': file.name,
+          'mimeType':
+              file.mimeType ??
+              (file.name.toLowerCase().endsWith('.png')
+                  ? 'image/png'
+                  : 'image/jpeg'),
+          'sizeBytes': bytes.length,
+          'fieldId': questionId,
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
+      final strings = OrderLocalizations.of(context);
+      failure = bookingErrorText(error, strings, strings.photoFailed);
+    }
+    if (!mounted) return;
+    setState(() {
+      _uploadingQuestion = null;
+      if (failure != null) {
+        _questionErrors = {..._questionErrors, questionId: failure};
+      }
+    });
+  }
+
+  bool _checkQuestions() {
+    final strings = OrderLocalizations.of(context);
+    final errors = <String, String>{};
+    for (final question in _visibleQuestions) {
+      final id = question['id'] as String;
+      final answer = _answers[id];
+      final empty = question['type'] == 'photo'
+          ? (_photos[id] ?? const []).isEmpty
+          : isAnswerEmpty(answer);
+      if (empty) {
+        if (question['required'] == true) errors[id] = strings.requiredField;
+      } else if ((question['type'] == 'number' ||
+              question['type'] == 'measurement_weight') &&
+          answer is! num) {
+        errors[id] = strings.mustBeNumber;
+      }
+    }
+    setState(() {
+      _questionErrors = errors;
+      _descriptionError = _description.text.trim().length < 20;
+    });
+    return errors.isEmpty && !_descriptionError;
+  }
+
+  bool _checkTimeAndAddress() {
+    setState(() {
+      _timeError =
+          _flexibility == 'specific' &&
+          (_time == null || !_time!.isAfter(DateTime.now()));
+      _addressError = _address.isEmpty;
+    });
+    return !_timeError && !_addressError;
+  }
+
+  void _next() {
+    final valid = switch (_step) {
+      _Step.service => false,
+      _Step.questions => _checkQuestions(),
+      _Step.whenAndWhere => _checkTimeAndAddress(),
+      _Step.check => false,
+    };
+    if (valid) setState(() => _step = _Step.values[_step.index + 1]);
+  }
+
+  void _back() {
+    if (_sending) return;
+    if (_step == _Step.service) {
+      Navigator.maybePop(context);
+      return;
+    }
+    setState(() => _step = _Step.values[_step.index - 1]);
+    if (_step == _Step.service && _categories.isEmpty) _loadCategories();
+  }
+
+  Map<String, dynamic> _requestBody() {
+    final visible = {
+      for (final question in _visibleQuestions) question['id'] as String,
+    };
+    return {
+      'description': _description.text.trim(),
+      'address': _address,
+      'locationLat': _savedAddress?['latitude'],
+      'locationLng': _savedAddress?['longitude'],
+      'scheduleFlexibility': _flexibility,
+      'scheduledAt': _flexibility == 'specific'
+          ? _time!.toUtc().toIso8601String()
+          : null,
+      // An empty answer is sent too: the draft may hold an older one.
+      'answers': {
+        for (final question in _questions)
+          if (question['type'] != 'photo')
+            question['id'] as String: visible.contains(question['id'])
+                ? _answers[question['id']]
+                : null,
+      },
+      'photos': [
+        for (final entry in _photos.entries)
+          if (visible.contains(entry.key)) ...entry.value,
+      ],
+    };
+  }
+
+  Future<void> _send() async {
+    if (_sending) return;
+    if (!_checkTimeAndAddress()) {
+      setState(() => _step = _Step.whenAndWhere);
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _sendError = null;
+    });
+    try {
+      _draftId ??=
+          (await _api.createDraftOrder({
+                'serviceCatalogId': _serviceId,
+                'entryPoint': 'wizard',
+                'prefill': <String, dynamic>{},
+              }))['id']
+              as String;
+      await _api.submitDraftOrder(_draftId!, _requestBody());
+      _openOrder();
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      // The request itself is saved: for example no business has room.
+      if (error.statusCode == 409 && error.body['orderSaved'] == true) {
+        _openOrder();
+        return;
+      }
+      if (error.statusCode == 404) _draftId = null;
+      final fields = error.body['errors'];
+      setState(() {
+        _sending = false;
+        _sendError = error;
+        if (error.statusCode == 400 && fields is Map && fields.isNotEmpty) {
+          _questionErrors = {
+            for (final entry in fields.entries)
+              '${entry.key}': '${entry.value}',
+          };
+          _step = _Step.questions;
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _sendError = error;
+      });
+    }
+  }
+
+  void _openOrder() {
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(
+      context,
+      '/customer/order-detail',
+      arguments: _draftId,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final card = isDark ? AppColors.card : AppColorsLight.card;
-    final border = isDark ? AppColors.border : AppColorsLight.border;
-    final text = isDark ? AppColors.text : AppColorsLight.text;
-    final text2 = isDark ? AppColors.text2 : AppColorsLight.text2;
-
-    // If pre-filled from business page, show a simplified direct-booking UI
-    final isDirectBooking = _prefillServiceCatalogId != null;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(14),
+    final strings = OrderLocalizations.of(context);
+    return PopScope(
+      canPop: _step == _Step.service && !_sending,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Pre-filled service info card (when coming from business page)
-          if (isDirectBooking && _prefillData != null) ...[
-            _buildPrefillCard(card, border),
-            const SizedBox(height: 20),
-          ],
-
-          // Category picker (hidden for direct bookings)
-          if (!isDirectBooking) ...[
-            const Text(
-              'Select Category',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.text2,
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: _categories.map((cat) {
-                  final selected = cat['id'] == _selectedCategoryId;
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedCategoryId = cat['id'] as String;
-                        _selectedServiceId = null;
-                      });
-                      _loadServices(cat['id'] as String);
-                    },
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected ? AppColors.primary : card,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: selected ? AppColors.primary : border,
-                        ),
-                      ),
-                      child: Text(
-                        cat['name'] as String? ?? '',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: selected ? Colors.white : text2,
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Service list
-            if (_selectedCategoryId != null) ...[
-              const Text(
-                'Available Services',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text2,
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (_loading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-              if (!_loading && _services.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: card,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: border),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'No services available in this category',
-                      style: TextStyle(fontSize: 13, color: AppColors.text3),
-                    ),
-                  ),
-                ),
-              ..._services.map((svc) {
-                final price = svc['price'] as int? ?? 0;
-                final selected = svc['id'] == _selectedServiceId;
-                return GestureDetector(
-                  onTap: () =>
-                      setState(() => _selectedServiceId = svc['id'] as String),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.primary.withValues(alpha: 0.08)
-                          : card,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: selected ? AppColors.primary : border,
-                        width: selected ? 2 : 1,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: AppColors.card2,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.build,
-                            size: 20,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                svc['name'] as String? ?? '',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.text,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                svc['provider'] as String? ?? '',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.text3,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          '\$${(price / 100).toStringAsFixed(2)}',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                            fontFamily: 'Space Grotesk',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-              const SizedBox(height: 20),
-            ],
-          ],
-
-          // Description field
-          const Text(
-            'Describe what you need',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.text2,
+          BookingHeader(
+            title: strings.newRequest,
+            subtitle: strings.stepOf(_step.index + 1, _Step.values.length),
+            onBack: _back,
+          ),
+          LinearProgressIndicator(
+            value: _loading ? null : (_step.index + 1) / _Step.values.length,
+            minHeight: 3,
+            backgroundColor: BookingColors.of(context).border,
+            color: AppColors.primary,
+          ),
+          Expanded(
+            child: ListView(
+              key: ValueKey(_step),
+              padding: const EdgeInsets.all(14),
+              children: switch (_step) {
+                _Step.service => _serviceStep(strings),
+                _Step.questions => _questionsStep(strings),
+                _Step.whenAndWhere => _whenAndWhereStep(strings),
+                _Step.check => _checkStep(strings),
+              },
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Minimum 20 characters — be specific about scope, timing, and location',
-            style: TextStyle(fontSize: 11, color: text2.withValues(alpha: 0.7)),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: card,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: border),
-            ),
-            child: TextField(
-              controller: _descriptionController,
-              maxLines: 4,
-              style: TextStyle(fontSize: 13, color: text),
-              decoration: InputDecoration(
-                hintText: isDirectBooking
-                    ? 'Describe the job details, preferred date/time, and location...'
-                    : 'Describe what you need...',
-                hintStyle: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.text3,
-                ),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          if (_step == _Step.questions || _step == _Step.whenAndWhere)
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: BookingButton(
+                label: strings.next,
+                onPressed: _uploadingQuestion != null ? null : _next,
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Text(
-                '${_descriptionController.text.length}/2000',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: _descriptionController.text.length < 20
-                      ? Colors.orange.shade400
-                      : text2.withValues(alpha: 0.5),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-
-          // Commission breakdown (visible when price is known)
-          if (_selectedServiceId != null) ...[
-            const SizedBox(height: 16),
-            _buildCommissionBreakdown(),
-          ],
-
-          // Submit button
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              onPressed: _submitting
-                  ? null
-                  : (isDirectBooking || _selectedServiceId != null
-                        ? _submitOrder
-                        : null),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: AppColors.primary.withValues(
-                  alpha: 0.4,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                elevation: 0,
-              ),
-              child: _submitting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text(
-                      'Place Order',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Flow explanation
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.15),
+          if (_step == _Step.check)
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: BookingButton(
+                label: _sending ? strings.sending : strings.sendRequest,
+                onPressed: _sending ? null : _send,
               ),
             ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: AppColors.primary.withValues(alpha: 0.7),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'After placing your order, you\'ll be able to review details and submit it to find the best providers.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: text2.withValues(alpha: 0.8),
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 40),
         ],
       ),
     );
   }
 
-  // ── Commission Breakdown ──
-  static const double _commissionRate = 0.125; // 12.5% platform commission
-
-  Widget _buildCommissionBreakdown() {
-    // Get price from selected service or prefill
-    int? priceInCents;
-    if (_prefillData?['price'] != null) {
-      priceInCents = (_prefillData!['price'] as num).toInt();
-    } else if (_selectedServiceId != null) {
-      final svc = _services.cast<Map<String, dynamic>?>().firstWhere(
-        (s) => s!['id'] == _selectedServiceId,
-        orElse: () => null,
-      );
-      priceInCents = svc?['price'] as int?;
-    }
-    if (priceInCents == null) return const SizedBox.shrink();
-
-    final price = priceInCents / 100.0;
-    final commission = price * _commissionRate;
-    final providerReceives = price - commission;
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+  List<Widget> _serviceStep(OrderLocalizations strings) => [
+    BookingTitle(strings.chooseService),
+    if (_loadError != null) ...[
+      BookingError(
+        bookingErrorText(_loadError!, strings, strings.couldNotLoadServices),
+        onRetry: _retryLoad,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(
-                Icons.receipt_long_outlined,
-                size: 18,
-                color: AppColors.text2,
-              ),
-              SizedBox(width: 8),
-              Text(
-                'Payment Breakdown',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
-              ),
-            ],
+      if (_categories.isEmpty)
+        TextButton(
+          onPressed: _loadCategories,
+          child: Text(strings.chooseService),
+        ),
+    ],
+    Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final category in _categories)
+          ChoiceChip(
+            label: Text(category['name'] as String? ?? ''),
+            selected: category['id'] == _categoryId,
+            onSelected: (_) => _chooseCategory(category['id'] as String),
           ),
-          const SizedBox(height: 12),
-          _commissionRow(
-            'Service price',
-            '\$${price.toStringAsFixed(2)}',
-            AppColors.text,
-            false,
-          ),
-          _commissionRow(
-            'Platform fee (${(_commissionRate * 100).toStringAsFixed(1)}%)',
-            '-\$${commission.toStringAsFixed(2)}',
-            AppColors.text3,
-            false,
-          ),
-          const Divider(color: AppColors.border, height: 20),
-          _commissionRow(
-            'You pay',
-            '\$${price.toStringAsFixed(2)}',
-            AppColors.primary,
-            true,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Provider receives \$${providerReceives.toStringAsFixed(2)} after platform fee',
-            style: const TextStyle(
-              fontSize: 11,
-              color: AppColors.text3,
-              fontStyle: FontStyle.italic,
-            ),
-          ),
-        ],
+      ],
+    ),
+    const SizedBox(height: 12),
+    if (_categoryId == null && _categories.isNotEmpty)
+      BookingText(strings.chooseCategoryFirst),
+    if (_categoryId != null &&
+        !_loading &&
+        _loadError == null &&
+        _services.isEmpty)
+      BookingText(strings.noServicesHere),
+    for (final service in _services)
+      _tile(
+        title: service['name'] as String? ?? '',
+        subtitle: service['description'] as String?,
+        onTap: _loading ? null : () => _openService(service['id'] as String),
       ),
-    );
-  }
+  ];
 
-  Widget _commissionRow(
-    String label,
-    String value,
-    Color valueColor,
-    bool bold,
-  ) {
+  Widget _tile({
+    required String title,
+    String? subtitle,
+    bool selected = false,
+    required VoidCallback? onTap,
+  }) {
+    final colors = BookingColors.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: AppColors.text2),
-          ),
-          Text(
-            value,
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: colors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: selected ? AppColors.primary : colors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          onTap: onTap,
+          selected: selected,
+          title: Text(
+            title,
             style: TextStyle(
-              fontSize: bold ? 15 : 13,
-              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-              color: valueColor,
-              fontFamily: bold ? 'Space Grotesk' : null,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: colors.text,
             ),
           ),
-        ],
+          subtitle: subtitle == null || subtitle.isEmpty
+              ? null
+              : Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 12, color: colors.caption),
+                ),
+          trailing: selected
+              ? const Icon(Icons.check_circle, color: AppColors.primary)
+              : null,
+        ),
       ),
     );
   }
 
-  Widget _buildPrefillCard(Color card, Color border) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+  String? _priceText(OrderLocalizations strings) => _price == null
+      ? null
+      : _priceIsLowest
+      ? strings.priceFrom(_price!)
+      : _price;
+
+  List<Widget> _questionsStep(OrderLocalizations strings) => [
+    BookingCard(
+      children: [
+        BookingRow(strings.service, _serviceName),
+        if (_price != null)
+          BookingRow(strings.selectedPrice, _priceText(strings)!),
+      ],
+    ),
+    if (_sendError != null && _questionErrors.isNotEmpty)
+      BookingError(strings.checkAnswers),
+    BookingTitle(strings.questions),
+    for (final question in _visibleQuestions)
+      ServiceQuestionField(
+        key: ValueKey('$_serviceId/${question['id']}'),
+        question: question,
+        answer: _answers[question['id']],
+        photos: _photos[question['id']] ?? const [],
+        uploading: _uploadingQuestion == question['id'],
+        error: _questionErrors[question['id']],
+        onChanged: (value) =>
+            setState(() => _answers[question['id'] as String] = value),
+        onAddPhoto: () => _addPhoto(question['id'] as String),
+        onRemovePhoto: (photo) =>
+            setState(() => _photos[question['id']]!.remove(photo)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.verified,
-                  size: 18,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  _prefillData?['name'] as String? ?? 'Selected Service',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.text,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (_prefillData?['desc'] != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              _prefillData!['desc'].toString(),
-              style: const TextStyle(fontSize: 12, color: AppColors.text3),
-            ),
-          ],
-          if (_prefillData?['price'] != null) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Text(
-                  '\$${((_prefillData!['price'] as num) / 100).toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                    fontFamily: 'Space Grotesk',
-                  ),
-                ),
-                const SizedBox(width: 4),
-                const Text(
-                  'CAD',
-                  style: TextStyle(fontSize: 11, color: AppColors.text3),
-                ),
-              ],
-            ),
-          ],
-        ],
+    TextField(
+      controller: _description,
+      maxLines: 4,
+      maxLength: 2000,
+      decoration: bookingInput(
+        context,
+        label: strings.describeJob,
+        hint: strings.describeJobHint,
+        error: _descriptionError ? strings.descriptionTooShort : null,
       ),
+    ),
+  ];
+
+  Future<void> _pickTime() async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _time ?? now.add(const Duration(days: 1)),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365)),
     );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_time ?? now),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _time = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _timeError = false;
+    });
+  }
+
+  List<Widget> _whenAndWhereStep(OrderLocalizations strings) => [
+    BookingTitle(strings.selectedTime),
+    Wrap(
+      spacing: 8,
+      children: [
+        for (final option in const ['asap', 'this_week', 'specific'])
+          ChoiceChip(
+            label: Text(
+              option == 'specific'
+                  ? strings.specificTime
+                  : strings.flexibleTimeLabel(option),
+            ),
+            selected: _flexibility == option,
+            onSelected: (_) => setState(() {
+              _flexibility = option;
+              _timeError = false;
+            }),
+          ),
+      ],
+    ),
+    if (_flexibility == 'specific')
+      _tile(
+        title: _time == null
+            ? strings.chooseDate
+            : formatDateTime(context, _time!),
+        onTap: _pickTime,
+      ),
+    if (_timeError) BookingError(strings.chooseFutureTime),
+    const SizedBox(height: 12),
+    BookingTitle(strings.address),
+    if (_addressesFailed) BookingText(strings.couldNotLoadAddresses),
+    for (final address in _addresses)
+      _tile(
+        title: address['label'] as String? ?? '',
+        subtitle: _addressText(address),
+        selected: identical(address, _savedAddress),
+        onTap: () => setState(() {
+          _savedAddress = address;
+          _addressError = false;
+        }),
+      ),
+    if (_addresses.isNotEmpty)
+      _tile(
+        title: strings.otherAddress,
+        selected: _savedAddress == null,
+        onTap: () => setState(() => _savedAddress = null),
+      ),
+    if (_savedAddress == null)
+      TextField(
+        controller: _typedAddress,
+        decoration: bookingInput(
+          context,
+          label: strings.address,
+          error: _addressError ? strings.enterAddress : null,
+        ),
+      ),
+  ];
+
+  List<Widget> _checkStep(OrderLocalizations strings) => [
+    BookingTitle(strings.checkRequest),
+    BookingCard(
+      children: [
+        BookingRow(strings.service, _serviceName),
+        if (_price != null)
+          BookingRow(strings.selectedPrice, _priceText(strings)!),
+        for (final question in _visibleQuestions)
+          if (_answerText(question, strings) case final String answer)
+            BookingRow(question['label'] as String, answer),
+        BookingRow(
+          strings.selectedTime,
+          _flexibility == 'specific'
+              ? formatDateTime(context, _time!)
+              : strings.flexibleTimeLabel(_flexibility),
+        ),
+        BookingRow(strings.address, _address),
+        BookingRow(strings.description, _description.text.trim()),
+      ],
+    ),
+    BookingText(strings.whoGetsRequest),
+    BookingText(strings.offlinePaymentNotice),
+    if (_sendError != null)
+      BookingError(bookingErrorText(_sendError!, strings)),
+  ];
+
+  String? _answerText(
+    Map<String, dynamic> question,
+    OrderLocalizations strings,
+  ) {
+    if (question['type'] == 'photo') {
+      final photos = _photos[question['id']] ?? const [];
+      return photos.isEmpty
+          ? null
+          : photos.map((photo) => photo['fileName']).join(', ');
+    }
+    final answer = _answers[question['id']];
+    if (isAnswerEmpty(answer)) return null;
+    return formatAnswer(context, question, answer);
   }
 }
