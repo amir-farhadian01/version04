@@ -1,4 +1,5 @@
 import { Page, APIRequestContext } from '@playwright/test'
+import { samplePassword } from '../../../scripts/lib/required-env.mjs'
 
 /**
  * Shared auth utilities for E2E tests.
@@ -9,11 +10,11 @@ const API_BASE = 'http://localhost:8080/api'
 const CLIENT_URL = 'http://localhost:5173'
 const ADMIN_URL = 'http://localhost:9090'
 
-// Seed credentials (must match prisma/seed.ts)
+// The accounts of prisma/seed.ts. The password is read when a test uses it, from SAMPLE_PASSWORD.
 export const SEED_USERS = {
-  customer: { email: 'customer@neighborly.local', password: '12345678', role: 'customer' },
-  provider: { email: 'provider@neighborly.local', password: '12345678', role: 'provider' },
-  owner: { email: 'owner@neighborly.local', password: '12345678', role: 'owner' },
+  customer: { email: 'customer@neighborly.local', get password() { return samplePassword() }, role: 'customer' },
+  provider: { email: 'provider@neighborly.local', get password() { return samplePassword() }, role: 'provider' },
+  owner: { email: 'owner@neighborly.local', get password() { return samplePassword() }, role: 'owner' },
 } as const
 
 export type SeedUser = keyof typeof SEED_USERS
@@ -147,7 +148,7 @@ export async function registerTestUser(
   suffix = Date.now().toString(36),
 ): Promise<{ email: string; password: string; userId: string; token: string }> {
   const email = `e2e-test-${suffix}@neighborly.test`
-  const password = 'TestPass123!'
+  const password = crypto.randomUUID()
 
   const res = await request.post(`${API_BASE}/auth/register`, {
     data: {

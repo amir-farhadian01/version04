@@ -11,8 +11,8 @@
     },
     {
       "id": 2,
-      "title": "Login with valid customer account\n\nOn http://localhost:7357, login with customer@neighborly.local / 12345678. Take screenshot after login. Verify the feed screen appears.\n\n---",
-      "content": "## TASK 2: Login with valid customer account\n\nOn http://localhost:7357, login with customer@neighborly.local / 12345678. Take screenshot after login. Verify the feed screen appears.\n\n---",
+      "title": "Login with valid customer account\n\nOn http://localhost:7357, login with customer@neighborly.local / SAMPLE_PASSWORD. Take screenshot after login. Verify the feed screen appears.\n\n---",
+      "content": "## TASK 2: Login with valid customer account\n\nOn http://localhost:7357, login with customer@neighborly.local / SAMPLE_PASSWORD. Take screenshot after login. Verify the feed screen appears.\n\n---",
       "status": "completed",
       "startedAt": "2026-08-12T05:33:44.492Z",
       "completedAt": "2026-08-12T05:35:06.696Z"
@@ -34,8 +34,8 @@
     },
     {
       "id": 5,
-      "title": "Re-login for remaining tests\n\nLogin again with customer@neighborly.local / 12345678 to prepare for feature tests.\n\n---",
-      "content": "## TASK 5: Re-login for remaining tests\n\nLogin again with customer@neighborly.local / 12345678 to prepare for feature tests.\n\n---",
+      "title": "Re-login for remaining tests\n\nLogin again with customer@neighborly.local / SAMPLE_PASSWORD to prepare for feature tests.\n\n---",
+      "content": "## TASK 5: Re-login for remaining tests\n\nLogin again with customer@neighborly.local / SAMPLE_PASSWORD to prepare for feature tests.\n\n---",
       "status": "pending"
     },
     {

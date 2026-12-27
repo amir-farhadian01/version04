@@ -32,6 +32,9 @@ jobs:
       - name: Validate local plugin marketplace and canonical skill catalog
         run: npm run plugins:check
 
+      - name: Test the secret and release checks
+        run: npx vitest run scripts/check-secrets.test.mjs scripts/validate-release-manifest.test.mjs
+
       - name: ESLint check
         run: npm run lint
         continue-on-error: false
@@ -121,19 +124,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+
       - name: Run secret detection
-        run: |
-          echo "=== Scanning for potential secrets ==="
-          PATTERNS='(password|passwd|secret|api_key|apikey|token|private_key|access_key)\s*=\s*["\x27][^"\x27]{8,}'
-          FOUND=$(grep -rEi "$PATTERNS" \
-            --include='*.ts' --include='*.tsx' --include='*.js' --include='*.dart' \
-            --exclude-dir=node_modules --exclude-dir=.git \
-            . 2>/dev/null | \
-            grep -v '.env.example' | \
-            grep -v 'test' | grep -v 'spec' || true)
-          if [ -n "$FOUND" ]; then
-            echo "❌ Potential secret-like assignments detected; inspect the changed files without printing values."
-            exit 1
-          else
-            echo "✅ No obvious secrets detected"
-          fi
+        run: npm run secrets:check

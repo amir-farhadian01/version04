@@ -125,7 +125,7 @@ const MOCK_ORDERS = {
 
 // ─── Mock Auth Token ───────────────────────────────────────────────────────────
 
-const MOCK_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LXVzZXItaWQiLCJyb2xlIjoiQ1VTVE9NRVIiLCJpYXQiOjE1MTYyMzkwMjJ9.test-signature'
+const MOCK_TOKEN = 'mock-token'
 
 const MOCK_USER = {
   state: {

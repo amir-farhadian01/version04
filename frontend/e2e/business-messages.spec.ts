@@ -124,7 +124,7 @@ const MOCK_COMPLETED_ORDERS = {
   pageSize: 50,
 }
 
-const MOCK_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJwcm92LXRlc3QtaWQiLCJyb2xlIjoiUFJPVklERVIiLCJpYXQiOjE1MTYyMzkwMjJ9.test-signature'
+const MOCK_TOKEN = 'mock-token'
 
 const MOCK_USER = {
   state: {

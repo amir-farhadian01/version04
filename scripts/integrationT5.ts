@@ -93,7 +93,7 @@ async function loginTiming() {
   const email = `t5-${Date.now()}@example.invalid`;
   const user = await prisma.user.create({ data: {
     email, normalizedEmail: email, role: 'customer', status: 'active', onboardingInterests: [],
-    password: await bcrypt.hash('Strong-pass-123', 12),
+    password: await bcrypt.hash(crypto.randomUUID(), 12),
   } });
   try {
     // The auth limiter allows 10 requests a minute per IP, so keep the sample small.
@@ -101,7 +101,7 @@ async function loginTiming() {
       const samples: number[] = [];
       for (let i = 0; i < n; i += 1) {
         const t = performance.now();
-        const res = await request(app).post('/api/auth/login').send({ login, password: 'wrong-pass-123' });
+        const res = await request(app).post('/api/auth/login').send({ login, password: crypto.randomUUID() });
         if (res.status !== 401) throw new Error(`unexpected login status ${res.status}`);
         samples.push(performance.now() - t);
       }

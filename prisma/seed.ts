@@ -5,6 +5,7 @@ import { runSeedKyc } from "./seed-kyc.js";
 import { seedProviderInventoryAndPackages } from "./seed-provider-inventory.js";
 import { seedPosts } from "./seed-posts.js";
 import { seedComprehensive } from "./seed-comprehensive.js";
+import { samplePassword } from "../scripts/lib/required-env.mjs";
 
 const prisma = new PrismaClient();
 
@@ -12,7 +13,7 @@ const prisma = new PrismaClient();
 const SAMPLE_LOCATION = { lat: 49.2827, lng: -123.1207 };
 
 async function main() {
-  const passwordHash = await bcrypt.hash("12345678", 10);
+  const passwordHash = await bcrypt.hash(samplePassword(), 10);
 
   const owner = await prisma.user.upsert({
     where: { email: "owner@neighborly.local" },
@@ -263,9 +264,10 @@ async function main() {
   await runSeedKyc(prisma);
 
   console.log("Seed complete.");
-  console.log("Owner: owner@neighborly.local / 12345678");
-  console.log("Provider: provider@neighborly.local / 12345678");
-  console.log("Customer: customer@neighborly.local / 12345678");
+  console.log("Sample accounts, all with the password in SAMPLE_PASSWORD:");
+  console.log("Owner: owner@neighborly.local");
+  console.log("Provider: provider@neighborly.local");
+  console.log("Customer: customer@neighborly.local");
 }
 
 main()

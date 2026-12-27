@@ -220,7 +220,7 @@ afterAll(() => server.close())
 
 **Framework:** Playwright  
 **Location:** `frontend/e2e/`  
-**Runner:** `npx playwright test`
+**Runner:** `SAMPLE_PASSWORD=<the one used for the seed> npx playwright test`
 
 **What to test (critical user flows):**
 - User registration and login
@@ -365,7 +365,7 @@ import app from '../app.js'
 async function loginAsCustomer(): Promise<string> {
   const res = await request(app)
     .post('/api/auth/login')
-    .send({ email: 'customer@test.com', password: 'password123' })
+    .send({ email: 'customer@test.com', password: 'synthetic-password' })
   return res.body.data.token
 }
 
@@ -551,7 +551,7 @@ Use factory functions to generate consistent, realistic test data:
 export function createTestUser(overrides: Partial<UserInput> = {}): UserInput {
   return {
     email: 'sarah.j@testuser.com',
-    password: 'Password123!',
+    password: 'synthetic-password',
     firstName: 'Sarah',
     lastName: 'Johnson',
     phone: '+1-416-555-0147',
@@ -586,7 +586,7 @@ All test data should be **Toronto-based** and realistic:
 ### 5.3 Rules
 
 - **No production data** in test environments — ever
-- Test database is **seeded** via [`prisma/seed.ts`](../prisma/seed.ts) for integration tests
+- Test database is **seeded** via [`prisma/seed.ts`](../prisma/seed.ts) for integration tests. The seed needs `SAMPLE_PASSWORD`, the one password of all sample accounts; E2E tests read the same variable. Never write a password in a file: `npm run secrets:check` fails on it
 - Each test run uses a **fresh database state** (transaction rollback or truncate)
 - Test data must be **deterministic** — no random values that could cause flaky tests
 - Use `beforeEach`/`afterEach` for setup/teardown — never rely on test ordering

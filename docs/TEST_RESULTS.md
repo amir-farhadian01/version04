@@ -44,9 +44,9 @@
 |---|---|---|---|---|---|---|---|
 | AUTH-01 | Auth | Login — wrong password | `customer@neighborly.local` + `wrongpass123` | 401 + clear message | 401 `{"error":"Incorrect password","code":"INVALID_PASSWORD"}` | ✅ PASS | |
 | AUTH-02 | Auth | Login — wrong email | `nonexistent@email.com` + any | 401, no user info leaked | 401 `{"code":"USER_NOT_FOUND"}` | ⚠️ PASS (note) | No PII leaked, but distinct error vs wrong password reveals account existence |
-| AUTH-03 | Auth | Login — personal user | `customer@neighborly.local` / `12345678` | JWT + redirect personal | 200, JWT, `role:"customer"` | ✅ PASS | |
-| AUTH-04 | Auth | Login — business user | `provider@neighborly.local` / `12345678` | JWT + redirect business | 200, JWT, `role:"provider"`, `companyId` set | ✅ PASS | |
-| AUTH-05 | Auth | Login — admin | `owner@neighborly.local` / `12345678` | JWT + Admin CRM | 200, JWT, `role:"owner"` | ✅ PASS | |
+| AUTH-03 | Auth | Login — personal user | `customer@neighborly.local` / `SAMPLE_PASSWORD` | JWT + redirect personal | 200, JWT, `role:"customer"` | ✅ PASS | |
+| AUTH-04 | Auth | Login — business user | `provider@neighborly.local` / `SAMPLE_PASSWORD` | JWT + redirect business | 200, JWT, `role:"provider"`, `companyId` set | ✅ PASS | |
+| AUTH-05 | Auth | Login — admin | `owner@neighborly.local` / `SAMPLE_PASSWORD` | JWT + Admin CRM | 200, JWT, `role:"owner"` | ✅ PASS | |
 | AUTH-06 | Auth | Login — 2FA enabled | customer with `mfaEnabled=true` | 2FA code prompt, login blocked | 200 — token issued immediately, **no 2FA prompt** | ❌ FAIL | Login handler never checks `mfaEnabled` |
 | AUTH-07 | Auth | Login — wrong 2FA code | n/a | access denied | N/A — no TOTP/code flow exists (WebAuthn passkey only) | ❌ FAIL (missing) | 2FA = WebAuthn, not a code |
 | AUTH-08 | Auth | Login — 2FA disabled | customer `mfaEnabled=false` | direct login, no prompt | 200, no prompt | ✅ PASS | |

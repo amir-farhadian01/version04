@@ -56,10 +56,10 @@ With it: the customer can refuse a business that was found for the request and l
 ## 11. پیام ظرفیت پر — DONE
 Who: `web`, `mobile`, then `tester`. Every way to confirm a booking checks the room of the business in the same way.
 
-## 12. رزرو دوباره — IN REVIEW
+## 12. رزرو دوباره — DONE
 Who: `backend`, `web`, `mobile`, then `tester`. From a finished or cancelled order, with today's price and a new time. The earlier business is asked first when its package takes direct bookings.
 
-## 13. تغییر زمان با پیشنهاد و قبول — IN REVIEW
+## 13. تغییر زمان با پیشنهاد و قبول — DONE
 Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. One side proposes, the other side accepts or declines; until then the old time stays.
 With it: only a confirmed booking takes room at its time.
 
@@ -95,12 +95,12 @@ Who: `backend`, then `tester`, `reviewer` and `security`. Rules to add, each wit
 - Leave of the staff and an accepted delivery take the same lock as a new time of a booking, so nobody is planned twice.
 - The order list of a business shows the name of the customer, really filters by phase and can load more than the newest 50.
 
-## 16. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — WAITING
+## 16. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — IN REVIEW
 Who: `devops`, then `security`. Known places: `scripts/p1.1-verify.ts:13`, `frontend/e2e/utils/auth.ts:150`.
 The CI secret scan misses single-quoted values; fix it in the same task.
 Done when: no password is written in the code, the scan catches a single-quoted one, and CI is green.
 
-## 17. چک انتشار سابقه‌های قدیمی را عوض نکند — IN REVIEW
+## 17. چک انتشار سابقه‌های قدیمی را عوض نکند — DONE
 Who: `devops`, then `tester` and `reviewer`.
 `release:manifest-check` makes every old ledger entry match the newest migrations. Only the newest entry should have to match.
 Done when: adding a migration leaves old entries unchanged and the check passes, with a test for it.

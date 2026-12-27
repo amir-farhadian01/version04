@@ -4,13 +4,14 @@
  */
 import { chromium } from 'playwright';
 import path from 'path';
+import { requiredEnv } from './lib/required-env.mjs';
 
 const BASE = 'http://localhost:5173';
 const SCREENSHOT_DIR = path.resolve('screenshots');
 
-// Test credentials (must exist in DB)
-const EMAIL = 'admin@neighborly.com';
-const PASSWORD = 'admin123';
+// A business account of the local database
+const EMAIL = requiredEnv('VERIFY_EMAIL');
+const PASSWORD = requiredEnv('VERIFY_PASSWORD');
 
 async function main() {
   const browser = await chromium.launch({ headless: true });

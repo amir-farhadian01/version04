@@ -1,5 +1,6 @@
 import { APIRequestContext } from '@playwright/test'
 import { authenticateViaApi, SEED_USERS } from './auth.js'
+import { samplePassword } from '../../../scripts/lib/required-env.mjs'
 
 /**
  * Seed data verification utilities for E2E tests.
@@ -25,6 +26,7 @@ export async function verifySeedUsers(request: APIRequestContext): Promise<SeedV
     details: {},
   }
 
+  samplePassword() // without it every account below would look missing
   for (const [name, creds] of Object.entries(SEED_USERS)) {
     try {
       await authenticateViaApi(request, creds.email, creds.password)

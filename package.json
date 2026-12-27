@@ -24,6 +24,7 @@
     "docs:check": "node scripts/docs-check.mjs",
     "release:env-check": "node scripts/validate-release-env.mjs",
     "release:manifest-check": "node scripts/validate-release-manifest.mjs",
+    "secrets:check": "node scripts/check-secrets.mjs",
     "plugins:check": "node scripts/validate-plugin-catalog.mjs",
     "backfill:order-phase": "tsx scripts/backfillOrderPhase.ts",
     "sanity:order-phase": "tsx scripts/sanityOrderPhase.ts",

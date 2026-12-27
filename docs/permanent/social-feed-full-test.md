@@ -13,7 +13,7 @@ Navigate to http://localhost:7357, take a screenshot, confirm the app loads. Che
 
 ## TASK 2: Login with valid customer account
 
-On http://localhost:7357, login with customer@neighborly.local / 12345678. Take screenshot after login. Verify the feed screen appears.
+On http://localhost:7357, login with customer@neighborly.local / SAMPLE_PASSWORD. Take screenshot after login. Verify the feed screen appears.
 
 ---
 
@@ -31,7 +31,7 @@ After valid login, find and click logout. Verify returned to login screen. Take 
 
 ## TASK 5: Re-login for remaining tests
 
-Login again with customer@neighborly.local / 12345678 to prepare for feature tests.
+Login again with customer@neighborly.local / SAMPLE_PASSWORD to prepare for feature tests.
 
 ---
 

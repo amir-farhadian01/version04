@@ -5,6 +5,7 @@ import express from 'express';
 import request from 'supertest';
 import { BookingMode, MatchAttemptStatus, OrderStatus } from '@prisma/client';
 import prisma from '../../lib/db.js';
+import adminOrdersRoutes from '../adminOrders.js';
 import contractRoutes from '../orderContracts.js';
 import ordersRoutes from '../orders.js';
 import { signAccessToken } from '../../lib/jwt.js';
@@ -23,6 +24,7 @@ const describePostgres = process.env.RUN_POSTGRES_ORDER_SELECTION === '1' && iso
 const suffix = `rebook-${Date.now()}`;
 const app = express();
 app.use(express.json());
+app.use('/api/admin/orders', adminOrdersRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/orders/:orderId/contracts', contractRoutes);
 
@@ -293,6 +295,23 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
         expect((await read(id)).timeProposals).toMatchObject([{ status: 'closed' }]);
         expect((await answer(id, proposal, 'accept', customer)).body.code).toBe('PROPOSAL_CLOSED');
       }
+    });
+
+    it('ends when an admin cancels the order', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.quote_first]);
+      const { id } = await order(catalogId, OrderStatus.contracted, first, at(from));
+      const proposal = await propose(id, customer);
+      // An admin can cancel only an order that is open again.
+      await prisma.order.update({ where: { id }, data: { status: OrderStatus.submitted } });
+      const admin = crypto.randomUUID();
+      await prisma.user.create({ data: {
+        id: admin, email: `${admin}@example.invalid`, normalizedEmail: `${admin}@example.invalid`, password: 'synthetic', role: 'owner',
+        isVerified: true, status: 'active', onboardingInterests: [],
+      } });
+      const cancelled = await request(app).post(`/api/admin/orders/${id}/cancel`)
+        .set('Authorization', `Bearer ${signAccessToken({ userId: admin, role: 'owner', email: `${admin}@example.invalid` })}`).send(reason);
+      expect(cancelled.status).toBe(200);
+      expect(await read(id)).toMatchObject({ status: 'cancelled', timeProposals: [{ id: proposal, status: 'closed' }] });
     });
 
     it('releases a plan that had no fixed time, instead of moving it by a wrong amount', async () => {

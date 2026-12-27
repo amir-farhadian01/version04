@@ -7,7 +7,7 @@ You test in the REAL browser, not via API calls. Screenshots are mandatory.
 ## PROJECT CONTEXT
 - Flutter Web: http://localhost:7357
 - Backend API: http://localhost:8080
-- Test credentials: email=admin@neighborly.com, password=admin123 (check .env or ask)
+- Test credentials: the sample accounts of `prisma/seed.ts`, password in `SAMPLE_PASSWORD` (`.env`)
 - Screenshots dir: /home/amir/version04/screenshots/
 
 ## INVIOLABLE RULES

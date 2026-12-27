@@ -203,7 +203,7 @@ cp .env.example .env
 | Variable | Source File | Required | Default | Description |
 |---|---|---|---|---|
 | `MINIO_ROOT_USER` | [`docker-compose.yml:74`](docker-compose.yml:74) | No | `minioadmin` | MinIO root username |
-| `MINIO_ROOT_PASSWORD` | [`docker-compose.yml:75`](docker-compose.yml:75) | No | `minioadmin123` | MinIO root password |
+| `MINIO_ROOT_PASSWORD` | [`docker-compose.yml:75`](docker-compose.yml:75) | No | `CHANGE_ME` | MinIO root password |
 
 #### Message Bus
 
@@ -303,7 +303,8 @@ docker compose ps
 # Apply all pending migrations
 npx prisma migrate deploy
 
-# (Optional) Seed the database with test data
+# (Optional) Seed a local or test database with sample accounts.
+# Set SAMPLE_PASSWORD in .env first: all sample accounts get this password.
 npm run seed
 ```
 

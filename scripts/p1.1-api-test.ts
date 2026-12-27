@@ -59,7 +59,7 @@ async function main() {
   const ts = Date.now();
   const reg = await post('/auth/register', {
     email: `test${ts}@t.com`,
-    password: 'Test123!',
+    password: crypto.randomUUID(),
     login: `test${ts}@t.com`,
     displayName: `Test ${ts}`,
   });
