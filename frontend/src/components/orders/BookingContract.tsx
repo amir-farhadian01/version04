@@ -111,7 +111,7 @@ export function BookingContract(props: Props) {
           {(draft || current?.status !== 'approved') && (
           <>
             {!current && <p>A contract is optional. Once you send one, the work can start only after the customer approves it.</p>}
-            <NHButton type="button" size="sm" variant="secondary" onClick={() => { setText((draft ?? current)?.termsMarkdown ?? startingText(props)); setError(null); }}>
+            <NHButton type="button" size="sm" variant="secondary" disabled={busy !== null} onClick={() => { setText((draft ?? current)?.termsMarkdown ?? startingText(props)); setError(null); }}>
               {draft ? 'Continue the draft' : current ? 'Write a new version' : 'Write a contract'}
             </NHButton>
           </>

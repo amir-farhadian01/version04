@@ -1597,7 +1597,7 @@ router.get('/:id/service-packages/:pkgId', async (req: AuthRequest, res: Respons
 
 router.post('/:id/service-packages/reorder', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const orderedIds = (req.body as { orderedIds?: unknown })?.orderedIds;
     if (!Array.isArray(orderedIds) || !orderedIds.every((x): x is string => typeof x === 'string')) {
       return res.status(400).json({ error: 'orderedIds: string[] required' });
@@ -1634,7 +1634,7 @@ router.post('/:id/service-packages/reorder', async (req: AuthRequest, res: Respo
 
 router.post('/:id/service-packages', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const b = req.body as Record<string, unknown>;
     const serviceCatalogId = typeof b.serviceCatalogId === 'string' ? b.serviceCatalogId : '';
     const name = typeof b.name === 'string' ? b.name.trim() : '';
@@ -1730,7 +1730,7 @@ router.post('/:id/service-packages', async (req: AuthRequest, res: Response) => 
 
 router.put('/:id/service-packages/:pkgId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const existing = await prisma.providerServicePackage.findFirst({
       where: { id: req.params.pkgId, workspaceId: req.params.id },
     });
@@ -1823,7 +1823,7 @@ router.put('/:id/service-packages/:pkgId', async (req: AuthRequest, res: Respons
 
 router.post('/:id/service-packages/:pkgId/archive', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const row = await prisma.providerServicePackage.findFirst({
       where: { id: req.params.pkgId, workspaceId: req.params.id },
     });
@@ -1852,7 +1852,7 @@ router.post('/:id/service-packages/:pkgId/archive', async (req: AuthRequest, res
 
 router.post('/:id/service-packages/:pkgId/unarchive', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const row = await prisma.providerServicePackage.findFirst({
       where: { id: req.params.pkgId, workspaceId: req.params.id },
     });
@@ -1891,7 +1891,7 @@ router.delete('/:id/service-packages/:pkgId', async (req: AuthRequest, res: Resp
       return res.status(403).json({ error: 'Only the company owner or a platform admin can delete packages' });
     }
     if (!['owner', 'platform_admin'].includes(userRole)) {
-      await assertWorkspaceMember(userId, req.params.id);
+      await assertWorkspaceCrmAccess(userId, req.params.id);
     }
     const row = await prisma.providerServicePackage.findFirst({
       where: { id: req.params.pkgId, workspaceId: req.params.id },
@@ -1961,7 +1961,7 @@ router.get('/:id/service-packages/:pkgId/bom', async (req: AuthRequest, res: Res
 
 router.post('/:id/service-packages/:pkgId/bom/refresh-all', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const pkg = await assertPackageInWorkspace(req.params.id, req.params.pkgId);
     if (!pkg) {
       return res.status(404).json({ error: 'Package not found' });
@@ -2009,7 +2009,7 @@ router.post('/:id/service-packages/:pkgId/bom/refresh-all', async (req: AuthRequ
 
 router.post('/:id/service-packages/:pkgId/bom/reorder', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const pkg = await assertPackageInWorkspace(req.params.id, req.params.pkgId);
     if (!pkg) {
       return res.status(404).json({ error: 'Package not found' });
@@ -2050,7 +2050,7 @@ router.post('/:id/service-packages/:pkgId/bom/reorder', async (req: AuthRequest,
 
 router.post('/:id/service-packages/:pkgId/bom', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const pkg = await assertPackageInWorkspace(req.params.id, req.params.pkgId);
     if (!pkg) {
       return res.status(404).json({ error: 'Package not found' });
@@ -2111,7 +2111,7 @@ router.post('/:id/service-packages/:pkgId/bom', async (req: AuthRequest, res: Re
 
 router.put('/:id/service-packages/:pkgId/bom/:lineId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const pkg = await assertPackageInWorkspace(req.params.id, req.params.pkgId);
     if (!pkg) {
       return res.status(404).json({ error: 'Package not found' });
@@ -2155,7 +2155,7 @@ router.put('/:id/service-packages/:pkgId/bom/:lineId', async (req: AuthRequest, 
 
 router.post('/:id/service-packages/:pkgId/bom/:lineId/refresh-snapshot', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const pkg = await assertPackageInWorkspace(req.params.id, req.params.pkgId);
     if (!pkg) {
       return res.status(404).json({ error: 'Package not found' });
@@ -2194,7 +2194,7 @@ router.post('/:id/service-packages/:pkgId/bom/:lineId/refresh-snapshot', async (
 
 router.delete('/:id/service-packages/:pkgId/bom/:lineId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const pkg = await assertPackageInWorkspace(req.params.id, req.params.pkgId);
     if (!pkg) {
       return res.status(404).json({ error: 'Package not found' });

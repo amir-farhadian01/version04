@@ -312,6 +312,48 @@ describePostgres('Contact details of the customer and contracts of the business 
     expect((await get(`orders/${id}/contracts/${body.version.id}`, customer)).status).toBe(404);
   });
 
+  it('hides an unsent draft that is the current version, and keeps a refused contract without a time of sending', async () => {
+    const { id } = await order(OrderStatus.contracted, MatchAttemptStatus.matched);
+    const draft = await sendContract(id, owner, ContractVersionStatus.draft);
+    await prisma.orderContract.update({ where: { orderId: id }, data: { currentVersionId: draft.id } });
+    const { contract } = (await get(`orders/${id}/contracts`, customer)).body;
+    expect(contract).toMatchObject({ currentVersion: null, currentVersionId: null });
+    await prisma.contractVersion.update({ where: { id: draft.id }, data: { status: ContractVersionStatus.rejected } });
+    expect((await get(`orders/${id}/contracts`, customer)).body.versions).toHaveLength(1);
+  });
+
+  it('keeps the contracts of the business before away from the next one', async () => {
+    const { id } = await order(OrderStatus.contracted, MatchAttemptStatus.matched);
+    const sent = await sendContract(id, owner);
+    const draft = await sendContract(id, owner, ContractVersionStatus.draft);
+    // An admin gives the order to another business.
+    await prisma.auditLog.create({ data: { actorId: owner, resourceType: 'order', resourceId: id, action: 'ORDER_MATCH_OVERRIDE' } });
+    await prisma.order.update({ where: { id }, data: { matchedProviderId: nextOwner, matchedWorkspaceId: nextWorkspace, matchedPackageId: packages[nextWorkspace]! } });
+    for (const path of [`${sent.id}/supersede`, `${draft.id}/supersede`, `${draft.id}/send`]) {
+      expect([path, (await post(`orders/${id}/contracts/${path}`, nextOwner)).status]).toEqual([path, 404]);
+    }
+    const own = await post(`orders/${id}/contracts/draft`, nextOwner, { title: 'Agreement', termsMarkdown: 'New' });
+    expect([own.status, own.body.version.id === draft.id]).toEqual([201, false]);
+    expect((await get(`orders/${id}/contracts`, nextOwner)).body.versions).toHaveLength(1);
+  });
+
+  it('keeps one answer when the customer approves while the business withdraws the contract', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      const { id } = await order(OrderStatus.contracted, MatchAttemptStatus.matched);
+      const version = await sendContract(id, owner);
+      const codes = await Promise.all([
+        post(`orders/${id}/contracts/${version.id}/approve`, customer), post(`orders/${id}/contracts/${version.id}/supersede`, owner),
+      ]);
+      expect(codes.filter(({ status }) => status === 200)).toHaveLength(1);
+    }
+  });
+
+  it('does not let a client of the business change a package', async () => {
+    const put = (userId: string) => request(app).put(`/api/workspaces/${workspace}/service-packages/${packages[workspace]}`).set(as(userId)).send({ finalPrice: 79 });
+    expect((await put(client)).status).toBe(403);
+    expect((await put(owner)).status).toBe(200);
+  });
+
   it('refuses a text without an end', async () => {
     const { id } = await order(OrderStatus.contracted, MatchAttemptStatus.matched);
     expect((await post(`orders/${id}/contracts/draft`, owner, { title: 'Agreement', termsMarkdown: 'x'.repeat(20_001) })).status).toBe(400);

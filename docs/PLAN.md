@@ -96,6 +96,8 @@ Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-
 - Photos of an order lose their hidden data (place, device) at upload. Decide what happens to photos already stored.
 - Subcontracting: its sign-in check never lets anybody in. Repair it together with the role check, and end an assignment when the match ends.
 - A contract made from an accepted quote names its sender, so the customer can approve it.
+- The price of a booking is fixed when the customer picks the business, so a later change of the package does not change its contract. Ask Amir first.
+- A contract for a custom bundle takes the total of the bundle as its price.
 
 ## 16. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — DONE
 Who: `devops`, then `security`. Known places: `scripts/p1.1-verify.ts:13`, `frontend/e2e/utils/auth.ts:150`.

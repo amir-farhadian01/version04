@@ -266,8 +266,16 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
             ),
         ],
       ),
+    if (_part == _Part.open) ..._openSection(strings),
+    // Hidden, not removed: a contract that is being written stays.
+    for (final order in _bookings)
+      Offstage(
+        key: ValueKey('booking ${order['id']}'),
+        offstage: _part != _Part.open,
+        child: _bookingCard(order, strings),
+      ),
     ...switch (_part) {
-      _Part.open => _openSection(strings),
+      _Part.open => const <Widget>[],
       _Part.finished => [
         for (final order in _finished)
           BookingCard(children: _orderRows(order, strings)),
@@ -300,7 +308,6 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
     ],
     BookingTitle(strings.bookings),
     if (_bookings.isEmpty) BookingText(strings.noBookings),
-    for (final order in _bookings) _bookingCard(order, strings),
   ];
 
   List<Widget> _attemptRows(
@@ -424,8 +431,6 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
         status == 'paid' || (payment is Map && payment['status'] == 'paid');
     final working = status == 'in_progress';
     return BookingCard(
-      // Keeps what is being written when the card moves in the list.
-      key: ValueKey('booking $orderId'),
       children: [
         ..._orderRows(order, strings),
         if (!paidOnline) BookingText(strings.offlinePaymentNoticeForBusiness),

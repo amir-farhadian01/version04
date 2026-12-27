@@ -607,6 +607,7 @@ router.post('/:quoteId/accept', authenticate, async (req: AuthRequest, res: Resp
           contractId: orderContract.id,
           versionNumber,
           status: 'sent',
+          sentAt: new Date(),
           title: quote.title,
           termsMarkdown,
           amount: quote.total,

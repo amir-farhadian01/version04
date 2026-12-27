@@ -188,13 +188,14 @@ async function contractsForBusiness(order: OrderForContracts): Promise<OrderForC
 function contractsForCustomer(order: OrderForContracts): OrderForContracts['orderContract'] {
   const shell = order.orderContract;
   if (!shell) return null;
-  // A contract made from a quote has no time of sending.
+  // Older contracts made from a quote have no time of sending.
   const versions = shell.versions.filter(
-    ({ sentAt, status }) => sentAt !== null || status === ContractVersionStatus.sent || status === ContractVersionStatus.approved,
+    ({ sentAt, status }) => sentAt !== null || (status !== ContractVersionStatus.draft && status !== ContractVersionStatus.superseded),
   );
   const seen = new Set(versions.map(({ id }) => id));
   const events = shell.events.filter(({ versionId }) => versionId === null || seen.has(versionId));
-  return { ...shell, versions, events };
+  const current = shell.currentVersion && seen.has(shell.currentVersion.id) ? shell.currentVersion : null;
+  return { ...shell, currentVersionId: current?.id ?? null, currentVersion: current, versions, events };
 }
 
 /** What this reader may see of the contracts. */
@@ -202,6 +203,8 @@ async function contractsFor(role: 'customer' | 'provider' | 'admin', order: Orde
   if (role === 'provider') return contractsForBusiness(order);
   return role === 'customer' ? contractsForCustomer(order) : order.orderContract;
 }
+
+const CONTRACT_CHANGED = { code: 'ORDER_CHANGED', error: 'The contract changed in the meantime. Reload it and try again.' };
 
 const MAX_TITLE = 200;
 const MAX_TEXT = 20_000;
@@ -521,6 +524,9 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
     const endDate = parseDate(body.endDate);
     // The price is the one of the package; only an order without a package names its own.
     const pkg = order.matchedPackage;
+    if (!pkg && ((typeof body.amount === 'number' && body.amount < 0) || (pickStr(body.currency)?.length ?? 3) !== 3)) {
+      return res.status(400).json({ error: 'amount cannot be negative and currency has three letters' });
+    }
     const amount = pkg?.finalPrice ?? (typeof body.amount === 'number' && Number.isFinite(body.amount) ? body.amount : undefined);
     const currency = pkg?.currency ?? pickStr(body.currency) ?? 'CAD';
 
@@ -553,7 +559,9 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
         where: { contractId: shell.id },
         orderBy: { versionNumber: 'desc' },
       });
-      if (latest?.status === ContractVersionStatus.draft) {
+      // A draft of the business before this one stays as it was.
+      const endedAt = await lastMatchEndedAt(tx, orderId);
+      if (latest?.status === ContractVersionStatus.draft && (!endedAt || latest.createdAt > endedAt)) {
         // A colleague can send it at the same moment; what was sent never changes.
         const updated = await tx.contractVersion.updateMany({
           where: { id: latest.id, status: ContractVersionStatus.draft },
@@ -751,8 +759,9 @@ router.post('/:versionId/send', async (req: AuthRequest, res: Response) => {
     if (!gate.ok) {
       return res.status(gate.status).json({ error: gate.message, ...(gate.code ? { code: gate.code } : {}) });
     }
-    const shell = order.orderContract;
+    const shell = await contractsForBusiness(order);
     if (!shell) return res.status(404).json({ error: 'No contract for this order' });
+    if (!shell.versions.some(({ id }) => id === versionId)) return res.status(404).json({ error: 'Version not found' });
 
     const uid = req.user!.userId;
     const urole = req.user!.role;
@@ -784,14 +793,16 @@ router.post('/:versionId/send', async (req: AuthRequest, res: Response) => {
         },
         data: { status: ContractVersionStatus.superseded },
       });
-      const v = await tx.contractVersion.update({
-        where: { id: version.id },
+      const sent = await tx.contractVersion.updateMany({
+        where: { id: version.id, status: ContractVersionStatus.draft },
         data: {
           status: ContractVersionStatus.sent,
           sentById: uid,
           sentAt: new Date(),
         },
       });
+      if (sent.count !== 1) throw new OrderChangedError();
+      const v = await tx.contractVersion.findUniqueOrThrow({ where: { id: version.id } });
       await createContractEvent(tx, {
         contractId: shell.id,
         versionId: v.id,
@@ -1005,8 +1016,9 @@ router.post('/:versionId/reject', async (req: AuthRequest, res: Response) => {
       : ContractActionType.customer_rejected;
 
     const vOut = await prisma.$transaction(async (tx) => {
-      const v = await tx.contractVersion.update({
-        where: { id: version.id },
+      // An approval, a cancellation or a new version in the meantime counts.
+      const rejected = await tx.contractVersion.updateMany({
+        where: { id: version.id, status: ContractVersionStatus.sent },
         data: {
           status: ContractVersionStatus.rejected,
           reviewedById: uid,
@@ -1014,6 +1026,8 @@ router.post('/:versionId/reject', async (req: AuthRequest, res: Response) => {
           reviewNote: note || null,
         },
       });
+      if (rejected.count !== 1) throw new OrderChangedError();
+      const v = await tx.contractVersion.findUniqueOrThrow({ where: { id: version.id } });
       await createContractEvent(tx, {
         contractId: shell.id,
         versionId: v.id,
@@ -1035,6 +1049,7 @@ router.post('/:versionId/reject', async (req: AuthRequest, res: Response) => {
     await tellAboutContract(orderId, 'rejected');
     return res.json({ version: vOut });
   } catch (err: unknown) {
+    if (err instanceof OrderChangedError) return res.status(409).json(CONTRACT_CHANGED);
     console.error(err);
     return res.status(500).json({ error: 'Internal server error' });
   }
@@ -1091,8 +1106,9 @@ router.post('/:versionId/supersede', async (req: AuthRequest, res: Response) => 
     if (!gate.ok) {
       return res.status(gate.status).json({ error: gate.message, ...(gate.code ? { code: gate.code } : {}) });
     }
-    const shell = order.orderContract;
+    const shell = await contractsFor(role, order);
     if (!shell) return res.status(404).json({ error: 'No contract for this order' });
+    if (!shell.versions.some(({ id }) => id === versionId)) return res.status(404).json({ error: 'Version not found' });
 
     const uid = req.user!.userId;
     const urole = req.user!.role;
@@ -1110,10 +1126,12 @@ router.post('/:versionId/supersede', async (req: AuthRequest, res: Response) => 
       ) {
         throw Object.assign(new Error('bad'), { code: 400, msg: 'Only draft or sent versions can be superseded' });
       }
-      const v = await tx.contractVersion.update({
-        where: { id: version.id },
+      const superseded = await tx.contractVersion.updateMany({
+        where: { id: version.id, status: version.status },
         data: { status: ContractVersionStatus.superseded },
       });
+      if (superseded.count !== 1) throw new OrderChangedError();
+      const v = await tx.contractVersion.findUniqueOrThrow({ where: { id: version.id } });
       await createContractEvent(tx, {
         contractId: shell.id,
         versionId: v.id,
@@ -1126,6 +1144,7 @@ router.post('/:versionId/supersede', async (req: AuthRequest, res: Response) => 
 
     return res.json({ version: vOut });
   } catch (err: unknown) {
+    if (err instanceof OrderChangedError) return res.status(409).json(CONTRACT_CHANGED);
     const e = err as { code?: number; msg?: string };
     if (e?.code === 404) return res.status(404).json({ error: 'Version not found' });
     if (e?.code === 400) return res.status(400).json({ error: e.msg });

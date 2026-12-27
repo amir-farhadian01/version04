@@ -48,7 +48,7 @@ class _BookingContractState extends State<BookingContract>
         _versions != null &&
         !_writing &&
         !_busy) {
-      _run(_load);
+      _run(() => _load(open: false));
     }
   }
 
@@ -76,7 +76,7 @@ class _BookingContractState extends State<BookingContract>
     updateKeepAlive();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool open = true}) async {
     final bundle = await widget.api.getOrderContracts(_orderId);
     final versions =
         (bundle['versions'] as List).cast<Map<String, dynamic>>().toList()
@@ -87,7 +87,8 @@ class _BookingContractState extends State<BookingContract>
           );
     if (!mounted) return;
     _versions = versions;
-    _writing = versions.isNotEmpty && versions.first['status'] == 'draft';
+    _writing =
+        open && versions.isNotEmpty && versions.first['status'] == 'draft';
     if (_writing) _text.text = versions.first['termsMarkdown'] as String;
   }
 

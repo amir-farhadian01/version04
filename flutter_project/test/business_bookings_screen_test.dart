@@ -28,6 +28,7 @@ class _FakeApi implements BusinessBookingsApi {
 
   /// An invitation for the order of another customer.
   bool otherInvitation = false;
+  bool finishedOrder = false;
   bool offline = false;
   Completer<void>? holdInbox;
 
@@ -99,6 +100,8 @@ class _FakeApi implements BusinessBookingsApi {
             'package': {'name': 'Fast', 'finalPrice': 79, 'currency': 'CAD'},
           },
         },
+      if (finishedOrder && statuses.contains('closed'))
+        {'id': 'order-8', 'status': 'closed', 'matchedWorkspaceId': 'w1'},
     ];
     return {'items': items, 'total': items.length};
   }
@@ -400,6 +403,14 @@ void main() {
     await tap(tester, 'Write a new version');
     expect(tester.widget<TextField>(field).controller!.text, 'Oil and filter');
 
+    // A closed draft stays closed when the list is loaded again.
+    await tap(tester, 'Save for later');
+    await tap(tester, 'Close');
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(field, findsNothing);
+    await tap(tester, 'Continue the draft');
+
     // A new invitation moves the card; the text stays.
     await tester.enterText(field, 'Not saved yet');
     api.otherInvitation = true;
@@ -409,6 +420,12 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, 5000));
     await tester.pumpAndSettle();
     expect(find.text('Accept'), findsOneWidget);
+    api.finishedOrder = true;
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Finished work');
+    expect(find.text('Not saved yet'), findsNothing);
+    await tap(tester, 'Open');
     api.offline = true;
     await tester.tap(find.byIcon(Icons.refresh));
     await tester.pumpAndSettle();
