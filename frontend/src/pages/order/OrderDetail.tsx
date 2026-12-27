@@ -102,14 +102,15 @@ export default function OrderDetail() {
     refetchInterval: 15_000,
   });
   const selection = useMutation({
-    mutationFn: async (attemptId: string) => {
-      await api.post(`/orders/${id}/select-provider`, { attemptId });
+    // The price on the screen goes along: a price that changed is shown before the booking is made.
+    mutationFn: async ({ attemptId, packageFinalPrice }: ProviderCandidate) => {
+      await api.post(`/orders/${id}/select-provider`, { attemptId, price: packageFinalPrice });
     },
     onSettled: () => Promise.all([refetch(), candidates.refetch()]),
   });
   const confirmation = useMutation({
     mutationFn: async (packageId: string) => {
-      await api.post(`/orders/${id}/confirm-booking`, { packageId });
+      await api.post(`/orders/${id}/confirm-booking`, { packageId, price: data?.matchedSummary?.package.finalPrice });
     },
     onSettled: () => refetch(),
   });
@@ -239,7 +240,7 @@ export default function OrderDetail() {
               </div>
               <NHButton
                 disabled={selection.isPending || selection.isSuccess}
-                onClick={() => selection.mutate(candidate.attemptId)}
+                onClick={() => selection.mutate(candidate)}
               >
                 Select {candidate.providerName}
               </NHButton>
@@ -249,7 +250,9 @@ export default function OrderDetail() {
             <p role="alert" className="text-sm text-nh-danger">
               {apiErrorCode(selection.error) === 'CAPACITY_EXCEEDED'
                 ? 'This business is full at the time you chose. Your request and the other offers are still open: choose another business.'
-                : 'Could not select this offer. Check the latest offers and try again.'}
+                : apiErrorCode(selection.error) === 'PRICE_CHANGED'
+                  ? 'This business changed its price in the meantime. Look at the new price and choose again.'
+                  : 'Could not select this offer. Check the latest offers and try again.'}
             </p>
           )}
           {selection.isSuccess && <p role="status">Provider selected. <button onClick={() => void refetch()}>Refresh order</button></p>}

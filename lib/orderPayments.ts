@@ -1,5 +1,6 @@
 import { ContractVersionStatus, OrderStatus, PaymentStatus, type Payment, type Transaction } from '@prisma/client';
 import prisma from './db.js';
+import { agreedPackage } from './agreedPrice.js';
 
 export const PAYMENT_GATE_CODE_CONTRACT_APPROVAL_REQUIRED = 'CONTRACT_APPROVAL_REQUIRED';
 
@@ -71,8 +72,8 @@ export async function evaluateOrderPaymentGate(orderId: string): Promise<Payment
       message: 'Payment is locked until order is contracted from an approved contract version.',
     };
   }
-  const amount = current.amount ?? order.matchedPackage?.finalPrice ?? 0;
-  const currency = current.currency ?? order.matchedPackage?.currency ?? 'CAD';
+  const amount = current.amount ?? agreedPackage(order)?.finalPrice ?? 0;
+  const currency = current.currency ?? agreedPackage(order)?.currency ?? 'CAD';
   return {
     ok: true,
     orderId: order.id,

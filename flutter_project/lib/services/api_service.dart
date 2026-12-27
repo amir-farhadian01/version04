@@ -16,7 +16,13 @@ abstract interface class KycVerificationApi {
 abstract interface class OrderJourneyApi {
   Future<Map<String, dynamic>> getOrderDetail(String orderId);
   Future<List<Map<String, dynamic>>> getOrderCandidates(String orderId);
-  Future<void> selectOrderProvider(String orderId, String attemptId);
+
+  /// [price] is the price the customer saw; the server refuses when it changed.
+  Future<void> selectOrderProvider(
+    String orderId,
+    String attemptId, {
+    num? price,
+  });
 }
 
 /// Sending a new request: the services, their questions and the draft.
@@ -55,7 +61,8 @@ abstract interface class BookingTimeApi {
 
 /// What the customer decides after a business was found.
 abstract interface class OrderDecisionApi implements BookingTimeApi {
-  Future<void> confirmBooking(String orderId, String packageId);
+  /// [price] is the price the customer saw; the server refuses when it changed.
+  Future<void> confirmBooking(String orderId, String packageId, {num? price});
 
   /// Refuses the business that was found and looks for another one.
   Future<void> refuseMatch(String orderId, String packageId);
@@ -726,10 +733,14 @@ class ApiService
   }
 
   @override
-  Future<void> selectOrderProvider(String orderId, String attemptId) async {
+  Future<void> selectOrderProvider(
+    String orderId,
+    String attemptId, {
+    num? price,
+  }) async {
     await post(
       '/orders/$orderId/select-provider',
-      body: {'attemptId': attemptId},
+      body: {'attemptId': attemptId, 'price': ?price},
     );
   }
 
@@ -775,10 +786,11 @@ class ApiService
   }
 
   @override
-  Future<void> confirmBooking(String orderId, String packageId) => post(
-    '/orders/$orderId/confirm-booking',
-    body: <String, dynamic>{'packageId': packageId},
-  );
+  Future<void> confirmBooking(String orderId, String packageId, {num? price}) =>
+      post(
+        '/orders/$orderId/confirm-booking',
+        body: <String, dynamic>{'packageId': packageId, 'price': ?price},
+      );
 
   @override
   Future<Map<String, dynamic>> getRebooking(String orderId) =>

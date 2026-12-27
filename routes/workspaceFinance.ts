@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { agreedPackage } from '../lib/agreedPrice.js';
 
 const router = Router();
 
@@ -111,7 +112,7 @@ router.get('/:workspaceId/finance/transactions', authenticate, async (req: AuthR
     let totalNet = 0;
 
     const transactions = orders.map((o) => {
-      const amount = o.orderContract?.currentVersion?.amount ?? o.matchedPackage?.finalPrice ?? o.payment?.amount ?? 0;
+      const amount = o.orderContract?.currentVersion?.amount ?? agreedPackage(o)?.finalPrice ?? o.payment?.amount ?? 0;
       const commission = o.payment?.commission ?? 0;
       const net = amount - commission;
 
@@ -212,7 +213,7 @@ router.get('/:workspaceId/finance/summary', authenticate, async (req: AuthReques
     const completedCount = orders.length;
 
     for (const o of orders) {
-      const amount = o.orderContract?.currentVersion?.amount ?? o.matchedPackage?.finalPrice ?? o.payment?.amount ?? 0;
+      const amount = o.orderContract?.currentVersion?.amount ?? agreedPackage(o)?.finalPrice ?? o.payment?.amount ?? 0;
       const commission = o.payment?.commission ?? 0;
       totalRevenue += amount;
       totalCommission += commission;

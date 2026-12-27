@@ -66,8 +66,8 @@ With it: only a confirmed booking takes room at its time.
 ## 14. تست واقعی صفحه‌های رزرو روی وب و موبایل — DONE
 Who: `tester`. The whole path, cancel, refusal and full slot, on sample data. Results: `docs/product/booking.md`.
 
-## 15. قانون‌های باقی‌مانده رزرو — first part DONE, second part IN REVIEW, rest WAITING
-Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-booking-polish`): contact details of the customer only after the choice (`lib/customerContact.ts`), contracts and quotes for the business side only, a declined match ends its contract, and the findings of the screen test. Second part (`task/15b-booking-rules`): who is told of a cancellation, the time of the driver, providers who left, suspended accounts, limits on reasons and proposals, one plan per person, and the full order list on the web. Still to add, each with a test:
+## 15. قانون‌های باقی‌مانده رزرو — first and second part DONE, third part IN REVIEW, rest WAITING
+Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-booking-polish`): contact details of the customer only after the choice (`lib/customerContact.ts`), contracts and quotes for the business side only, a declined match ends its contract, and the findings of the screen test. Second part (`task/15b-booking-rules`): who is told of a cancellation, the time of the driver, providers who left, suspended accounts, limits on reasons and proposals, one plan per person, and the full order list on the web. Third part (`task/15c-booking-rules`): a booking keeps the price the customer agreed to (`lib/agreedPrice.ts`). Still to add, each with a test:
 - Decide whether an admin may override the eligibility check in a manual match.
 - Rejecting a quote changes only an order that is still waiting. Needed before the quotes router is connected. `routes/quotes.ts` writes contract amounts in cents while contracts use dollars; use one unit first.
 - Automatic matching checks the business and the provider again when it saves. This is in `lib/matching/`: ask Amir first.
@@ -75,7 +75,6 @@ Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-
 - An open dispute ends only through the dispute flow, not through a CRM stage.
 - Guest checkout and walk-in accept the package ids that the database really uses; today they expect another format.
 - A guest can turn the guest account into a full account after proving the email address.
-- A booking keeps the package price the customer agreed to, also when the business changes the package later. This probably needs a schema change: ask Amir first.
 - A request that starts from one package goes to every business that offers the service. Decide whether it goes to that business first. This is in `lib/matching/`: ask Amir first.
 - Automatic matching and the invitations save only while the request is still open. This is in `lib/matching/`: ask Amir first. Then looking for another business no longer needs to keep a database connection while it searches.
 - A contract whose sender has left the business is sent again by a current member before the customer can approve it.

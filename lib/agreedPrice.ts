@@ -1,0 +1,36 @@
+type Price = { finalPrice: number; currency?: string };
+type AgreedPrice = { agreedPrice: number | null; agreedCurrency: string | null };
+
+/** For a query that names its fields: what `agreedPackage` needs from the order. */
+export const AGREED_PRICE_SELECT = { agreedPrice: true, agreedCurrency: true } as const;
+
+export class PriceChangedError extends Error {}
+
+export const PRICE_CHANGED_RESPONSE = {
+  code: 'PRICE_CHANGED',
+  error: 'The price changed in the meantime. Look at the new price and choose again.',
+} as const;
+
+/**
+ * What to save on the order when the customer confirms the booking. `seen` is the price that was
+ * on the screen of the customer; an older app does not send it.
+ */
+export function agreeOnPrice(pkg: { finalPrice: number; currency: string }, seen?: unknown): AgreedPrice {
+  if (seen !== undefined && seen !== pkg.finalPrice) throw new PriceChangedError();
+  return { agreedPrice: pkg.finalPrice, agreedCurrency: pkg.currency };
+}
+
+/** The package of a booking at the price the customer agreed to; before that, at the price of today. */
+export function agreedPackage<P extends Price>(order: AgreedPrice & { matchedPackage: P | null }): P | null {
+  return order.matchedPackage && atAgreedPrice(order, order.matchedPackage);
+}
+
+/** The package of an invitation. Only the package that was booked has an agreed price. */
+export function invitedPackage<P extends Price & { id: string }>(order: AgreedPrice & { matchedPackageId: string | null }, pkg: P): P {
+  return order.matchedPackageId === pkg.id ? atAgreedPrice(order, pkg) : pkg;
+}
+
+function atAgreedPrice<P extends Price>(order: AgreedPrice, pkg: P): P {
+  if (order.agreedPrice == null) return pkg;
+  return { ...pkg, finalPrice: order.agreedPrice, ...(pkg.currency && order.agreedCurrency ? { currency: order.agreedCurrency } : {}) };
+}

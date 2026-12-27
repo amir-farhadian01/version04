@@ -4,6 +4,7 @@ import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import { buildProviderWorkspaceFinance } from '../lib/buildProviderWorkspaceFinance.js';
+import { AGREED_PRICE_SELECT, agreedPackage } from '../lib/agreedPrice.js';
 
 const router = Router();
 
@@ -71,6 +72,7 @@ router.get('/:workspaceId/dashboard', authenticate, async (req: AuthRequest, res
           status: true,
           customer: { select: { id: true, displayName: true, firstName: true, lastName: true, avatarUrl: true } },
           serviceCatalog: { select: { name: true } },
+          ...AGREED_PRICE_SELECT,
           matchedPackage: { select: { name: true, finalPrice: true } },
         },
         orderBy: { scheduledAt: 'asc' },
@@ -89,6 +91,7 @@ router.get('/:workspaceId/dashboard', authenticate, async (req: AuthRequest, res
           status: true,
           customer: { select: { id: true, displayName: true, firstName: true, lastName: true, avatarUrl: true } },
           serviceCatalog: { select: { name: true } },
+          ...AGREED_PRICE_SELECT,
           matchedPackage: { select: { name: true, finalPrice: true } },
         },
         orderBy: { scheduledAt: 'asc' },
@@ -107,6 +110,7 @@ router.get('/:workspaceId/dashboard', authenticate, async (req: AuthRequest, res
           updatedAt: true,
           customer: { select: { id: true, displayName: true, firstName: true, lastName: true, avatarUrl: true } },
           serviceCatalog: { select: { name: true } },
+          ...AGREED_PRICE_SELECT,
           matchedPackage: { select: { name: true, finalPrice: true, currency: true } },
           orderContract: {
             select: {
@@ -202,8 +206,8 @@ router.get('/:workspaceId/dashboard', authenticate, async (req: AuthRequest, res
         id: o.id,
         label: `Order: ${o.serviceCatalog.name}`,
         status: o.status,
-        amount: o.orderContract?.currentVersion?.amount ?? o.matchedPackage?.finalPrice ?? 0,
-        currency: o.orderContract?.currentVersion?.currency ?? o.matchedPackage?.currency ?? 'CAD',
+        amount: o.orderContract?.currentVersion?.amount ?? agreedPackage(o)?.finalPrice ?? 0,
+        currency: o.orderContract?.currentVersion?.currency ?? agreedPackage(o)?.currency ?? 'CAD',
         customerName: customerNameForBusiness(o.customer, customerPickedBusiness(o)),
         createdAt: o.createdAt.toISOString(),
         updatedAt: o.updatedAt.toISOString(),
@@ -245,7 +249,7 @@ router.get('/:workspaceId/dashboard', authenticate, async (req: AuthRequest, res
         customer: a.customer,
         serviceName: a.serviceCatalog.name,
         packageName: a.matchedPackage?.name ?? null,
-        amount: a.matchedPackage?.finalPrice ?? 0,
+        amount: agreedPackage(a)?.finalPrice ?? 0,
       })),
       upcomingAppointments: upcomingAppointments.map((a) => ({
         id: a.id,
@@ -254,15 +258,15 @@ router.get('/:workspaceId/dashboard', authenticate, async (req: AuthRequest, res
         customer: a.customer,
         serviceName: a.serviceCatalog.name,
         packageName: a.matchedPackage?.name ?? null,
-        amount: a.matchedPackage?.finalPrice ?? 0,
+        amount: agreedPackage(a)?.finalPrice ?? 0,
       })),
       recentOrders: recentOrders.map((o) => ({
         id: o.id,
         status: o.status,
         serviceName: o.serviceCatalog.name,
         packageName: o.matchedPackage?.name ?? null,
-        amount: o.orderContract?.currentVersion?.amount ?? o.matchedPackage?.finalPrice ?? 0,
-        currency: o.orderContract?.currentVersion?.currency ?? o.matchedPackage?.currency ?? 'CAD',
+        amount: o.orderContract?.currentVersion?.amount ?? agreedPackage(o)?.finalPrice ?? 0,
+        currency: o.orderContract?.currentVersion?.currency ?? agreedPackage(o)?.currency ?? 'CAD',
         customerName: customerNameForBusiness(o.customer, customerPickedBusiness(o)),
         createdAt: o.createdAt.toISOString(),
         updatedAt: o.updatedAt.toISOString(),

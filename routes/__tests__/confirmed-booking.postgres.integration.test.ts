@@ -7,6 +7,8 @@ import { MatchAttemptStatus, OrderStatus } from '@prisma/client';
 import prisma from '../../lib/db.js';
 import ordersRoutes from '../orders.js';
 import orderContractsRoutes from '../orderContracts.js';
+import { buildProviderWorkspaceFinance } from '../../lib/buildProviderWorkspaceFinance.js';
+import workspacesRoutes from '../workspaces.js';
 import { signAccessToken } from '../../lib/jwt.js';
 
 // Opt-in, like orders.persistence: a disposable loopback database named cycle* only.
@@ -25,6 +27,7 @@ const app = express();
 app.use(express.json());
 app.use('/api/orders/:orderId/contracts', orderContractsRoutes);
 app.use('/api/orders', ordersRoutes);
+app.use('/api/workspaces', workspacesRoutes);
 
 describePostgres('Confirmed booking (PostgreSQL, opt-in disposable target only)', () => {
   const ids = { customer: crypto.randomUUID(), provider: crypto.randomUUID(), catalog: crypto.randomUUID(), pkg: '', workspace: '', product: '' };
@@ -117,6 +120,64 @@ describePostgres('Confirmed booking (PostgreSQL, opt-in disposable target only)'
     expect(answers.filter(({ status }) => status === 200)).toHaveLength(1);
     expect(await prisma.order.findUniqueOrThrow({ where: { id }, include: { jobRecord: true } }))
       .toMatchObject({ status: OrderStatus.contracted, phase: 'job', jobRecord: { status: 'scheduled' } });
+  });
+
+  it('keeps the price the customer agreed to when the business changes the package', async () => {
+    const setPrice = (finalPrice: number, currency = 'CAD') => prisma.providerServicePackage.update({ where: { id: ids.pkg }, data: { finalPrice, currency } });
+    const order = (status: OrderStatus, match: object) => prisma.order.create({ data: {
+      customerId: ids.customer, serviceCatalogId: ids.catalog, schemaSnapshot: {}, answers: {}, photos: [],
+      description: 'A synthetic request.', scheduleFlexibility: 'asap', address: 'Synthetic address', status, phase: 'order', ...match,
+    } });
+    const match = { matchedProviderId: ids.provider, matchedWorkspaceId: ids.workspace, matchedPackageId: ids.pkg };
+    const attempt = (offerId: string, status: MatchAttemptStatus) => prisma.offerMatchAttempt.create({ data: {
+      offerId, packageId: ids.pkg, providerId: ids.provider, workspaceId: ids.workspace, score: 1, distanceKm: 1, status,
+    } });
+    const shown = async (id: string) => (await call('get', id, 'customer')).body.matchedSummary.package.finalPrice as number;
+    try {
+      const selected = await order(OrderStatus.matching, {});
+      const offer = await attempt(selected.id, MatchAttemptStatus.accepted);
+      const matched = await order(OrderStatus.matched, match);
+      await attempt(matched.id, MatchAttemptStatus.matched);
+      const ways = [
+        { id: selected.id, path: 'select-provider', body: { attemptId: offer.id } },
+        { id: matched.id, path: 'confirm-booking', body: { packageId: ids.pkg } },
+      ];
+
+      await setPrice(99);
+      for (const { id, path, body } of ways) {
+        const refused = await call('post', `${id}/${path}`, 'customer', { ...body, price: 79 });
+        expect([refused.status, refused.body.code]).toEqual([409, 'PRICE_CHANGED']);
+        expect(await prisma.order.findUniqueOrThrow({ where: { id }, include: { jobRecord: true } })).toMatchObject({ agreedPrice: null, jobRecord: null });
+        expect((await call('post', `${id}/${path}`, 'customer', { ...body, price: 99 })).status).toBe(200);
+      }
+      const waiting = await order(OrderStatus.matched, match);
+
+      await setPrice(150, 'USD');
+      for (const { id } of ways) {
+        expect(await prisma.order.findUniqueOrThrow({ where: { id } })).toMatchObject({ agreedPrice: 99, agreedCurrency: 'CAD' });
+        expect(await shown(id)).toBe(99);
+        const drafted = await call('post', `${id}/contracts/draft`, 'provider', { title: 'Contract', termsMarkdown: 'Synthetic terms.' });
+        expect(drafted.body.version).toMatchObject({ amount: 99, currency: 'CAD' });
+        await prisma.orderContract.delete({ where: { orderId: id } });
+      }
+      expect(await shown(waiting.id)).toBe(150);
+
+      const { invoices } = await buildProviderWorkspaceFinance(ids.workspace);
+      expect(invoices.filter(({ orderId }) => ways.some(({ id }) => id === orderId)).map(({ amount, currency }) => [amount, currency])).toEqual([[99, 'CAD'], [99, 'CAD']]);
+      const inbox = await request(app).get(`/api/workspaces/${ids.workspace}/inbox?pageSize=100`)
+        .set('Authorization', `Bearer ${signAccessToken({ userId: ids.provider, role: 'provider', email: 'x@example.invalid' })}`);
+      const inInbox = (inbox.body.items as { order: { id: string }; package: { finalPrice: number } }[]).filter((item) => ways.some(({ id }) => id === item.order.id));
+      expect(inInbox.map((item) => item.package.finalPrice)).toEqual([99, 99]);
+
+      // An approved contract that confirms the booking fixes the price that is in the contract.
+      const drafted = await call('post', `${waiting.id}/contracts/draft`, 'provider', { title: 'Contract', termsMarkdown: 'Synthetic terms.' });
+      expect((await call('post', `${waiting.id}/contracts/${drafted.body.version.id}/send`, 'provider')).status).toBe(200);
+      await setPrice(200);
+      expect((await call('post', `${waiting.id}/contracts/${drafted.body.version.id}/approve`, 'customer')).status).toBe(200);
+      expect(await prisma.order.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ status: 'contracted', agreedPrice: 150, agreedCurrency: 'USD' });
+    } finally {
+      await setPrice(79);
+    }
   });
 
   it('keeps the stock and the booking when a material is missing', async () => {

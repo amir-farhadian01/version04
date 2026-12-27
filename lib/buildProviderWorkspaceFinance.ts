@@ -1,6 +1,7 @@
 import { OrderStatus } from '@prisma/client';
 import prisma from './db.js';
 import { customerNameForBusiness, customerPickedBusiness } from './customerContact.js';
+import { agreedPackage } from './agreedPrice.js';
 
 function customerLabel(c: {
   displayName: string | null;
@@ -15,6 +16,8 @@ function customerLabel(c: {
 }
 
 export function resolveOrderAmount(order: {
+  agreedPrice: number | null;
+  agreedCurrency: string | null;
   matchedPackage: { finalPrice: number; currency: string } | null;
   orderContract: {
     currentVersion: { amount: number | null; currency: string | null } | null;
@@ -24,11 +27,12 @@ export function resolveOrderAmount(order: {
   if (cv?.amount != null && !Number.isNaN(cv.amount)) {
     return {
       amount: cv.amount,
-      currency: (cv.currency ?? order.matchedPackage?.currency ?? 'CAD').trim() || 'CAD',
+      currency: (cv.currency ?? agreedPackage(order)?.currency ?? 'CAD').trim() || 'CAD',
     };
   }
-  if (order.matchedPackage) {
-    return { amount: order.matchedPackage.finalPrice, currency: order.matchedPackage.currency || 'CAD' };
+  const pkg = agreedPackage(order);
+  if (pkg) {
+    return { amount: pkg.finalPrice, currency: pkg.currency || 'CAD' };
   }
   return { amount: 0, currency: 'CAD' };
 }

@@ -722,6 +722,9 @@ model Order {
   phase                 OrderPhase?
   matchedPackageId      String?
   matchedPackage        ProviderServicePackage? @relation("OrderMatchedPkg", fields: [matchedPackageId], references: [id])
+  // Price of the matched package when the customer confirmed the booking (lib/agreedPrice.ts)
+  agreedPrice           Float?          @map("agreed_price")
+  agreedCurrency        String?         @map("agreed_currency")
   matchedProviderId     String?
   matchedProvider       User?           @relation("OrderMatchedProvider", fields: [matchedProviderId], references: [id])
   matchedWorkspaceId    String?

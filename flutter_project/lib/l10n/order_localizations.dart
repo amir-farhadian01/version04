@@ -342,6 +342,9 @@ class OrderLocalizations {
   String get offerFull => _isFrench
       ? 'Cette entreprise est complète au moment choisi. Votre demande et les autres offres restent ouvertes : choisissez une autre entreprise.'
       : 'This business is full at the time you chose. Your request and the other offers are still open: choose another business.';
+  String get priceChanged => _isFrench
+      ? 'Cette entreprise a changé son prix entre-temps. Regardez le nouveau prix et choisissez de nouveau.'
+      : 'This business changed its price in the meantime. Look at the new price and choose again.';
   String get matchFull => _isFrench
       ? 'Cette entreprise est complète au moment choisi. Votre demande reste ouverte : cherchez une autre entreprise.'
       : 'This business is full at the time you chose. Your request is still open: look for another business.';

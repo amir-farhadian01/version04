@@ -36,7 +36,11 @@ class _FakeOrderApi implements OrderJourneyApi {
   }
 
   @override
-  Future<void> selectOrderProvider(String orderId, String attemptId) async {
+  Future<void> selectOrderProvider(
+    String orderId,
+    String attemptId, {
+    num? price,
+  }) async {
     selectCalls++;
     if (selectCompleter != null) await selectCompleter!.future;
     order =

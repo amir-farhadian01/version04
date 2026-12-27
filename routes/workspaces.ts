@@ -55,6 +55,7 @@ import {
   WorkspaceAccessError,
 } from '../lib/workspaceAccess.js';
 import { buildProviderWorkspaceFinance } from '../lib/buildProviderWorkspaceFinance.js';
+import { AGREED_PRICE_SELECT, agreedPackage, invitedPackage } from '../lib/agreedPrice.js';
 
 const router = Router();
 router.use(authenticate);
@@ -336,6 +337,7 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
           status: { in: completedStatuses },
         },
         select: {
+          ...AGREED_PRICE_SELECT,
           matchedPackage: {
             select: {
               finalPrice: true,
@@ -385,6 +387,7 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
           updatedAt: true,
           serviceCatalog: { select: { name: true } },
           customer: { select: { id: true, displayName: true, firstName: true, lastName: true } },
+          ...AGREED_PRICE_SELECT,
           matchedPackage: { select: { name: true, finalPrice: true, currency: true } },
           orderContract: { select: { currentVersion: { select: { amount: true, currency: true } } } },
         },
@@ -415,15 +418,15 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
     ]);
 
     const totalEarnings = completedRows.reduce((sum, row) => {
-      if (row.matchedPackage?.currency !== 'CAD') return sum;
-      return sum + (row.matchedPackage?.finalPrice ?? 0);
+      if (agreedPackage(row)?.currency !== 'CAD') return sum;
+      return sum + (agreedPackage(row)?.finalPrice ?? 0);
     }, 0);
 
     type OrderRow = (typeof orderRows)[number];
     const amountOf = (o: OrderRow): number =>
-      o.orderContract?.currentVersion?.amount ?? o.matchedPackage?.finalPrice ?? 0;
+      o.orderContract?.currentVersion?.amount ?? agreedPackage(o)?.finalPrice ?? 0;
     const currencyOf = (o: OrderRow): string =>
-      o.orderContract?.currentVersion?.currency ?? o.matchedPackage?.currency ?? 'CAD';
+      o.orderContract?.currentVersion?.currency ?? agreedPackage(o)?.currency ?? 'CAD';
 
     // Pipeline: per-status count + volume (canonical status order first)
     const canonicalStatuses: string[] = [
@@ -647,7 +650,7 @@ async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
         lostReason: a.lostReason ?? null,
         lostFeedback: a.lostFeedback ?? null,
         metadata: picked ? a.metadata : null,
-        package: a.package,
+        package: invitedPackage(a.offer, a.package),
         order: orderForInbox(picked, {
           id: a.offer.id,
           customerId: a.offer.customerId,
@@ -762,7 +765,7 @@ router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
       lostReason: row.lostReason ?? null,
       lostFeedback: row.lostFeedback ?? null,
       metadata: picked ? row.metadata : null,
-      package: row.package,
+      package: invitedPackage(row.offer, row.package),
       order: orderForInbox(picked, {
         id: row.offer.id,
         customerId: row.offer.customerId,

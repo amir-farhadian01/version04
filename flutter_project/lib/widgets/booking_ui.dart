@@ -36,6 +36,10 @@ String bookingErrorText(
 bool isFullTime(Object? error) =>
     error is ApiException && error.body['code'] == 'CAPACITY_EXCEEDED';
 
+/// The price on the screen is not the price of the business any more.
+bool isPriceChanged(Object? error) =>
+    error is ApiException && error.body['code'] == 'PRICE_CHANGED';
+
 String formatMoney(Object? amount, Object? currency) =>
     amount is num ? '${currency ?? 'CAD'} ${amount.toStringAsFixed(2)}' : '—';
 

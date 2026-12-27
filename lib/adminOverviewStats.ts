@@ -1,5 +1,6 @@
 import { OrderStatus, Prisma, UserRole } from '@prisma/client';
 import prisma from './db.js';
+import { AGREED_PRICE_SELECT, agreedPackage } from './agreedPrice.js';
 
 export type AdminOverviewStats = {
   totalUsers: number;
@@ -32,6 +33,7 @@ async function sumRevenueSnapshotWhere(
     select: {
       id: true,
       matchedPackageId: true,
+      ...AGREED_PRICE_SELECT,
       matchedPackage: { select: { finalPrice: true } },
       orderContract: {
         select: {
@@ -47,8 +49,9 @@ async function sumRevenueSnapshotWhere(
   });
   let sum = 0;
   for (const o of orders) {
-    if (o.matchedPackage?.finalPrice != null && Number.isFinite(o.matchedPackage.finalPrice)) {
-      sum += o.matchedPackage.finalPrice;
+    const price = agreedPackage(o)?.finalPrice;
+    if (price != null && Number.isFinite(price)) {
+      sum += price;
       continue;
     }
     const amt = o.orderContract?.versions?.[0]?.amount;
@@ -129,6 +132,7 @@ export async function computeAdminOverviewStats(): Promise<AdminOverviewStats> {
       where: { status: OrderStatus.completed },
       select: {
         id: true,
+        ...AGREED_PRICE_SELECT,
         matchedPackage: { select: { finalPrice: true } },
         orderContract: {
           select: {
@@ -154,8 +158,9 @@ export async function computeAdminOverviewStats(): Promise<AdminOverviewStats> {
   let revenuePending = 0;
   for (const o of completedUncaptured) {
     if (capturedOrderIds.has(o.id)) continue;
-    if (o.matchedPackage?.finalPrice != null && Number.isFinite(o.matchedPackage.finalPrice)) {
-      revenuePending += o.matchedPackage.finalPrice;
+    const price = agreedPackage(o)?.finalPrice;
+    if (price != null && Number.isFinite(price)) {
+      revenuePending += price;
       continue;
     }
     const amt = o.orderContract?.versions?.[0]?.amount;

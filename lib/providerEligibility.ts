@@ -28,11 +28,13 @@ export const PROVIDER_NOT_ELIGIBLE_RESPONSE = {
 const ELIGIBLE_WORKSPACE = { kycStatus: 'verified' } satisfies Prisma.CompanyWhereInput;
 const ELIGIBLE_PROVIDER = { isVerified: true, status: 'active' } satisfies Prisma.UserWhereInput;
 
+type BookablePackage = { maxDailyBookings: number; finalPrice: number; currency: string };
+
 /** Returns the package when it can be booked now; throws `ProviderNotEligibleError` otherwise. */
 export async function requireBookablePackage(
   tx: Prisma.TransactionClient,
   party: { packageId: string; providerId: string; workspaceId: string },
-): Promise<{ maxDailyBookings: number }> {
+): Promise<BookablePackage> {
   const pkg = await tx.providerServicePackage.findFirst({
     where: {
       id: party.packageId,
@@ -43,7 +45,7 @@ export async function requireBookablePackage(
       workspace: ELIGIBLE_WORKSPACE,
       provider: ELIGIBLE_PROVIDER,
     },
-    select: { maxDailyBookings: true },
+    select: { maxDailyBookings: true, finalPrice: true, currency: true },
   });
   if (!pkg) throw new ProviderNotEligibleError();
   return pkg;
@@ -57,7 +59,7 @@ export async function requireBookablePackage(
 export async function assertBookingPartyEligible(
   tx: Prisma.TransactionClient,
   { packageId, providerId, workspaceId }: BookingParty,
-): Promise<{ maxDailyBookings: number } | null> {
+): Promise<BookablePackage | null> {
   if (!providerId || !workspaceId) throw new ProviderNotEligibleError();
   if (packageId) {
     return requireBookablePackage(tx, { packageId, providerId, workspaceId });

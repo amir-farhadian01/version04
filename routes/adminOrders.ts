@@ -23,6 +23,7 @@ import {
   roundRobinInviteOffer,
   RoundRobinValidationError,
 } from '../lib/matching/roundRobin.js';
+import { invitedPackage } from '../lib/agreedPrice.js';
 
 const router = Router();
 
@@ -287,7 +288,7 @@ router.get(
         phase: fresh.phase,
         matchingExpiresAt: fresh.matchingExpiresAt?.toISOString() ?? null,
         secondsRemaining,
-        attempts: fresh.matchAttempts,
+        attempts: fresh.matchAttempts.map((a) => ({ ...a, package: invitedPackage(fresh, a.package) })),
         eligibleNotInvited: eligible.slice(0, 10).map((e) => ({
           packageId: e.package.id,
           providerName: providerName(e.package.provider),

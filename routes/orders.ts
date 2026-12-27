@@ -93,6 +93,7 @@ import { customerForBusiness, customerPickedBusiness, hideContactInOrder } from 
 import { MatchChangedError, recordNobodyFound, refuseMatch, searchAgain } from '../lib/matchRefusal.js';
 import { generateInvoicePdf, getInvoiceFilename } from '../lib/invoiceGenerator.js';
 import { z } from 'zod';
+import { PRICE_CHANGED_RESPONSE, PriceChangedError, agreeOnPrice, agreedPackage } from '../lib/agreedPrice.js';
 
 const budgetSchema = z
   .object({
@@ -804,7 +805,7 @@ async function runSubmitDraftOrderFlow(
           ? {
               provider: finalOrder.matchedProvider,
               workspace: finalOrder.matchedWorkspace,
-              package: finalOrder.matchedPackage,
+              package: agreedPackage(finalOrder),
             }
           : null,
     });
@@ -905,7 +906,7 @@ router.post('/walk-in', async (req: AuthRequest, res: Response) => {
     const result = await prisma.$transaction(async (tx) => {
       const lockKey = JSON.stringify(['direct-booking', providerId]);
       await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
-      await requireBookablePackage(tx, {
+      const currentPackage = await requireBookablePackage(tx, {
         packageId: providerPackage.id,
         providerId,
         workspaceId: providerPackage.workspaceId,
@@ -945,6 +946,7 @@ router.post('/walk-in', async (req: AuthRequest, res: Response) => {
           submittedAt: new Date(),
           matchedProviderId: providerId,
           matchedPackageId: providerPackage.id,
+          ...agreeOnPrice(currentPackage),
           matchedWorkspaceId: providerPackage.workspaceId,
         },
       });
@@ -1466,7 +1468,7 @@ router.get('/me', async (req: AuthRequest, res: Response) => {
               ? {
                   provider: r.matchedProvider,
                   workspace: r.matchedWorkspace,
-                  package: r.matchedPackage,
+                  package: agreedPackage(r),
                 }
               : null,
           matchedProviderRating: r.matchedProviderId ? ratingByProvider.get(r.matchedProviderId) ?? null : null,
@@ -1773,7 +1775,7 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
               ? {
                   provider: r.matchedProvider,
                   workspace: r.matchedWorkspace,
-                  package: r.matchedPackage,
+                  package: agreedPackage(r),
                 }
               : null,
         };
@@ -2060,7 +2062,7 @@ router.post('/:id/review', async (req: AuthRequest, res: Response) => {
           ? {
               provider: updated.matchedProvider,
               workspace: updated.matchedWorkspace,
-              package: updated.matchedPackage,
+              package: agreedPackage(updated),
             }
           : null,
       customerReview: updated.customerReview
@@ -2352,7 +2354,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
           ? {
               provider: order.matchedProvider,
               workspace: order.matchedWorkspace,
-              package: order.matchedPackage,
+              package: agreedPackage(order),
             }
           : null,
       customerReview: order.customerReview
@@ -2519,6 +2521,7 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
         },
         data: {
           matchedPackageId: chosen.packageId,
+          ...agreeOnPrice(currentPackage, body.price),
           matchedProviderId: chosen.providerId,
           matchedWorkspaceId: chosen.workspaceId,
           status: OrderStatus.contracted,
@@ -2596,6 +2599,7 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
       supersededCount: supersededAttemptIds.length,
     });
   } catch (err: unknown) {
+    if (err instanceof PriceChangedError) return res.status(409).json(PRICE_CHANGED_RESPONSE);
     if (err instanceof ProviderCapacityExceededError) return res.status(409).json(CAPACITY_EXCEEDED_RESPONSE);
     if (err instanceof ProviderNotEligibleError) {
       return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
@@ -2611,6 +2615,7 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
 /**
  * After an automatic or admin match the customer confirms the business, so the booking is
  * `matched` → `contracted`. `packageId` is the package the customer saw: the match may have changed.
+ * `price`, also of a selection above, is the price the customer saw; the booking keeps it.
  */
 router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
   try {
@@ -2653,6 +2658,7 @@ router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
         packageId, providerId: order.matchedProviderId, workspaceId: order.matchedWorkspaceId,
       });
       await assertProviderHasRoom(tx, order, order.matchedProviderId!, pkg?.maxDailyBookings);
+      if (pkg) await tx.order.update({ where: { id }, data: agreeOnPrice(pkg, req.body.price) });
       await scheduleJob(tx, order);
       await tx.auditLog.create({
         data: {
@@ -2674,6 +2680,7 @@ router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
     if (!updated) return res.status(500).json({ error: 'Order not found after confirmation' });
     res.json({ order: await orderToCustomerJson(updated) });
   } catch (err: unknown) {
+    if (err instanceof PriceChangedError) return res.status(409).json(PRICE_CHANGED_RESPONSE);
     if (err instanceof ProviderNotEligibleError) return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
     if (err instanceof ProviderCapacityExceededError) return res.status(409).json(CAPACITY_EXCEEDED_RESPONSE);
     if (err instanceof ProviderSelectionConflict) {
@@ -2971,7 +2978,7 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
       // --- paid: create a refund transaction ---
       if (order.status === OrderStatus.paid) {
         const contractVersion = order.orderContract?.currentVersion;
-        const refundAmount = contractVersion?.amount ?? order.matchedPackage?.finalPrice ?? 0;
+        const refundAmount = contractVersion?.amount ?? agreedPackage(order)?.finalPrice ?? 0;
         const refundCurrency = contractVersion?.currency ?? 'CAD';
         await tx.transaction.create({
           data: {

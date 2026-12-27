@@ -180,10 +180,17 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
       _confirmError = null;
     });
     try {
-      await (confirm ? _decisions.confirmBooking : _decisions.refuseMatch)(
-        widget.orderId,
-        packageId,
-      );
+      if (confirm) {
+        final summary = _order?['matchedSummary'];
+        final package = summary is Map ? summary['package'] : null;
+        await _decisions.confirmBooking(
+          widget.orderId,
+          packageId,
+          price: package is Map ? package['finalPrice'] as num? : null,
+        );
+      } else {
+        await _decisions.refuseMatch(widget.orderId, packageId);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _confirmError = error);
@@ -228,14 +235,18 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
     if (mounted) setState(() => _loadingOffers = false);
   }
 
-  Future<void> _selectProvider(String attemptId) async {
+  Future<void> _selectProvider(Map<String, dynamic> offer) async {
     if (_selecting) return;
     setState(() {
       _selecting = true;
       _selectionError = null;
     });
     try {
-      await (widget.api ?? _api).selectOrderProvider(widget.orderId, attemptId);
+      await (widget.api ?? _api).selectOrderProvider(
+        widget.orderId,
+        offer['attemptId'] as String,
+        price: offer['packageFinalPrice'] as num,
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() => _selectionError = error);
@@ -557,6 +568,8 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
           BookingError(
             isFullTime(_confirmError)
                 ? strings.matchFull
+                : isPriceChanged(_confirmError)
+                ? strings.priceChanged
                 : bookingErrorText(_confirmError!, strings),
           ),
         BookingButton(
@@ -658,9 +671,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
                 '${(offer['packageFinalPrice'] as num).toStringAsFixed(2)}',
               ),
               trailing: TextButton(
-                onPressed: _selecting
-                    ? null
-                    : () => _selectProvider(offer['attemptId'] as String),
+                onPressed: _selecting ? null : () => _selectProvider(offer),
                 child: Text(_selecting ? strings.selecting : strings.select),
               ),
             ),
@@ -670,6 +681,8 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
           BookingError(
             isFullTime(_selectionError)
                 ? strings.offerFull
+                : isPriceChanged(_selectionError)
+                ? strings.priceChanged
                 : strings.selectionUnavailable,
           ),
       ],

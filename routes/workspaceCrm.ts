@@ -4,6 +4,7 @@ import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { pickedWorkspaceWhere } from '../lib/customerContact.js';
 import { assertWorkspaceCrmAccess, workspaceCrmCustomerScope, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { AGREED_PRICE_SELECT, agreedPackage } from '../lib/agreedPrice.js';
 
 const router = Router();
 
@@ -69,6 +70,7 @@ router.get('/:workspaceId/crm/customers', authenticate, async (req: AuthRequest,
                   currentVersion: { select: { amount: true, currency: true } },
                 },
               },
+              ...AGREED_PRICE_SELECT,
               matchedPackage: { select: { finalPrice: true, currency: true } },
             },
           },
@@ -88,7 +90,7 @@ router.get('/:workspaceId/crm/customers', authenticate, async (req: AuthRequest,
       let lastOrderDate: string | null = null;
 
       for (const o of orders) {
-        const amount = o.orderContract?.currentVersion?.amount ?? o.matchedPackage?.finalPrice ?? 0;
+        const amount = o.orderContract?.currentVersion?.amount ?? agreedPackage(o)?.finalPrice ?? 0;
         totalSpent += amount;
         if (o.status === 'completed' || o.status === 'closed') {
           completedCount += 1;
@@ -179,8 +181,8 @@ router.get('/:workspaceId/crm/customers/:customerId', authenticate, async (req: 
       id: o.id,
       serviceName: o.serviceCatalog.name,
       packageName: o.matchedPackage?.name ?? null,
-      amount: o.orderContract?.currentVersion?.amount ?? o.matchedPackage?.finalPrice ?? 0,
-      currency: o.orderContract?.currentVersion?.currency ?? o.matchedPackage?.currency ?? 'CAD',
+      amount: o.orderContract?.currentVersion?.amount ?? agreedPackage(o)?.finalPrice ?? 0,
+      currency: o.orderContract?.currentVersion?.currency ?? agreedPackage(o)?.currency ?? 'CAD',
       status: o.status,
       contractStatus: o.orderContract?.currentVersion?.status ?? null,
       createdAt: o.createdAt.toISOString(),

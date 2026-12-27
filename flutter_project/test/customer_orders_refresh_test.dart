@@ -70,7 +70,11 @@ class _KeyboardDetailApi implements OrderJourneyApi {
       const [];
 
   @override
-  Future<void> selectOrderProvider(String orderId, String attemptId) async {}
+  Future<void> selectOrderProvider(
+    String orderId,
+    String attemptId, {
+    num? price,
+  }) async {}
 }
 
 Future<void> _tabToButton(WidgetTester tester, Finder button) async {

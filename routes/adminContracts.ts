@@ -7,6 +7,7 @@ import {
 import prisma from '../lib/db.js';
 import { authenticate, isAdmin, AuthRequest } from '../lib/auth.middleware.js';
 import { createContractEvent } from '../lib/contractEvents.js';
+import { AGREED_PRICE_SELECT, agreedPackage } from '../lib/agreedPrice.js';
 
 const router = Router();
 
@@ -117,6 +118,7 @@ router.get('/queue', async (req: AuthRequest, res: Response) => {
               select: { id: true, email: true, displayName: true, firstName: true, lastName: true },
             },
             matchedWorkspace: { select: { id: true, name: true } },
+            ...AGREED_PRICE_SELECT,
             matchedPackage: { select: { id: true, name: true, finalPrice: true, currency: true } },
           },
         },
@@ -127,7 +129,9 @@ router.get('/queue', async (req: AuthRequest, res: Response) => {
       },
     });
 
-    return res.json({ items: contracts });
+    return res.json({
+      items: contracts.map((c) => ({ ...c, order: { ...c.order, matchedPackage: agreedPackage(c.order) } })),
+    });
   } catch (err: unknown) {
     console.error(err);
     return res.status(500).json({ error: 'Internal server error' });
@@ -245,6 +249,7 @@ router.get('/:contractId', async (req: AuthRequest, res: Response) => {
               select: { id: true, email: true, displayName: true, firstName: true, lastName: true },
             },
             matchedWorkspace: { select: { id: true, name: true } },
+            ...AGREED_PRICE_SELECT,
             matchedPackage: { select: { id: true, name: true, finalPrice: true, currency: true } },
           },
         },
@@ -252,7 +257,7 @@ router.get('/:contractId', async (req: AuthRequest, res: Response) => {
     });
     if (!row) return res.status(404).json({ error: 'Contract not found' });
     const withSenders = await attachSentByToVersions(row);
-    return res.json(withSenders);
+    return res.json({ ...withSenders, order: { ...row.order, matchedPackage: agreedPackage(row.order) } });
   } catch (err: unknown) {
     console.error(err);
     return res.status(500).json({ error: 'Internal server error' });

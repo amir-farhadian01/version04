@@ -33,6 +33,7 @@ import {
   listContractTemplateDefinitions,
 } from '../lib/contractTemplateCatalog.js';
 import { buildContractTemplateContext, renderContractTemplate } from '../lib/renderContractTemplate.js';
+import { agreeOnPrice, agreedPackage } from '../lib/agreedPrice.js';
 
 const router = Router({ mergeParams: true });
 
@@ -52,8 +53,9 @@ function displayName(u: {
   return u.email;
 }
 
+/** The package has the price the customer agreed to, so a contract of a confirmed booking has it too. */
 async function loadOrderForContracts(orderId: string) {
-  return prisma.order.findUnique({
+  const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {
       customer: {
@@ -81,6 +83,7 @@ async function loadOrderForContracts(orderId: string) {
       },
     },
   });
+  return order && { ...order, matchedPackage: agreedPackage(order) };
 }
 
 /** Before one of these ends, an approval is what confirms the booking. */
@@ -898,6 +901,10 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
           workspaceId: match.matchedWorkspaceId,
         });
         await assertProviderHasRoom(tx, order, match.matchedProviderId!, pkg?.maxDailyBookings);
+        if (pkg) {
+          const agreed = { finalPrice: version.amount ?? pkg.finalPrice, currency: version.currency ?? pkg.currency };
+          await tx.order.update({ where: { id: orderId }, data: agreeOnPrice(agreed) });
+        }
         await scheduleJob(tx, o);
       } else if (
         UNCONFIRMED_STATUSES.includes(order.status) ||

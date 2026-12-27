@@ -28,8 +28,12 @@ class _FakeApi implements OrderJourneyApi, OrderDecisionApi {
       offers;
 
   @override
-  Future<void> selectOrderProvider(String orderId, String attemptId) => _act(
-    'select $attemptId',
+  Future<void> selectOrderProvider(
+    String orderId,
+    String attemptId, {
+    num? price,
+  }) => _act(
+    'select $attemptId $price',
     () => order = {...order, 'status': 'contracted'},
   );
 
@@ -53,10 +57,11 @@ class _FakeApi implements OrderJourneyApi, OrderDecisionApi {
   );
 
   @override
-  Future<void> confirmBooking(String orderId, String packageId) => _act(
-    'confirm $orderId $packageId',
-    () => order = {...order, 'status': 'contracted'},
-  );
+  Future<void> confirmBooking(String orderId, String packageId, {num? price}) =>
+      _act(
+        'confirm $orderId $packageId $price',
+        () => order = {...order, 'status': 'contracted'},
+      );
 
   @override
   Future<void> proposeTime(String orderId, DateTime startAt) => _act(
@@ -184,7 +189,7 @@ void main() {
     expect(find.text('CAD 79.00'), findsOneWidget);
     expect(find.text('Booking confirmed'), findsNothing);
     await tap(tester, 'Confirm booking');
-    expect(api.calls, ['confirm order-1 package-1']);
+    expect(api.calls, ['confirm order-1 package-1 79']);
     expect(find.text('Booking confirmed'), findsWidgets);
     expect(find.text('Confirm booking'), findsNothing);
   });
@@ -201,6 +206,19 @@ void main() {
       find.text('This business is not available for booking right now.'),
       findsOneWidget,
     );
+    expect(find.text('Confirm booking'), findsOneWidget);
+  });
+
+  testWidgets('says that the price changed', (tester) async {
+    final api = _FakeApi(_order('matched', _match))
+      ..failure = ApiException(
+        statusCode: 409,
+        message: 'From the server',
+        body: const {'code': 'PRICE_CHANGED'},
+      );
+    await open(tester, api);
+    await tap(tester, 'Confirm booking');
+    expect(find.textContaining('changed its price'), findsOneWidget);
     expect(find.text('Confirm booking'), findsOneWidget);
   });
 
@@ -260,7 +278,7 @@ void main() {
     await tester.ensureVisible(find.text('Select').last);
     await tester.tap(find.text('Select').last);
     await tester.pumpAndSettle();
-    expect(api.calls, ['select attempt-1', 'select attempt-2']);
+    expect(api.calls, ['select attempt-1 79', 'select attempt-2 79']);
     expect(find.text('Booking confirmed'), findsWidgets);
   });
 
