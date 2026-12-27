@@ -49,18 +49,19 @@ With it, on the server, web and mobile: after an automatic or admin match the cu
 ## 9. پذیرش و رد دعوت برای کسب‌وکار در موبایل — DONE
 Who: `mobile`, then `tester`. Also start and finish the work, and approve or reject a sent contract as the customer.
 
-## 10. لغو برای مشتری و کسب‌وکار — IN REVIEW
+## 10. لغو برای مشتری و کسب‌وکار — DONE
 Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. Before the work starts, with a reason. Stock comes back only when it was really taken, which happens at the start of the work.
 With it: the customer can refuse a business that was found for the request and look for another one, and the business is told when the customer picks or confirms it.
 
-## 11. پیام ظرفیت پر — IN REVIEW
+## 11. پیام ظرفیت پر — DONE
 Who: `web`, `mobile`, then `tester`. Every way to confirm a booking checks the room of the business in the same way.
 
-## 12. رزرو دوباره — WAITING
-Who: `backend`, `web`, `mobile`, then `tester`. Check first: sending a rebooked draft of a direct-booking package seems to end in `match_error`, because the draft already names its business. If the fix needs `lib/matching/`, ask Amir.
+## 12. رزرو دوباره — IN REVIEW
+Who: `backend`, `web`, `mobile`, then `tester`. From a finished or cancelled order, with today's price and a new time. The earlier business is asked first when its package takes direct bookings.
 
-## 13. تغییر زمان با پیشنهاد و قبول — WAITING
-Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`.
+## 13. تغییر زمان با پیشنهاد و قبول — IN REVIEW
+Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. One side proposes, the other side accepts or declines; until then the old time stays.
+With it: only a confirmed booking takes room at its time.
 
 ## 14. تست واقعی صفحه‌های رزرو روی وب و موبایل — WAITING
 Who: `tester`. The whole path, cancel, refusal and full slot, on sample data.
@@ -89,6 +90,7 @@ Who: `backend`, then `tester`, `reviewer` and `security`. Rules to add, each wit
 - The admin match, a payment and a quote each change an order only in the states that allow it.
 - The status of an account is checked on each request, not only at sign-in.
 - Before public release: an invited business receives the contact details of the customer only after the customer picked it.
+- The inbox of a business no longer lists a request as won after the customer refused that business.
 - The order list of a business shows the name of the customer, really filters by phase and can load more than the newest 50.
 
 ## 16. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — WAITING
@@ -96,7 +98,7 @@ Who: `devops`, then `security`. Known places: `scripts/p1.1-verify.ts:13`, `fron
 The CI secret scan misses single-quoted values; fix it in the same task.
 Done when: no password is written in the code, the scan catches a single-quoted one, and CI is green.
 
-## 17. چک انتشار سابقه‌های قدیمی را عوض نکند — WAITING
+## 17. چک انتشار سابقه‌های قدیمی را عوض نکند — IN REVIEW
 Who: `devops`, then `tester` and `reviewer`.
 `release:manifest-check` makes every old ledger entry match the newest migrations. Only the newest entry should have to match.
 Done when: adding a migration leaves old entries unchanged and the check passes, with a test for it.
