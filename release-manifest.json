@@ -25,8 +25,8 @@
   },
   "database": {
     "migrationsDirectory": "prisma/migrations",
-    "migrationCount": 70,
-    "latestMigration": "20261208182000_add_pilot_support_case",
+    "migrationCount": 71,
+    "latestMigration": "20261227090000_add_booking_time_proposals",
     "note": "Count/latest are asserted against the repository by release:manifest-check."
   },
   "services": {

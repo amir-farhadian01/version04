@@ -8,7 +8,7 @@ import {
   type Prisma,
 } from '@prisma/client';
 import prisma from './db.js';
-import { hasWorkStarted } from './orderJob.js';
+import { closeTimeProposal, hasWorkStarted } from './orderJob.js';
 import { phaseFromStatus } from './orderPhase.js';
 
 export type CancelledBy = 'customer' | 'business' | 'support';
@@ -128,6 +128,7 @@ export async function cancelOrder(
     data: { status: MatchAttemptStatus.superseded, supersededAt: now },
   });
   await closeContracts(tx, order.id);
+  await closeTimeProposal(tx, order.id);
   // Time kept free for a member of the team. A delivery assignment releases its own time.
   await tx.staffSlotBlock.deleteMany({ where: { orderId: order.id, deliveryAssignment: null } });
   await tx.orderSession.updateMany({

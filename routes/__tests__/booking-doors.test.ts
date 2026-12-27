@@ -18,6 +18,7 @@ const db = vi.hoisted(() => ({
   jobRecord: { findUnique: vi.fn(), upsert: vi.fn() },
   contractEvent: { create: vi.fn() },
   auditLog: { create: vi.fn() },
+  bookingTimeProposal: { updateMany: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 }));

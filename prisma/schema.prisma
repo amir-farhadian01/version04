@@ -388,6 +388,7 @@ model User {
   assignmentsOffered    DeliveryAssignment[] @relation("AssignmentOfferer")
   assignmentsResponded  DeliveryAssignment[] @relation("AssignmentResponder")
   assignmentsOutcome    DeliveryAssignment[] @relation("AssignmentOutcomeActor")
+  bookingTimeProposals BookingTimeProposal[]
 }
 
 model PasswordResetToken {
@@ -771,6 +772,7 @@ model Order {
   intakeAnswers         Json?           @map("intake_answers")
   lineItems             OrderLineItem[]
   pilotSupportCase      PilotSupportCase?
+  timeProposals         BookingTimeProposal[]
 
   @@index([customerId])
   @@index([status])
@@ -1386,6 +1388,39 @@ enum PilotSupportStatus {
   open
   in_review
   resolved
+}
+
+enum BookingSide {
+  customer
+  business
+}
+
+enum BookingTimeProposalStatus {
+  open
+  accepted
+  declined
+  withdrawn
+  /// The order was cancelled or the work started before an answer.
+  closed
+}
+
+/// One side of a confirmed booking proposes another time; the booking changes only when the other
+/// side accepts. The migration adds a partial unique index: one open proposal per order.
+model BookingTimeProposal {
+  id              String                    @id @default(cuid())
+  orderId         String                    @map("order_id")
+  order           Order                     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  proposedBy      BookingSide               @map("proposed_by")
+  proposedById    String?                   @map("proposed_by_id")
+  proposer        User?                     @relation(fields: [proposedById], references: [id], onDelete: SetNull)
+  startAt         DateTime                  @map("start_at")
+  previousStartAt DateTime?                 @map("previous_start_at")
+  status          BookingTimeProposalStatus @default(open)
+  createdAt       DateTime                  @default(now()) @map("created_at")
+  endedAt         DateTime?                 @map("ended_at")
+
+  @@index([orderId, createdAt])
+  @@map("booking_time_proposals")
 }
 
 model PilotSupportCase {

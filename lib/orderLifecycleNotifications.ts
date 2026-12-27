@@ -174,6 +174,56 @@ export async function notifyBusinessBookingConfirmed(orderId: string): Promise<v
   });
 }
 
+type Side = 'customer' | 'business';
+type TimeChangeEvent = 'proposed' | 'accepted' | 'declined' | 'withdrawn';
+
+/**
+ * Called directly (not via NATS) for a proposal to change the time of a booking. An accepted
+ * time goes to both sides, everything else to the side that did not act. The texts name no
+ * time: only the page of the order knows the time zone of its reader.
+ */
+export async function notifyBookingTime(data: {
+  orderId: string;
+  event: TimeChangeEvent;
+  by: Side;
+  planReleased?: boolean;
+  deliveryUnchanged?: boolean;
+}): Promise<void> {
+  const { orderId, event, by } = data;
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: orderPartiesSelect });
+  if (!order) return;
+
+  const service = order.serviceCatalog?.name?.trim() ?? 'your booking';
+  const actor = by === 'customer' ? 'The customer' : order.matchedWorkspace?.name?.trim() || 'The business';
+  const title = {
+    proposed: 'New time proposed',
+    accepted: 'Booking time changed',
+    declined: 'Proposed time declined',
+    withdrawn: 'Proposed time withdrawn',
+  }[event];
+  const message = {
+    proposed: `${actor} proposes another time for ${service}. The current time stays until you accept. Open the order to answer.`,
+    accepted: `${service} has a new time that both sides agreed to. Open the order to see it.`,
+    declined: `${actor} declined the new time for ${service}. The booking keeps its current time.`,
+    withdrawn: `${actor} withdrew the new time for ${service}. The booking keeps its current time.`,
+  }[event];
+  const plan = [
+    data.planReleased ? ' Some planned time could not move with it and was released: plan it again.' : '',
+    data.deliveryUnchanged ? ' The planned delivery did not move: check it with the driver.' : '',
+  ].join('');
+
+  const everyone = event === 'accepted';
+  const customer = everyone || by === 'business' ? [{ userId: order.customerId, message }] : [];
+  const business = everyone || by === 'customer'
+    ? businessUserIds(order)
+      .filter((userId) => userId !== order.customerId)
+      .map((userId) => ({ userId, message: message + plan }))
+    : [];
+  await prisma.notification.createMany({
+    data: [...customer, ...business].map((to) => ({ ...to, title, type: `booking_time_${event}`, link: `/orders/${order.id}` })),
+  });
+}
+
 /**
  * NATS `order.status.changed` — job started (contracted or paid → in_progress).
  */

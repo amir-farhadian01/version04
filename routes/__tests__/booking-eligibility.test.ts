@@ -8,10 +8,10 @@ import { MatchAttemptStatus, OrderStatus, QuoteStatus } from '@prisma/client';
 // that is missing from the query shows up as a booking that should have failed.
 const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn(), count: vi.fn() },
-  company: { count: vi.fn() },
+  company: { count: vi.fn(), findUniqueOrThrow: vi.fn() },
   order: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
-  providerServicePackage: { findFirst: vi.fn(), findUnique: vi.fn(), count: vi.fn() },
-  serviceCatalog: { findUnique: vi.fn() },
+  providerServicePackage: { findFirst: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), count: vi.fn() },
+  serviceCatalog: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },
   offerMatchAttempt: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   jobRecord: { upsert: vi.fn() },
   notification: { createMany: vi.fn() },
@@ -38,7 +38,7 @@ vi.mock('../../lib/workspaceAccess.js', () => ({
   WorkspaceAccessError: class WorkspaceAccessError extends Error {},
 }));
 vi.mock('../../lib/orderSnapshot.js', () => ({
-  snapshotSchemaForOrder: async () => ({}),
+  snapshotSchemaForOrder: async () => ({ fields: [{ id: 'size', type: 'text' }] }),
   withOrderTraceIds: (schema: unknown) => schema,
 }));
 vi.mock('../../lib/orderPhotosForValidate.js', () => ({
@@ -335,70 +335,72 @@ describe('room at a fixed time', () => {
   });
 });
 
-describe('POST /api/orders/:id/reorder', () => {
-  const reorder = () => request(app)
-    .post('/api/orders/order-1/reorder').set('Authorization', asCustomer).send({});
+describe('booking again', () => {
+  const reorder = (body: object = {}) => request(app)
+    .post('/api/orders/order-1/reorder').set('Authorization', asCustomer).send(body);
+  const prefill = () => request(app).get('/api/orders/order-1/rebooking').set('Authorization', asCustomer);
+  const original = {
+    ...baseOrder, ...matchedParty, status: OrderStatus.completed as OrderStatus, budget: 100,
+    scheduledAt: new Date('2026-12-02T12:00:00Z'), scheduleFlexibility: 'specific', answers: { size: 'Small', removed: 'x' },
+  };
 
   beforeEach(() => {
-    db.order.findUnique.mockResolvedValue({ ...baseOrder, ...matchedParty, status: OrderStatus.completed });
-    db.order.create.mockResolvedValue({ id: 'order-2', status: OrderStatus.draft });
+    db.order.findUnique.mockResolvedValue(original);
+    db.order.create.mockImplementation(async ({ data }: { data: object }) => ({ ...baseOrder, ...data, id: 'order-2' }));
+    db.company.findUniqueOrThrow.mockResolvedValue({ name: 'Sample Business' });
+    db.serviceCatalog.findUniqueOrThrow.mockResolvedValue({ name: 'Cleaning' });
+    db.providerServicePackage.findUniqueOrThrow.mockImplementation(async () => (
+      { ...row, name: 'Fast', finalPrice: 95, currency: 'CAD', serviceCatalog: { lockedBookingMode: null } }));
   });
 
-  it.each(lostEligibility)('creates no draft when %s', async (_label, change) => {
-    change(row);
+  it('starts from the old request, without its price, time, business or old questions', async () => {
+    expect((await reorder()).status).toBe(201);
+    const { data } = db.order.create.mock.calls[0][0];
+    expect(data).toMatchObject({
+      status: OrderStatus.draft, originalOrderId: 'order-1', entryPoint: 'reorder',
+      description: baseOrder.description, address: baseOrder.address, answers: { size: 'Small' }, scheduledAt: null,
+    });
+    for (const field of [...Object.keys(matchedParty), 'budget', 'phase']) expect(data).not.toHaveProperty(field);
+  });
 
-    expectRefused(await reorder());
+  it.each(lostEligibility)('is still possible, and says that the business is not, when %s', async (_label, change) => {
+    change(row);
+    expect((await prefill()).body.business).toEqual({ name: 'Sample Business', askedFirst: false, package: null });
+    expect((await reorder()).status).toBe(201);
+  });
+
+  it.each([['quote_first', false], ['direct_booking', true]])('shows the price of today; %s is asked first: %s', async (mode, askedFirst) => {
+    row.bookingMode = mode;
+    expect((await prefill()).body).toMatchObject({
+      serviceName: 'Cleaning', description: baseOrder.description, answers: { size: 'Small' },
+      business: { askedFirst, package: { name: 'Fast', price: 95, currency: 'CAD' } },
+    });
     expect(db.order.create).not.toHaveBeenCalled();
   });
 
-  it('creates the draft for an eligible business', async () => {
-    const response = await reorder();
-
-    expect(response.status).toBe(201);
-    expect(db.order.create).toHaveBeenCalledTimes(1);
+  it.each([OrderStatus.matching, OrderStatus.contracted, OrderStatus.in_progress])('is refused while the order is %s', async (status) => {
+    db.order.findUnique.mockResolvedValue({ ...original, status });
+    for (const response of [await reorder(), await prefill()]) {
+      expect([response.status, response.body.code]).toEqual([409, 'ORDER_NOT_FINISHED']);
+    }
+    expect(db.order.create).not.toHaveBeenCalled();
   });
 
-  // Custom bundle orders are matched to a business without a single package.
-  it('checks the business and the provider when the earlier order has no package', async () => {
-    db.order.findUnique.mockResolvedValue({
-      ...baseOrder, ...matchedParty, matchedPackageId: null, status: OrderStatus.completed,
-    });
-    expect((await reorder()).status).toBe(201);
-
-    row.workspace.kycStatus = 'rejected';
-    expectRefused(await reorder());
-
-    row = eligibleRow();
-    row.provider.status = 'suspended';
-    expectRefused(await reorder());
-    expect(db.order.create).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('POST /api/orders/draft/:id/submit for a reorder draft', () => {
-  const submit = () => request(app)
-    .post('/api/orders/draft/order-2/submit').set('Authorization', asCustomer).send({});
-
-  beforeEach(() => {
-    db.order.findFirst.mockResolvedValue({
-      ...baseOrder, ...matchedParty, id: 'order-2', status: OrderStatus.draft,
-    });
-    db.order.update.mockRejectedValue(new Error('stop after the eligibility check'));
+  it('is only for the customer of the order', async () => {
+    db.order.findUnique.mockResolvedValue({ ...original, customerId: 'customer-b' });
+    expect((await reorder()).status).toBe(403);
+    expect((await prefill()).status).toBe(403);
   });
 
-  it.each(lostEligibility)('leaves the draft unsent when %s', async (_label, change) => {
-    change(row);
-
-    expectRefused(await submit());
-    expect(db.order.update).not.toHaveBeenCalled();
-    expect(db.auditLog.create).not.toHaveBeenCalled();
-  });
-
-  it('sends the draft for an eligible business', async () => {
-    await submit();
+  it('sends an older draft without the business that it names', async () => {
+    db.order.findFirst.mockResolvedValue({ ...baseOrder, ...matchedParty, id: 'order-2', status: OrderStatus.draft });
+    db.order.update.mockRejectedValue(new Error('stop after the update'));
+    await request(app).post('/api/orders/draft/order-2/submit').set('Authorization', asCustomer).send({});
 
     expect(db.order.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ status: OrderStatus.submitted }),
+      data: expect.objectContaining({
+        status: OrderStatus.submitted, matchedPackageId: null, matchedProviderId: null, matchedWorkspaceId: null,
+      }),
     }));
   });
 });

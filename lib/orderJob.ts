@@ -1,4 +1,4 @@
-import { ContractVersionStatus, OrderStatus, type Prisma } from '@prisma/client';
+import { BookingTimeProposalStatus, ContractVersionStatus, OrderStatus, type Prisma } from '@prisma/client';
 import { deductBomInventory, type BomDeductionResult } from './orderBom.js';
 
 /**
@@ -76,12 +76,21 @@ async function assertContractAllowsStart(tx: Prisma.TransactionClient, orderId: 
   }
 }
 
+/** A proposal for another time ends when the order is cancelled or the work starts. */
+export async function closeTimeProposal(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
+  await tx.bookingTimeProposal.updateMany({
+    where: { orderId, status: BookingTimeProposalStatus.open },
+    data: { status: BookingTimeProposalStatus.closed, endedAt: new Date() },
+  });
+}
+
 /**
  * Everything that belongs to the start of the work. The caller moves the order to
  * its new status first, in the same transaction: that claim lets one request through.
  */
 export async function startJob(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
   await assertContractAllowsStart(tx, orderId);
+  await closeTimeProposal(tx, orderId);
 
   // An order can come back to an earlier CRM stage; its stock is used only once.
   const job = await tx.jobRecord.findUnique({ where: { orderId }, select: { actualStartAt: true } });

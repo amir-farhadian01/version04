@@ -2,7 +2,9 @@ import { OrderStatus, type Prisma } from '@prisma/client';
 
 /**
  * Room of a business for one more booking at a fixed time. Every way a customer
- * books a business uses this rule; it matches the one of `lib/matching/orchestrator.ts`.
+ * books a business uses this rule. Only confirmed bookings take a time, so two customers
+ * who still decide never block each other: whoever confirms first gets it. The search in
+ * `lib/matching/orchestrator.ts` is stricter and also keeps the time of open matches free.
  */
 export class ProviderCapacityExceededError extends Error {}
 
@@ -45,7 +47,7 @@ export async function assertProviderHasRoom(
     matchedProviderId: providerId,
     id: { not: order.id },
     status: { in: [
-      OrderStatus.matched, OrderStatus.contracted, OrderStatus.paid,
+      OrderStatus.contracted, OrderStatus.paid,
       OrderStatus.in_progress, OrderStatus.completed, OrderStatus.disputed, OrderStatus.closed,
     ] },
   };

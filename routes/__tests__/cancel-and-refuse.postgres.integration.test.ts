@@ -158,11 +158,10 @@ describePostgres('Cancelling and refusing (PostgreSQL, opt-in disposable target 
     const choose = () => call(`orders/${first.id}/select-provider`, customer, { attemptId: offer.id });
     const confirm = () => call(`orders/${second.id}/confirm-booking`, customer, { packageId: business!.pkg });
 
+    expect((await confirm()).status).toBe(200);
     expect((await choose()).body.code).toBe('CAPACITY_EXCEEDED');
     const open = await read(first.id);
     expect([open.status, open.matchAttempts[0]!.status]).toEqual([OrderStatus.matching, MatchAttemptStatus.accepted]);
-    expect((await confirm()).status).toBe(200);
-    expect((await choose()).body.code).toBe('CAPACITY_EXCEEDED');
     expect((await call(`orders/${second.id}/cancel`, customer, reason)).status).toBe(200);
     expect((await choose()).status).toBe(200);
 

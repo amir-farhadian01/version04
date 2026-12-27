@@ -46,6 +46,7 @@ import {
   refundEscrowPayment,
 } from '../lib/orderPayments.js';
 import {
+  notifyBookingTime,
   notifyBusinessBookingConfirmed,
   notifyEscrowReleased,
   notifyOrderCancelled,
@@ -71,6 +72,22 @@ import {
   cancelOrder,
   OrderCancellationConflict,
 } from '../lib/orderCancellation.js';
+import {
+  answerTimeProposal,
+  newestTimeProposals,
+  proposeTime,
+  TimeChangeRefusedError,
+  type TimeAnswer,
+  type TimeChangeOrder,
+} from '../lib/bookingTimeChange.js';
+import {
+  contentToRebook,
+  earlierBusiness,
+  packageToAskFirst,
+  rebookedFrom,
+  RebookingRefusedError,
+  requireRebookableOrder,
+} from '../lib/rebooking.js';
 import { MatchChangedError, recordNobodyFound, refuseMatch, searchAgain } from '../lib/matchRefusal.js';
 import { generateInvoicePdf, getInvoiceFilename } from '../lib/invoiceGenerator.js';
 import { z } from 'zod';
@@ -103,9 +120,10 @@ const walkInOrderSchema = z.object({
 const reorderSchema = z.object({
   description: z.string().min(20).max(2000).optional(),
   scheduledAt: z.string().datetime().optional(),
-  addressId: z.string().uuid().optional(),
   urgency: z.nativeEnum(OrderUrgency).optional(),
 });
+
+const timeProposalSchema = z.object({ startAt: z.string().datetime({ offset: true }) });
 
 const router = Router();
 
@@ -563,14 +581,6 @@ async function runSubmitDraftOrderFlow(
     }
 
     const submitted = await prisma.$transaction(async (tx) => {
-      // A reorder draft already names its business, which may have lost eligibility since.
-      if (order.matchedProviderId) {
-        await assertBookingPartyEligible(tx, {
-          packageId: order.matchedPackageId,
-          providerId: order.matchedProviderId,
-          workspaceId: order.matchedWorkspaceId,
-        });
-      }
       const o = await tx.order.update({
         where: { id, customerId: userId, status: OrderStatus.draft },
         data: {
@@ -587,6 +597,10 @@ async function runSubmitDraftOrderFlow(
           schemaSnapshot: snapshot,
           status: OrderStatus.submitted,
           phase: phaseFromStatus(OrderStatus.submitted),
+          // An older rebooking draft names its business; only the search may do that.
+          matchedPackageId: null,
+          matchedProviderId: null,
+          matchedWorkspaceId: null,
           submittedAt: new Date(),
           lastSubmitMatchOutcome: null,
           urgency,
@@ -673,7 +687,14 @@ async function runSubmitDraftOrderFlow(
         } else {
           // The matcher re-queries eligibility; carry the capacity exclusions into that query.
           const excludePackageIds = pre.filter(ep => !underCapacityIds.has(ep.package.id)).map(ep => ep.package.id);
-          const mo = await autoMatchOffer(submitted.id, { depth: 0, ...searchOptions, excludePackageIds });
+          const search = (without: string[]) =>
+            autoMatchOffer(submitted.id, { depth: 0, ...searchOptions, excludePackageIds: without });
+          const firstPackageId = await packageToAskFirst(submitted);
+          const first = firstPackageId && underCapacityIds.has(firstPackageId)
+            ? await search(pre.map((ep) => ep.package.id).filter((packageId) => packageId !== firstPackageId))
+              .catch((searchErr: unknown) => { console.error('Asking the earlier business failed:', searchErr); return null; })
+            : null;
+          const mo = first?.matched ? first : await search(excludePackageIds);
           if (!mo.matched && mo.reason === 'capacity_exceeded') {
             await recordSubmitMatchOutcome(submitted, userId, 'capacity_exceeded');
             await replySavedSubmit(res, submitted, 'capacity_exceeded');
@@ -801,10 +822,6 @@ async function runSubmitDraftOrderFlow(
           : null,
     });
   } catch (err: unknown) {
-    if (err instanceof ProviderNotEligibleError) {
-      res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
-      return;
-    }
     console.error(err);
     res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
   }
@@ -1080,9 +1097,9 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
       });
     }
 
-    // A reorder draft stays tied to its business. A new request must not reuse it.
+    // A rebooking draft asks the earlier business first. A new request must not reuse it.
     const existing = await prisma.order.findFirst({
-      where: { customerId: userId, serviceCatalogId, status: OrderStatus.draft, matchedProviderId: null },
+      where: { customerId: userId, serviceCatalogId, status: OrderStatus.draft, matchedProviderId: null, originalOrderId: null },
     });
 
     const preAnswers = asAnswersRecord(prefill.answers);
@@ -1740,6 +1757,7 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
     const cancelledBy = await cancelledByOf(
       rows.filter((r) => r.status === OrderStatus.cancelled).map((r) => r.id),
     );
+    const timeProposals = await newestTimeProposals(rows);
     const items = await Promise.all(
       rows.map(async (r) => {
         const base = await orderToCustomerJson(r);
@@ -1748,6 +1766,7 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
         return {
           ...base,
           cancelledBy: cancelledBy.get(r.id) ?? null,
+          timeProposal: timeProposals.get(r.id) ?? null,
           serviceCatalog: {
             id: r.serviceCatalog.id,
             name: r.serviceCatalog.name,
@@ -2327,6 +2346,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
     const cancelledBy = order.status === OrderStatus.cancelled
       ? (await cancelledByOf([order.id])).get(order.id) ?? null
       : null;
+    const timeProposal = (await newestTimeProposals([order])).get(order.id) ?? null;
     const contractVersions = order.orderContract?.versions ?? [];
     const shownContractVersion =
       contractVersions.find((version) => version.status === ContractVersionStatus.sent) ??
@@ -2335,8 +2355,9 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
     res.json({
       ...withOrderTraceIds(base, order),
       cancelledBy,
+      timeProposal,
       ...(order.customerId === userId
-        ? { lastSubmitMatchOutcome: customerLastSubmitMatchOutcome(order) }
+        ? { lastSubmitMatchOutcome: customerLastSubmitMatchOutcome(order), rebookedFrom: await rebookedFrom(order) }
         : {}),
       serviceCatalog: order.serviceCatalog,
       schema: resolved.schema,
@@ -3110,74 +3131,144 @@ router.put('/:id/assign-staff', authenticate, async (req: AuthRequest, res: Resp
   }
 });
 
-// POST /orders/:id/reorder — Reorder a previous order (customer only)
-router.post('/:id/reorder', authenticate, async (req: AuthRequest, res: Response) => {
+type SidedOrder = TimeChangeOrder & { side: 'customer' | 'business' };
+
+/** The booking and the side of the caller, or null for everybody else. */
+async function bookingOfSide(orderId: string, userId: string): Promise<SidedOrder | null> {
+  const order = await prisma.order.findUnique({ where: { id: orderId } });
+  if (!order) return null;
+  if (order.customerId === userId) return { ...order, side: 'customer' };
+  return (await canRunJob(userId, order)) ? { ...order, side: 'business' } : null;
+}
+
+/** The change is saved already; a notification that fails must not turn it into an error. */
+async function tellAboutTime(data: Parameters<typeof notifyBookingTime>[0]): Promise<void> {
+  try {
+    await notifyBookingTime(data);
+  } catch (err) {
+    console.error('Failed to notify of a proposed time:', err);
+  }
+}
+
+async function replyWithTime(res: Response, orderId: string, status: number, more: object = {}): Promise<void> {
+  const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+  const timeProposal = (await newestTimeProposals([order])).get(orderId) ?? null;
+  res.status(status).json({ order: { ...(await orderToCustomerJson(order)), timeProposal }, ...more });
+}
+
+function replyTimeError(res: Response, err: unknown): void {
+  if (err instanceof TimeChangeRefusedError) {
+    res.status(err.status).json(err.body);
+  } else if (err instanceof ProviderCapacityExceededError) {
+    res.status(409).json(CAPACITY_EXCEEDED_RESPONSE);
+  } else {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+/** Either side of a confirmed booking proposes another time. */
+router.post('/:id/time-proposals', async (req: AuthRequest, res: Response) => {
+  try {
+    const { userId } = req.user!;
+    const { id } = req.params;
+    const body = timeProposalSchema.safeParse(req.body);
+    if (!body.success) return res.status(400).json({ error: 'startAt must be a date and time' });
+    const order = await bookingOfSide(id, userId);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    await proposeTime(order, { userId, side: order.side }, new Date(body.data.startAt));
+    await tellAboutTime({ orderId: id, event: 'proposed', by: order.side });
+    await replyWithTime(res, id, 201);
+  } catch (err: unknown) {
+    replyTimeError(res, err);
+  }
+});
+
+const TIME_EVENTS = { accept: 'accepted', decline: 'declined', withdraw: 'withdrawn' } as const;
+
+/** The other side accepts or declines; the side that proposed the time withdraws it. */
+router.post('/:id/time-proposals/:proposalId/:answer', async (req: AuthRequest, res: Response, next) => {
+  try {
+    const { userId } = req.user!;
+    const { id, proposalId } = req.params;
+    if (!Object.hasOwn(TIME_EVENTS, req.params.answer)) return next();
+    const answer = req.params.answer as TimeAnswer;
+    const order = await bookingOfSide(id, userId);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    const plan = await answerTimeProposal(order, { userId, side: order.side }, proposalId, answer);
+    if (answer === 'accept' && order.matchedProviderId) {
+      await freeReservedSlot(order.matchedProviderId, order.scheduledAt);
+    }
+    await tellAboutTime({ orderId: id, event: TIME_EVENTS[answer], by: order.side, ...plan });
+    await replyWithTime(res, id, 200, order.side === 'business' ? plan : {});
+  } catch (err: unknown) {
+    replyTimeError(res, err);
+  }
+});
+
+function replyRebookingError(res: Response, err: unknown): void {
+  if (err instanceof RebookingRefusedError) {
+    res.status(err.status).json(err.body);
+  } else {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+/** What a new request from an old order starts with. Nothing is saved yet. */
+router.get('/:id/rebooking', async (req: AuthRequest, res: Response) => {
+  try {
+    const original = await requireRebookableOrder(req.params.id, req.user!.userId);
+    const [content, business, service] = await Promise.all([
+      contentToRebook(original),
+      earlierBusiness(original),
+      prisma.serviceCatalog.findUniqueOrThrow({ where: { id: original.serviceCatalogId }, select: { name: true } }),
+    ]);
+    res.json({ originalOrderId: original.id, serviceName: service.name, ...content, business });
+  } catch (err: unknown) {
+    replyRebookingError(res, err);
+  }
+});
+
+/**
+ * A draft from an old order; `POST /draft/:id/submit` sends it. The search asks the earlier
+ * business first, so the draft does not name it: a draft that did could not be matched.
+ */
+router.post('/:id/reorder', async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.userId;
-    const { id } = req.params;
-
-    // Validate optional request body
-    const body = reorderSchema.parse(req.body ?? {});
-
-    // Fetch original order
-    const original = await prisma.order.findUnique({ where: { id } });
-    if (!original) {
-      return res.status(404).json({ error: 'Order not found' });
-    }
-
-    // Verify authenticated user is the customer of the original order
-    if (original.customerId !== userId) {
-      return res.status(403).json({ error: 'Forbidden: you are not the customer of this order' });
-    }
-
-    // Verify original order has a matched provider
-    if (!original.matchedProviderId) {
-      return res.status(400).json({ error: 'Original order was never matched with a provider' });
-    }
-
-    const order = await prisma.$transaction(async (tx) => {
-      await assertBookingPartyEligible(tx, {
-        packageId: original.matchedPackageId,
-        providerId: original.matchedProviderId,
-        workspaceId: original.matchedWorkspaceId,
-      });
-      return tx.order.create({
+    const body = reorderSchema.safeParse(req.body ?? {});
+    if (!body.success) return res.status(400).json({ error: body.error.issues });
+    const original = await requireRebookableOrder(req.params.id, userId);
+    const { description, scheduledAt, urgency } = body.data;
+    const content = {
+      ...(await contentToRebook(original)),
+      ...(description === undefined ? {} : { description }),
+      scheduledAt: scheduledAt === undefined ? null : new Date(scheduledAt),
+      scheduleFlexibility: scheduledAt === undefined ? original.scheduleFlexibility : 'specific',
+      ...(urgency === undefined ? {} : { urgency }),
+    };
+    const open = await prisma.order.findFirst({
+      where: { customerId: userId, originalOrderId: original.id, status: OrderStatus.draft },
+      select: { id: true },
+    });
+    const order = open
+      ? await prisma.order.update({ where: { id: open.id, status: OrderStatus.draft }, data: content })
+      : await prisma.order.create({
         data: {
+          ...content,
           customerId: userId,
-          serviceCatalogId: original.serviceCatalogId,
-          matchedProviderId: original.matchedProviderId,
-          matchedWorkspaceId: original.matchedWorkspaceId,
-          matchedPackageId: original.matchedPackageId,
-          description: body.description ?? original.description,
-          budget: original.budget,
-          budgetMin: original.budgetMin,
-          budgetMax: original.budgetMax,
-          address: body.addressId ?? original.address,
-          locationLat: original.locationLat,
-          locationLng: original.locationLng,
-          scheduleFlexibility: original.scheduleFlexibility,
-          entryPoint: OrderEntryPoint.reorder,
           originalOrderId: original.id,
+          entryPoint: OrderEntryPoint.reorder,
           status: OrderStatus.draft,
-          scheduledAt: body.scheduledAt !== undefined ? new Date(body.scheduledAt) : undefined,
-          urgency: body.urgency,
-          schemaSnapshot: original.schemaSnapshot,
-          answers: original.answers,
-          photos: original.photos,
+          schemaSnapshot: {},
         },
       });
-    });
-
-    res.status(201).json({ data: order });
+    res.status(201).json({ data: await orderToCustomerJson(order) });
   } catch (err: unknown) {
-    if (err instanceof z.ZodError) {
-      return res.status(400).json({ error: err.issues });
-    }
-    if (err instanceof ProviderNotEligibleError) {
-      return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
-    }
-    console.error(err);
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
+    replyRebookingError(res, err);
   }
 });
 

@@ -24,6 +24,7 @@ const db = vi.hoisted(() => ({
   providerServicePackage: { findFirst: vi.fn() },
   offerMatchAttempt: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   notification: { create: vi.fn(), createMany: vi.fn() },
+  bookingTimeProposal: { findMany: vi.fn(), updateMany: vi.fn() },
   workspacePipelineStage: { findUnique: vi.fn() },
   auditLog: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn() },
   $queryRaw: vi.fn(),
@@ -146,6 +147,7 @@ beforeEach(() => {
     state.versions.find((version) => version.id === where.id));
   db.jobRecord.updateMany.mockImplementation(async ({ data }: { data: object }) => { state.job = { ...state.job, ...data }; });
   db.auditLog.findMany.mockResolvedValue([]);
+  db.bookingTimeProposal.findMany.mockResolvedValue([]);
   db.$queryRaw.mockResolvedValue([{ free: true }]);
   db.order.count.mockResolvedValue(0);
   db.order.findFirst.mockResolvedValue(null);

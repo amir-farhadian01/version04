@@ -1,0 +1,264 @@
+// @vitest-environment node
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import crypto from 'crypto';
+import express from 'express';
+import request from 'supertest';
+import { BookingMode, MatchAttemptStatus, OrderStatus } from '@prisma/client';
+import prisma from '../../lib/db.js';
+import ordersRoutes from '../orders.js';
+import { signAccessToken } from '../../lib/jwt.js';
+
+// Opt-in, like orders.persistence: a disposable loopback database named cycle* only.
+const isolatedTarget = (() => {
+  try {
+    const target = new URL(process.env.DATABASE_URL ?? '');
+    return target.hostname === '127.0.0.1' && target.pathname.slice(1).startsWith('cycle');
+  } catch {
+    return false;
+  }
+})();
+const describePostgres = process.env.RUN_POSTGRES_ORDER_SELECTION === '1' && isolatedTarget ? describe : describe.skip;
+
+const suffix = `rebook-${Date.now()}`;
+const app = express();
+app.use(express.json());
+app.use('/api/orders', ordersRoutes);
+
+describePostgres('Booking again and changing the time (PostgreSQL, opt-in disposable target only)', () => {
+  const customer = crypto.randomUUID();
+  type Id = ReturnType<typeof crypto.randomUUID>;
+  type Business = { owner: Id; workspace: string; pkg: string };
+
+  const token = (userId: string) =>
+    `Bearer ${signAccessToken({ userId, role: userId === customer ? 'customer' : 'provider', email: `${userId}@example.invalid` })}`;
+  const call = (path: string, userId: string, body: object = {}) =>
+    request(app).post(`/api/orders/${path}`).set('Authorization', token(userId)).send(body);
+  const get = (path: string, userId = customer) => request(app).get(`/api/orders/${path}`).set('Authorization', token(userId));
+  const read = (id: string) => prisma.order.findUniqueOrThrow({
+    where: { id }, include: { jobRecord: true, matchAttempts: true, sessions: true, timeProposals: { orderBy: { createdAt: 'asc' } } },
+  });
+  const user = (id: string, role: 'customer' | 'provider') => prisma.user.create({ data: {
+    id, email: `${id}@example.invalid`, normalizedEmail: `${id}@example.invalid`, password: 'synthetic', role,
+    isVerified: true, status: 'active', onboardingInterests: [],
+  } });
+
+  /** A service of its own for each test. The first business is the most expensive one. */
+  const catalog = async (modes: BookingMode[], maxDailyBookings = 5) => {
+    const name = `${suffix}-${crypto.randomUUID()}`;
+    const { id } = await prisma.serviceCatalog.create({ data: { name, category: 'test', slug: name } });
+    const businesses: Business[] = [];
+    for (const [index, bookingMode] of modes.entries()) {
+      const owner = crypto.randomUUID();
+      await user(owner, 'provider');
+      const workspace = (await prisma.company.create({ data: {
+        ownerId: owner, name: `Business ${index}`, slug: `${name}-${index}`, kycStatus: 'verified', location: { lat: 43.7, lng: -79.4 },
+      } })).id;
+      const pkg = await prisma.providerServicePackage.create({ data: {
+        providerId: owner, workspaceId: workspace, serviceCatalogId: id, name: 'Package', finalPrice: 900 - index * 400, bookingMode, maxDailyBookings,
+      } });
+      businesses.push({ owner, workspace, pkg: pkg.id });
+    }
+    return { id, businesses, first: businesses[0]!, second: businesses[1]! };
+  };
+  const order = (catalogId: string, status: OrderStatus, business?: Business, more: object = {}) => prisma.order.create({ data: {
+    customerId: customer, serviceCatalogId: catalogId, schemaSnapshot: {}, answers: {}, photos: [],
+    description: 'A synthetic request for the same work.', scheduleFlexibility: 'asap', address: 'Synthetic address',
+    locationLat: 43.7, locationLng: -79.4, status, phase: 'order',
+    ...(business ? { matchedProviderId: business.owner, matchedWorkspaceId: business.workspace, matchedPackageId: business.pkg } : {}),
+    ...(status === OrderStatus.contracted ? { jobRecord: { create: { status: 'scheduled' } } } : {}),
+    ...more,
+  } });
+  const at = (scheduledAt: Date) => ({ scheduleFlexibility: 'specific', scheduledAt });
+  const reason = { reason: 'The date does not work' };
+  const notified = (userId: string, id: string, type: string) =>
+    prisma.notification.findMany({ where: { userId, type, link: `/orders/${id}` } });
+
+  beforeAll(async () => { await user(customer, 'customer'); });
+  afterAll(async () => { await prisma.$disconnect(); });
+
+  describe('two customers who have not confirmed', () => {
+    it('do not block each other, and only the first to confirm gets the time', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.quote_first], 1);
+      for (let round = 0; round < 4; round++) {
+        const time = at(new Date(Date.UTC(2032, 1, 1 + round, 15)));
+        const pair = await Promise.all([0, 1].map(() => order(catalogId, OrderStatus.matched, first, time)));
+        const answers = await Promise.all(pair.map(({ id }) => call(`${id}/confirm-booking`, customer, { packageId: first.pkg })));
+        expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+        const late = answers.findIndex(({ status }) => status === 409);
+        expect(answers[late]!.body.code).toBe('CAPACITY_EXCEEDED');
+        expect((await call(`${pair[late]!.id}/cancel`, customer, reason)).status).toBe(200);
+      }
+    });
+  });
+
+  describe('booking again', () => {
+    const again = async (originalId: string, body: object = {}) => {
+      const draft = await call(`${originalId}/reorder`, customer);
+      expect(draft.status).toBe(201);
+      const id = draft.body.data.id as string;
+      const sent = await call(`draft/${id}/submit`, customer, body);
+      expect(sent.status).toBe(200);
+      return { id, sent: sent.body, saved: await read(id) };
+    };
+
+    it('asks the earlier business first, without its old price, contract or payment', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.direct_booking, BookingMode.direct_booking]);
+      const original = await order(catalogId, OrderStatus.completed, first, { budget: 100 });
+      const prefill = await get(`${original.id}/rebooking`);
+      expect(prefill.body).toMatchObject({
+        description: original.description, address: original.address,
+        business: { name: 'Business 0', askedFirst: true, package: { price: 900 } },
+      });
+
+      const { id, sent, saved } = await again(original.id);
+      expect(sent.matchOutcome.mode).toBe('auto_matched');
+      expect(saved).toMatchObject({
+        status: OrderStatus.matched, matchedPackageId: first.pkg, originalOrderId: original.id, budget: null, scheduledAt: null,
+      });
+      expect((await get(id)).body.rebookedFrom).toEqual({ businessName: 'Business 0', asked: true });
+    });
+
+    it('goes to another business when the earlier one is not bookable or is full', async () => {
+      const { id: catalogId, first, second } = await catalog([BookingMode.direct_booking, BookingMode.direct_booking], 1);
+      const original = await order(catalogId, OrderStatus.cancelled, first);
+      const day = new Date('2033-03-03T15:00:00Z');
+      await order(catalogId, OrderStatus.contracted, first, at(day));
+      const full = await again(original.id, { scheduleFlexibility: 'specific', scheduledAt: day.toISOString() });
+      expect(full.saved).toMatchObject({ status: OrderStatus.matched, matchedPackageId: second.pkg });
+
+      await prisma.providerServicePackage.update({ where: { id: first.pkg }, data: { archivedAt: new Date() } });
+      expect((await get(`${original.id}/rebooking`)).body.business).toEqual({ name: 'Business 0', askedFirst: false, package: null });
+      const { id, saved } = await again(original.id);
+      expect(saved.matchedPackageId).toBe(second.pkg);
+      expect((await get(id)).body.rebookedFrom).toEqual({ businessName: 'Business 0', asked: false });
+    });
+
+    it('sends an older draft that still names its business', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.direct_booking]);
+      const original = await order(catalogId, OrderStatus.completed, first);
+      const old = await order(catalogId, OrderStatus.draft, first, { originalOrderId: original.id });
+      const sent = await call(`draft/${old.id}/submit`, customer);
+      expect(sent.body.matchOutcome.mode).toBe('auto_matched');
+      expect((await read(old.id)).status).toBe(OrderStatus.matched);
+    });
+
+    it('keeps its draft apart from a new request, and reuses it', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.direct_booking]);
+      const original = await order(catalogId, OrderStatus.completed, first);
+      const draft = (await call(`${original.id}/reorder`, customer)).body.data.id;
+      const fresh = await call('draft', customer, { serviceCatalogId: catalogId, entryPoint: 'wizard', prefill: {} });
+      expect(fresh.body.id).not.toBe(draft);
+      expect((await call(`${original.id}/reorder`, customer)).body.data.id).toBe(draft);
+    });
+  });
+
+  describe('changing the time', () => {
+    const from = new Date('2034-04-04T15:00:00Z');
+    const to = new Date('2034-04-06T17:30:00Z');
+    const propose = async (id: string, who: string, startAt = to) => {
+      const answer = await call(`${id}/time-proposals`, who, { startAt: startAt.toISOString() });
+      expect(answer.status).toBe(201);
+      return answer.body.order.timeProposal.id as string;
+    };
+    const answer = (id: string, proposal: string, what: string, who: string) => call(`${id}/time-proposals/${proposal}/${what}`, who);
+
+    it('moves the booking and its plan only when the other side accepts', async () => {
+      const { id: catalogId, first, second } = await catalog([BookingMode.quote_first, BookingMode.quote_first], 1);
+      const { id } = await order(catalogId, OrderStatus.contracted, first, at(from));
+      const staff = { staffId: first.owner, workspaceId: first.workspace };
+      const hour = (start: Date, more = 0) => ({ startAt: new Date(+start + more), endAt: new Date(+start + more + 3_600_000) });
+      await prisma.orderSession.create({ data: { orderId: id, sessionIndex: 1, status: 'scheduled', scheduledAt: from } });
+      await prisma.staffSlotBlock.create({ data: { ...staff, orderId: id, ...hour(from) } });
+
+      const proposal = await propose(id, customer);
+      expect(await read(id)).toMatchObject({ scheduledAt: from, timeProposals: [{ status: 'open', proposedBy: 'customer' }] });
+      expect(await notified(first.owner, id, 'booking_time_proposed')).toHaveLength(1);
+      expect((await get('provider/me', first.owner)).body.items[0].timeProposal).toMatchObject({ id: proposal, status: 'open' });
+      expect((await answer(id, proposal, 'accept', customer)).status).toBe(403);
+      expect((await answer(id, proposal, 'accept', second.owner)).status).toBe(404);
+
+      expect((await answer(id, proposal, 'accept', first.owner)).body).toMatchObject({ planReleased: false });
+      expect(await read(id)).toMatchObject({
+        status: OrderStatus.contracted, scheduledAt: to, jobRecord: { scheduledStartAt: to },
+        sessions: [{ scheduledAt: to }], timeProposals: [{ status: 'accepted' }],
+      });
+      expect(await prisma.staffSlotBlock.findMany({ where: { orderId: id } })).toMatchObject([hour(to)]);
+      for (const who of [customer, first.owner]) expect(await notified(who, id, 'booking_time_accepted')).toHaveLength(1);
+
+      // Somebody of the team is busy at the next time: that reservation is released.
+      const next = new Date('2034-04-08T09:00:00Z');
+      await prisma.staffSlotBlock.create({ data: { ...staff, reason: 'leave', ...hour(next, 1_800_000) } });
+      expect((await answer(id, await propose(id, first.owner, next), 'accept', customer)).status).toBe(200);
+      expect(await prisma.staffSlotBlock.count({ where: { orderId: id } })).toBe(0);
+      expect((await notified(first.owner, id, 'booking_time_accepted')).filter(({ message }) => /released/.test(message))).toHaveLength(1);
+      expect((await notified(customer, id, 'booking_time_accepted')).filter(({ message }) => /released/.test(message))).toEqual([]);
+    });
+
+    it('keeps the time after a refusal or a withdrawal, with one open proposal at a time', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.quote_first]);
+      const { id } = await order(catalogId, OrderStatus.contracted, first, at(from));
+      const declined = await propose(id, first.owner);
+      expect((await answer(id, declined, 'withdraw', customer)).status).toBe(403);
+      expect((await answer(id, declined, 'decline', customer)).status).toBe(200);
+      expect((await answer(id, declined, 'accept', customer)).body.code).toBe('PROPOSAL_CLOSED');
+
+      const both = await Promise.all([customer, first.owner].map((who) =>
+        call(`${id}/time-proposals`, who, { startAt: to.toISOString() })));
+      expect(both.map(({ status }) => status).sort()).toEqual([201, 409]);
+      const [, open] = (await read(id)).timeProposals;
+      const proposer = open!.proposedBy === 'customer' ? customer : first.owner;
+      expect((await answer(id, open!.id, 'withdraw', proposer)).status).toBe(200);
+      expect(await read(id)).toMatchObject({ scheduledAt: from, timeProposals: [{ status: 'declined' }, { status: 'withdrawn' }] });
+    });
+
+    it('refuses a full time and leaves the proposal open', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.quote_first], 1);
+      await order(catalogId, OrderStatus.contracted, first, at(to));
+      const { id } = await order(catalogId, OrderStatus.contracted, first, at(from));
+      const proposal = await propose(id, customer);
+      expect((await answer(id, proposal, 'accept', first.owner)).body.code).toBe('CAPACITY_EXCEEDED');
+      expect(await read(id)).toMatchObject({ scheduledAt: from, timeProposals: [{ status: 'open' }] });
+    });
+
+    it('gives one free time to only one of two bookings', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.quote_first], 1);
+      for (let round = 0; round < 4; round++) {
+        const free = new Date(Date.UTC(2035, 1, 1 + round, 15));
+        const pair = await Promise.all([1, 2].map((month) =>
+          order(catalogId, OrderStatus.contracted, first, at(new Date(Date.UTC(2036, month, 1 + round, 15))))));
+        const proposals = await Promise.all(pair.map(({ id }) => propose(id, customer, free)));
+        const answers = await Promise.all(pair.map(({ id }, i) => answer(id, proposals[i]!, 'accept', first.owner)));
+        expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+      }
+    });
+
+    it('ends with a cancellation or the start of the work, also at the same moment', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.quote_first], 20);
+      for (let round = 0; round < 6; round++) {
+        for (const [path, status] of [['cancel', OrderStatus.cancelled], ['start-job', OrderStatus.in_progress]] as const) {
+          const { id } = await order(catalogId, OrderStatus.contracted, first, at(from));
+          const proposal = await propose(id, customer);
+          const [accepted, ended] = await Promise.all([
+            answer(id, proposal, 'accept', first.owner), call(`${id}/${path}`, first.owner, path === 'cancel' ? reason : {}),
+          ]);
+          const after = await read(id);
+          expect([accepted.status, ended.status]).toContain(200);
+          expect(after.status).toBe(ended.status === 200 ? status : OrderStatus.contracted);
+          expect(after.timeProposals[0]!.status).toBe(accepted.status === 200 ? 'accepted' : 'closed');
+          expect(after.scheduledAt).toEqual(accepted.status === 200 ? to : from);
+          expect((await call(`${id}/time-proposals`, customer, { startAt: '2034-05-05T15:00:00Z' })).status)
+            .toBe(ended.status === 200 ? 409 : 201);
+        }
+      }
+    });
+
+    it('is only for a confirmed booking', async () => {
+      const { id: catalogId, first } = await catalog([BookingMode.quote_first]);
+      const { id } = await order(catalogId, OrderStatus.matched, first, at(from));
+      await prisma.offerMatchAttempt.create({ data: {
+        offerId: id, packageId: first.pkg, providerId: first.owner, workspaceId: first.workspace, status: MatchAttemptStatus.matched, score: 1,
+      } });
+      expect((await call(`${id}/time-proposals`, customer, { startAt: to.toISOString() })).body.code).toBe('BOOKING_NOT_CONFIRMED');
+    });
+  });
+});

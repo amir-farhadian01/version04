@@ -112,45 +112,6 @@ describePostgres('BOOKING-ELIG-002 (PostgreSQL, opt-in disposable target only)',
     expect(after.attempts.find((a) => a.id === other.id)?.status).toBe(MatchAttemptStatus.superseded);
   });
 
-  it('refuses a reorder, and the later submit of a reorder draft', async () => {
-    const original = await newOrder(OrderStatus.completed, true);
-    const drafts = () => prisma.order.count({ where: { originalOrderId: original.id } });
-
-    for (const [name, lose, restore] of rules) {
-      await lose();
-      const refused = await post(`/api/orders/${original.id}/reorder`);
-      expect([name, refused.status, await drafts()]).toEqual([name, 409, 0]);
-      await restore();
-    }
-
-    const created = await post(`/api/orders/${original.id}/reorder`);
-    expect(created.status).toBe(201);
-    const draftId = created.body.data.id as string;
-
-    for (const [name, lose, restore] of rules) {
-      await lose();
-      const refused = await post(`/api/orders/draft/${draftId}/submit`);
-      const draft = await prisma.order.findUniqueOrThrow({ where: { id: draftId } });
-      expect([name, refused.status, draft.status]).toEqual([name, 409, OrderStatus.draft]);
-      await restore();
-    }
-
-    // The refused draft must not block a new request for the same service.
-    const fresh = await post('/api/orders/draft', {
-      serviceCatalogId: ids.catalog, entryPoint: 'wizard',
-      prefill: { description: 'A new request for any other business.', address: 'Synthetic address' },
-    });
-    expect(fresh.status).toBe(201);
-    expect(fresh.body.id).not.toBe(draftId);
-    expect(fresh.body.matchedProviderId).toBeNull();
-    await rules[2][1]();
-    expect((await post(`/api/orders/draft/${draftId}/submit`)).status).toBe(409);
-    expect((await post(`/api/orders/draft/${fresh.body.id}/submit`)).status).toBe(200);
-    await rules[2][2]();
-
-    expect((await post(`/api/orders/draft/${draftId}/submit`)).status).toBe(200);
-  });
-
   it('refuses to accept a quote and leaves it open', async () => {
     const order = await newOrder(OrderStatus.matching, true);
     const quote = await prisma.quote.create({ data: {
