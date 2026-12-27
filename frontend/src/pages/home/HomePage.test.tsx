@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import api from '../../lib/api'
 import { useAuthStore } from '../../store/authStore'
+import { nextOrder } from '../../components/home/NextBooking'
 import HomePage from './HomePage'
 
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
@@ -42,7 +43,7 @@ it('starts with the search and leaves out empty weather and news', async () => {
   await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('/home/news', expect.anything()))
   expect(screen.queryByText('Local news and events')).toBeNull()
   expect(screen.queryByText(/unavailable/)).toBeNull()
-  expect(screen.queryByRole('link', { name: 'My orders' })).toBeNull()
+  expect(api.get).not.toHaveBeenCalledWith('/orders/me', expect.anything())
 })
 
 it('lists services that start a request', async () => {
@@ -91,11 +92,27 @@ it('shows the news when there is some', async () => {
   expect(await screen.findByText('Street festival')).toBeInTheDocument()
 })
 
-it('greets by the time of day and leads a signed-in person to their orders', () => {
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date(2026, 11, 27, 16, 0))
+const order = (id: string, status: string, scheduledAt: string | null) => ({ id, status, scheduledAt, scheduleFlexibility: 'asap', serviceCatalog: { name: `Order ${id}` } }) as never
+
+it('leads a signed-in person to the next booking', async () => {
   useAuthStore.setState({ user: { id: 'u1', email: 'sam@example.com', displayName: 'Sam Client' } as never, token: 'synthetic' })
-  open([])
-  expect(screen.getByRole('heading', { name: 'Good afternoon, Sam' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'My orders' })).toHaveAttribute('href', '/app/orders')
+  vi.mocked(api.get).mockImplementation(async (url: string) => ({
+    data: url === '/orders/me' ? { items: [order('o1', 'matched', null)] } : url === '/service-catalog' ? { items: [] } : { data: [] },
+  }))
+  show()
+  expect(await screen.findByRole('link', { name: /Needs your answer.*Order o1/ })).toHaveAttribute('href', '/orders/o1')
+})
+
+it('picks the order that matters now', () => {
+  const now = Date.parse('2027-01-01T12:00:00Z')
+  const past = order('past', 'contracted', '2026-12-30T12:00:00Z')
+  const late = order('late', 'contracted', '2027-01-09T12:00:00Z')
+  const soon = order('soon', 'contracted', '2027-01-02T12:00:00Z')
+  const open = order('open', 'contracted', null)
+  const running = order('running', 'in_progress', '2026-12-31T12:00:00Z')
+  expect(nextOrder([past], now)).toBeUndefined()
+  expect(nextOrder([past, open], now)).toBe(open)
+  expect(nextOrder([open, late, soon], now)).toBe(soon)
+  expect(nextOrder([soon, running], now)).toBe(running)
+  expect(nextOrder([running, order('m', 'matched', null)], now)).toMatchObject({ id: 'm' })
 })

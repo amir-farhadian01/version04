@@ -37,13 +37,13 @@ export default function FollowCount({ userId }: FollowCountProps) {
         <div className="text-base font-bold text-nh-text font-heading">
           {followerCount ?? '—'}
         </div>
-        <div className="text-[11px] text-nh-text-muted">Followers</div>
+        <div className="text-xs text-nh-text-muted">Followers</div>
       </div>
       <div className="text-center">
         <div className="text-base font-bold text-nh-text font-heading">
           {followingCount ?? '—'}
         </div>
-        <div className="text-[11px] text-nh-text-muted">Following</div>
+        <div className="text-xs text-nh-text-muted">Following</div>
       </div>
     </div>
   )

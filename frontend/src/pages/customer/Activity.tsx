@@ -132,7 +132,7 @@ export default function Activity() {
         <svg width="20" height="20" viewBox="0 0 24 24" className="fill-nh-primary">
           <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
         </svg>
-        <h1 className="font-heading text-lg font-bold text-nh-text m-0">
+        <h1 className="font-heading text-2xl font-bold text-nh-text m-0">
           Activity
         </h1>
       </div>
@@ -140,7 +140,7 @@ export default function Activity() {
       {/* Notification list */}
       <div className="flex-1 overflow-auto px-[14px] pt-[14px]">
         {state.status === 'loading' && (
-          <p role="status" className="px-[4px] py-6 text-[13px] text-nh-text-secondary">
+          <p role="status" className="px-[4px] py-6 text-base text-nh-text-secondary">
             Loading your activity…
           </p>
         )}
@@ -148,7 +148,7 @@ export default function Activity() {
         {state.status === 'error' && (
           <div
             role="alert"
-            className="px-[4px] py-6 text-[13px] text-nh-text-secondary flex flex-col items-start gap-3"
+            className="px-[4px] py-6 text-base text-nh-text-secondary flex flex-col items-start gap-3"
           >
             <span>
               {state.sessionExpired
@@ -158,7 +158,7 @@ export default function Activity() {
             {state.sessionExpired ? (
               <Link
                 to="/auth/login"
-                className="text-[13px] font-semibold text-nh-primary underline underline-offset-2"
+                className="text-base font-semibold text-nh-primary underline underline-offset-2"
               >
                 Sign in
               </Link>
@@ -166,7 +166,7 @@ export default function Activity() {
               <button
                 type="button"
                 onClick={() => setAttempt((a) => a + 1)}
-                className="text-[13px] font-semibold text-nh-primary underline underline-offset-2"
+                className="text-base font-semibold text-nh-primary underline underline-offset-2"
               >
                 Retry
               </button>
@@ -175,7 +175,7 @@ export default function Activity() {
         )}
 
         {state.status === 'ready' && state.items.length === 0 && (
-          <p className="px-[4px] py-6 text-[13px] text-nh-text-secondary">
+          <p className="px-[4px] py-6 text-base text-nh-text-secondary">
             No notifications yet.
           </p>
         )}
@@ -196,13 +196,13 @@ export default function Activity() {
                   </svg>
                 </div>
                 <div className="flex-1">
-                  <div className="text-[13px] font-semibold text-nh-text leading-snug">
+                  <div className="text-base font-semibold text-nh-text leading-snug">
                     {item.title}
                   </div>
-                  <div className="text-xs text-nh-text-secondary mt-0.5">
+                  <div className="text-sm text-nh-text-secondary mt-0.5">
                     {item.message}
                   </div>
-                  <div className="text-xs text-nh-text-muted mt-1">
+                  <div className="text-sm text-nh-text-muted mt-1">
                     {formatTimestamp(item.createdAt)}
                   </div>
                   {item.category !== '' && (

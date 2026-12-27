@@ -116,7 +116,7 @@ export default function OrderDetail() {
         <p className="text-nh-text font-semibold mb-2">
           {is403 ? 'Access Denied' : 'Order Not Found'}
         </p>
-        <p className="text-nh-muted text-sm mb-4">
+        <p className="text-nh-muted text-base mb-4">
           {is403
             ? 'You do not have permission to view this order.'
             : 'The order you are looking for does not exist.'}
@@ -144,20 +144,20 @@ export default function OrderDetail() {
       {order.status === 'cancelled' && (
         <NHCard className="p-4 space-y-1">
           <p className="text-nh-text font-semibold">{cancelledText(order.cancelledBy, isCustomer)}</p>
-          {order.cancelReason && <p className="text-sm text-nh-muted">Reason: {order.cancelReason}</p>}
+          {order.cancelReason && <p className="text-base text-nh-muted">Reason: {order.cancelReason}</p>}
         </NHCard>
       )}
 
       {isCustomer && FINISHED.has(order.status) && (
         <NHCard className="p-4 space-y-2">
-          <p className="text-sm text-nh-muted">Need this again? Start from the same service, answers and address, and choose a new time.</p>
+          <p className="text-base text-nh-muted">Need this again? Start from the same service, answers and address, and choose a new time.</p>
           <NHButton onClick={() => navigate(`/order/new?rebook=${order.id}`)}>Book again</NHButton>
         </NHCard>
       )}
 
       {isCustomer && order.rebookedFrom?.asked === false && ['submitted', 'matching', 'matched'].includes(order.status) && (
         <NHCard className="p-4">
-          <p className="text-sm text-nh-text">
+          <p className="text-base text-nh-text">
             {order.rebookedFrom.businessName} was not asked for this request; other businesses were searched.
           </p>
         </NHCard>
@@ -165,7 +165,7 @@ export default function OrderDetail() {
 
       {isCustomer && order.status === 'submitted' && !order.matchedWorkspaceId && (
         <NHCard className="p-4">
-          <p role="status" className="text-sm text-nh-text">
+          <p role="status" className="text-base text-nh-text">
             {order.lastSubmitMatchOutcome === 'capacity_exceeded'
               ? 'Your request is saved, but no business has room at this time.'
               : 'Your request is saved, but no business is available for it right now.'}
@@ -190,7 +190,7 @@ export default function OrderDetail() {
             <div key={candidate.attemptId} className="flex flex-wrap items-center justify-between gap-3 border-t border-nh-border pt-3">
               <div>
                 <p className="font-semibold">{candidate.providerName} · {candidate.workspaceName}</p>
-                <p className="text-sm text-nh-muted">
+                <p className="text-base text-nh-muted">
                   {candidate.packageName} · {candidate.packageCurrency} {candidate.packageFinalPrice.toFixed(2)}
                 </p>
               </div>
@@ -203,7 +203,7 @@ export default function OrderDetail() {
             </div>
           ))}
           {selection.isError && (
-            <p role="alert" className="text-sm text-nh-danger">
+            <p role="alert" className="text-base text-nh-danger">
               {apiErrorCode(selection.error) === 'CAPACITY_EXCEEDED'
                 ? 'This business is full at the time you chose. Your request and the other offers are still open: choose another business.'
                 : apiErrorCode(selection.error) === 'PRICE_CHANGED'
@@ -246,16 +246,16 @@ export default function OrderDetail() {
           )}
           {order.status === 'matched' && isCustomer && (
             <div className="space-y-2">
-              <p className="text-sm text-nh-text">This business was found for you. The booking is confirmed only after you accept it.</p>
+              <p className="text-base text-nh-text">This business was found for you. The booking is confirmed only after you accept it.</p>
               {confirmation.isError && (
-                <p role="alert" className="text-sm text-nh-danger">
+                <p role="alert" className="text-base text-nh-danger">
                   {apiErrorCode(confirmation.error) === 'CAPACITY_EXCEEDED'
                     ? 'This business is full at the time you chose. Your request is still open: look for another business.'
                     : apiErrorMessage(confirmation.error, 'Could not confirm the booking. Try again.')}
                 </p>
               )}
               {refusal.isError && (
-                <p role="alert" className="text-sm text-nh-danger">{apiErrorMessage(refusal.error, 'Could not look for another business. Try again.')}</p>
+                <p role="alert" className="text-base text-nh-danger">{apiErrorMessage(refusal.error, 'Could not look for another business. Try again.')}</p>
               )}
               <div className="flex flex-wrap gap-2">
                 <NHButton

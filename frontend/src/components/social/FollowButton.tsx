@@ -59,7 +59,7 @@ export default function FollowButton({ userId, onFollowChange, size = 'md' }: Fo
 
   if (checking) {
     return (
-      <div className={`rounded-lg font-semibold bg-nh-border-elevated text-transparent cursor-default opacity-50 text-center min-w-${isSmall ? '60' : '80'} ${isSmall ? 'text-[11px] px-3 py-1' : 'text-xs px-4 py-1.5'}`}>
+      <div className={`rounded-lg font-semibold bg-nh-border-elevated text-transparent cursor-default opacity-50 text-center min-w-${isSmall ? '60' : '80'} ${isSmall ? 'text-xs px-3 py-1' : 'text-xs px-4 py-1.5'}`}>
         —
       </div>
     )
@@ -79,7 +79,7 @@ export default function FollowButton({ userId, onFollowChange, size = 'md' }: Fo
       disabled={loading}
       aria-pressed={isFollowing}
       className={`rounded-lg font-semibold text-center select-none transition-all duration-200 ${
-        isSmall ? 'text-[11px] px-3 py-1' : 'text-xs px-4 py-1.5'
+        isSmall ? 'text-xs px-3 py-1' : 'text-xs px-4 py-1.5'
       } ${
         isFollowing
           ? 'bg-transparent text-nh-text-secondary border border-nh-border'

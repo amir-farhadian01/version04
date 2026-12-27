@@ -72,7 +72,7 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
     return nodes.map((node) => (
       <div key={node.id}>
         <button type="button" onClick={() => selectCategory(node.id, node.name)}
-          className="mx-1 my-px w-[calc(100%-0.5rem)] rounded-md border-0 bg-transparent px-[14px] py-2 text-left text-[13px] text-nh-text cursor-pointer transition-colors hover:bg-nh-surface-elevated"
+          className="mx-1 my-px w-[calc(100%-0.5rem)] rounded-md border-0 bg-transparent px-[14px] py-2 text-left text-[15px] text-nh-text cursor-pointer transition-colors hover:bg-nh-surface-elevated"
           style={{ paddingLeft: `${14 + depth * 16}px` }}>
           {depth > 0 && '└ '}{node.name}
         </button>
@@ -95,7 +95,7 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
           {showCategoryPicker ? (
             <div>
               <button type="button" onClick={() => setShowCategoryPicker(false)} className="mb-2 flex items-center gap-1 border-0 bg-transparent p-0 text-xs text-nh-primary cursor-pointer">← Back</button>
-              <div className="text-[13px] font-semibold text-nh-text mb-2">Select Category</div>
+              <div className="text-[15px] font-semibold text-nh-text mb-2">Select Category</div>
               <div className="max-h-[300px] overflow-y-auto">
                 {categories.length === 0 ? (
                   <div className="text-xs text-nh-text-muted text-center py-6">Loading categories...</div>
@@ -116,7 +116,7 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
               <div className="mb-[14px]">
                 <label id="create-post-category-label" className="block text-xs font-semibold text-nh-text-secondary mb-1.5">Category *</label>
                 <button id="create-post-category" type="button" onClick={handleOpenCategory} aria-labelledby="create-post-category-label" aria-invalid={Boolean(categoryError)} aria-describedby={categoryError ? 'create-post-category-error' : undefined}
-                  className="flex w-full items-center justify-between rounded-[10px] border border-nh-border bg-nh-surface px-[14px] py-2.5 text-[13px] cursor-pointer"
+                  className="flex w-full items-center justify-between rounded-[10px] border border-nh-border bg-nh-surface px-[14px] py-2.5 text-[15px] cursor-pointer"
                   style={{ color: selectedCategoryName ? 'var(--nh-text)' : 'var(--nh-text-muted)' }}>
                   <span>{selectedCategoryName || 'Select a category...'}</span>
                   <span className="text-nh-text-muted">›</span>
@@ -127,8 +127,8 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
               <div className="mb-[14px]">
                 <label htmlFor="create-post-caption" className="block text-xs font-semibold text-nh-text-secondary mb-1.5">Caption</label>
                 <textarea id="create-post-caption" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Write a caption..." rows={3} maxLength={2000}
-                  className="w-full bg-nh-surface border border-nh-border rounded-[10px] px-[14px] py-2.5 text-[13px] text-nh-text resize-none outline-none font-inherit box-border" />
-                <div className="text-[10px] text-nh-text-muted text-right mt-1">{caption.length}/2000</div>
+                  className="w-full bg-nh-surface border border-nh-border rounded-[10px] px-[14px] py-2.5 text-[15px] text-nh-text resize-none outline-none font-inherit box-border" />
+                <div className="text-xs text-nh-text-muted text-right mt-1">{caption.length}/2000</div>
               </div>
 
               <div className="mb-[14px]">
@@ -138,13 +138,13 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
                     {mediaUrls.map((_, i) => (
                       <div key={i} className="w-[72px] h-[72px] rounded-lg bg-nh-surface relative overflow-hidden border border-nh-border">
                         <div className="w-full h-full flex items-center justify-center text-2xl text-nh-text-muted">🖼</div>
-                        <button type="button" onClick={() => removeMedia(i)} aria-label="Remove media" className="absolute right-0.5 top-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full border-0 bg-black/60 text-[10px] text-white cursor-pointer">×</button>
+                        <button type="button" onClick={() => removeMedia(i)} aria-label="Remove media" className="absolute right-0.5 top-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full border-0 bg-black/60 text-xs text-white cursor-pointer">×</button>
                       </div>
                     ))}
                   </div>
                 )}
                 <button type="button" onClick={() => fileInputRef.current?.click()} aria-labelledby="create-post-media-label"
-                  className="w-full rounded-[10px] border-2 border-dashed border-nh-border bg-nh-surface p-5 text-center text-[13px] text-nh-text-muted cursor-pointer">
+                  className="w-full rounded-[10px] border-2 border-dashed border-nh-border bg-nh-surface p-5 text-center text-[15px] text-nh-text-muted cursor-pointer">
                   {uploading ? 'Uploading...' : '📷 Tap to add photos/videos'}
                 </button>
                 <input ref={fileInputRef} type="file" accept="image/*,video/*" multiple onChange={handleFileChange} className="hidden" />
@@ -157,7 +157,7 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
                   </div>
                   <div>
                     <div className="text-xs font-semibold text-nh-text">Business Post</div>
-                    <div className="text-[10px] text-nh-text-muted">Mark as business promotional content</div>
+                    <div className="text-xs text-nh-text-muted">Mark as business promotional content</div>
                   </div>
                 </button>
               </div>

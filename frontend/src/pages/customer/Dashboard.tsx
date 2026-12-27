@@ -45,7 +45,7 @@ export default function CustomerDashboard() {
     try {
       const [active, past] = await Promise.all([
         getMyOrders({ status: ACTIVE_STATUSES, pageSize: 100 }),
-        getMyOrders({ status: PAST_STATUSES }),
+        getMyOrders({ status: PAST_STATUSES, pageSize: 50 }),
       ]);
       setOrders([...new Map([...active.items, ...past.items].map((order) => [order.id, order])).values()]);
       setError(null);
@@ -114,7 +114,7 @@ export default function CustomerDashboard() {
       {pastOrders.length > 0 && (
         <section>
           <h2 className="mb-1 text-xl font-bold text-nh-text">
-            Past ({pastOrders.length})
+            Past orders
           </h2>
           <div>
             {pastOrders.map((order) => (
@@ -153,7 +153,7 @@ function OrderCard({ order, compact = false }: { order: OrderListItem; compact?:
   return (
     <Link
       to={`/orders/${order.id}`}
-      className={"block border-b border-nh-border py-4 no-underline"}
+      className="block border-b border-nh-border py-4 no-underline"
     >
       <div className="flex items-start justify-between">
         <div className="flex-1 min-w-0">

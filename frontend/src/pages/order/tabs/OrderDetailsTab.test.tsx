@@ -9,14 +9,12 @@ const show = (over: object, viewer?: 'business') => render(<OrderDetailsTab view
 
 it('does not claim a payment or a contract that did not happen', () => {
   show({})
-  expect(screen.getByText('Booking confirmed')).toBeInTheDocument()
-  expect(screen.getByText('Job in progress')).toBeInTheDocument()
-  expect(screen.queryByText(/Payment received|Contract approved|NaN/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/Paid online|Contract approved|NaN/)).not.toBeInTheDocument()
 })
 
-it('keeps the payment step of an order that was paid online', () => {
+it('says so when an order that was paid online', () => {
   show({ payment: { status: 'paid', lastAmount: 79, currency: 'CAD' } })
-  expect(screen.getByText('Payment received')).toBeInTheDocument()
+  expect(screen.getByText('Paid online')).toBeInTheDocument()
 })
 
 it('tells the business, not the customer, how urgent the job is', () => {

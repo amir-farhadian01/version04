@@ -96,8 +96,8 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose, trigge
           {!currentStory.author?.avatarUrl && currentStory.author?.displayName?.charAt(0).toUpperCase()}
         </div>
         <div className="flex-1">
-          <div className="text-[13px] font-semibold text-white">{currentStory.author?.displayName}</div>
-          <div className="text-[11px] text-white/60">{new Date(currentStory.createdAt).toLocaleDateString()}</div>
+          <div className="text-[15px] font-semibold text-white">{currentStory.author?.displayName}</div>
+          <div className="text-xs text-white/60">{new Date(currentStory.createdAt).toLocaleDateString()}</div>
         </div>
         <button onClick={(e) => { e.stopPropagation(); onClose() }} className="bg-white/15 border-0 rounded-full w-8 h-8 text-white text-lg cursor-pointer flex items-center justify-center leading-none" aria-label="Close">✕</button>
       </div>
@@ -114,7 +114,7 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose, trigge
             <div className="text-sm text-white leading-relaxed">{currentStory.caption}</div>
             {currentStory.linkUrl && (
               <a href={currentStory.linkUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
-                className="inline-block mt-2 bg-nh-primary text-white px-4 py-2 rounded-lg text-[13px] font-semibold no-underline">
+                className="inline-block mt-2 bg-nh-primary text-white px-4 py-2 rounded-lg text-[15px] font-semibold no-underline">
                 {currentStory.linkLabel || 'Learn More'}
               </a>
             )}

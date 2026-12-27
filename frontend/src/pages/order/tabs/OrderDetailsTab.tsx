@@ -16,8 +16,8 @@ export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
     <div className="space-y-6">
       {/* Description */}
       <NHCard className="p-4">
-        <h3 className="text-sm font-semibold text-nh-muted mb-2">Description</h3>
-        <p className="text-nh-text text-sm whitespace-pre-wrap">{order.description}</p>
+        <h3 className="text-base font-semibold text-nh-muted mb-2">Description</h3>
+        <p className="text-nh-text text-base whitespace-pre-wrap">{order.description}</p>
         {order.descriptionAiAssisted && (
           <span className="inline-block mt-2 text-xs text-nh-primary/70 italic">
             AI-assisted description
@@ -27,7 +27,7 @@ export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
 
       {/* Order Info */}
       <NHCard className="p-4 space-y-3">
-        <h3 className="text-sm font-semibold text-nh-muted mb-2">Order info</h3>
+        <h3 className="text-base font-semibold text-nh-muted mb-2">Order info</h3>
         {viewer === 'business' && order.urgency && <InfoRow label="Urgency" value={order.urgency.charAt(0).toUpperCase() + order.urgency.slice(1)} />}
         <InfoRow label="Address" value={order.address} />
         <InfoRow label="Time" value={bookingTime(order.scheduledAt, order.scheduleFlexibility)} />
@@ -44,8 +44,8 @@ export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
         <InfoRow label="Full order number" value={order.id} mono />
         {order.assignedStaff && (
           <div className="flex items-center justify-between py-1">
-            <span className="text-nh-muted text-sm">Assigned Staff</span>
-            <span className="text-nh-text text-sm">
+            <span className="text-nh-muted text-base">Assigned Staff</span>
+            <span className="text-nh-text text-base">
               {order.assignedStaff.displayName
                 ?? `${order.assignedStaff.firstName ?? ''} ${order.assignedStaff.lastName ?? ''}`.trim()}
             </span>
@@ -56,7 +56,7 @@ export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
       {/* Review */}
       {order.customerReview && (
         <NHCard className="p-4">
-          <h3 className="text-sm font-semibold text-nh-muted mb-2">Your Review</h3>
+          <h3 className="text-base font-semibold text-nh-muted mb-2">Your Review</h3>
           <div className="flex items-center gap-1 mb-1">
             {Array.from({ length: 5 }).map((_, i) => (
               <svg
@@ -71,7 +71,7 @@ export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
             ))}
           </div>
           {order.customerReview.reviewText && (
-            <p className="text-sm text-nh-text mt-2">{order.customerReview.reviewText}</p>
+            <p className="text-base text-nh-text mt-2">{order.customerReview.reviewText}</p>
           )}
         </NHCard>
       )}
@@ -90,8 +90,8 @@ function InfoRow({
 }) {
   return (
     <div className="flex items-center justify-between py-1">
-      <span className="text-nh-muted text-sm">{label}</span>
-      <span className={cn('text-nh-text text-sm max-w-[60%] text-right truncate', mono && 'font-mono text-xs')}>
+      <span className="text-nh-muted text-base">{label}</span>
+      <span className={cn('text-nh-text text-base max-w-[60%] text-right truncate', mono && 'font-mono text-xs')}>
         {value}
       </span>
     </div>

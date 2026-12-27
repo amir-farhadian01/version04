@@ -111,7 +111,7 @@ describe('CustomerDashboard', () => {
       expect(screen.getByText('No orders yet')).toBeInTheDocument()
     })
 
-    expect(screen.getByText('Explore Services')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See services' })).toBeInTheDocument()
   })
 
   it('shows error state on fetch failure', async () => {
@@ -141,10 +141,19 @@ describe('CustomerDashboard', () => {
       expect(screen.getByText('Active (2)')).toBeInTheDocument()
     })
 
-    expect(screen.getByText('Past (2)')).toBeInTheDocument()
+    expect(screen.getByText('Past orders')).toBeInTheDocument()
   })
 
-  it('polls for updates every 10 seconds', async () => {
+  it('asks for active orders apart, so past ones never push them away', async () => {
+    mockGetMyOrders.mockImplementation(async ({ status }: { status: string[] }) => createMockResponse(
+      status.includes('contracted') ? [createMockOrder({ id: 'a', status: 'contracted' })] : [createMockOrder({ id: 'p', status: 'cancelled' })],
+    ))
+    renderDashboard()
+    expect(await screen.findByText('Active (1)')).toBeInTheDocument()
+    expect(screen.getByText('Past orders')).toBeInTheDocument()
+  })
+
+  it('polls for updates every 20 seconds', async () => {
     mockGetMyOrders.mockResolvedValue(createMockResponse([]))
 
     renderDashboard()
@@ -153,21 +162,21 @@ describe('CustomerDashboard', () => {
       expect(screen.getByText('No orders yet')).toBeInTheDocument()
     })
 
-    expect(mockGetMyOrders).toHaveBeenCalledTimes(1)
-
-    // Advance 10 seconds
-    await act(async () => {
-      vi.advanceTimersByTime(10000)
-    })
-
     expect(mockGetMyOrders).toHaveBeenCalledTimes(2)
 
-    // Advance another 10 seconds
+    // Advance 20 seconds
     await act(async () => {
-      vi.advanceTimersByTime(10000)
+      vi.advanceTimersByTime(20000)
     })
 
-    expect(mockGetMyOrders).toHaveBeenCalledTimes(3)
+    expect(mockGetMyOrders).toHaveBeenCalledTimes(4)
+
+    // Advance another 20 seconds
+    await act(async () => {
+      vi.advanceTimersByTime(20000)
+    })
+
+    expect(mockGetMyOrders).toHaveBeenCalledTimes(6)
   })
 
   it('displays matched provider info when available', async () => {
@@ -200,8 +209,8 @@ describe('CustomerDashboard', () => {
     })
 
     const badge = screen.getByText('In progress')
-    expect(badge.className).toContain('bg-cyan-500/20')
-    expect(badge.className).toContain('text-cyan-300')
+    expect(badge.className).toContain('bg-nh-primary/20')
+    expect(badge.className).toContain('text-nh-primary')
   })
 
   // ── New F1 Tests ──────────────────────────────────────────────────────────
@@ -219,7 +228,7 @@ describe('CustomerDashboard', () => {
 
     renderDashboard()
 
-    expect(await screen.findByText('As soon as possible · CAD 149.00')).toBeInTheDocument()
+    expect(await screen.findByText('As soon as possible, CAD 149.00')).toBeInTheDocument()
     expect(screen.queryByText(/completed|remaining/)).toBeNull()
   })
 

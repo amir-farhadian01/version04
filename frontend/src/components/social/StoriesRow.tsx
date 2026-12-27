@@ -38,7 +38,7 @@ export default function StoriesRow({ onAddStory }: StoriesRowProps) {
                 +
               </div>
             </div>
-            <span className="text-[10px] text-nh-text-secondary text-center">Your Story</span>
+            <span className="text-xs text-nh-text-secondary text-center">Your Story</span>
           </button>
         )}
 
@@ -60,7 +60,7 @@ export default function StoriesRow({ onAddStory }: StoriesRowProps) {
                   {!group.author.avatarUrl && (group.author.displayName ?? '?').charAt(0).toUpperCase()}
                 </div>
               </div>
-              <span className="text-[10px] text-nh-text-secondary text-center truncate w-full">{group.author.displayName}</span>
+              <span className="text-xs text-nh-text-secondary text-center truncate w-full">{group.author.displayName}</span>
             </button>
           )
         })}

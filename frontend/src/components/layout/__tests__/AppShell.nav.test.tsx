@@ -70,8 +70,8 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
 
     // Shell-owned items are the visible ones.
     expect(screen.getByRole('button', { name: 'Home' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Explorer' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Activity' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Explore' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Orders' })).toBeInTheDocument()
 
     // No false active state: the legacy placeholder route is not a nav destination.
     expect(screen.getByRole('button', { name: 'Home' })).not.toHaveAttribute('aria-current')
@@ -143,10 +143,10 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
     expect(screen.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('activates the existing Explorer destination with keyboard Space', () => {
+  it('activates the existing Explore destination with keyboard Space', () => {
     renderShellAtLegacy()
 
-    const explorerButton = screen.getByRole('button', { name: 'Explorer' })
+    const explorerButton = screen.getByRole('button', { name: 'Explore' })
     explorerButton.focus()
     fireEvent.keyDown(explorerButton, { key: ' ' })
 
@@ -179,23 +179,23 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
     const homeButton = screen.getByRole('button', { name: 'Home' })
     expect(homeButton).toHaveAttribute('aria-current', 'page')
     expect(homeButton.querySelector('svg')).toHaveAttribute('fill', 'var(--nh-primary)')
-    expect(screen.getByRole('button', { name: 'Explorer' })).not.toHaveAttribute('aria-current')
-    expect(screen.getByRole('button', { name: 'Activity' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: 'Explore' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: 'Orders' })).not.toHaveAttribute('aria-current')
     expect(screen.queryByRole('button', { name: 'Business' })).not.toBeInTheDocument()
   })
 
-  it('marks Explorer active on the explorer route', () => {
+  it('marks Explore active on the explorer route', () => {
     renderShellAt('/explorer')
 
-    expect(screen.getByRole('button', { name: 'Explorer' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Explore' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('button', { name: 'Home' })).not.toHaveAttribute('aria-current')
     expect(screen.getByTestId('explorer-probe')).toBeInTheDocument()
   })
 
-  it('marks Activity active on the activity route', () => {
+  it('marks Profile active on the activity route, which opens from it', () => {
     renderShellAt('/app/activity')
 
-    expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Profile' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('button', { name: 'Home' })).not.toHaveAttribute('aria-current')
     expect(screen.getByTestId('activity-probe')).toBeInTheDocument()
   })
@@ -209,8 +209,8 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
     expect(bizButton).toHaveAttribute('aria-current', 'page')
     expect(bizButton.querySelector('svg')).toHaveAttribute('fill', 'var(--nh-primary)')
     expect(screen.getByRole('button', { name: 'Home' })).not.toHaveAttribute('aria-current')
-    expect(screen.getByRole('button', { name: 'Explorer' })).not.toHaveAttribute('aria-current')
-    expect(screen.getByRole('button', { name: 'Activity' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: 'Explore' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: 'Orders' })).not.toHaveAttribute('aria-current')
   })
 
   it('activates the correct nav item for every router alias in the active-route table (R2)', () => {
@@ -220,8 +220,9 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
 
     const navButtonNames: Record<string, string> = {
       home: 'Home',
-      social: 'Explorer',
-      activity: 'Activity',
+      social: 'Explore',
+      orders: 'Orders',
+      profile: 'Profile',
       biz: 'Business',
     }
 
@@ -233,8 +234,8 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
       ]),
     ])
 
-    // 3 home exact + 3 social exact + 2 explorer prefix forms + 2 activity + 2 biz
-    expect(cases).toHaveLength(12)
+    // 3 home + 3 social + 2 explorer forms + 2 orders forms + 3 profile + 2 profile forms + 2 biz forms
+    expect(cases).toHaveLength(17)
 
     for (const { alias, id } of cases) {
       const { unmount } = renderShellAt(alias)
