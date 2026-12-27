@@ -1,0 +1,68 @@
+import type { Prisma } from '@prisma/client';
+
+/**
+ * The business behind a booking may have lost its eligibility since it was
+ * matched. These are the package, business and provider rules of
+ * `lib/matching/eligibility.ts`; keep both in step. Distance, booking mode and
+ * scoring belong to matching only and are deliberately not repeated here.
+ */
+export type BookingParty = {
+  packageId: string | null;
+  providerId: string | null;
+  workspaceId: string | null;
+};
+
+export class ProviderNotEligibleError extends Error {
+  constructor() {
+    super('Provider is not eligible for a booking');
+    this.name = 'ProviderNotEligibleError';
+  }
+}
+
+/** Body of the 409 answer. It does not say which rule failed: that is private to the business. */
+export const PROVIDER_NOT_ELIGIBLE_RESPONSE = {
+  code: 'PROVIDER_NOT_ELIGIBLE',
+  message: 'This business is not available for booking right now. Another business can be chosen.',
+} as const;
+
+const ELIGIBLE_WORKSPACE = { kycStatus: 'verified' } satisfies Prisma.CompanyWhereInput;
+const ELIGIBLE_PROVIDER = { isVerified: true, status: 'active' } satisfies Prisma.UserWhereInput;
+
+/** Returns the package when it can be booked now; throws `ProviderNotEligibleError` otherwise. */
+export async function requireBookablePackage(
+  tx: Prisma.TransactionClient,
+  party: { packageId: string; providerId: string; workspaceId: string },
+): Promise<{ maxDailyBookings: number }> {
+  const pkg = await tx.providerServicePackage.findFirst({
+    where: {
+      id: party.packageId,
+      providerId: party.providerId,
+      workspaceId: party.workspaceId,
+      isActive: true,
+      archivedAt: null,
+      workspace: ELIGIBLE_WORKSPACE,
+      provider: ELIGIBLE_PROVIDER,
+    },
+    select: { maxDailyBookings: true },
+  });
+  if (!pkg) throw new ProviderNotEligibleError();
+  return pkg;
+}
+
+/**
+ * Same check for an order that already names its business. A custom bundle has
+ * no single package, so only the business and the provider are checked there.
+ */
+export async function assertBookingPartyEligible(
+  tx: Prisma.TransactionClient,
+  { packageId, providerId, workspaceId }: BookingParty,
+): Promise<void> {
+  if (!providerId || !workspaceId) throw new ProviderNotEligibleError();
+  if (packageId) {
+    await requireBookablePackage(tx, { packageId, providerId, workspaceId });
+    return;
+  }
+  const workspaces = await tx.company.count({ where: { id: workspaceId, ...ELIGIBLE_WORKSPACE } });
+  const providers = await tx.user.count({ where: { id: providerId, ...ELIGIBLE_PROVIDER } });
+  if (workspaces === 0 || providers === 0) throw new ProviderNotEligibleError();
+}

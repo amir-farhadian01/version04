@@ -13,6 +13,12 @@ import { isServiceQuestionnaireV1 } from '../lib/serviceDefinitionTypes.js';
 import { validateServiceAnswers } from '../lib/serviceQuestionnaireValidate.js';
 import { phaseFromStatus, phaseListWhere } from '../lib/orderPhase.js';
 import {
+  assertBookingPartyEligible,
+  ProviderNotEligibleError,
+  PROVIDER_NOT_ELIGIBLE_RESPONSE,
+  requireBookablePackage,
+} from '../lib/providerEligibility.js';
+import {
   estimateRemainingTime,
   formatRemainingTime,
   getPhaseLabel,
@@ -543,6 +549,14 @@ async function runSubmitDraftOrderFlow(
     }
 
     const submitted = await prisma.$transaction(async (tx) => {
+      // A reorder draft already names its business, which may have lost eligibility since.
+      if (order.matchedProviderId) {
+        await assertBookingPartyEligible(tx, {
+          packageId: order.matchedPackageId,
+          providerId: order.matchedProviderId,
+          workspaceId: order.matchedWorkspaceId,
+        });
+      }
       const o = await tx.order.update({
         where: { id, customerId: userId, status: OrderStatus.draft },
         data: {
@@ -773,6 +787,10 @@ async function runSubmitDraftOrderFlow(
           : null,
     });
   } catch (err: unknown) {
+    if (err instanceof ProviderNotEligibleError) {
+      res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+      return;
+    }
     console.error(err);
     res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
   }
@@ -1038,8 +1056,9 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
       });
     }
 
+    // A reorder draft stays tied to its business. A new request must not reuse it.
     const existing = await prisma.order.findFirst({
-      where: { customerId: userId, serviceCatalogId, status: OrderStatus.draft },
+      where: { customerId: userId, serviceCatalogId, status: OrderStatus.draft, matchedProviderId: null },
     });
 
     const preAnswers = asAnswersRecord(prefill.answers);
@@ -2467,12 +2486,11 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
         // Share the durable provider guard with direct bookings and walk-ins.
         const lockKey = JSON.stringify(['direct-booking', chosen.providerId]);
         await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
-        const currentPackage = await tx.providerServicePackage.findFirst({
-          where: { id: chosen.packageId, providerId: chosen.providerId, isActive: true, archivedAt: null },
-          select: { maxDailyBookings: true },
-        });
-        if (!currentPackage) throw new ProviderSelectionConflict();
+      }
+      // Checked for every order: the business may have lost eligibility since it was invited.
+      const currentPackage = await requireBookablePackage(tx, chosen);
 
+      if (order.scheduleFlexibility === 'specific' && order.scheduledAt) {
         const dayStart = new Date(order.scheduledAt);
         dayStart.setHours(0, 0, 0, 0);
         const dayEnd = new Date(dayStart);
@@ -2595,6 +2613,9 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
         code: 'CAPACITY_EXCEEDED',
         message: 'This provider has no booking capacity for the requested time or date.',
       });
+    }
+    if (err instanceof ProviderNotEligibleError) {
+      return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
     }
     if (err instanceof ProviderSelectionConflict) {
       return res.status(409).json({ error: 'The candidate changed before provider selection' });
@@ -3072,36 +3093,46 @@ router.post('/:id/reorder', authenticate, async (req: AuthRequest, res: Response
       return res.status(400).json({ error: 'Original order was never matched with a provider' });
     }
 
-    const order = await prisma.order.create({
-      data: {
-        customerId: userId,
-        serviceCatalogId: original.serviceCatalogId,
-        matchedProviderId: original.matchedProviderId,
-        matchedWorkspaceId: original.matchedWorkspaceId,
-        matchedPackageId: original.matchedPackageId,
-        description: body.description ?? original.description,
-        budget: original.budget,
-        budgetMin: original.budgetMin,
-        budgetMax: original.budgetMax,
-        address: body.addressId ?? original.address,
-        locationLat: original.locationLat,
-        locationLng: original.locationLng,
-        scheduleFlexibility: original.scheduleFlexibility,
-        entryPoint: OrderEntryPoint.reorder,
-        originalOrderId: original.id,
-        status: OrderStatus.draft,
-        scheduledAt: body.scheduledAt !== undefined ? new Date(body.scheduledAt) : undefined,
-        urgency: body.urgency,
-        schemaSnapshot: original.schemaSnapshot,
-        answers: original.answers,
-        photos: original.photos,
-      },
+    const order = await prisma.$transaction(async (tx) => {
+      await assertBookingPartyEligible(tx, {
+        packageId: original.matchedPackageId,
+        providerId: original.matchedProviderId,
+        workspaceId: original.matchedWorkspaceId,
+      });
+      return tx.order.create({
+        data: {
+          customerId: userId,
+          serviceCatalogId: original.serviceCatalogId,
+          matchedProviderId: original.matchedProviderId,
+          matchedWorkspaceId: original.matchedWorkspaceId,
+          matchedPackageId: original.matchedPackageId,
+          description: body.description ?? original.description,
+          budget: original.budget,
+          budgetMin: original.budgetMin,
+          budgetMax: original.budgetMax,
+          address: body.addressId ?? original.address,
+          locationLat: original.locationLat,
+          locationLng: original.locationLng,
+          scheduleFlexibility: original.scheduleFlexibility,
+          entryPoint: OrderEntryPoint.reorder,
+          originalOrderId: original.id,
+          status: OrderStatus.draft,
+          scheduledAt: body.scheduledAt !== undefined ? new Date(body.scheduledAt) : undefined,
+          urgency: body.urgency,
+          schemaSnapshot: original.schemaSnapshot,
+          answers: original.answers,
+          photos: original.photos,
+        },
+      });
     });
 
     res.status(201).json({ data: order });
   } catch (err: unknown) {
     if (err instanceof z.ZodError) {
       return res.status(400).json({ error: err.issues });
+    }
+    if (err instanceof ProviderNotEligibleError) {
+      return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
     }
     console.error(err);
     res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });

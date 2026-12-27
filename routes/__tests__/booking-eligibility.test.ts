@@ -1,0 +1,339 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import express from 'express';
+import { MatchAttemptStatus, OrderStatus, QuoteStatus } from '@prisma/client';
+
+// BOOKING-ELIG-002: real routers and real authentication, mocked persistence.
+// The package mock applies the query's own conditions to the fixture, so a rule
+// that is missing from the query shows up as a booking that should have failed.
+const db = vi.hoisted(() => ({
+  user: { findUnique: vi.fn(), count: vi.fn() },
+  company: { count: vi.fn() },
+  order: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
+  providerServicePackage: { findFirst: vi.fn(), findUnique: vi.fn(), count: vi.fn() },
+  serviceCatalog: { findUnique: vi.fn() },
+  offerMatchAttempt: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
+  jobRecord: { upsert: vi.fn() },
+  auditLog: { create: vi.fn() },
+  quote: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  orderContract: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+  contractVersion: { findFirst: vi.fn(), create: vi.fn() },
+  contractEvent: { create: vi.fn() },
+  $queryRaw: vi.fn(),
+  $transaction: vi.fn(),
+}));
+
+vi.hoisted(() => {
+  process.env.JWT_SECRET = 'cycle4-test-access-secret-only';
+  process.env.JWT_REFRESH_SECRET = 'cycle4-test-refresh-secret-only';
+});
+
+vi.mock('../../lib/db.js', () => ({ default: db, prisma: db }));
+vi.mock('../../lib/bus.js', () => ({ publish: vi.fn() }));
+vi.mock('../../lib/tokenBlacklist.js', () => ({ isTokenBlacklisted: async () => false }));
+vi.mock('../../lib/locationCache.js', () => ({ setOrderLocation: vi.fn() }));
+vi.mock('../../lib/workspaceAccess.js', () => ({
+  assertWorkspaceMember: vi.fn(),
+  WorkspaceAccessError: class WorkspaceAccessError extends Error {},
+}));
+vi.mock('../../lib/orderSnapshot.js', () => ({
+  snapshotSchemaForOrder: async () => ({}),
+  withOrderTraceIds: (schema: unknown) => schema,
+}));
+vi.mock('../../lib/orderPhotosForValidate.js', () => ({
+  photosJsonToUploadRows: () => ({ ok: true, rows: [] }),
+}));
+vi.mock('../../lib/serviceQuestionnaireValidate.js', () => ({
+  validateServiceAnswers: () => ({ valid: true, errors: {} }),
+}));
+vi.mock('../../lib/matching/roundRobin.js', () => ({
+  expireStaleAttempts: vi.fn().mockResolvedValue(undefined),
+  roundRobinInviteOffer: vi.fn(),
+  RoundRobinValidationError: class RoundRobinValidationError extends Error {},
+}));
+
+import ordersRoutes from '../orders.js';
+import quotesRoutes from '../quotes.js';
+import { signAccessToken } from '../../lib/jwt.js';
+import { publish } from '../../lib/bus.js';
+
+const app = express();
+app.use(express.json());
+app.use('/api/orders', ordersRoutes);
+app.use('/api/quotes', quotesRoutes);
+
+const auth = (userId: string, role: string) =>
+  `Bearer ${signAccessToken({ userId, role, email: `${userId}@example.test` })}`;
+const asCustomer = auth('customer-a', 'customer');
+const asProvider = auth('provider-a', 'provider');
+
+const eligibleRow = () => ({
+  id: 'package-1',
+  providerId: 'provider-a',
+  workspaceId: 'workspace-1',
+  serviceCatalogId: 'catalog-1',
+  bookingMode: 'quote_first',
+  maxDailyBookings: 5,
+  isActive: true,
+  archivedAt: null as Date | null,
+  workspace: { id: 'workspace-1', kycStatus: 'verified' },
+  provider: { id: 'provider-a', isVerified: true, status: 'active' },
+});
+type Row = ReturnType<typeof eligibleRow>;
+let row: Row;
+
+/** Applies the plain equality conditions of a Prisma `where` to the fixture. */
+function matches(value: unknown, where: Record<string, unknown>): boolean {
+  const record = value as Record<string, unknown>;
+  return Object.entries(where).every(([key, expected]) =>
+    expected !== null && typeof expected === 'object'
+      ? matches(record[key], expected as Record<string, unknown>)
+      : record[key] === expected);
+}
+
+const lostEligibility: Array<[string, (target: Row) => void]> = [
+  ['the package was switched off', (target) => { target.isActive = false; }],
+  ['the package was archived', (target) => { target.archivedAt = new Date(); }],
+  ['the business verification is pending', (target) => { target.workspace.kycStatus = 'pending'; }],
+  ['the business verification was rejected', (target) => { target.workspace.kycStatus = 'rejected'; }],
+  ['the provider is no longer verified', (target) => { target.provider.isVerified = false; }],
+  ['the provider account is suspended', (target) => { target.provider.status = 'suspended'; }],
+];
+
+const matchedParty = {
+  matchedProviderId: 'provider-a',
+  matchedWorkspaceId: 'workspace-1',
+  matchedPackageId: 'package-1' as string | null,
+};
+const baseOrder = {
+  id: 'order-1',
+  customerId: 'customer-a',
+  serviceCatalogId: 'catalog-1',
+  description: 'Clean the whole apartment before the weekend.',
+  address: '1 Example Street',
+  scheduleFlexibility: 'asap',
+  scheduledAt: null as Date | null,
+  answers: {},
+  photos: [],
+  createdAt: new Date('2026-12-01T12:00:00Z'),
+  updatedAt: new Date('2026-12-01T12:00:00Z'),
+};
+
+function expectRefused(response: request.Response) {
+  expect(response.status).toBe(409);
+  expect(response.body.code).toBe('PROVIDER_NOT_ELIGIBLE');
+  expect(response.body.message).toMatch(/not available/i);
+  expect(publish).not.toHaveBeenCalled();
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  row = eligibleRow();
+  db.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({
+    role: where.id.startsWith('provider') ? 'provider' : 'customer',
+  }));
+  db.$transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => callback(db));
+  db.providerServicePackage.findFirst.mockImplementation(
+    async ({ where }: { where: Record<string, unknown> }) => (matches(row, where) ? row : null),
+  );
+  db.providerServicePackage.findUnique.mockImplementation(async () => row);
+  db.providerServicePackage.count.mockResolvedValue(0);
+  db.company.count.mockImplementation(
+    async ({ where }: { where: Record<string, unknown> }) => (matches(row.workspace, where) ? 1 : 0),
+  );
+  db.user.count.mockImplementation(
+    async ({ where }: { where: Record<string, unknown> }) => (matches(row.provider, where) ? 1 : 0),
+  );
+  db.serviceCatalog.findUnique.mockResolvedValue({ lockedBookingMode: null });
+});
+
+describe('POST /api/orders/:id/select-provider', () => {
+  const select = () => request(app)
+    .post('/api/orders/order-1/select-provider')
+    .set('Authorization', asCustomer)
+    .send({ attemptId: 'attempt-1' });
+
+  beforeEach(() => {
+    db.order.findUnique.mockResolvedValue({ ...baseOrder, status: OrderStatus.matching });
+    db.order.updateMany.mockResolvedValue({ count: 1 });
+    db.order.count.mockResolvedValue(0);
+    db.offerMatchAttempt.findUnique.mockResolvedValue({
+      id: 'attempt-1', offerId: 'order-1', packageId: 'package-1', providerId: 'provider-a',
+      workspaceId: 'workspace-1', status: MatchAttemptStatus.accepted,
+    });
+    db.offerMatchAttempt.findMany.mockResolvedValue([{ id: 'attempt-2' }]);
+    db.offerMatchAttempt.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  describe.each([
+    ['a flexible order', { scheduleFlexibility: 'asap', scheduledAt: null }],
+    ['a fixed-time order', { scheduleFlexibility: 'specific', scheduledAt: new Date('2030-06-10T15:00:00Z') }],
+  ])('%s', (_kind, schedule) => {
+    beforeEach(() => {
+      db.order.findUnique.mockResolvedValue({ ...baseOrder, ...schedule, status: OrderStatus.matching });
+    });
+
+    it.each(lostEligibility)('is refused and nothing changes when %s', async (_label, change) => {
+      change(row);
+
+      expectRefused(await select());
+      expect(db.order.updateMany).not.toHaveBeenCalled();
+      expect(db.offerMatchAttempt.updateMany).not.toHaveBeenCalled();
+      expect(db.jobRecord.upsert).not.toHaveBeenCalled();
+      expect(db.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('is booked with an eligible business', async () => {
+      const response = await select();
+
+      expect(response.status).toBe(200);
+      expect(db.order.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ status: OrderStatus.contracted, matchedProviderId: 'provider-a' }),
+      }));
+    });
+  });
+});
+
+describe('POST /api/orders/:id/reorder', () => {
+  const reorder = () => request(app)
+    .post('/api/orders/order-1/reorder').set('Authorization', asCustomer).send({});
+
+  beforeEach(() => {
+    db.order.findUnique.mockResolvedValue({ ...baseOrder, ...matchedParty, status: OrderStatus.completed });
+    db.order.create.mockResolvedValue({ id: 'order-2', status: OrderStatus.draft });
+  });
+
+  it.each(lostEligibility)('creates no draft when %s', async (_label, change) => {
+    change(row);
+
+    expectRefused(await reorder());
+    expect(db.order.create).not.toHaveBeenCalled();
+  });
+
+  it('creates the draft for an eligible business', async () => {
+    const response = await reorder();
+
+    expect(response.status).toBe(201);
+    expect(db.order.create).toHaveBeenCalledTimes(1);
+  });
+
+  // Custom bundle orders are matched to a business without a single package.
+  it('checks the business and the provider when the earlier order has no package', async () => {
+    db.order.findUnique.mockResolvedValue({
+      ...baseOrder, ...matchedParty, matchedPackageId: null, status: OrderStatus.completed,
+    });
+    expect((await reorder()).status).toBe(201);
+
+    row.workspace.kycStatus = 'rejected';
+    expectRefused(await reorder());
+
+    row = eligibleRow();
+    row.provider.status = 'suspended';
+    expectRefused(await reorder());
+    expect(db.order.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('POST /api/orders/draft/:id/submit for a reorder draft', () => {
+  const submit = () => request(app)
+    .post('/api/orders/draft/order-2/submit').set('Authorization', asCustomer).send({});
+
+  beforeEach(() => {
+    db.order.findFirst.mockResolvedValue({
+      ...baseOrder, ...matchedParty, id: 'order-2', status: OrderStatus.draft,
+    });
+    db.order.update.mockRejectedValue(new Error('stop after the eligibility check'));
+  });
+
+  it.each(lostEligibility)('leaves the draft unsent when %s', async (_label, change) => {
+    change(row);
+
+    expectRefused(await submit());
+    expect(db.order.update).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('sends the draft for an eligible business', async () => {
+    await submit();
+
+    expect(db.order.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: OrderStatus.submitted }),
+    }));
+  });
+});
+
+describe('quotes', () => {
+  const quote = {
+    id: 'quote-1', orderId: 'order-1', workspaceId: 'workspace-1', createdById: 'provider-a',
+    versionNumber: 1, title: 'Quote #1', description: null, lineItems: [], subtotal: 1000, tax: 0,
+    total: 1000, currency: 'CAD', notes: null, validUntil: null, counterOfferToQuote: null,
+    order: { ...baseOrder, ...matchedParty, status: OrderStatus.matching },
+  };
+  const paths: Array<[string, QuoteStatus, () => request.Test, number]> = [
+    ['create', QuoteStatus.DRAFT, () => request(app).post('/api/quotes/order/order-1')
+      .set('Authorization', asProvider).send({ subtotal: 1000, tax: 0, total: 1000 }), 201],
+    ['send', QuoteStatus.DRAFT, () => request(app).post('/api/quotes/quote-1/send')
+      .set('Authorization', asProvider).send({}), 200],
+    ['accept', QuoteStatus.SENT, () => request(app).post('/api/quotes/quote-1/accept')
+      .set('Authorization', asCustomer).send({}), 200],
+    ['counter', QuoteStatus.SENT, () => request(app).post('/api/quotes/quote-1/counter')
+      .set('Authorization', asProvider).send({ amount: 900 }), 201],
+    ['respond with accept', QuoteStatus.SENT, () => request(app).post('/api/quotes/quote-1/respond')
+      .set('Authorization', asCustomer).send({ action: 'accept' }), 200],
+  ];
+
+  function expectNoWrites() {
+    for (const write of [
+      db.quote.create, db.quote.update, db.quote.updateMany, db.order.update, db.order.updateMany,
+      db.orderContract.create, db.contractVersion.create, db.contractEvent.create,
+    ]) expect(write).not.toHaveBeenCalled();
+  }
+
+  describe.each(paths)('%s', (_name, status, send, okStatus) => {
+    beforeEach(() => {
+      db.order.findUnique.mockResolvedValue(quote.order);
+      db.quote.findUnique.mockResolvedValue({ ...quote, status });
+      db.quote.findFirst.mockResolvedValue({ versionNumber: 1 });
+      db.quote.create.mockResolvedValue({ ...quote, id: 'quote-2' });
+      db.quote.update.mockResolvedValue(quote);
+      db.order.updateMany.mockResolvedValue({ count: 1 });
+      db.orderContract.create.mockResolvedValue({ id: 'contract-1' });
+      db.contractVersion.create.mockResolvedValue({ id: 'version-1' });
+    });
+
+    it.each(lostEligibility)('is refused and nothing changes when %s', async (_label, change) => {
+      change(row);
+
+      expectRefused(await send());
+      expectNoWrites();
+    });
+
+    it('works for an eligible business', async () => {
+      expect((await send()).status).toBe(okStatus);
+    });
+  });
+
+  it.each([
+    ['accept', {}],
+    ['respond', { action: 'accept' }],
+  ])('%s does not reopen an order that is no longer waiting', async (action, body) => {
+    db.quote.findUnique.mockResolvedValue({ ...quote, status: QuoteStatus.SENT });
+    db.order.updateMany.mockResolvedValue({ count: 0 });
+
+    const response = await request(app)
+      .post(`/api/quotes/quote-1/${action}`).set('Authorization', asCustomer).send(body);
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('INVALID_STATE');
+    expect(db.quote.update).not.toHaveBeenCalled();
+    expect(db.contractVersion.create).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('does not accept a quote from another business than the one matched to the order', async () => {
+    db.quote.findUnique.mockResolvedValue({ ...quote, workspaceId: 'workspace-2', status: QuoteStatus.SENT });
+
+    expectRefused(await request(app).post('/api/quotes/quote-1/accept').set('Authorization', asCustomer).send({}));
+    expectNoWrites();
+  });
+});

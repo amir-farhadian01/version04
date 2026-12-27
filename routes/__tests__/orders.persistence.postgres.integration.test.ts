@@ -44,11 +44,11 @@ describePostgres('order selection persistence (PostgreSQL, opt-in disposable tar
   it('persists owner selection, denies a non-owner without mutation, and rejects a repeat', async () => {
     const customerA = await prisma.user.create({ data: { email: `a-${suffix}@example.invalid`, normalizedEmail: `a-${suffix}@example.invalid`, role: 'customer', onboardingInterests: [] } });
     const customerB = await prisma.user.create({ data: { email: `b-${suffix}@example.invalid`, normalizedEmail: `b-${suffix}@example.invalid`, role: 'customer', onboardingInterests: [] } });
-    const providerA = await prisma.user.create({ data: { email: `p-${suffix}@example.invalid`, normalizedEmail: `p-${suffix}@example.invalid`, role: 'provider', onboardingInterests: [] } });
+    const providerA = await prisma.user.create({ data: { email: `p-${suffix}@example.invalid`, normalizedEmail: `p-${suffix}@example.invalid`, role: 'provider', isVerified: true, status: 'active', onboardingInterests: [] } });
     const providerB = await prisma.user.create({ data: { email: `q-${suffix}@example.invalid`, normalizedEmail: `q-${suffix}@example.invalid`, role: 'provider', onboardingInterests: [] } });
     created.userIds.push(customerA.id, customerB.id, providerA.id, providerB.id);
 
-    const workspace = await prisma.company.create({ data: { ownerId: providerA.id, name: `Workspace ${suffix}`, slug: `ws-${suffix}` } });
+    const workspace = await prisma.company.create({ data: { ownerId: providerA.id, name: `Workspace ${suffix}`, slug: `ws-${suffix}`, kycStatus: 'verified' } });
     created.companyIds.push(workspace.id);
     const catalog = await prisma.serviceCatalog.create({ data: { name: `Catalog ${suffix}`, category: 'test', slug: `catalog-${suffix}` } });
     created.catalogIds.push(catalog.id);

@@ -1,11 +1,16 @@
 import { Router, Response, NextFunction } from 'express';
-import { QuoteStatus } from '@prisma/client';
+import { OrderStatus, Prisma, QuoteStatus } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import { resolveEffectiveBookingMode } from '../lib/matching/eligibility.js';
 import { publish } from '../lib/bus.js';
+import {
+  assertBookingPartyEligible,
+  ProviderNotEligibleError,
+  PROVIDER_NOT_ELIGIBLE_RESPONSE,
+} from '../lib/providerEligibility.js';
 
 const router = Router();
 
@@ -54,6 +59,59 @@ type CounterOfferInput = z.infer<typeof counterOfferSchema>;
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** The business to check for a quote. A quote from another business than the matched one has none. */
+function quoteParty(
+  order: { matchedPackageId: string | null; matchedProviderId: string | null; matchedWorkspaceId: string | null },
+  quoteWorkspaceId: string,
+) {
+  return {
+    packageId: order.matchedPackageId,
+    providerId: order.matchedProviderId,
+    workspaceId: order.matchedWorkspaceId === quoteWorkspaceId ? quoteWorkspaceId : null,
+  };
+}
+
+class QuoteAcceptConflict extends Error {}
+const QUOTE_ACCEPT_CONFLICT_RESPONSE = {
+  code: 'INVALID_STATE',
+  message: 'The quote or its order changed before it was accepted',
+} as const;
+
+/**
+ * Accept a quote and contract its order together, or change nothing: the business must still be
+ * eligible, the order still open and matched to it, and the quote still waiting for an answer.
+ */
+async function acceptSentQuote(
+  tx: Prisma.TransactionClient,
+  quote: {
+    id: string;
+    orderId: string;
+    workspaceId: string;
+    order: { matchedPackageId: string | null; matchedProviderId: string | null; matchedWorkspaceId: string | null };
+  },
+  orderData: { budget?: number } = {},
+) {
+  await assertBookingPartyEligible(tx, quoteParty(quote.order, quote.workspaceId));
+  const claimed = await tx.order.updateMany({
+    where: {
+      id: quote.orderId,
+      status: OrderStatus.matching,
+      matchedPackageId: quote.order.matchedPackageId,
+      matchedProviderId: quote.order.matchedProviderId,
+      matchedWorkspaceId: quote.order.matchedWorkspaceId,
+    },
+    data: { ...orderData, status: OrderStatus.contracted },
+  });
+  if (claimed.count !== 1) throw new QuoteAcceptConflict();
+  return tx.quote.update({
+    where: { id: quote.id, status: QuoteStatus.SENT },
+    data: { status: QuoteStatus.ACCEPTED, respondedAt: new Date() },
+  }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') throw new QuoteAcceptConflict();
+    throw error;
+  });
+}
+
 /**
  * Verify that the order is in `quote_first` booking mode and `matching` status.
  * Returns a 400 response with INVALID_ORDER_STATE code if not.
@@ -61,7 +119,7 @@ type CounterOfferInput = z.infer<typeof counterOfferSchema>;
 async function assertOrderIsQuoteFirst(
   orderId: string,
   res: Response,
-): Promise<{ order: { id: string; customerId: string; matchedWorkspaceId: string | null; matchedProviderId: string | null; serviceCatalogId: string | null } } | null> {
+): Promise<{ order: { id: string; customerId: string; matchedWorkspaceId: string | null; matchedProviderId: string | null; matchedPackageId: string | null; serviceCatalogId: string | null } } | null> {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     select: {
@@ -112,7 +170,7 @@ async function assertOrderIsQuoteFirst(
     return null;
   }
 
-  return { order: { id: order.id, customerId: order.customerId, matchedWorkspaceId: order.matchedWorkspaceId, matchedProviderId: order.matchedProviderId, serviceCatalogId: order.serviceCatalogId } };
+  return { order: { id: order.id, customerId: order.customerId, matchedWorkspaceId: order.matchedWorkspaceId, matchedProviderId: order.matchedProviderId, matchedPackageId: order.matchedPackageId, serviceCatalogId: order.serviceCatalogId } };
 }
 
 // ---------------------------------------------------------------------------
@@ -209,31 +267,38 @@ router.post('/order/:orderId', authenticate, async (req: AuthRequest, res: Respo
     });
     const versionNumber = (lastQuote?.versionNumber ?? 0) + 1;
 
-    const quote = await prisma.quote.create({
-      data: {
-        orderId,
-        workspaceId: order.matchedWorkspaceId,
-        createdById: userId,
-        versionNumber,
-        status: QuoteStatus.DRAFT,
-        title: body.title ?? `Quote #${versionNumber}`,
-        description: body.description ?? null,
-        lineItems: body.lineItems ?? [],
-        subtotal: body.subtotal,
-        tax: body.tax,
-        total: body.total,
-        currency: body.currency,
-        validUntil: body.validUntil ? new Date(body.validUntil) : null,
-        notes: body.notes ?? null,
-        customerMessage: body.customerMessage ?? null,
-      },
-      include: {
-        createdBy: { select: { id: true, displayName: true, avatarUrl: true } },
-      },
+    const workspaceId = order.matchedWorkspaceId;
+    const quote = await prisma.$transaction(async (tx) => {
+      await assertBookingPartyEligible(tx, quoteParty(order, workspaceId));
+      return tx.quote.create({
+        data: {
+          orderId,
+          workspaceId,
+          createdById: userId,
+          versionNumber,
+          status: QuoteStatus.DRAFT,
+          title: body.title ?? `Quote #${versionNumber}`,
+          description: body.description ?? null,
+          lineItems: body.lineItems ?? [],
+          subtotal: body.subtotal,
+          tax: body.tax,
+          total: body.total,
+          currency: body.currency,
+          validUntil: body.validUntil ? new Date(body.validUntil) : null,
+          notes: body.notes ?? null,
+          customerMessage: body.customerMessage ?? null,
+        },
+        include: {
+          createdBy: { select: { id: true, displayName: true, avatarUrl: true } },
+        },
+      });
     });
 
     res.status(201).json({ data: quote });
   } catch (err) {
+    if (err instanceof ProviderNotEligibleError) {
+      return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+    }
     next(err);
   }
 });
@@ -368,7 +433,11 @@ router.post('/:quoteId/send', authenticate, async (req: AuthRequest, res: Respon
 
     const quote = await prisma.quote.findUnique({
       where: { id: quoteId },
-      include: { order: { select: { matchedWorkspaceId: true, customerId: true } } },
+      include: {
+        order: {
+          select: { matchedWorkspaceId: true, matchedProviderId: true, matchedPackageId: true, customerId: true },
+        },
+      },
     });
     if (!quote) {
       return res.status(404).json({ code: 'NOT_FOUND', message: 'Quote not found' });
@@ -392,16 +461,19 @@ router.post('/:quoteId/send', authenticate, async (req: AuthRequest, res: Respon
     // Set validUntil to 48 hours from now if not already set
     const validUntil = quote.validUntil ?? new Date(Date.now() + 48 * 60 * 60 * 1000);
 
-    const updated = await prisma.quote.update({
-      where: { id: quoteId },
-      data: {
-        status: QuoteStatus.SENT,
-        sentAt: new Date(),
-        validUntil,
-      },
-      include: {
-        createdBy: { select: { id: true, displayName: true, avatarUrl: true } },
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      await assertBookingPartyEligible(tx, quoteParty(quote.order, quote.workspaceId));
+      return tx.quote.update({
+        where: { id: quoteId },
+        data: {
+          status: QuoteStatus.SENT,
+          sentAt: new Date(),
+          validUntil,
+        },
+        include: {
+          createdBy: { select: { id: true, displayName: true, avatarUrl: true } },
+        },
+      });
     });
 
     // Publish event
@@ -420,6 +492,9 @@ router.post('/:quoteId/send', authenticate, async (req: AuthRequest, res: Respon
 
     res.json({ data: updated });
   } catch (err) {
+    if (err instanceof ProviderNotEligibleError) {
+      return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+    }
     next(err);
   }
 });
@@ -451,6 +526,7 @@ router.post('/:quoteId/accept', authenticate, async (req: AuthRequest, res: Resp
             customerId: true,
             matchedWorkspaceId: true,
             matchedProviderId: true,
+            matchedPackageId: true,
             serviceCatalogId: true,
           },
         },
@@ -466,33 +542,7 @@ router.post('/:quoteId/accept', authenticate, async (req: AuthRequest, res: Resp
       return res.status(403).json({ code: 'FORBIDDEN', message: 'Only the customer can accept quotes' });
     }
 
-    // Update quote status
-    const updated = await prisma.quote.update({
-      where: { id: quoteId },
-      data: {
-        status: QuoteStatus.ACCEPTED,
-        respondedAt: new Date(),
-      },
-    });
-
     const orderId = quote.order.id;
-
-    // Set Order.budget = quote.total (in cents)
-    await prisma.order.update({
-      where: { id: orderId },
-      data: {
-        budget: quote.total,
-      },
-    });
-
-    // Auto-create contract version from quote
-    let orderContract = await prisma.orderContract.findUnique({ where: { orderId } });
-
-    if (!orderContract) {
-      orderContract = await prisma.orderContract.create({
-        data: { orderId },
-      });
-    }
 
     // Build terms markdown from quote line items
     const lineItems = quote.lineItems as Array<{ description: string; quantity: number; unitPrice: number; total: number }> | null;
@@ -524,47 +574,53 @@ router.post('/:quoteId/accept', authenticate, async (req: AuthRequest, res: Resp
       termsMarkdown += `\n**Notes:** ${quote.notes}\n`;
     }
 
-    // Get latest version number
-    const lastVersion = await prisma.contractVersion.findFirst({
-      where: { contractId: orderContract.id },
-      orderBy: { versionNumber: 'desc' },
-      select: { versionNumber: true },
-    });
-    const versionNumber = (lastVersion?.versionNumber ?? 0) + 1;
+    // The booking and its contract are saved together (budget is in cents)
+    const { updated, orderContract, contractVersion } = await prisma.$transaction(async (tx) => {
+      const updated = await acceptSentQuote(tx, quote, { budget: quote.total });
 
-    const contractVersion = await prisma.contractVersion.create({
-      data: {
-        contractId: orderContract.id,
-        versionNumber,
-        status: 'sent',
-        title: quote.title,
-        termsMarkdown,
-        amount: quote.total,
-        currency: quote.currency,
-      },
-    });
+      // Auto-create contract version from quote
+      const orderContract =
+        (await tx.orderContract.findUnique({ where: { orderId } })) ??
+        (await tx.orderContract.create({ data: { orderId } }));
 
-    // Set as current version
-    await prisma.orderContract.update({
-      where: { id: orderContract.id },
-      data: { currentVersionId: contractVersion.id },
-    });
+      // Get latest version number
+      const lastVersion = await tx.contractVersion.findFirst({
+        where: { contractId: orderContract.id },
+        orderBy: { versionNumber: 'desc' },
+        select: { versionNumber: true },
+      });
+      const versionNumber = (lastVersion?.versionNumber ?? 0) + 1;
 
-    // Create contract event
-    await prisma.contractEvent.create({
-      data: {
-        contractId: orderContract.id,
-        actionType: 'provider_sent',
-        actorId: quote.createdById,
-        actorRole: 'provider',
-        note: `Quote #${quote.versionNumber} accepted — contract version ${versionNumber} created`,
-      },
-    });
+      const contractVersion = await tx.contractVersion.create({
+        data: {
+          contractId: orderContract.id,
+          versionNumber,
+          status: 'sent',
+          title: quote.title,
+          termsMarkdown,
+          amount: quote.total,
+          currency: quote.currency,
+        },
+      });
 
-    // Update order status to contracted
-    await prisma.order.update({
-      where: { id: orderId },
-      data: { status: 'contracted' },
+      // Set as current version
+      await tx.orderContract.update({
+        where: { id: orderContract.id },
+        data: { currentVersionId: contractVersion.id },
+      });
+
+      // Create contract event
+      await tx.contractEvent.create({
+        data: {
+          contractId: orderContract.id,
+          actionType: 'provider_sent',
+          actorId: quote.createdById,
+          actorRole: 'provider',
+          note: `Quote #${quote.versionNumber} accepted — contract version ${versionNumber} created`,
+        },
+      });
+
+      return { updated, orderContract, contractVersion };
     });
 
     // Publish event
@@ -589,6 +645,12 @@ router.post('/:quoteId/accept', authenticate, async (req: AuthRequest, res: Resp
       },
     });
   } catch (err) {
+    if (err instanceof ProviderNotEligibleError) {
+      return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+    }
+    if (err instanceof QuoteAcceptConflict) {
+      return res.status(409).json(QUOTE_ACCEPT_CONFLICT_RESPONSE);
+    }
     next(err);
   }
 });
@@ -766,26 +828,29 @@ router.post('/:id/counter', authenticate, async (req: AuthRequest, res: Response
     const versionNumber = (lastQuote?.versionNumber ?? 0) + 1;
 
     // Create the counter-offer quote
-    const counterQuote = await prisma.quote.create({
-      data: {
-        orderId: originalQuote.orderId,
-        workspaceId: originalQuote.workspaceId,
-        createdById: userId,
-        versionNumber,
-        status: QuoteStatus.SENT,
-        title: `Counter-offer #${versionNumber}`,
-        description: body.description ?? null,
-        lineItems: [],
-        subtotal: body.amount,
-        tax: 0,
-        total: body.amount,
-        currency: originalQuote.currency,
-        validUntil: new Date(Date.now() + 48 * 60 * 60 * 1000),
-        counterOfferTo: originalQuote.id,
-      },
-      include: {
-        createdBy: { select: { id: true, displayName: true, avatarUrl: true } },
-      },
+    const counterQuote = await prisma.$transaction(async (tx) => {
+      await assertBookingPartyEligible(tx, quoteParty(originalQuote.order, originalQuote.workspaceId));
+      return tx.quote.create({
+        data: {
+          orderId: originalQuote.orderId,
+          workspaceId: originalQuote.workspaceId,
+          createdById: userId,
+          versionNumber,
+          status: QuoteStatus.SENT,
+          title: `Counter-offer #${versionNumber}`,
+          description: body.description ?? null,
+          lineItems: [],
+          subtotal: body.amount,
+          tax: 0,
+          total: body.amount,
+          currency: originalQuote.currency,
+          validUntil: new Date(Date.now() + 48 * 60 * 60 * 1000),
+          counterOfferTo: originalQuote.id,
+        },
+        include: {
+          createdBy: { select: { id: true, displayName: true, avatarUrl: true } },
+        },
+      });
     });
 
     // Publish NATS event
@@ -806,6 +871,9 @@ router.post('/:id/counter', authenticate, async (req: AuthRequest, res: Response
 
     res.status(201).json({ data: counterQuote });
   } catch (err) {
+    if (err instanceof ProviderNotEligibleError) {
+      return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+    }
     next(err);
   }
 });
@@ -839,7 +907,9 @@ router.post('/:id/respond', authenticate, async (req: AuthRequest, res: Response
     const quote = await prisma.quote.findUnique({
       where: { id },
       include: {
-        order: { select: { id: true, customerId: true, matchedWorkspaceId: true } },
+        order: {
+          select: { id: true, customerId: true, matchedWorkspaceId: true, matchedProviderId: true, matchedPackageId: true },
+        },
         counterOfferToQuote: {
           select: { id: true, status: true, orderId: true },
         },
@@ -865,32 +935,23 @@ router.post('/:id/respond', authenticate, async (req: AuthRequest, res: Response
 
     if (action === 'accept') {
       // Accept the counter-offer
-      const updated = await prisma.quote.update({
-        where: { id },
-        data: {
-          status: QuoteStatus.ACCEPTED,
-          respondedAt: new Date(),
-        },
-      });
+      const updated = await prisma.$transaction(async (tx) => {
+        const accepted = await acceptSentQuote(tx, quote);
 
-      // Reject all other pending (SENT) quotes for the same order
-      await prisma.quote.updateMany({
-        where: {
-          orderId: quote.orderId,
-          id: { not: id },
-          status: QuoteStatus.SENT,
-        },
-        data: {
-          status: QuoteStatus.REJECTED,
-          respondedAt: new Date(),
-          rejectionReason: 'Another quote was accepted',
-        },
-      });
-
-      // Transition order to contracted
-      await prisma.order.update({
-        where: { id: quote.orderId },
-        data: { status: 'contracted' },
+        // Reject all other pending (SENT) quotes for the same order
+        await tx.quote.updateMany({
+          where: {
+            orderId: quote.orderId,
+            id: { not: id },
+            status: QuoteStatus.SENT,
+          },
+          data: {
+            status: QuoteStatus.REJECTED,
+            respondedAt: new Date(),
+            rejectionReason: 'Another quote was accepted',
+          },
+        });
+        return accepted;
       });
 
       // Publish event
@@ -948,6 +1009,12 @@ router.post('/:id/respond', authenticate, async (req: AuthRequest, res: Response
 
     res.json({ data: updated });
   } catch (err) {
+    if (err instanceof ProviderNotEligibleError) {
+      return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+    }
+    if (err instanceof QuoteAcceptConflict) {
+      return res.status(409).json(QUOTE_ACCEPT_CONFLICT_RESPONSE);
+    }
     next(err);
   }
 });
