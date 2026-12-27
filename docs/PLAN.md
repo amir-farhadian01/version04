@@ -66,31 +66,22 @@ With it: only a confirmed booking takes room at its time.
 ## 14. تست واقعی صفحه‌های رزرو روی وب و موبایل — DONE
 Who: `tester`. The whole path, cancel, refusal and full slot, on sample data. Results: `docs/product/booking.md`.
 
-## 15. قانون‌های باقی‌مانده رزرو — first and second part DONE, third part IN REVIEW, rest WAITING
-Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-booking-polish`): contact details of the customer only after the choice (`lib/customerContact.ts`), contracts and quotes for the business side only, a declined match ends its contract, and the findings of the screen test. Second part (`task/15b-booking-rules`): who is told of a cancellation, the time of the driver, providers who left, suspended accounts, limits on reasons and proposals, one plan per person, and the full order list on the web. Third part (`task/15c-booking-rules`): a booking keeps the price the customer agreed to (`lib/agreedPrice.ts`). Still to add, each with a test:
+## 15. قانون‌های باقی‌مانده رزرو — first three parts DONE, fourth part IN REVIEW, rest WAITING
+Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-booking-polish`): contact details of the customer only after the choice (`lib/customerContact.ts`), contracts and quotes for the business side only, a declined match ends its contract, and the findings of the screen test. Second part (`task/15b-booking-rules`): who is told of a cancellation, the time of the driver, providers who left, suspended accounts, limits on reasons and proposals, one plan per person, and the full order list on the web. Third part (`task/15c-booking-rules`): a booking keeps the price the customer agreed to (`lib/agreedPrice.ts`). Fourth part (`task/15d-booking-rules`): a suspension and a booking at the same moment, disputes and CRM stages, the states in which a payment or an admin match changes an order, real package ids at guest checkout and walk-in, the types of uploaded files (`lib/uploadedFile.ts`), the total of a custom bundle in its contract, the addresses of an ended delivery, and more bookings in the mobile app. Still to add, each with a test:
 - Decide whether an admin may override the eligibility check in a manual match.
 - Rejecting a quote changes only an order that is still waiting. Needed before the quotes router is connected. `routes/quotes.ts` writes contract amounts in cents while contracts use dollars; use one unit first.
 - Automatic matching checks the business and the provider again when it saves. This is in `lib/matching/`: ask Amir first.
-- A selection and a suspension at the same moment are saved one after the other.
-- An open dispute ends only through the dispute flow, not through a CRM stage.
-- Guest checkout and walk-in accept the package ids that the database really uses; today they expect another format.
 - A guest can turn the guest account into a full account after proving the email address.
 - A request that starts from one package goes to every business that offers the service. Decide whether it goes to that business first. This is in `lib/matching/`: ask Amir first.
 - Automatic matching and the invitations save only while the request is still open. This is in `lib/matching/`: ask Amir first. Then looking for another business no longer needs to keep a database connection while it searches.
-- A contract whose sender has left the business is sent again by a current member before the customer can approve it.
-- Uploads accept a list of allowed file types.
-- An admin match is refused once an order is paid or its work has started, so that a refund is never lost. Ending the old price and contract in the same step as the match is in `lib/matching/`: ask Amir first.
-- The admin match, a payment and a quote each change an order only in the states that allow it.
-- The inbox of a business no longer lists a request as won after the customer refused that business.
-- A driver whose delivery was cancelled or given to somebody else no longer reads its exact address.
-- The mobile app can load more than the newest bookings of a business; the web already does.
+- Saving an admin match and ending the old price and contract in the same step is in `lib/matching/`: ask Amir first. The state of the order is checked just before the match.
+- A quote changes an order only in the states that allow it.
 - The pages for group and repeated sessions of an order let nobody in; repair them with the same rule for who acts for a business.
 - Order chat: a business sees the same limited data as in its inbox until the customer picks it, and members with the `client` role do not read it. These are chat files: ask Amir first.
 - The name on a public profile, the staff who can be assigned to an order, and the reason of a cancellation follow the same contact rule. Also check the older direct requests, tickets and delivery routes.
 - Photos of an order lose their hidden data (place, device) at upload. Decide what happens to photos already stored.
 - Subcontracting: its sign-in check never lets anybody in. Repair it together with the role check, and end an assignment when the match ends.
 - A contract made from an accepted quote names its sender, so the customer can approve it.
-- A contract for a custom bundle takes the total of the bundle as its price.
 
 ## 16. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — DONE
 Who: `devops`, then `security`. Known places: `scripts/p1.1-verify.ts:13`, `frontend/e2e/utils/auth.ts:150`.

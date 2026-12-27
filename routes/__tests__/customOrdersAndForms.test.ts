@@ -19,6 +19,7 @@ const db = vi.hoisted(() => ({
   order: { create: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), updateMany: vi.fn() },
   auditLog: { create: vi.fn() },
   $transaction: vi.fn(),
+  $queryRaw: vi.fn(),
 }));
 
 vi.hoisted(() => {
@@ -225,6 +226,21 @@ describe('Custom Bundle Order & CRM Stage Update APIs', () => {
       .send({ stageId: 'st-cancel' });
 
     expect(res.status).toBe(400);
+    expect(db.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('leaves an open dispute to the dispute flow', async () => {
+    db.order.findUnique.mockResolvedValue({
+      id: 'order-1', matchedWorkspaceId: 'ws-test-1', status: OrderStatus.disputed, currentStageId: 'st-4',
+    });
+    db.workspacePipelineStage.findUnique.mockResolvedValue({
+      id: 'st-done', workspaceId: 'ws-test-1', name: 'Done', baseStatus: BaseOrderStatus.Completed,
+    });
+    const res = await request(app)
+      .patch('/api/orders/order-1/pipeline-stage')
+      .set('Authorization', `Bearer ${tokenFor('owner-ws-1', 'provider')}`)
+      .send({ stageId: 'st-done' });
+    expect([res.status, res.body.code]).toEqual([409, 'DISPUTE_OPEN']);
     expect(db.order.updateMany).not.toHaveBeenCalled();
   });
 

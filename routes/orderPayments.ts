@@ -7,6 +7,7 @@ import {
 } from '../lib/orderLifecycleNotifications.js';
 import {
   evaluateOrderPaymentGate,
+  getCapturedPayment,
   getOrderPaymentSummary,
   PAYMENT_GATE_CODE_CONTRACT_APPROVAL_REQUIRED,
 } from '../lib/orderPayments.js';
@@ -124,6 +125,9 @@ router.post('/session', async (req: AuthRequest, res: Response) => {
         code: PAYMENT_GATE_CODE_CONTRACT_APPROVAL_REQUIRED,
       });
     }
+    if (await getCapturedPayment(orderId)) {
+      return res.status(409).json({ error: 'This order is paid already', code: 'ALREADY_PAID' });
+    }
     if (!paymentProviders.stripe.availability().enabled) {
       return res.status(503).json({
         error: 'Payment provider is unavailable for this environment',
@@ -225,7 +229,7 @@ router.post('/confirm', async (req: AuthRequest, res: Response) => {
       });
     }
 
-    await prisma.$transaction(async (tx) => {
+    const status = await prisma.$transaction(async (tx) => {
       const existingCapture = await tx.transaction.findFirst({
         where: {
           category: 'order_payment_capture',
@@ -243,8 +247,9 @@ router.post('/confirm', async (req: AuthRequest, res: Response) => {
           companyId: order.matchedWorkspaceId ?? undefined,
         },
       });
-      await tx.order.update({
-        where: { id: orderId },
+      // The money is recorded in any case. Work that has started, or an order that was cancelled, does not go back.
+      await tx.order.updateMany({
+        where: { id: orderId, status: OrderStatus.contracted },
         data: { status: OrderStatus.paid, phase: phaseFromStatus(OrderStatus.paid, order.phase) },
       });
       const existingAudit = await tx.auditLog.findFirst({
@@ -264,6 +269,7 @@ router.post('/confirm', async (req: AuthRequest, res: Response) => {
           } as Prisma.InputJsonValue,
         },
       });
+      return (await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { status: true } })).status;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     // Notify customer that payment was captured (non-fatal)
@@ -274,7 +280,7 @@ router.post('/confirm', async (req: AuthRequest, res: Response) => {
       // non-fatal — payment is already captured
     }
 
-    return res.json({ ok: true, orderId, status: 'paid' });
+    return res.json({ ok: true, orderId, status });
   } catch (err: unknown) {
     console.error(err);
     return res.status(500).json({ error: 'Internal server error' });

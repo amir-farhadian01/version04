@@ -98,9 +98,13 @@ abstract interface class BusinessBookingsApi
     implements BookingTimeApi, BusinessContractApi {
   Future<Map<String, dynamic>> getWorkspaceInbox(
     String workspaceId,
-    List<String> statuses,
-  );
-  Future<Map<String, dynamic>> getProviderOrders(List<String> statuses);
+    List<String> statuses, {
+    int page = 1,
+  });
+  Future<Map<String, dynamic>> getProviderOrders(
+    List<String> statuses, {
+    int page = 1,
+  });
 
   /// One order can bring several invitations, one per package.
   Future<void> acceptInvitation(String workspaceId, String attemptId);
@@ -884,20 +888,27 @@ class ApiService
         body: <String, dynamic>{'note': note, 'requestEdit': false},
       );
 
-  static String _listPath(String path, List<String> statuses) => Uri(
+  static String _listPath(String path, List<String> statuses, int page) => Uri(
     path: path,
-    queryParameters: <String, dynamic>{'status': statuses, 'pageSize': '100'},
+    queryParameters: <String, dynamic>{
+      'status': statuses,
+      'page': '$page',
+      'pageSize': '100',
+    },
   ).toString();
 
   @override
   Future<Map<String, dynamic>> getWorkspaceInbox(
     String workspaceId,
-    List<String> statuses,
-  ) => get(_listPath('/workspaces/$workspaceId/inbox', statuses));
+    List<String> statuses, {
+    int page = 1,
+  }) => get(_listPath('/workspaces/$workspaceId/inbox', statuses, page));
 
   @override
-  Future<Map<String, dynamic>> getProviderOrders(List<String> statuses) =>
-      get(_listPath('/orders/provider/me', statuses));
+  Future<Map<String, dynamic>> getProviderOrders(
+    List<String> statuses, {
+    int page = 1,
+  }) => get(_listPath('/orders/provider/me', statuses, page));
 
   @override
   Future<void> acceptInvitation(String workspaceId, String attemptId) =>

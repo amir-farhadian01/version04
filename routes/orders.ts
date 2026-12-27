@@ -113,12 +113,15 @@ const budgetSchema = z
     { message: 'budgetMin must be less than budgetMax' },
   );
 
+/** The database makes ids in more than one format; the lookup decides whether one exists. */
+const recordId = z.string().min(1).max(64);
+
 const walkInOrderSchema = z.object({
-  providerId: z.string().uuid(),
-  serviceCatalogId: z.string().uuid(),
-  packageId: z.string().uuid().optional(),
+  providerId: recordId,
+  serviceCatalogId: recordId,
+  packageId: recordId.optional(),
   description: z.string().min(20, 'description must be at least 20 characters').max(2000, 'description must be at most 2000 characters'),
-  addressId: z.string().uuid(),
+  addressId: recordId,
   urgency: z.nativeEnum(OrderUrgency).optional().default(OrderUrgency.standard),
 });
 

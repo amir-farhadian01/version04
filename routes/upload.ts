@@ -1,9 +1,11 @@
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import multer from "multer";
 import { Router, Response } from "express";
 import { authenticate, AuthRequest } from "../lib/auth.middleware.js";
 import { addMediaAsset } from "../lib/mediaDb.js";
+import { readUploadedType } from "../lib/uploadedFile.js";
 
 const router = Router();
 
@@ -14,10 +16,8 @@ if (!fs.existsSync(uploadDir)) {
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, uploadDir),
-  filename: (_req, file, cb) => {
-    const safe = file.originalname.replace(/[^\w.-]/g, "_");
-    cb(null, `${Date.now()}-${safe}`);
-  },
+  // The folder is public: until the content was checked, the file has a name without a type.
+  filename: (_req, _file, cb) => cb(null, crypto.randomUUID()),
 });
 
 // Allow larger media uploads for Explorer videos.
@@ -25,14 +25,32 @@ const upload = multer({ storage, limits: { fileSize: 512 * 1024 * 1024 } });
 
 router.post("/", authenticate, upload.single("file"), async (req: AuthRequest, res: Response) => {
   if (!req.file) return res.status(400).json({ error: "No file" });
-  const publicPath = `/uploads/${req.file.filename}`;
+  const type = await readUploadedType(req.file.path).catch(() => null);
+  if (!type) {
+    await fs.promises.rm(req.file.path, { force: true });
+    return res.status(415).json({
+      code: "FILE_TYPE_NOT_ALLOWED",
+      error: "Only photos, videos (MP4, MOV, WebM) and PDF files can be uploaded.",
+    });
+  }
+  // The type in the name decides how a browser opens the file, so it comes from the content.
+  const fileName = `${req.file.filename}.${type.extension}`;
+  const storagePath = path.join(uploadDir, fileName);
+  try {
+    await fs.promises.rename(req.file.path, storagePath);
+  } catch (err) {
+    console.error("Failed to save an upload:", err);
+    await fs.promises.rm(req.file.path, { force: true });
+    return res.status(500).json({ error: "The file could not be saved" });
+  }
+  const publicPath = `/uploads/${fileName}`;
   try {
     await addMediaAsset({
       uploaderId: req.user?.userId || null,
       url: publicPath,
-      storagePath: req.file.path,
-      fileName: req.file.filename,
-      mimeType: req.file.mimetype,
+      storagePath,
+      fileName,
+      mimeType: type.mimeType,
       fileSizeBytes: req.file.size,
       metadata: { originalName: req.file.originalname },
     });

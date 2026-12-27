@@ -33,7 +33,7 @@ import {
   listContractTemplateDefinitions,
 } from '../lib/contractTemplateCatalog.js';
 import { buildContractTemplateContext, renderContractTemplate } from '../lib/renderContractTemplate.js';
-import { CONTRACT_PRICE_RESPONSE, ContractPriceError, agreeOnPrice, agreedPackage, assertContractPrice } from '../lib/agreedPrice.js';
+import { CONTRACT_PRICE_RESPONSE, ContractPriceError, agreeOnPrice, agreedPackage, assertContractPrice, bundlePrice } from '../lib/agreedPrice.js';
 
 const router = Router({ mergeParams: true });
 
@@ -74,6 +74,7 @@ async function loadOrderForContracts(orderId: string) {
         },
       },
       matchedWorkspace: { select: { id: true, name: true } },
+      lineItems: { select: { totalPriceCents: true, packageSnapshot: true } },
       orderContract: {
         include: {
           currentVersion: true,
@@ -425,6 +426,7 @@ router.post('/draft-from-ai', async (req: AuthRequest, res: Response) => {
       .join('\n');
 
     const pkg = order.matchedPackage;
+    const price = pkg ?? bundlePrice(order.lineItems);
     const scheduleLine =
       order.scheduledAt != null
         ? `${order.scheduledAt.toISOString()} (${order.scheduleFlexibility})`
@@ -433,8 +435,8 @@ router.post('/draft-from-ai', async (req: AuthRequest, res: Response) => {
     const draft = await generateContractDraft({
       orderSummary,
       packageLabel: pkg?.name ?? 'Matched package',
-      packagePrice: pkg?.finalPrice ?? null,
-      packageCurrency: pkg?.currency ?? 'CAD',
+      packagePrice: price?.finalPrice ?? null,
+      packageCurrency: price?.currency ?? 'CAD',
       chatSummary,
       customerName: displayName(order.customer),
       providerName: order.matchedProvider ? displayName(order.matchedProvider) : 'Provider',
@@ -464,8 +466,8 @@ router.post('/draft-from-ai', async (req: AuthRequest, res: Response) => {
           termsMarkdown: draft.termsMarkdown,
           policiesMarkdown: draft.policiesMarkdown || null,
           scopeSummary: draft.scopeSummary || null,
-          amount: pkg?.finalPrice ?? draft.amount,
-          currency: pkg?.currency ?? draft.currency,
+          amount: price?.finalPrice ?? draft.amount,
+          currency: price?.currency ?? draft.currency,
           generatedByAi: true,
           generationPrompt: 'draft-from-ai',
           generationContext: {
@@ -522,8 +524,10 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
     if (!pkg && ((typeof body.amount === 'number' && body.amount < 0) || (pickStr(body.currency)?.length ?? 3) !== 3)) {
       return res.status(400).json({ error: 'amount cannot be negative and currency has three letters' });
     }
-    const amount = pkg?.finalPrice ?? (typeof body.amount === 'number' && Number.isFinite(body.amount) ? body.amount : undefined);
-    const currency = pkg?.currency ?? pickStr(body.currency) ?? 'CAD';
+    const named = typeof body.amount === 'number' && Number.isFinite(body.amount) ? { finalPrice: body.amount, currency: pickStr(body.currency) } : null;
+    const price = pkg ?? named ?? bundlePrice(order.lineItems);
+    const amount = price?.finalPrice;
+    const currency = price?.currency ?? pickStr(body.currency) ?? 'CAD';
 
     const thread = await prisma.orderChatThread.findUnique({
       where: { orderId },
@@ -678,7 +682,7 @@ router.post('/draft-from-template', async (req: AuthRequest, res: Response) => {
 
     const ctx = buildContractTemplateContext(order, chatSummary);
     const rendered = renderContractTemplate(def, ctx);
-    const pkg = order.matchedPackage;
+    const pkg = order.matchedPackage ?? bundlePrice(order.lineItems);
     const amount =
       pkg?.finalPrice != null && Number.isFinite(pkg.finalPrice) ? pkg.finalPrice : null;
     const currency = pkg?.currency ?? 'CAD';

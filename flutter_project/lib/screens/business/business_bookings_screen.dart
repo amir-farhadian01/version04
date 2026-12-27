@@ -36,6 +36,9 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
     'disputed',
   ];
 
+  /// As many as the server gives at once.
+  static const _pageSize = 100;
+
   BusinessBookingsApi get _api => widget.api ?? ApiService();
 
   bool _loading = true;
@@ -44,6 +47,9 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
   int _loadSequence = 0;
   Object? _loadError;
   bool _hasMore = false;
+
+  /// How many pages of each list are shown.
+  int _pages = 1;
   List<Map<String, dynamic>> _invitations = const [];
   List<Map<String, dynamic>> _waiting = const [];
   List<Map<String, dynamic>> _bookings = const [];
@@ -76,50 +82,77 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
   static List<Map<String, dynamic>> _items(Map<String, dynamic> response) =>
       (response['items'] as List<dynamic>).cast<Map<String, dynamic>>();
 
-  Future<void> _load() async {
+  /// The first [pages] pages of a list as one answer. They are read from the
+  /// start again, so that an order that moved is not missed or shown twice.
+  static Future<({List<Map<String, dynamic>> items, bool hasMore})> _read(
+    int pages,
+    Future<Map<String, dynamic>> Function(int page) fetch,
+  ) async {
+    final items = <Object?, Map<String, dynamic>>{};
+    for (var page = 1; ; page++) {
+      final response = await fetch(page);
+      final rows = _items(response);
+      for (final row in rows) {
+        items[row['id']] = row;
+      }
+      final total = response['total'];
+      final hasMore =
+          rows.isNotEmpty && total is num && total > page * _pageSize;
+      if (!hasMore || page == pages) {
+        return (items: items.values.toList(), hasMore: hasMore);
+      }
+    }
+  }
+
+  Future<void> _load({bool more = false}) async {
     final sequence = ++_loadSequence;
+    final pages = more ? _pages + 1 : _pages;
     setState(() {
       _loading = true;
       _loadError = null;
     });
     try {
       final responses = await Future.wait([
-        _api.getWorkspaceInbox(widget.workspaceId, const [
-          'invited',
-          'accepted',
-          'matched',
-        ]),
-        _api.getProviderOrders(_openStatuses),
-        _api.getProviderOrders(const ['completed', 'closed']),
-        _api.getProviderOrders(const ['cancelled']),
+        _read(
+          pages,
+          (page) => _api.getWorkspaceInbox(widget.workspaceId, const [
+            'invited',
+            'accepted',
+            'matched',
+          ], page: page),
+        ),
+        for (final statuses in const [
+          _openStatuses,
+          ['completed', 'closed'],
+          ['cancelled'],
+        ])
+          _read(pages, (page) => _api.getProviderOrders(statuses, page: page)),
       ]);
       if (!mounted || sequence != _loadSequence) return;
-      final attempts = _items(responses[0]);
+      final attempts = responses[0].items;
       List<Map<String, dynamic>> attemptsWith(String status) => [
         for (final attempt in attempts)
           if (attempt['status'] == status &&
               (attempt['order'] as Map)['status'] == 'matching')
             attempt,
       ];
-      List<Map<String, dynamic>> ordersOf(Map<String, dynamic> response) => [
-        for (final order in _items(response))
+      List<Map<String, dynamic>> ordersOf(int index) => [
+        for (final order in responses[index].items)
           if (order['matchedWorkspaceId'] == widget.workspaceId) order,
       ];
       setState(() {
         _invitations = attemptsWith('invited');
         _waiting = attemptsWith('accepted');
-        _bookings = ordersOf(responses[1]);
-        _finished = ordersOf(responses[2]);
-        _cancelled = ordersOf(responses[3]);
+        _bookings = ordersOf(1);
+        _finished = ordersOf(2);
+        _cancelled = ordersOf(3);
         if (!_parts.contains(_part)) _part = _Part.open;
         _customers = {
           for (final attempt in attempts)
             (attempt['order'] as Map)['id'] as String: _customerName(attempt),
         };
-        _hasMore = responses.any((response) {
-          final total = response['total'];
-          return total is num && total > _items(response).length;
-        });
+        _hasMore = responses.any((response) => response.hasMore);
+        _pages = pages;
       });
     } catch (error) {
       if (!mounted || sequence != _loadSequence) return;
@@ -294,7 +327,13 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
           ),
       ],
     },
-    if (_hasMore) BookingText(strings.newestOnly),
+    if (_hasMore) ...[
+      BookingText(strings.newestOnly),
+      BookingOutlinedButton(
+        label: strings.loadMore,
+        onPressed: _loading || _busyId != null ? null : () => _load(more: true),
+      ),
+    ],
   ];
 
   List<Widget> _openSection(OrderLocalizations strings) => [

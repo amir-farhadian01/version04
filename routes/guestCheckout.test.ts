@@ -10,6 +10,7 @@ const db = vi.hoisted(() => ({
   providerServicePackage: { findUnique: vi.fn(), findFirst: vi.fn() },
   order: { create: vi.fn(), findMany: vi.fn() },
   $transaction: vi.fn(),
+  $queryRaw: vi.fn(),
 }));
 vi.hoisted(() => { process.env.JWT_SECRET = 'guest-checkout-test-secret-only'; });
 vi.mock('../lib/db.js', () => ({ default: db, prisma: db }));

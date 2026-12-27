@@ -29,6 +29,9 @@ class _FakeApi implements BusinessBookingsApi {
   /// An invitation for the order of another customer.
   bool otherInvitation = false;
   bool finishedOrder = false;
+
+  /// How many cancelled orders the business has, newest first.
+  int cancelledOrders = 0;
   bool offline = false;
   Completer<void>? holdInbox;
 
@@ -41,8 +44,9 @@ class _FakeApi implements BusinessBookingsApi {
   @override
   Future<Map<String, dynamic>> getWorkspaceInbox(
     String workspaceId,
-    List<String> statuses,
-  ) async {
+    List<String> statuses, {
+    int page = 1,
+  }) async {
     expect(workspaceId, 'w1');
     final items = [
       if (statuses.contains(attempt))
@@ -84,7 +88,28 @@ class _FakeApi implements BusinessBookingsApi {
   }
 
   @override
-  Future<Map<String, dynamic>> getProviderOrders(List<String> statuses) async {
+  Future<Map<String, dynamic>> getProviderOrders(
+    List<String> statuses, {
+    int page = 1,
+  }) async {
+    if (cancelledOrders > 0 && statuses.contains('cancelled')) {
+      return {
+        'items': [
+          for (var i = (page - 1) * 100; i < page * 100; i++)
+            if (i < cancelledOrders)
+              {
+                'id': 'old-$i',
+                'status': 'cancelled',
+                // Only the first and the last belong to this business.
+                'matchedWorkspaceId': i == 0 || i == cancelledOrders - 1
+                    ? 'w1'
+                    : 'w2',
+                'serviceCatalog': {'name': 'Order $i'},
+              },
+        ],
+        'total': cancelledOrders,
+      };
+    }
     final items = [
       if (statuses.contains(order))
         {
@@ -236,6 +261,17 @@ void main() {
     expect(find.text('Waiting for the customer to choose'), findsOneWidget);
     expect(find.text('Accept'), findsNothing);
     expect(find.text('Start work'), findsNothing);
+  });
+
+  testWidgets('loads more than the newest bookings', (tester) async {
+    await open(tester, _FakeApi()..cancelledOrders = 150);
+    await tap(tester, 'Cancellations');
+    expect(find.text('Order 0'), findsOneWidget);
+    expect(find.text('Order 149'), findsNothing);
+    await tap(tester, 'Load more');
+    expect(find.text('Order 0'), findsOneWidget);
+    expect(find.text('Order 149'), findsOneWidget);
+    expect(find.text('Load more'), findsNothing);
   });
 
   testWidgets('names the year of a time in another year only', (tester) async {

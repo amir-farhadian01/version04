@@ -25,6 +25,7 @@ import {
 } from '../lib/matching/roundRobin.js';
 import { closeContracts } from '../lib/orderCancellation.js';
 import { invitedPackage } from '../lib/agreedPrice.js';
+import { getCapturedPayment } from '../lib/orderPayments.js';
 
 const router = Router();
 
@@ -478,6 +479,11 @@ router.get('/:id/eligibility', async (req: AuthRequest, res: Response) => {
   }
 });
 
+/** Later the customer has paid or the work has started: a new match would lose the refund or the work. */
+const MATCH_OVERRIDE_STATUSES: OrderStatus[] = [
+  OrderStatus.submitted, OrderStatus.matching, OrderStatus.matched, OrderStatus.contracted,
+];
+
 router.post('/:id/match-override', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const packageId = pickStr((req.body as Record<string, unknown>)?.packageId);
@@ -488,6 +494,12 @@ router.post('/:id/match-override', requireRole('owner', 'platform_admin'), async
     const order = await prisma.order.findUnique({ where: { id } });
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
+    }
+    if (!MATCH_OVERRIDE_STATUSES.includes(order.status) || (await getCapturedPayment(id))) {
+      return res.status(409).json({
+        code: 'ORDER_STATE',
+        error: 'Another business can only be matched to an open request, before a payment and before the work starts',
+      });
     }
     try {
       const { attemptId } = await manualMatchOffer(id, packageId, req.user!.userId);

@@ -90,10 +90,13 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000);
 
+/** The database makes ids in more than one format; the lookup decides whether one exists. */
+const recordId = z.string().min(1).max(64);
+
 // ─── Zod schema for wizard prefill ──────────────────────────────────────────
 const wizardPrefillSchema = z.object({
-  servicePackageId: z.string().uuid().optional(),
-  serviceCatalogId: z.string().uuid().optional(),
+  servicePackageId: recordId.optional(),
+  serviceCatalogId: recordId.optional(),
   description: z.string().min(20).max(2000).optional(),
   scheduledAt: z.string().datetime().optional(),
   address: z.string().min(5).max(500).optional(),
@@ -106,7 +109,7 @@ const wizardPrefillSchema = z.object({
 
 // ─── Zod schema for guest checkout ───────────────────────────────────────────
 const guestCheckoutSchema = z.object({
-  servicePackageId: z.string().uuid(),
+  servicePackageId: recordId,
   description: z.string().min(20, 'description must be at least 20 characters').max(2000, 'description must be at most 2000 characters'),
   scheduledAt: z.string().datetime().optional(),
   contactName: z.string().min(2, 'name must be at least 2 characters').max(100),

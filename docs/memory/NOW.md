@@ -6,8 +6,8 @@ Updated: 2026-12-27
 
 **Newest code:** `main` = version 5, repo `amir-farhadian01/version5` (was `version04`).
 **Where we work:** in the cloud since 2026-12-27, so the laptop can be off. The laptop copy is `/home/amir/version05`, sample data only.
-**Done:** tasks 1 to 14, 16, 17, 19 and two parts of 15 of `docs/PLAN.md`: a booking works from request to finish on web and mobile.
-**Now:** third part of task 15 on `task/15c-booking-rules`: the price of a confirmed booking stays the same.
+**Done:** tasks 1 to 14, 16, 17, 19 and three parts of 15 of `docs/PLAN.md`: a booking works from request to finish on web and mobile.
+**Now:** fourth part of task 15 on `task/15d-booking-rules`: states of an order, uploads, more bookings on mobile.
 **Next:** the rest of task 15. Task 18 (separate reviews) before public release; ask Amir first, it probably changes the database.
 
 **Decided by Amir:** a booking is confirmed when the customer picks the business. A contract only where the business requires it. A new time applies only when the other side accepts. The price of a confirmed booking stays the same. First version: ready package prices only. Payment by agreement or in person. Every merge needs Amir's yes.

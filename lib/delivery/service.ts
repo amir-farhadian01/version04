@@ -904,7 +904,6 @@ export class DeliveryService {
           row.fulfillment.dropoffAddressSnapshot,
           row.status,
           false,
-          row.respondedAt != null && row.status !== 'rejected',
         ),
       },
     };

@@ -91,7 +91,7 @@ describePostgres('Booking doors (PostgreSQL, opt-in disposable target only)', ()
   it('checks the business for a walk-in', async () => {
     const walkIn = () => request(app).post('/api/orders/walk-in').set('Authorization', tokenFor(ids.customer, 'customer')).send({
       providerId: ids.provider, serviceCatalogId: ids.catalog, packageId: ids.pkg,
-      description: 'A synthetic walk-in at the front desk.', addressId: crypto.randomUUID(),
+      description: 'A synthetic walk-in at the front desk.', addressId: 'cmsyntheticaddress0000001',
     });
     await verify('rejected');
     const before = await counts();

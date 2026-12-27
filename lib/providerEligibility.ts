@@ -30,11 +30,25 @@ const ELIGIBLE_PROVIDER = { isVerified: true, status: 'active' } satisfies Prism
 
 type BookablePackage = { maxDailyBookings: number; finalPrice: number; currency: string };
 
+/**
+ * A suspension or a change of the package at the same moment is saved before this check
+ * or after the booking, never in between. Bookings do not wait for each other here.
+ */
+async function holdParty(
+  tx: Prisma.TransactionClient,
+  { packageId, providerId, workspaceId }: { packageId?: string; providerId: string; workspaceId: string },
+): Promise<void> {
+  if (packageId) await tx.$queryRaw`SELECT 1 FROM "ProviderServicePackage" WHERE id = ${packageId} FOR SHARE`;
+  await tx.$queryRaw`SELECT 1 FROM "Company" WHERE id = ${workspaceId} FOR SHARE`;
+  await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${providerId} FOR SHARE`;
+}
+
 /** Returns the package when it can be booked now; throws `ProviderNotEligibleError` otherwise. */
 export async function requireBookablePackage(
   tx: Prisma.TransactionClient,
   party: { packageId: string; providerId: string; workspaceId: string },
 ): Promise<BookablePackage> {
+  await holdParty(tx, party);
   const pkg = await tx.providerServicePackage.findFirst({
     where: {
       id: party.packageId,
@@ -64,6 +78,7 @@ export async function assertBookingPartyEligible(
   if (packageId) {
     return requireBookablePackage(tx, { packageId, providerId, workspaceId });
   }
+  await holdParty(tx, { providerId, workspaceId });
   const workspaces = await tx.company.count({ where: { id: workspaceId, ...ELIGIBLE_WORKSPACE } });
   const providers = await tx.user.count({ where: { id: providerId, ...ELIGIBLE_PROVIDER } });
   if (workspaces === 0 || providers === 0) throw new ProviderNotEligibleError();

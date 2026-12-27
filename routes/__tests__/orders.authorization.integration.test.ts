@@ -185,7 +185,7 @@ describe('order authorization regressions (real router and authenticate middlewa
 
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('CAPACITY_EXCEEDED');
-    expect(db.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(db.$queryRaw.mock.calls.filter(([sql]) => sql.join('').includes('advisory'))).toHaveLength(1);
     expect(db.order.updateMany).not.toHaveBeenCalled();
     expect(db.offerMatchAttempt.updateMany).not.toHaveBeenCalled();
     expect(db.auditLog.create).not.toHaveBeenCalled();

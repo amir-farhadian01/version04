@@ -17,11 +17,9 @@ export function serializeAddresses(
   dropoff: unknown,
   assignmentStatus: DeliveryAssignmentStatus | null,
   managerView: boolean,
-  wasAccepted = false,
 ) {
   const canSeePrecise = managerView
-    || (assignmentStatus != null && acceptedStatuses.has(assignmentStatus))
-    || (wasAccepted && (assignmentStatus === 'revoked' || assignmentStatus === 'cancelled'));
+    || (assignmentStatus != null && acceptedStatuses.has(assignmentStatus));
   if (canSeePrecise) {
     return {
       pickupAddress: addressSnapshotSchema.parse(pickup),

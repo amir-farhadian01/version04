@@ -532,6 +532,15 @@ customBundleOrdersRoutes.patch(
         return;
       }
 
+      if (order.status === OrderStatus.disputed) {
+        res.status(409).json({
+          status: 'error',
+          code: 'DISPUTE_OPEN',
+          error: 'This order has an open dispute. It can be moved again when the dispute has ended.',
+        });
+        return;
+      }
+
       const stageStatus = mapBaseStatusToOrderStatus(stage.baseStatus);
       if (order.status === OrderStatus.cancelled && stageStatus !== OrderStatus.cancelled) {
         res.status(409).json({

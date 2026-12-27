@@ -33,6 +33,14 @@ export function agreedPackage<P extends Price>(order: AgreedPrice & { matchedPac
   return order.matchedPackage && atAgreedPrice(order, order.matchedPackage);
 }
 
+/** The total of a custom bundle, which has several packages. Items in more than one currency have no total. */
+export function bundlePrice(items: { totalPriceCents: number; packageSnapshot: unknown }[]): { finalPrice: number; currency: string } | null {
+  const currencies = new Set(items.map(({ packageSnapshot }) => (packageSnapshot as { currency?: string } | null)?.currency ?? 'CAD'));
+  const [currency] = currencies;
+  if (!currency || currencies.size !== 1) return null;
+  return { finalPrice: items.reduce((sum, item) => sum + item.totalPriceCents, 0) / 100, currency };
+}
+
 /** A contract does not change the price of its booking. An order without a package names its own price. */
 export function assertContractPrice(
   order: AgreedPrice & { matchedPackage: { finalPrice: number; currency: string } | null },

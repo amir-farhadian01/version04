@@ -328,7 +328,7 @@ describe('room at a fixed time', () => {
       schedule = { scheduleFlexibility: 'asap', scheduledAt: null };
       db.order.count.mockResolvedValue(5);
       expect((await book()).status).toBe(200);
-      expect(db.$queryRaw).not.toHaveBeenCalled();
+      expect(db.$queryRaw.mock.calls.filter(([sql]) => sql.join('').includes('advisory'))).toEqual([]);
     });
 
     it('stays booked when the notification fails', async () => {

@@ -287,6 +287,7 @@ class OrderLocalizations {
   String get couldNotLoadBookings => _isFrench
       ? 'Impossible de charger les invitations et réservations.'
       : 'Could not load the invitations and bookings.';
+  String get loadMore => _isFrench ? 'En afficher plus' : 'Load more';
   String get newestOnly => _isFrench
       ? 'Seuls les plus récents sont affichés.'
       : 'Only the newest are shown.';

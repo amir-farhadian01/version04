@@ -24,8 +24,8 @@ describe('delivery address privacy', () => {
     expect(result.dropoffAddress).not.toHaveProperty('email');
   });
 
-  it('does not reveal an offered assignment that a manager cancelled', () => {
-    expect(serializeAddresses(pickup, dropoff, 'cancelled', false, false).addressPrecision).toBe('city_province');
-    expect(serializeAddresses(pickup, dropoff, 'cancelled', false, true).addressPrecision).toBe('precise');
+  it.each(['cancelled', 'revoked'] as const)('hides the precise addresses again once an assignment is %s', (status) => {
+    expect(serializeAddresses(pickup, dropoff, status, false).addressPrecision).toBe('city_province');
+    expect(serializeAddresses(pickup, dropoff, status, true).addressPrecision).toBe('precise');
   });
 });
