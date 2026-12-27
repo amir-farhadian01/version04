@@ -105,6 +105,35 @@
         "prisma": "5.22.0",
         "note": "Developer computer (WSL); CI pins other versions."
       }
+    },
+    {
+      "id": "candidate-2026-12-27-agreed-price-local",
+      "status": "candidate",
+      "createdAt": "2026-12-27",
+      "testedShaBaseline": "ee447fd4fd3b62f3454011c474c869470823a773",
+      "gitSha": null,
+      "gitShaReason": "Assigned by CI from the pushed commit at image-build time; a commit cannot contain its own SHA.",
+      "migrations": {
+        "latest": "20261227210000_add_order_agreed_price",
+        "count": 72
+      },
+      "migrationRehearsal": "Local only: 72/72 on an empty database and on a restored copy of the local sample database, with unchanged row counts and no schema difference.",
+      "tests": {
+        "status": "pass",
+        "evidencePath": "docs/launch/evidence/2026-12-27-agreed-price-migration.md"
+      },
+      "targetEnvironment": "staging",
+      "deployedAt": null,
+      "imageDigest": null,
+      "imageDigestReason": "Local rehearsal only; no image was built or published and nothing was deployed.",
+      "rollbackRehearsal": "Not rehearsed for this candidate.",
+      "observed": {
+        "node": "22.24.0",
+        "npm": "10.9.9",
+        "postgresql": "16.16 (disposable cluster in a cloud container)",
+        "prisma": "5.22.0",
+        "note": "Cloud development container; CI pins other versions."
+      }
     }
   ]
 }
