@@ -34,7 +34,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
   bool _canSelectProvider = false;
   bool _loadingOffers = false;
   bool _offerError = false;
-  bool _selectionError = false;
+  Object? _selectionError;
   bool _selecting = false;
   List<Map<String, dynamic>> _offers = [];
   bool _isCustomer = false;
@@ -46,6 +46,11 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
   bool _deciding = false;
   Object? _decisionError;
   final _contractNote = TextEditingController();
+  bool _refusing = false;
+  bool _askingCancelReason = false;
+  bool _cancelling = false;
+  Object? _cancelError;
+  final _cancelReason = TextEditingController();
 
   OrderDecisionApi get _decisions {
     final api = widget.api;
@@ -62,6 +67,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
   @override
   void dispose() {
     _contractNote.dispose();
+    _cancelReason.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -102,7 +108,10 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
     final contract = _order?['customerContract'];
     await Future.wait([
       if (_canSelectProvider) _loadOffers(),
-      if (contract is Map && contract['currentVersion'] is Map) _loadContract(),
+      if (contract is Map &&
+          contract['currentVersion'] is Map &&
+          _order?['status'] != 'cancelled')
+        _loadContract(),
     ]);
   }
 
@@ -161,21 +170,43 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
     if (mounted) setState(() => _deciding = false);
   }
 
-  Future<void> _confirmBooking(String packageId) async {
-    if (_confirming) return;
+  /// Confirms the business that was found, or looks for another one.
+  Future<void> _answerMatch(String packageId, {required bool confirm}) async {
+    if (_confirming || _refusing) return;
     setState(() {
-      _confirming = true;
+      _confirming = confirm;
+      _refusing = !confirm;
       _confirmError = null;
     });
     try {
-      await _decisions.confirmBooking(widget.orderId, packageId);
+      await (confirm ? _decisions.confirmBooking : _decisions.refuseMatch)(
+        widget.orderId,
+        packageId,
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() => _confirmError = error);
     }
     if (!mounted) return;
     await _loadOrder();
-    if (mounted) setState(() => _confirming = false);
+    if (mounted) setState(() => _confirming = _refusing = false);
+  }
+
+  Future<void> _cancel(String reason) async {
+    if (_cancelling) return;
+    setState(() {
+      _cancelling = true;
+      _cancelError = null;
+    });
+    try {
+      await _decisions.cancelOrder(widget.orderId, reason);
+      _askingCancelReason = false;
+    } catch (error) {
+      _cancelError = error;
+    }
+    if (!mounted) return;
+    await _loadOrder();
+    if (mounted) setState(() => _cancelling = false);
   }
 
   Future<void> _loadOffers() async {
@@ -200,13 +231,13 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
     if (_selecting) return;
     setState(() {
       _selecting = true;
-      _selectionError = false;
+      _selectionError = null;
     });
     try {
       await (widget.api ?? _api).selectOrderProvider(widget.orderId, attemptId);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => _selectionError = true);
+      setState(() => _selectionError = error);
     }
     if (!mounted) return;
     await _loadOrder();
@@ -411,11 +442,20 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
             ),
           ),
           const SizedBox(height: 16),
+          if (status == 'cancelled') ...[
+            BookingText(
+              strings.cancelledBy(o['cancelledBy'], isCustomer: _isCustomer),
+            ),
+            if (o['cancelReason'] is String)
+              BookingText(strings.reasonGiven(o['cancelReason'] as String)),
+            const SizedBox(height: 16),
+          ],
           if (_isCustomer) ..._customerNextStep(o, strings),
           if (_canSelectProvider) ...[
             _buildOffers(),
             const SizedBox(height: 16),
           ],
+          if (_isCustomer) ..._cancellation(status, strings),
           // Contact
           if (o['providerPhone'] != null || o['providerEmail'] != null)
             const Text(
@@ -521,17 +561,62 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
       'matched' => [
         BookingText(strings.confirmMatchText),
         if (_confirmError != null)
-          BookingError(bookingErrorText(_confirmError!, strings)),
+          BookingError(
+            isFullTime(_confirmError)
+                ? strings.matchFull
+                : bookingErrorText(_confirmError!, strings),
+          ),
         BookingButton(
           label: _confirming ? strings.confirming : strings.confirmBooking,
-          onPressed: _confirming || packageId is! String
+          onPressed: _confirming || _refusing || packageId is! String
               ? null
-              : () => _confirmBooking(packageId),
+              : () => _answerMatch(packageId, confirm: true),
+        ),
+        const SizedBox(height: 10),
+        BookingOutlinedButton(
+          label: strings.lookForAnother,
+          onPressed: _confirming || _refusing || packageId is! String
+              ? null
+              : () => _answerMatch(packageId, confirm: false),
         ),
         const SizedBox(height: 16),
       ],
       _ => const [],
     };
+  }
+
+  /// The customer cancels until the work starts; the business sees the reason.
+  List<Widget> _cancellation(String status, OrderLocalizations strings) {
+    final open = const [
+      'draft',
+      'submitted',
+      'matching',
+      'matched',
+      'contracted',
+      'paid',
+    ].contains(status);
+    return [
+      if (_cancelError != null)
+        BookingError(bookingErrorText(_cancelError!, strings)),
+      if (open && _askingCancelReason)
+        BookingReasonForm(
+          reason: _cancelReason,
+          confirmLabel: strings.confirmCancellation,
+          backLabel: strings.goBack,
+          busy: _cancelling,
+          onConfirm: _cancel,
+          onBack: () => setState(() {
+            _askingCancelReason = false;
+            _cancelError = null;
+          }),
+        )
+      else if (open)
+        BookingOutlinedButton(
+          label: strings.cancelOrder,
+          color: AppColors.red,
+          onPressed: () => setState(() => _askingCancelReason = true),
+        ),
+    ];
   }
 
   bool _paidOnline(Map<String, dynamic> order) {
@@ -577,7 +662,12 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
             ),
           TextButton(onPressed: _loadOrder, child: Text(strings.refreshOrder)),
         ],
-        if (_selectionError) Text(strings.selectionUnavailable),
+        if (_selectionError != null)
+          BookingError(
+            isFullTime(_selectionError)
+                ? strings.offerFull
+                : strings.selectionUnavailable,
+          ),
       ],
     );
   }

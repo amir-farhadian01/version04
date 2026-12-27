@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../l10n/order_localizations.dart';
 import '../services/api_service.dart';
@@ -30,6 +31,10 @@ String bookingErrorText(
   if (error.statusCode == 401) return strings.signInAgain;
   return error.message;
 }
+
+/// The business has no room left at the time of the order.
+bool isFullTime(Object? error) =>
+    error is ApiException && error.body['code'] == 'CAPACITY_EXCEEDED';
 
 String formatMoney(Object? amount, Object? currency) =>
     amount is num ? '${currency ?? 'CAD'} ${amount.toStringAsFixed(2)}' : '—';
@@ -308,6 +313,112 @@ class BookingButton extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The reason that the other side reads, before a refusal or a cancellation.
+/// The caller keeps [reason], so that the text survives a reload.
+class BookingReasonForm extends StatefulWidget {
+  const BookingReasonForm({
+    super.key,
+    required this.reason,
+    required this.confirmLabel,
+    required this.backLabel,
+    required this.busy,
+    required this.onConfirm,
+    required this.onBack,
+  });
+
+  final TextEditingController reason;
+  final String confirmLabel;
+  final String backLabel;
+  final bool busy;
+  final ValueChanged<String> onConfirm;
+  final VoidCallback onBack;
+
+  @override
+  State<BookingReasonForm> createState() => _BookingReasonFormState();
+}
+
+class _BookingReasonFormState extends State<BookingReasonForm> {
+  bool _tooShort = false;
+
+  void _confirm() {
+    final reason = widget.reason.text.trim();
+    setState(() => _tooShort = reason.length < 5);
+    if (!_tooShort) widget.onConfirm(reason);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = OrderLocalizations.of(context);
+    return Column(
+      children: [
+        TextField(
+          controller: widget.reason,
+          maxLines: 2,
+          inputFormatters: [LengthLimitingTextInputFormatter(500)],
+          onChanged: (_) {
+            if (_tooShort) setState(() => _tooShort = false);
+          },
+          decoration: bookingInput(
+            context,
+            label: strings.declineReason,
+            error: _tooShort ? strings.declineReasonTooShort : null,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: TextButton(
+                onPressed: widget.busy ? null : widget.onBack,
+                child: Text(widget.backLabel),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: BookingButton(
+                label: widget.confirmLabel,
+                color: AppColors.red,
+                onPressed: widget.busy ? null : _confirm,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The second choice next to a [BookingButton].
+class BookingOutlinedButton extends StatelessWidget {
+  const BookingOutlinedButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.color,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = BookingColors.of(context);
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        visualDensity: VisualDensity.standard,
+        foregroundColor: color ?? colors.text,
+        side: BorderSide(color: color ?? colors.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: Text(label),
+    );
+  }
 }
 
 InputDecoration bookingInput(

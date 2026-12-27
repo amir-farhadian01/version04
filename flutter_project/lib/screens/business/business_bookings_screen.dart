@@ -43,14 +43,16 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
   List<Map<String, dynamic>> _waiting = const [];
   List<Map<String, dynamic>> _bookings = const [];
   List<Map<String, dynamic>> _finished = const [];
+  List<Map<String, dynamic>> _cancelled = const [];
   Map<String, String> _customers = const {};
 
   /// The invitation or order whose action runs; one action at a time.
   String? _busyId;
   String? _errorId;
   Object? _actionError;
-  String? _decliningAttemptId;
-  bool _reasonTooShort = false;
+
+  /// The invitation to decline or the booking to cancel.
+  String? _reasonForId;
   final _reason = TextEditingController();
 
   @override
@@ -83,6 +85,7 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
         ]),
         _api.getProviderOrders(_openStatuses),
         _api.getProviderOrders(const ['completed', 'closed']),
+        _api.getProviderOrders(const ['cancelled']),
       ]);
       if (!mounted || sequence != _loadSequence) return;
       final attempts = _items(responses[0]);
@@ -101,6 +104,7 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
         _waiting = attemptsWith('accepted');
         _bookings = ordersOf(responses[1]);
         _finished = ordersOf(responses[2]);
+        _cancelled = ordersOf(responses[3]);
         _customers = {
           for (final attempt in attempts)
             (attempt['order'] as Map)['id'] as String: _customerName(attempt),
@@ -140,7 +144,7 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
     try {
       await action();
       if (!mounted) return;
-      if (_decliningAttemptId == id) _closeDecline();
+      if (_reasonForId == id) _askReason(null);
       await _load();
     } catch (error) {
       if (!mounted) return;
@@ -157,23 +161,26 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
     if (mounted) setState(() => _busyId = null);
   }
 
-  void _closeDecline() {
+  /// Opens the reason of one card with an empty text, or closes it.
+  void _askReason(String? id) {
     _reason.clear();
-    setState(() {
-      _decliningAttemptId = null;
-      _reasonTooShort = false;
-    });
+    setState(() => _reasonForId = id);
   }
 
-  void _sendDecline(String attemptId) {
-    final reason = _reason.text.trim();
-    setState(() => _reasonTooShort = reason.length < 5);
-    if (_reasonTooShort) return;
-    _run(
-      attemptId,
-      () => _api.declineInvitation(widget.workspaceId, attemptId, reason),
-    );
-  }
+  Widget _reasonForm(
+    OrderLocalizations strings,
+    String id,
+    String confirmLabel,
+    Future<void> Function(String reason) send,
+  ) => BookingReasonForm(
+    key: ValueKey('reason $id'),
+    reason: _reason,
+    confirmLabel: confirmLabel,
+    backLabel: strings.goBack,
+    busy: _busyId != null,
+    onConfirm: (reason) => _run(id, () => send(reason)),
+    onBack: () => _askReason(null),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -182,7 +189,8 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
         _invitations.isEmpty &&
         _waiting.isEmpty &&
         _bookings.isEmpty &&
-        _finished.isEmpty;
+        _finished.isEmpty &&
+        _cancelled.isEmpty;
     return Column(
       children: [
         BookingHeader(
@@ -243,6 +251,20 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
       for (final order in _finished)
         BookingCard(children: _orderRows(order, strings)),
     ],
+    if (_cancelled.isNotEmpty) ...[
+      BookingTitle(strings.cancellations),
+      for (final order in _cancelled)
+        BookingCard(
+          children: [
+            ..._orderRows(order, strings),
+            BookingText(
+              strings.cancelledBy(order['cancelledBy'], isCustomer: false),
+            ),
+            if (order['cancelReason'] is String)
+              BookingText(strings.reasonGiven(order['cancelReason'])),
+          ],
+        ),
+    ],
     if (_hasMore) BookingText(strings.newestOnly),
   ];
 
@@ -289,59 +311,21 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
           BookingRow(strings.answerBefore, formatDateTime(context, expires)),
         if (_errorId == attemptId) _error(strings),
         const SizedBox(height: 10),
-        if (_decliningAttemptId == attemptId) ...[
-          TextField(
-            controller: _reason,
-            maxLines: 2,
-            onChanged: (_) {
-              if (_reasonTooShort) setState(() => _reasonTooShort = false);
-            },
-            decoration: bookingInput(
-              context,
-              label: strings.declineReason,
-              error: _reasonTooShort ? strings.declineReasonTooShort : null,
-            ),
-          ),
-          const SizedBox(height: 10),
+        if (_reasonForId == attemptId)
+          _reasonForm(
+            strings,
+            attemptId,
+            strings.confirmDecline,
+            (reason) =>
+                _api.declineInvitation(widget.workspaceId, attemptId, reason),
+          )
+        else
           Row(
             children: [
               Expanded(
-                child: TextButton(
-                  onPressed: busy ? null : _closeDecline,
-                  child: Text(strings.cancel),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: BookingButton(
-                  label: strings.confirmDecline,
-                  color: AppColors.red,
-                  onPressed: busy ? null : () => _sendDecline(attemptId),
-                ),
-              ),
-            ],
-          ),
-        ] else
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: busy
-                      ? null
-                      : () {
-                          _closeDecline();
-                          setState(() => _decliningAttemptId = attemptId);
-                        },
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    visualDensity: VisualDensity.standard,
-                    foregroundColor: BookingColors.of(context).text,
-                    side: BorderSide(color: BookingColors.of(context).border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(strings.decline),
+                child: BookingOutlinedButton(
+                  label: strings.decline,
+                  onPressed: busy ? null : () => _askReason(attemptId),
                 ),
               ),
               const SizedBox(width: 10),
@@ -423,6 +407,22 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
                         : _api.startJob(orderId),
                   ),
           ),
+        ],
+        if (status == 'contracted' || status == 'paid') ...[
+          const SizedBox(height: 10),
+          if (_reasonForId == orderId)
+            _reasonForm(
+              strings,
+              orderId,
+              strings.confirmCancellation,
+              (reason) => _api.cancelOrder(orderId, reason),
+            )
+          else
+            BookingOutlinedButton(
+              label: strings.cancelBooking,
+              color: AppColors.red,
+              onPressed: _busyId != null ? null : () => _askReason(orderId),
+            ),
         ],
       ],
     );

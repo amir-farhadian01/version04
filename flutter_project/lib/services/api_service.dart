@@ -38,6 +38,10 @@ abstract interface class OrderRequestApi {
 /// What the customer decides after a business was found.
 abstract interface class OrderDecisionApi {
   Future<void> confirmBooking(String orderId, String packageId);
+
+  /// Refuses the business that was found and looks for another one.
+  Future<void> refuseMatch(String orderId, String packageId);
+  Future<void> cancelOrder(String orderId, String reason);
   Future<Map<String, dynamic>> getOrderContracts(String orderId);
   Future<void> approveContract(String orderId, String versionId);
   Future<void> rejectContract(String orderId, String versionId, String note);
@@ -60,6 +64,7 @@ abstract interface class BusinessBookingsApi {
   );
   Future<void> startJob(String orderId);
   Future<void> completeJob(String orderId);
+  Future<void> cancelOrder(String orderId, String reason);
 }
 
 /// Centralized API service for the Flutter app.
@@ -666,7 +671,9 @@ class ApiService
   }
 
   Future<Map<String, dynamic>> getCompletedOrders() async {
-    return await get(myOrdersPath(completedOrderStatuses));
+    return await get(
+      myOrdersPath(const [...completedOrderStatuses, 'cancelled']),
+    );
   }
 
   @override
@@ -737,6 +744,18 @@ class ApiService
   Future<void> confirmBooking(String orderId, String packageId) => post(
     '/orders/$orderId/confirm-booking',
     body: <String, dynamic>{'packageId': packageId},
+  );
+
+  @override
+  Future<void> refuseMatch(String orderId, String packageId) => post(
+    '/orders/$orderId/refuse-match',
+    body: <String, dynamic>{'packageId': packageId},
+  );
+
+  @override
+  Future<void> cancelOrder(String orderId, String reason) => post(
+    '/orders/$orderId/cancel',
+    body: <String, dynamic>{'reason': reason},
   );
 
   @override

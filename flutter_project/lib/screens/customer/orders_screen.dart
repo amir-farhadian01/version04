@@ -37,6 +37,18 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen>
     _loadOrders();
   }
 
+  bool? _wasShown;
+
+  /// Loads again when this page comes back, also after a detail page that was
+  /// replaced by another one.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = ModalRoute.isCurrentOf(context) ?? true;
+    if (shown && _wasShown == false) _loadOrders();
+    _wasShown = shown;
+  }
+
   @override
   void dispose() {
     _tabController.dispose();
@@ -222,15 +234,11 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen>
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: TextButton(
-        onPressed: () async {
-          await Navigator.pushNamed(
-            context,
-            '/customer/order-detail',
-            arguments: id,
-          );
-          if (!mounted) return;
-          await _loadOrders();
-        },
+        onPressed: () => Navigator.pushNamed(
+          context,
+          '/customer/order-detail',
+          arguments: id,
+        ),
         style:
             TextButton.styleFrom(
               backgroundColor: AppColors.card,

@@ -10,6 +10,7 @@ class _FakeApi implements OrderJourneyApi, OrderDecisionApi {
 
   Map<String, dynamic> order;
   List<Map<String, dynamic>> versions = [];
+  List<Map<String, dynamic>> offers = [];
   Object? failure;
   final List<String> calls = [];
 
@@ -23,10 +24,33 @@ class _FakeApi implements OrderJourneyApi, OrderDecisionApi {
   Future<Map<String, dynamic>> getOrderDetail(String orderId) async => order;
 
   @override
-  Future<List<Map<String, dynamic>>> getOrderCandidates(String id) async => [];
+  Future<List<Map<String, dynamic>>> getOrderCandidates(String id) async =>
+      offers;
 
   @override
-  Future<void> selectOrderProvider(String orderId, String attemptId) async {}
+  Future<void> selectOrderProvider(String orderId, String attemptId) => _act(
+    'select $attemptId',
+    () => order = {...order, 'status': 'contracted'},
+  );
+
+  @override
+  Future<void> refuseMatch(String orderId, String packageId) => _act(
+    'refuse $packageId',
+    () => order = _order('submitted', {
+      'lastSubmitMatchOutcome': 'no_eligible_providers',
+    }),
+  );
+
+  @override
+  Future<void> cancelOrder(String orderId, String reason) => _act(
+    'cancel $orderId $reason',
+    () => order = {
+      ...order,
+      'status': 'cancelled',
+      'cancelReason': reason,
+      'cancelledBy': 'customer',
+    },
+  );
 
   @override
   Future<void> confirmBooking(String orderId, String packageId) => _act(
@@ -157,6 +181,116 @@ void main() {
     expect(find.text('Sample Business'), findsOneWidget);
     expect(find.text('Confirm booking'), findsNothing);
   });
+
+  final fullTime = ApiException(
+    statusCode: 409,
+    message: 'From the server',
+    body: const {'code': 'CAPACITY_EXCEEDED'},
+  );
+
+  testWidgets('a full business is refused and another one is looked for', (
+    tester,
+  ) async {
+    final api = _FakeApi(_order('matched', _match))..failure = fullTime;
+    await open(tester, api);
+    await tap(tester, 'Confirm booking');
+    expect(
+      find.textContaining('Your request is still open: look for another'),
+      findsOneWidget,
+    );
+    api.failure = null;
+    await tap(tester, 'Look for another business');
+    expect(api.calls.last, 'refuse package-1');
+    expect(find.textContaining('no business is available'), findsOneWidget);
+    expect(find.textContaining('This business is full'), findsNothing);
+    expect(find.text('Cancel order'), findsOneWidget);
+  });
+
+  testWidgets('a full offer keeps the others open to choose', (tester) async {
+    final api = _FakeApi(_order('matching'))
+      ..failure = fullTime
+      ..offers = [
+        for (final n in [1, 2])
+          {
+            'attemptId': 'attempt-$n',
+            'providerName': 'Provider $n',
+            'workspaceName': 'Business $n',
+            'packageName': 'Fast',
+            'packageCurrency': 'CAD',
+            'packageFinalPrice': 79,
+          },
+      ];
+    await open(tester, api);
+    await tester.ensureVisible(find.text('Select').first);
+    await tester.tap(find.text('Select').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('the other offers are still open'),
+      findsOneWidget,
+    );
+    api.failure = null;
+    await tester.ensureVisible(find.text('Select').last);
+    await tester.tap(find.text('Select').last);
+    await tester.pumpAndSettle();
+    expect(api.calls, ['select attempt-1', 'select attempt-2']);
+    expect(find.text('Booking confirmed'), findsWidgets);
+  });
+
+  testWidgets('the customer cancels with a reason', (tester) async {
+    final api = _FakeApi(_order('contracted', _match))
+      ..failure = ApiException(statusCode: 409, message: 'It changed');
+    await open(tester, api);
+    await tap(tester, 'Cancel order');
+    await tester.enterText(find.byType(TextField), ' no  ');
+    await tap(tester, 'Confirm cancellation');
+    expect(
+      find.text('Give a reason of at least 5 characters.'),
+      findsOneWidget,
+    );
+    expect(api.calls, isEmpty);
+    await tester.enterText(find.byType(TextField), 'Changed my plans');
+    await tap(tester, 'Confirm cancellation');
+    expect(find.text('It changed'), findsOneWidget);
+    expect(find.text('Changed my plans'), findsOneWidget);
+    api.failure = null;
+    await tap(tester, 'Confirm cancellation');
+    expect(api.calls.last, 'cancel order-1 Changed my plans');
+    expect(find.text('You cancelled this order.'), findsOneWidget);
+    expect(find.text('Reason: Changed my plans'), findsOneWidget);
+    expect(find.text('Cancel order'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('says that the business cancelled', (tester) async {
+    await open(
+      tester,
+      _FakeApi(
+        _order('cancelled', {
+          ..._match,
+          'cancelledBy': 'business',
+          'cancelReason': 'No staff that day',
+        }),
+      ),
+    );
+    expect(
+      find.text('This order was cancelled by the business.'),
+      findsOneWidget,
+    );
+    expect(find.text('Reason: No staff that day'), findsOneWidget);
+    expect(find.text('Cancelled'), findsWidgets);
+  });
+
+  for (final (status, user) in [
+    ('in_progress', 'customer-1'),
+    ('completed', 'customer-1'),
+    ('contracted', 'provider-1'),
+  ]) {
+    testWidgets('no cancellation here: $status for $user', (tester) async {
+      await open(tester, _FakeApi(_order(status, _match)), user: user);
+      expect(find.text('Cancel order'), findsNothing);
+      expect(find.text('Look for another business'), findsNothing);
+    });
+  }
 
   for (final (outcome, text) in [
     (

@@ -276,6 +276,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('refreshes after a detail page that was replaced', (
+    tester,
+  ) async {
+    final api = _FakeOrdersApi();
+    final navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(_app(api, navigatorKey));
+    await tester.pumpAndSettle();
+    await _openDetail(tester);
+    // As "Continue the request" does, and then the sent request.
+    navigatorKey.currentState!.pushReplacement<void, void>(
+      MaterialPageRoute<void>(builder: (_) => const Text('New request')),
+    );
+    await tester.pumpAndSettle();
+    expect(api.activeCalls, 1);
+    api.status = 'contracted';
+    navigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(api.activeCalls, 2);
+    expect(find.text('Booking confirmed'), findsOneWidget);
+  });
+
   testWidgets('failed return refresh recovers through Retry', (tester) async {
     final api = _FakeOrdersApi();
     await tester.pumpWidget(_app(api, GlobalKey<NavigatorState>()));

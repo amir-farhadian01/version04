@@ -49,6 +49,7 @@ class OrderLocalizations {
     'completed' => _isFrench ? 'Travail terminé' : 'Work finished',
     'closed' => _isFrench ? 'Commande fermée' : 'Order closed',
     'disputed' => _isFrench ? 'En litige' : 'In dispute',
+    'cancelled' => _isFrench ? 'Annulée' : 'Cancelled',
     _ => status.toUpperCase(),
   };
   String get selectedTime => _isFrench ? 'Date et heure' : 'Time';
@@ -242,6 +243,49 @@ class OrderLocalizations {
       : 'Give a reason of at least 5 characters.';
   String get confirmDecline => _isFrench ? 'Envoyer le refus' : 'Send decline';
   String get cancel => _isFrench ? 'Annuler' : 'Cancel';
+
+  // Cancelling, refusing a business that was found, and a full time.
+  String get cancelOrder => _isFrench ? 'Annuler la commande' : 'Cancel order';
+  String get cancelBooking =>
+      _isFrench ? 'Annuler la réservation' : 'Cancel booking';
+  String get confirmCancellation =>
+      _isFrench ? 'Confirmer l’annulation' : 'Confirm cancellation';
+  String get goBack => _isFrench ? 'Retour' : 'Back';
+  String get cancellations => _isFrench ? 'Annulations' : 'Cancellations';
+  String cancelledBy(Object? by, {required bool isCustomer}) => switch (by) {
+    'support' =>
+      _isFrench
+          ? 'Cette commande a été annulée par le soutien.'
+          : 'This order was cancelled by support.',
+    'customer' =>
+      isCustomer
+          ? (_isFrench
+                ? 'Vous avez annulé cette commande.'
+                : 'You cancelled this order.')
+          : (_isFrench
+                ? 'Cette commande a été annulée par le client.'
+                : 'This order was cancelled by the customer.'),
+    'business' =>
+      isCustomer
+          ? (_isFrench
+                ? 'Cette commande a été annulée par l’entreprise.'
+                : 'This order was cancelled by the business.')
+          : (_isFrench
+                ? 'Votre entreprise a annulé cette commande.'
+                : 'Your business cancelled this order.'),
+    _ =>
+      _isFrench ? 'Cette commande a été annulée.' : 'This order was cancelled.',
+  };
+  String reasonGiven(String reason) =>
+      _isFrench ? 'Motif : $reason' : 'Reason: $reason';
+  String get lookForAnother =>
+      _isFrench ? 'Chercher une autre entreprise' : 'Look for another business';
+  String get offerFull => _isFrench
+      ? 'Cette entreprise est complète au moment choisi. Votre demande et les autres offres restent ouvertes : choisissez une autre entreprise.'
+      : 'This business is full at the time you chose. Your request and the other offers are still open: choose another business.';
+  String get matchFull => _isFrench
+      ? 'Cette entreprise est complète au moment choisi. Votre demande reste ouverte : cherchez une autre entreprise.'
+      : 'This business is full at the time you chose. Your request is still open: look for another business.';
   String get startWork => _isFrench ? 'Commencer le travail' : 'Start work';
   String get finishWork => _isFrench ? 'Terminer le travail' : 'Finish work';
   String get offlinePaymentNoticeForBusiness => _isFrench
