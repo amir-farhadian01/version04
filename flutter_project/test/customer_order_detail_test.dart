@@ -40,6 +40,7 @@ class _FakeOrderApi implements OrderJourneyApi {
     String orderId,
     String attemptId, {
     num? price,
+    String? currency,
   }) async {
     selectCalls++;
     if (selectCompleter != null) await selectCompleter!.future;

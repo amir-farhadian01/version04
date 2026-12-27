@@ -103,14 +103,15 @@ export default function OrderDetail() {
   });
   const selection = useMutation({
     // The price on the screen goes along: a price that changed is shown before the booking is made.
-    mutationFn: async ({ attemptId, packageFinalPrice }: ProviderCandidate) => {
-      await api.post(`/orders/${id}/select-provider`, { attemptId, price: packageFinalPrice });
+    mutationFn: async ({ attemptId, packageFinalPrice: price, packageCurrency: currency }: ProviderCandidate) => {
+      await api.post(`/orders/${id}/select-provider`, { attemptId, price, currency });
     },
     onSettled: () => Promise.all([refetch(), candidates.refetch()]),
   });
   const confirmation = useMutation({
     mutationFn: async (packageId: string) => {
-      await api.post(`/orders/${id}/confirm-booking`, { packageId, price: data?.matchedSummary?.package.finalPrice });
+      const { finalPrice: price, currency } = data?.matchedSummary?.package ?? {};
+      await api.post(`/orders/${id}/confirm-booking`, { packageId, price, currency });
     },
     onSettled: () => refetch(),
   });

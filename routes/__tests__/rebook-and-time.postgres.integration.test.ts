@@ -304,6 +304,7 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
           const contract = await prisma.orderContract.create({ data: { orderId: id } });
           const version = await prisma.contractVersion.create({ data: {
             contractId: contract.id, versionNumber: 1, status: 'sent', title: 'Contract', termsMarkdown: '', sentAt: new Date(), sentById: second.owner,
+            amount: 500, currency: 'CAD',
           } });
           await prisma.orderContract.update({ where: { id: contract.id }, data: { currentVersionId: version.id } });
           expect((await call(`${id}/contracts/${version.id}/approve`, customer)).status).toBe(200);

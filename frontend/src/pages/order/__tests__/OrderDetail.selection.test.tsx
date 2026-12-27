@@ -55,7 +55,7 @@ it('renders accepted offers and selects the exact attempt before refreshing the 
   const select = await screen.findByRole('button', { name: 'Select Provider' })
   fireEvent.click(select)
 
-  await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/orders/order-1/select-provider', { attemptId: 'attempt-1', price: 42 }))
+  await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/orders/order-1/select-provider', { attemptId: 'attempt-1', price: 42, currency: 'CAD' }))
   await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/orders/order-1'))
 })
 
@@ -116,7 +116,7 @@ it('lets the customer confirm a matched business, and shows it as confirmed only
   expect(screen.queryByText('Your booking is confirmed')).not.toBeInTheDocument()
   fireEvent.click(confirm)
   expect(await screen.findByText('Your booking is confirmed')).toBeInTheDocument()
-  expect(mocks.post).toHaveBeenCalledWith('/orders/order-1/confirm-booking', { packageId: 'package-1', price: 79 })
+  expect(mocks.post).toHaveBeenCalledWith('/orders/order-1/confirm-booking', { packageId: 'package-1', price: 79, currency: 'CAD' })
   expect(screen.queryByRole('button', { name: 'Confirm booking' })).not.toBeInTheDocument()
 })
 
@@ -148,7 +148,7 @@ it('says that the chosen business is full and lets the customer pick another one
   expect(await screen.findByRole('alert')).toHaveTextContent('This business is full at the time you chose. Your request and the other offers are still open')
   await waitFor(() => expect(screen.getByRole('button', { name: 'Select Provider 2' })).toBeEnabled())
   await click('Select Provider 2')
-  await waitFor(() => expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/select-provider', { attemptId: 'attempt-2', price: 42 }))
+  await waitFor(() => expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/select-provider', { attemptId: 'attempt-2', price: 42, currency: 'CAD' }))
 })
 
 it('shows a price that changed before the customer chooses again', async () => {
@@ -162,7 +162,7 @@ it('shows a price that changed before the customer chooses again', async () => {
   expect(await screen.findByText(/CAD 50.00/)).toBeInTheDocument()
   await waitFor(() => expect(screen.getByRole('button', { name: 'Select Provider' })).toBeEnabled())
   await click('Select Provider')
-  await waitFor(() => expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/select-provider', { attemptId: 'attempt-1', price: 50 }))
+  await waitFor(() => expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/select-provider', { attemptId: 'attempt-1', price: 50, currency: 'CAD' }))
 })
 
 it('looks for another business when the one that was found is full', async () => {

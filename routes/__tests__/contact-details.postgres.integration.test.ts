@@ -80,6 +80,7 @@ describePostgres('Contact details of the customer and contracts of the business 
     return prisma.contractVersion.create({ data: {
       contractId: contract.id, versionNumber, status, title: 'Contract', sentById,
       sentAt: status === ContractVersionStatus.draft ? null : new Date(), termsMarkdown: 'Terms', policiesMarkdown: '',
+      amount: 79, currency: 'CAD',
     } });
   };
 

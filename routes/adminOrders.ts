@@ -490,6 +490,8 @@ router.post('/:id/match-override', requireRole('owner', 'platform_admin'), async
     }
     try {
       const { attemptId } = await manualMatchOffer(id, packageId, req.user!.userId);
+      // The customer has to confirm the new match, so the price of an earlier booking is over.
+      await prisma.order.updateMany({ where: { id, status: OrderStatus.matched }, data: { agreedPrice: null, agreedCurrency: null } });
       res.json({ attemptId });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'match failed';

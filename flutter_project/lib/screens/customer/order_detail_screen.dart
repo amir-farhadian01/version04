@@ -187,6 +187,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
           widget.orderId,
           packageId,
           price: package is Map ? package['finalPrice'] as num? : null,
+          currency: package is Map ? package['currency'] as String? : null,
         );
       } else {
         await _decisions.refuseMatch(widget.orderId, packageId);
@@ -246,6 +247,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
         widget.orderId,
         offer['attemptId'] as String,
         price: offer['packageFinalPrice'] as num,
+        currency: offer['packageCurrency'] as String?,
       );
     } catch (error) {
       if (!mounted) return;

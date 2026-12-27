@@ -98,7 +98,11 @@ describePostgres('Booking doors (PostgreSQL, opt-in disposable target only)', ()
     expect((await walkIn()).status).toBe(409);
     expect(await counts()).toEqual(before);
     await verify('verified');
-    expect((await walkIn()).status).toBe(201);
+    const booked = await walkIn();
+    expect(booked.status).toBe(201);
+    const { finalPrice, currency } = await prisma.providerServicePackage.findUniqueOrThrow({ where: { id: ids.pkg } });
+    expect(await prisma.order.findFirst({ where: { customerId: ids.customer, matchedPackageId: ids.pkg }, orderBy: { createdAt: 'desc' } }))
+      .toMatchObject({ agreedPrice: finalPrice, agreedCurrency: currency });
   });
 
   it('checks the business for a custom bundle, and the customer choice for its stages', async () => {

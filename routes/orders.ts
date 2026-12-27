@@ -93,6 +93,7 @@ import { customerForBusiness, customerPickedBusiness, hideContactInOrder } from 
 import { MatchChangedError, recordNobodyFound, refuseMatch, searchAgain } from '../lib/matchRefusal.js';
 import { generateInvoicePdf, getInvoiceFilename } from '../lib/invoiceGenerator.js';
 import { z } from 'zod';
+import { resolveOrderAmount } from '../lib/buildProviderWorkspaceFinance.js';
 import { PRICE_CHANGED_RESPONSE, PriceChangedError, agreeOnPrice, agreedPackage } from '../lib/agreedPrice.js';
 
 const budgetSchema = z
@@ -2521,7 +2522,7 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
         },
         data: {
           matchedPackageId: chosen.packageId,
-          ...agreeOnPrice(currentPackage, body.price),
+          ...agreeOnPrice(currentPackage, body),
           matchedProviderId: chosen.providerId,
           matchedWorkspaceId: chosen.workspaceId,
           status: OrderStatus.contracted,
@@ -2615,7 +2616,7 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
 /**
  * After an automatic or admin match the customer confirms the business, so the booking is
  * `matched` → `contracted`. `packageId` is the package the customer saw: the match may have changed.
- * `price`, also of a selection above, is the price the customer saw; the booking keeps it.
+ * `price` and `currency`, also of a selection above, are what the customer saw; the booking keeps it.
  */
 router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
   try {
@@ -2658,7 +2659,7 @@ router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
         packageId, providerId: order.matchedProviderId, workspaceId: order.matchedWorkspaceId,
       });
       await assertProviderHasRoom(tx, order, order.matchedProviderId!, pkg?.maxDailyBookings);
-      if (pkg) await tx.order.update({ where: { id }, data: agreeOnPrice(pkg, req.body.price) });
+      if (pkg) await tx.order.update({ where: { id }, data: agreeOnPrice(pkg, req.body) });
       await scheduleJob(tx, order);
       await tx.auditLog.create({
         data: {
@@ -2970,6 +2971,8 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ error: 'Order not found' });
     }
     assertMayCancel(by, order);
+    // What was paid is given back, also when a contract or a price changed afterwards.
+    const paid = order.status === OrderStatus.paid ? await getOrderPaymentSummary(id) : null;
     const now = new Date();
     const { waitingWorkspaceIds } = await prisma.$transaction(async (tx) => {
       // Claimed first: a refund must not follow a cancellation that lost against the start.
@@ -2977,9 +2980,10 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
 
       // --- paid: create a refund transaction ---
       if (order.status === OrderStatus.paid) {
-        const contractVersion = order.orderContract?.currentVersion;
-        const refundAmount = contractVersion?.amount ?? agreedPackage(order)?.finalPrice ?? 0;
-        const refundCurrency = contractVersion?.currency ?? 'CAD';
+        const agreed = resolveOrderAmount(order);
+        const captured = paid?.status === 'paid' && paid.lastAmount != null ? paid.lastAmount : null;
+        const refundAmount = captured ?? agreed.amount;
+        const refundCurrency = (captured != null && paid?.currency) || agreed.currency;
         await tx.transaction.create({
           data: {
             customerId: order.customerId,

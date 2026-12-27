@@ -70,6 +70,7 @@ const members: Record<string, string> = { 'provider-1': 'staff', 'staff-1': 'sta
 const contract = (...statuses: ContractVersionStatus[]) => {
   state.versions = statuses.map((status, index) => ({
     id: `version-${index + 1}`, versionNumber: index + 1, status, sentAt: status === ContractVersionStatus.draft ? null : new Date(), sentById: 'owner-1',
+    amount: 79, currency: 'CAD',
   }));
   state.approvedVersionId = state.versions.find((version) => version.status === ContractVersionStatus.approved)?.id ?? null;
 };

@@ -33,7 +33,7 @@ import {
   listContractTemplateDefinitions,
 } from '../lib/contractTemplateCatalog.js';
 import { buildContractTemplateContext, renderContractTemplate } from '../lib/renderContractTemplate.js';
-import { agreeOnPrice, agreedPackage } from '../lib/agreedPrice.js';
+import { CONTRACT_PRICE_RESPONSE, ContractPriceError, agreeOnPrice, agreedPackage, assertContractPrice } from '../lib/agreedPrice.js';
 
 const router = Router({ mergeParams: true });
 
@@ -464,8 +464,8 @@ router.post('/draft-from-ai', async (req: AuthRequest, res: Response) => {
           termsMarkdown: draft.termsMarkdown,
           policiesMarkdown: draft.policiesMarkdown || null,
           scopeSummary: draft.scopeSummary || null,
-          amount: draft.amount,
-          currency: draft.currency,
+          amount: pkg?.finalPrice ?? draft.amount,
+          currency: pkg?.currency ?? draft.currency,
           generatedByAi: true,
           generationPrompt: 'draft-from-ai',
           generationContext: {
@@ -769,6 +769,7 @@ router.post('/:versionId/send', async (req: AuthRequest, res: Response) => {
       if (version.status !== ContractVersionStatus.draft) {
         throw Object.assign(new Error('invalid_state'), { code: 400, msg: 'Only draft versions can be sent' });
       }
+      assertContractPrice(order, version);
       // Writing the order waits for a start or a cancellation at the same moment, and makes it wait for this.
       const open = await tx.order.updateMany({
         where: {
@@ -817,6 +818,7 @@ router.post('/:versionId/send', async (req: AuthRequest, res: Response) => {
     return res.json({ version: updated });
   } catch (err: unknown) {
     const e = err as { code?: number; message?: string; msg?: string };
+    if (err instanceof ContractPriceError) return res.status(409).json(CONTRACT_PRICE_RESPONSE);
     if (err instanceof OrderChangedError) {
       return res.status(409).json({
         code: 'ORDER_CHANGED',
@@ -877,6 +879,9 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
         error: 'This contract was not sent by the business of this order. Ask the business for a new one.',
       });
     }
+
+    // Before the booking is confirmed the package can still change; the customer agrees to what the contract says.
+    if (order.agreedPrice != null || version.amount == null) assertContractPrice(order, version);
 
     const phase = phaseFromStatus(OrderStatus.contracted, order.phase);
     const match = {
@@ -961,6 +966,7 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
     }
     return res.json({ version: vOut, order: oOut });
   } catch (err: unknown) {
+    if (err instanceof ContractPriceError) return res.status(409).json(CONTRACT_PRICE_RESPONSE);
     if (err instanceof ProviderNotEligibleError) return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
     if (err instanceof ProviderCapacityExceededError) return res.status(409).json(CAPACITY_EXCEEDED_RESPONSE);
     if (err instanceof OrderChangedError) {

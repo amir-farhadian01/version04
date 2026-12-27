@@ -32,8 +32,9 @@ class _FakeApi implements OrderJourneyApi, OrderDecisionApi {
     String orderId,
     String attemptId, {
     num? price,
+    String? currency,
   }) => _act(
-    'select $attemptId $price',
+    'select $attemptId $price $currency',
     () => order = {...order, 'status': 'contracted'},
   );
 
@@ -57,11 +58,15 @@ class _FakeApi implements OrderJourneyApi, OrderDecisionApi {
   );
 
   @override
-  Future<void> confirmBooking(String orderId, String packageId, {num? price}) =>
-      _act(
-        'confirm $orderId $packageId $price',
-        () => order = {...order, 'status': 'contracted'},
-      );
+  Future<void> confirmBooking(
+    String orderId,
+    String packageId, {
+    num? price,
+    String? currency,
+  }) => _act(
+    'confirm $orderId $packageId $price $currency',
+    () => order = {...order, 'status': 'contracted'},
+  );
 
   @override
   Future<void> proposeTime(String orderId, DateTime startAt) => _act(
@@ -189,7 +194,7 @@ void main() {
     expect(find.text('CAD 79.00'), findsOneWidget);
     expect(find.text('Booking confirmed'), findsNothing);
     await tap(tester, 'Confirm booking');
-    expect(api.calls, ['confirm order-1 package-1 79']);
+    expect(api.calls, ['confirm order-1 package-1 79 CAD']);
     expect(find.text('Booking confirmed'), findsWidgets);
     expect(find.text('Confirm booking'), findsNothing);
   });
@@ -278,7 +283,7 @@ void main() {
     await tester.ensureVisible(find.text('Select').last);
     await tester.tap(find.text('Select').last);
     await tester.pumpAndSettle();
-    expect(api.calls, ['select attempt-1 79', 'select attempt-2 79']);
+    expect(api.calls, ['select attempt-1 79 CAD', 'select attempt-2 79 CAD']);
     expect(find.text('Booking confirmed'), findsWidgets);
   });
 

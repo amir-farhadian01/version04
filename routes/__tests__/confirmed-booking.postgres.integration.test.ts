@@ -143,14 +143,23 @@ describePostgres('Confirmed booking (PostgreSQL, opt-in disposable target only)'
         { id: matched.id, path: 'confirm-booking', body: { packageId: ids.pkg } },
       ];
 
+      const oldDraft = (await call('post', `${matched.id}/contracts/draft`, 'provider', { title: 'Old price', termsMarkdown: 'Synthetic terms.' })).body.version;
+      const send = (id: string, versionId: string) => call('post', `${id}/contracts/${versionId}/send`, 'provider');
       await setPrice(99);
       for (const { id, path, body } of ways) {
         const refused = await call('post', `${id}/${path}`, 'customer', { ...body, price: 79 });
-        expect([refused.status, refused.body.code]).toEqual([409, 'PRICE_CHANGED']);
+        const otherCurrency = await call('post', `${id}/${path}`, 'customer', { ...body, price: 99, currency: 'USD' });
+        expect([refused, otherCurrency].map((answer) => [answer.status, answer.body.code])).toEqual([[409, 'PRICE_CHANGED'], [409, 'PRICE_CHANGED']]);
         expect(await prisma.order.findUniqueOrThrow({ where: { id }, include: { jobRecord: true } })).toMatchObject({ agreedPrice: null, jobRecord: null });
-        expect((await call('post', `${id}/${path}`, 'customer', { ...body, price: 99 })).status).toBe(200);
+        expect((await call('post', `${id}/${path}`, 'customer', { ...body, price: 99, currency: 'CAD' })).status).toBe(200);
       }
       const waiting = await order(OrderStatus.matched, match);
+      expect((await send(matched.id, oldDraft.id)).body.code).toBe('CONTRACT_PRICE_CHANGED');
+      // Sent before the booking was confirmed at another price: the customer cannot approve it any more.
+      await prisma.contractVersion.update({ where: { id: oldDraft.id }, data: { status: 'sent', sentById: ids.provider, sentAt: new Date() } });
+      const approval = await call('post', `${matched.id}/contracts/${oldDraft.id}/approve`, 'customer');
+      expect([approval.status, approval.body.code]).toEqual([409, 'CONTRACT_PRICE_CHANGED']);
+      await prisma.orderContract.delete({ where: { orderId: matched.id } });
 
       await setPrice(150, 'USD');
       for (const { id } of ways) {
@@ -168,6 +177,19 @@ describePostgres('Confirmed booking (PostgreSQL, opt-in disposable target only)'
         .set('Authorization', `Bearer ${signAccessToken({ userId: ids.provider, role: 'provider', email: 'x@example.invalid' })}`);
       const inInbox = (inbox.body.items as { order: { id: string }; package: { finalPrice: number } }[]).filter((item) => ways.some(({ id }) => id === item.order.id));
       expect(inInbox.map((item) => item.package.finalPrice)).toEqual([99, 99]);
+
+      // A payment made for another amount is given back as it was paid; without one, the agreed price is.
+      const refunds = async (id: string) => {
+        await prisma.order.update({ where: { id }, data: { status: OrderStatus.paid, agreedCurrency: 'USD' } });
+        expect((await call('post', `${id}/cancel`, 'customer', { reason: 'Changed my plans' })).status).toBe(200);
+        const [refund] = await prisma.transaction.findMany({ where: { category: 'order_payment_refund', description: { contains: id } } });
+        return [refund!.amount, refund!.description!.split('currency:')[1]];
+      };
+      await prisma.transaction.create({ data: {
+        customerId: ids.customer, type: 'income', amount: 88, category: 'order_payment_capture', description: `order:${selected.id} currency:CAD`,
+      } });
+      expect(await refunds(selected.id)).toEqual([88, 'CAD']);
+      expect(await refunds(matched.id)).toEqual([99, 'USD']);
 
       // An approved contract that confirms the booking fixes the price that is in the contract.
       const drafted = await call('post', `${waiting.id}/contracts/draft`, 'provider', { title: 'Contract', termsMarkdown: 'Synthetic terms.' });

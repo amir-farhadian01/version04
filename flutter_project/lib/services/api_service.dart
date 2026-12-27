@@ -17,11 +17,12 @@ abstract interface class OrderJourneyApi {
   Future<Map<String, dynamic>> getOrderDetail(String orderId);
   Future<List<Map<String, dynamic>>> getOrderCandidates(String orderId);
 
-  /// [price] is the price the customer saw; the server refuses when it changed.
+  /// [price] and [currency] are what the customer saw; the server refuses when they changed.
   Future<void> selectOrderProvider(
     String orderId,
     String attemptId, {
     num? price,
+    String? currency,
   });
 }
 
@@ -61,8 +62,13 @@ abstract interface class BookingTimeApi {
 
 /// What the customer decides after a business was found.
 abstract interface class OrderDecisionApi implements BookingTimeApi {
-  /// [price] is the price the customer saw; the server refuses when it changed.
-  Future<void> confirmBooking(String orderId, String packageId, {num? price});
+  /// [price] and [currency] are what the customer saw; the server refuses when they changed.
+  Future<void> confirmBooking(
+    String orderId,
+    String packageId, {
+    num? price,
+    String? currency,
+  });
 
   /// Refuses the business that was found and looks for another one.
   Future<void> refuseMatch(String orderId, String packageId);
@@ -737,10 +743,11 @@ class ApiService
     String orderId,
     String attemptId, {
     num? price,
+    String? currency,
   }) async {
     await post(
       '/orders/$orderId/select-provider',
-      body: {'attemptId': attemptId, 'price': ?price},
+      body: {'attemptId': attemptId, 'price': ?price, 'currency': ?currency},
     );
   }
 
@@ -786,11 +793,19 @@ class ApiService
   }
 
   @override
-  Future<void> confirmBooking(String orderId, String packageId, {num? price}) =>
-      post(
-        '/orders/$orderId/confirm-booking',
-        body: <String, dynamic>{'packageId': packageId, 'price': ?price},
-      );
+  Future<void> confirmBooking(
+    String orderId,
+    String packageId, {
+    num? price,
+    String? currency,
+  }) => post(
+    '/orders/$orderId/confirm-booking',
+    body: <String, dynamic>{
+      'packageId': packageId,
+      'price': ?price,
+      'currency': ?currency,
+    },
+  );
 
   @override
   Future<Map<String, dynamic>> getRebooking(String orderId) =>

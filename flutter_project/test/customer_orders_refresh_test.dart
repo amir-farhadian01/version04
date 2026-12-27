@@ -74,6 +74,7 @@ class _KeyboardDetailApi implements OrderJourneyApi {
     String orderId,
     String attemptId, {
     num? price,
+    String? currency,
   }) async {}
 }
 
