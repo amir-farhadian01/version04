@@ -1,31 +1,9 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router, Request, Response } from 'express';
 import { z } from 'zod';
+import { optionalAuthenticate } from '../lib/auth.middleware.js';
 import prisma from '../lib/db.js';
-import { verifyAccessToken } from '../lib/jwt.js';
 
 const router = Router();
-
-// ─── Types ────────────────────────────────────────────────────────────────
-
-interface JwtPayload {
-  userId: string;
-  role: string;
-  email: string;
-}
-
-// ─── Middleware ────────────────────────────────────────────────────────────
-
-function optionalAuth(req: Request, _res: Response, next: NextFunction): void {
-  const authHeader = req.headers.authorization;
-  if (authHeader?.startsWith('Bearer ')) {
-    try {
-      (req as any).user = verifyAccessToken(authHeader.slice(7)) as JwtPayload;
-    } catch {
-      // token invalid — continue as unauthenticated
-    }
-  }
-  next();
-}
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
@@ -46,7 +24,7 @@ export function publishedNewsWhere(now: Date): Record<string, unknown> {
 
 // ─── GET /api/home/banner ──────────────────────────────────────────────────
 // Returns the active home banner (highest sortOrder that is currently active)
-router.get('/banner', optionalAuth, async (req: Request, res: Response) => {
+router.get('/banner', optionalAuthenticate, async (req: Request, res: Response) => {
   try {
     const now = new Date();
     const banners = await prisma.homeBanner.findMany({
@@ -73,7 +51,7 @@ router.get('/banner', optionalAuth, async (req: Request, res: Response) => {
 
 // ─── GET /api/home/news ────────────────────────────────────────────────────
 // Paginated list of published (active, non-expired) news articles
-router.get('/news', optionalAuth, async (req: Request, res: Response) => {
+router.get('/news', optionalAuthenticate, async (req: Request, res: Response) => {
   try {
     const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
     const pageSize = Math.min(50, Math.max(1, parseInt(String(req.query.pageSize ?? '10'), 10) || 10));
@@ -106,7 +84,7 @@ router.get('/news', optionalAuth, async (req: Request, res: Response) => {
 });
 
 // ─── GET /api/home/news/:id ────────────────────────────────────────────────
-router.get('/news/:id', optionalAuth, async (req: Request, res: Response) => {
+router.get('/news/:id', optionalAuthenticate, async (req: Request, res: Response) => {
   try {
     // Same publication predicate as the list endpoint — non-published,
     // inactive, future-dated, expired, or archived articles return 404.
@@ -126,7 +104,7 @@ router.get('/news/:id', optionalAuth, async (req: Request, res: Response) => {
 });
 
 // ─── GET /api/home/weather ─────────────────────────────────────────────────
-router.get('/weather', optionalAuth, async (_req: Request, res: Response) => {
+router.get('/weather', optionalAuthenticate, async (_req: Request, res: Response) => {
   try {
     const config = await prisma.weatherConfig.findFirst({
       where: { isEnabled: true },
@@ -170,7 +148,7 @@ router.get('/weather', optionalAuth, async (_req: Request, res: Response) => {
 
 // ─── GET /api/home/alerts ──────────────────────────────────────────────────
 // Returns active safety alerts (non-expired)
-router.get('/alerts', optionalAuth, async (_req: Request, res: Response) => {
+router.get('/alerts', optionalAuthenticate, async (_req: Request, res: Response) => {
   try {
     const now = new Date();
     const alerts = await prisma.safetyAlert.findMany({
@@ -197,7 +175,7 @@ router.get('/alerts', optionalAuth, async (_req: Request, res: Response) => {
 
 // ─── GET /api/home/utility-links ───────────────────────────────────────────
 // Paginated utility links by category
-router.get('/utility-links', optionalAuth, async (req: Request, res: Response) => {
+router.get('/utility-links', optionalAuthenticate, async (req: Request, res: Response) => {
   try {
     const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(String(req.query.pageSize ?? '20'), 10) || 20));
@@ -231,7 +209,7 @@ const clickBodySchema = z.object({
   ipHash: z.string().optional(),
 });
 
-router.post('/utility-links/:id/click', optionalAuth, async (req: Request, res: Response) => {
+router.post('/utility-links/:id/click', optionalAuthenticate, async (req: Request, res: Response) => {
   try {
     const parsed = clickBodySchema.safeParse(req.body);
     if (!parsed.success) {

@@ -10,6 +10,8 @@ const db = vi.hoisted(() => ({
   order: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
   providerServicePackage: { findFirst: vi.fn() },
   $queryRaw: vi.fn(),
+  company: { findMany: vi.fn() },
+  companyUser: { findMany: vi.fn() },
   offerMatchAttempt: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   service: { groupBy: vi.fn() },
   auditLog: { create: vi.fn() },
@@ -56,6 +58,8 @@ beforeEach(() => {
   });
   db.order.findUnique.mockResolvedValue(order);
   db.offerMatchAttempt.findMany.mockResolvedValue([]);
+  db.company.findMany.mockResolvedValue([{ id: 'workspace-1' }]);
+  db.companyUser.findMany.mockResolvedValue([]);
   db.offerMatchAttempt.updateMany.mockResolvedValue({ count: 1 });
   db.offerMatchAttempt.findUnique.mockResolvedValue(null);
   db.service.groupBy.mockResolvedValue([]);

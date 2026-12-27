@@ -141,6 +141,11 @@ router.post(
         return;
       }
 
+      if (input.orderId && (await prisma.order.count({ where: { id: input.orderId, matchedWorkspaceId: workspaceId } })) === 0) {
+        res.status(400).json({ code: 'ORDER_NOT_FOUND', message: 'This order is not an order of this workspace' });
+        return;
+      }
+
       const startAt = parseISODate(input.startAt);
       const endAt = parseISODate(input.endAt);
 

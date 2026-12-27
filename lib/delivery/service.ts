@@ -43,6 +43,13 @@ function transactionView(prisma: PrismaClient): Tx {
   return prisma as unknown as Tx;
 }
 
+/** A driver profile counts only while its user still belongs to the business. */
+const ownDriver = (userId: string) => ({
+  userId,
+  archivedAt: null,
+  company: { OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
+}) satisfies Prisma.BusinessDriverWhereInput;
+
 async function writeAudit(
   tx: Tx,
   actorId: string,
@@ -456,11 +463,13 @@ export class DeliveryService {
     const result = await withSerializableRetry(this.prisma, async (tx) => {
       const workspace = await assertWorkspaceManager(tx, userId, workspaceId);
       assertDeliveryEnabled(workspace);
-      const order = await tx.order.findFirst({
-        where: { id: rawInput.orderId, matchedWorkspaceId: workspaceId, status: { in: ['paid', 'in_progress'] } },
-        select: { id: true },
+      const order = { id: rawInput.orderId };
+      // Writing the order makes a cancellation at the same moment wait, so that it ends this delivery too.
+      const eligible = await tx.order.updateMany({
+        where: { id: order.id, matchedWorkspaceId: workspaceId, status: { in: ['paid', 'in_progress'] } },
+        data: { updatedAt: now },
       });
-      if (!order) throw notFound('Eligible order not found');
+      if (eligible.count !== 1) throw notFound('Eligible order not found');
       const fulfillment = await tx.fulfillment.create({
         data: {
           orderId: order.id,
@@ -566,7 +575,7 @@ export class DeliveryService {
   async listAssignmentsForSelf(userId: string) {
     const db = transactionView(this.prisma);
     const rows = await db.deliveryAssignment.findMany({
-      where: { businessDriver: { userId, archivedAt: null, company: { deliveryOperationsEnabled: true } } },
+      where: { businessDriver: { ...ownDriver(userId), company: { deliveryOperationsEnabled: true, ...ownDriver(userId).company } } },
       include: { compensationTerm: true, businessDriver: { include: { company: { select: { id: true, name: true, logoUrl: true } } } }, fulfillment: { include: { order: { select: { id: true, status: true, description: true, serviceCatalog: { select: { id: true, name: true, category: true } } } } } } },
       orderBy: { createdAt: 'desc' },
     });
@@ -576,7 +585,7 @@ export class DeliveryService {
   async getAssignmentForSelf(userId: string, assignmentId: string) {
     const db = transactionView(this.prisma);
     const row = await db.deliveryAssignment.findFirst({
-      where: { id: assignmentId, businessDriver: { userId, archivedAt: null, company: { deliveryOperationsEnabled: true } } },
+      where: { id: assignmentId, businessDriver: { ...ownDriver(userId), company: { deliveryOperationsEnabled: true, ...ownDriver(userId).company } } },
       include: { compensationTerm: true, businessDriver: { include: { company: { select: { id: true, name: true, logoUrl: true } } } }, fulfillment: { include: { order: { select: { id: true, status: true, description: true, serviceCatalog: { select: { id: true, name: true, category: true } } } } } } },
     });
     if (!row) throw notFound();
@@ -593,7 +602,7 @@ export class DeliveryService {
         throw new DeliveryError('SLOT_CONFLICT', 409, 'Your plan is being changed at this moment. Try again.');
       }
       const assignment = await tx.deliveryAssignment.findFirst({
-        where: { id: assignmentId, businessDriver: { userId, archivedAt: null } },
+        where: { id: assignmentId, businessDriver: ownDriver(userId) },
         include: { businessDriver: { include: { company: { select: { deliveryOperationsEnabled: true } } } }, fulfillment: true },
       });
       if (!assignment || !assignment.businessDriver.company.deliveryOperationsEnabled) throw notFound();
@@ -666,7 +675,7 @@ export class DeliveryService {
     const now = this.clock();
     const result = await withSerializableRetry(this.prisma, async (tx) => {
       const assignment = await tx.deliveryAssignment.findFirst({
-        where: { id: assignmentId, businessDriver: { userId, archivedAt: null } },
+        where: { id: assignmentId, businessDriver: ownDriver(userId) },
         include: { businessDriver: { include: { company: { select: { deliveryOperationsEnabled: true } } } }, fulfillment: true },
       });
       if (!assignment || !assignment.businessDriver.company.deliveryOperationsEnabled) throw notFound();

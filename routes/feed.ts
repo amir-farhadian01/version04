@@ -1,26 +1,12 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router, Request, Response } from 'express';
+import { optionalAuthenticate } from '../lib/auth.middleware.js';
 import prisma from '../lib/db.js';
-import { verifyAccessToken, JwtPayload } from '../lib/jwt.js';
+import { JwtPayload } from '../lib/jwt.js';
 
 const router = Router();
 
-/**
- * Optional auth middleware — attaches user if token present, continues regardless.
- */
-function optionalAuth(req: Request, _res: Response, next: NextFunction): void {
-  const authHeader = req.headers.authorization;
-  if (authHeader?.startsWith('Bearer ')) {
-    try {
-      (req as any).user = verifyAccessToken(authHeader.slice(7));
-    } catch {
-      // token invalid — continue as unauthenticated
-    }
-  }
-  next();
-}
-
 // GET /api/feed — personalized feed with filtering (auth optional)
-router.get('/', optionalAuth, async (req: Request, res: Response) => {
+router.get('/', optionalAuthenticate, async (req: Request, res: Response) => {
   try {
     const user = (req as any).user as JwtPayload | undefined;
     const userId = user?.userId;

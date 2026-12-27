@@ -1,27 +1,12 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router, Request, Response } from 'express';
+import { optionalAuthenticate } from '../lib/auth.middleware.js';
 import prisma from '../lib/db.js';
-import { verifyAccessToken } from '../lib/jwt.js';
 import { isDataSafe, anonymizeData } from '../lib/privacyThreshold.js';
 
 const router = Router();
 
-/**
- * Optional auth middleware — attaches user if token present, continues regardless.
- */
-function optionalAuth(req: Request, _res: Response, next: NextFunction): void {
-  const authHeader = req.headers.authorization;
-  if (authHeader?.startsWith('Bearer ')) {
-    try {
-      (req as any).user = verifyAccessToken(authHeader.slice(7));
-    } catch {
-      // token invalid — continue as unauthenticated
-    }
-  }
-  next();
-}
-
 // GET /api/home-intelligence/market-data — aggregate market overview for a city/neighborhood
-router.get('/market-data', optionalAuth, async (req: Request, res: Response) => {
+router.get('/market-data', optionalAuthenticate, async (req: Request, res: Response) => {
   try {
     const city = (req.query.city as string) || '';
     const neighborhood = req.query.neighborhood as string | undefined;
@@ -96,7 +81,7 @@ router.get('/market-data', optionalAuth, async (req: Request, res: Response) => 
 });
 
 // GET /api/home-intelligence/service-rates — service rates by location
-router.get('/service-rates', optionalAuth, async (req: Request, res: Response) => {
+router.get('/service-rates', optionalAuthenticate, async (req: Request, res: Response) => {
   try {
     const city = (req.query.city as string) || '';
     const neighborhood = req.query.neighborhood as string | undefined;
@@ -141,7 +126,7 @@ router.get('/service-rates', optionalAuth, async (req: Request, res: Response) =
 });
 
 // GET /api/home-intelligence/demand-analytics — demand analytics with privacy thresholds
-router.get('/demand-analytics', optionalAuth, async (req: Request, res: Response) => {
+router.get('/demand-analytics', optionalAuthenticate, async (req: Request, res: Response) => {
   try {
     const city = (req.query.city as string) || '';
     const neighborhood = req.query.neighborhood as string | undefined;
@@ -215,7 +200,7 @@ router.get('/demand-analytics', optionalAuth, async (req: Request, res: Response
 });
 
 // GET /api/home-intelligence/neighborhood-comparison — compare neighborhoods on key metrics
-router.get('/neighborhood-comparison', optionalAuth, async (req: Request, res: Response) => {
+router.get('/neighborhood-comparison', optionalAuthenticate, async (req: Request, res: Response) => {
   try {
     const city = (req.query.city as string) || '';
 

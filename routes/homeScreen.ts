@@ -1,24 +1,9 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router, Request, Response } from 'express';
+import { optionalAuthenticate } from '../lib/auth.middleware.js';
 import prisma from '../lib/db.js';
-import { verifyAccessToken } from '../lib/jwt.js';
 import { isDataSafe } from '../lib/privacyThreshold.js';
 
 const router = Router();
-
-/**
- * Optional auth middleware — attaches user if token present, continues regardless.
- */
-function optionalAuth(req: Request, _res: Response, next: NextFunction): void {
-  const authHeader = req.headers.authorization;
-  if (authHeader?.startsWith('Bearer ')) {
-    try {
-      (req as any).user = verifyAccessToken(authHeader.slice(7));
-    } catch {
-      // token invalid — continue as unauthenticated
-    }
-  }
-  next();
-}
 
 /**
  * Format a relative time string (e.g., "2h ago", "45m ago").
@@ -64,7 +49,7 @@ function getEventGradient(category: string): [string, string] {
 }
 
 // GET /api/home — aggregated Home screen data
-router.get('/', optionalAuth, async (req: Request, res: Response) => {
+router.get('/', optionalAuthenticate, async (req: Request, res: Response) => {
   try {
     const city = (req.query.city as string) || 'Vaughan';
     const neighborhood = req.query.neighborhood as string | undefined;

@@ -1,10 +1,9 @@
-import { Router, Response, NextFunction } from 'express';
+import { Router, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
-import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { authenticate, AuthRequest, optionalAuthenticate } from '../lib/auth.middleware.js';
 import { moderateMessage } from '../lib/chatModeration.js';
 import { publish } from '../lib/bus.js';
-import { verifyAccessToken } from '../lib/jwt.js';
 
 const router = Router();
 
@@ -98,22 +97,10 @@ function moderatePostCaption(caption: string | null | undefined): {
 
 // ─── Optional Auth Middleware ──────────────────────────────────────────────
 
-function optionalAuth(req: AuthRequest, _res: Response, next: NextFunction): void {
-  const authHeader = req.headers.authorization;
-  if (authHeader?.startsWith('Bearer ')) {
-    try {
-      req.user = verifyAccessToken(authHeader.slice(7));
-    } catch {
-      // token invalid — continue as unauthenticated
-    }
-  }
-  next();
-}
-
 // ─── POSTS ─────────────────────────────────────────────────────────────────
 
 // GET /api/social/posts/feed — Public/authenticated feed
-router.get('/posts/feed', optionalAuth, async (req: AuthRequest, res: Response) => {
+router.get('/posts/feed', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
   try {
     const query = feedQuerySchema.parse(req.query);
     const userId = req.user?.userId;
@@ -306,7 +293,7 @@ router.get('/posts/saved', authenticate, async (req: AuthRequest, res: Response)
 });
 
 // GET /api/social/posts/:id — Single post with comments
-router.get('/posts/:id', optionalAuth, async (req: AuthRequest, res: Response) => {
+router.get('/posts/:id', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
   try {
     const postId = req.params.id;
     const userId = req.user?.userId;
@@ -670,7 +657,7 @@ function mapComment(c: Record<string, unknown>, userId?: string) {
 }
 
 // GET /api/social/posts/:id/comments — List top-level comments (paginated)
-router.get('/posts/:id/comments', optionalAuth, async (req: AuthRequest, res: Response) => {
+router.get('/posts/:id/comments', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
   try {
     const postId = req.params.id;
     const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
@@ -905,7 +892,7 @@ router.delete('/posts/:id/comments/:commentId', authenticate, async (req: AuthRe
 // ─── STORIES ───────────────────────────────────────────────────────────────
 
 // GET /api/social/stories/feed — Stories from followed users + nearby
-router.get('/stories/feed', optionalAuth, async (req: AuthRequest, res: Response) => {
+router.get('/stories/feed', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.userId;
     const now = new Date();

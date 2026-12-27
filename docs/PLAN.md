@@ -82,6 +82,7 @@ Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-
 - Uploads accept a list of allowed file types.
 - The admin match, a payment and a quote each change an order only in the states that allow it.
 - The inbox of a business no longer lists a request as won after the customer refused that business.
+- A driver whose delivery was cancelled or given to somebody else no longer reads its exact address.
 - The mobile app can load more than the newest bookings of a business; the web already does.
 - The pages for group and repeated sessions of an order let nobody in; repair them with the same rule for who acts for a business.
 - Order chat: a business sees the same limited data as in its inbox until the customer picks it, and members with the `client` role do not read it. These are chat files: ask Amir first.

@@ -209,11 +209,14 @@ export default function BusinessMessages() {
 
   const [hasMore, setHasMore] = useState(false)
   const lastRequest = useRef(0)
+  // An action can end after another tab was opened: it then loads what is shown now.
+  const shown = useRef({ tab: activeTab, pages: 1 })
 
   /** Loads the pages from the start again, so that an order that moved is not missed. */
-  const fetchOrders = async (pages = 1) => {
+  const fetchOrders = async (pages = shown.current.pages) => {
     if (!workspaceId) return
     const request = ++lastRequest.current
+    const { tab } = shown.current
     setLoading(true)
     setError(null)
     try {
@@ -221,7 +224,7 @@ export default function BusinessMessages() {
       let total = 0
       for (let page = 1; page <= pages; page += 1) {
         const res = await api.get<ProviderOrdersResponse>('/orders/provider/me', {
-          params: { status: STATUSES[activeTab], page, pageSize: PAGE_SIZE },
+          params: { status: STATUSES[tab], page, pageSize: PAGE_SIZE },
         })
         items.push(...(res.data.items ?? []))
         total = res.data.total ?? 0
@@ -229,6 +232,7 @@ export default function BusinessMessages() {
       if (request !== lastRequest.current) return
       setOrders([...new Map(items.map((item) => [item.id, mapApiOrder(item, workspaceId)])).values()])
       setHasMore(total > pages * PAGE_SIZE)
+      shown.current.pages = pages
     } catch (err: unknown) {
       if (request !== lastRequest.current) return
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to load orders'
@@ -238,10 +242,12 @@ export default function BusinessMessages() {
     }
   }
 
-  useEffect(() => { fetchOrders() }, [workspaceId, activeTab])
+  useEffect(() => {
+    shown.current = { tab: activeTab, pages: 1 }
+    fetchOrders()
+  }, [workspaceId, activeTab])
 
-  const loadedPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE))
-  const refresh = () => fetchOrders(loadedPages)
+  const refresh = () => fetchOrders()
   const inTab = orders.filter((order) => STATUSES[activeTab].includes(order.status))
 
   const renderTabContent = () => {
@@ -336,7 +342,7 @@ export default function BusinessMessages() {
           <button
             type="button"
             disabled={loading}
-            onClick={() => fetchOrders(loadedPages + 1)}
+            onClick={() => fetchOrders(shown.current.pages + 1)}
             style={{
               display: 'block', margin: '12px auto', padding: '10px 18px', borderRadius: 10, border: '1px solid var(--border)',
               background: 'transparent', color: 'var(--primary)', fontSize: 13, fontWeight: 600, cursor: 'pointer',

@@ -6,8 +6,8 @@ import { BaseOrderStatus, ContractVersionStatus, OrderKind, OrderStatus, Payment
 // Start, finish and CRM stages of a confirmed booking: real routers and authentication, mocked persistence.
 const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn() },
-  company: { findUnique: vi.fn() },
-  companyUser: { findUnique: vi.fn() },
+  company: { findUnique: vi.fn(), findMany: vi.fn() },
+  companyUser: { findUnique: vi.fn(), findMany: vi.fn() },
   serviceCatalog: { findUnique: vi.fn() },
   order: {
     findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), findFirst: vi.fn(), count: vi.fn(), update: vi.fn(), updateMany: vi.fn(),
@@ -574,6 +574,8 @@ describe('POST /accept-invite with another amount', () => {
     db.offerMatchAttempt.findMany.mockResolvedValue([]);
     db.offerMatchAttempt.findFirst.mockResolvedValue({ id: 'attempt-1', packageId: 'package-1', workspaceId: 'workspace-1' });
     db.offerMatchAttempt.updateMany.mockResolvedValue({ count: 1 });
+    db.company.findMany.mockResolvedValue([{ id: 'workspace-1' }]);
+    db.companyUser.findMany.mockResolvedValue([]);
     const response = await post('accept-invite', 'provider-1', { accepted: true, counterOfferAmount });
     expect(response.status).toBe(400);
     expect(response.body.code).toBe('COUNTER_OFFER_NOT_SUPPORTED');

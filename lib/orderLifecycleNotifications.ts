@@ -329,7 +329,7 @@ export async function notifyProviderQuoteAcceptedFromEvent(data: unknown): Promi
       workspace: {
         select: {
           ownerId: true,
-          members: { select: { userId: true } },
+          members: { where: { role: { not: 'client' } }, select: { userId: true } },
         },
       },
     },
@@ -374,7 +374,7 @@ export async function notifyProviderQuoteRejectedFromEvent(data: unknown): Promi
       workspace: {
         select: {
           ownerId: true,
-          members: { select: { userId: true } },
+          members: { where: { role: { not: 'client' } }, select: { userId: true } },
         },
       },
     },
@@ -479,7 +479,7 @@ export async function notifyEscrowReleasedFromEvent(data: unknown): Promise<void
       matchedWorkspace: {
         select: {
           ownerId: true,
-          members: { select: { userId: true } },
+          members: { where: { role: { not: 'client' } }, select: { userId: true } },
         },
       },
     },
@@ -488,7 +488,7 @@ export async function notifyEscrowReleasedFromEvent(data: unknown): Promise<void
 
   // Collect all provider user IDs from workspace owner + members
   const providerUserIds = new Set<string>();
-  if (order.matchedProviderId) providerUserIds.add(order.matchedProviderId);
+  if (order.matchedProviderId && !order.matchedWorkspace) providerUserIds.add(order.matchedProviderId);
   if (order.matchedWorkspace?.ownerId) providerUserIds.add(order.matchedWorkspace.ownerId);
   if (order.matchedWorkspace?.members) {
     for (const m of order.matchedWorkspace.members) {
@@ -524,7 +524,7 @@ export async function notifyEscrowReleased(orderId: string, amount: number): Pro
       matchedWorkspace: {
         select: {
           ownerId: true,
-          members: { select: { userId: true } },
+          members: { where: { role: { not: 'client' } }, select: { userId: true } },
         },
       },
     },
@@ -533,7 +533,7 @@ export async function notifyEscrowReleased(orderId: string, amount: number): Pro
 
   // Collect all provider user IDs from workspace owner + members
   const providerUserIds = new Set<string>();
-  if (order.matchedProviderId) providerUserIds.add(order.matchedProviderId);
+  if (order.matchedProviderId && !order.matchedWorkspace) providerUserIds.add(order.matchedProviderId);
   if (order.matchedWorkspace?.ownerId) providerUserIds.add(order.matchedWorkspace.ownerId);
   if (order.matchedWorkspace?.members) {
     for (const m of order.matchedWorkspace.members) {

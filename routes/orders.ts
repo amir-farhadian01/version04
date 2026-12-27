@@ -36,7 +36,7 @@ import {
 } from '../lib/matching/roundRobin.js';
 import {
   actsForBusinessOf,
-  assertWorkspaceMember,
+  assertWorkspaceCrmAccess,
   listMyBusinessWorkspaces,
   WorkspaceAccessError,
 } from '../lib/workspaceAccess.js';
@@ -2113,7 +2113,7 @@ router.post('/:id/review-customer', async (req: AuthRequest, res: Response) => {
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
-    if (order.matchedProviderId !== reviewerId) {
+    if (order.matchedProviderId !== reviewerId || !(await actsForBusinessOf(reviewerId, order))) {
       return res.status(403).json({ error: 'Only the matched provider can review the customer' });
     }
     if (order.status !== OrderStatus.completed) {
@@ -2771,11 +2771,16 @@ router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {
     await expireStaleAttempts(id);
 
     const attempt = await prisma.offerMatchAttempt.findFirst({
-      where: { offerId: id, providerId: userId, status: MatchAttemptStatus.invited },
-      select: { id: true, packageId: true, workspaceId: true },
+      where: {
+        offerId: id,
+        providerId: userId,
+        status: MatchAttemptStatus.invited,
+        // Somebody who left a business no longer answers for it.
+        workspaceId: { in: (await listMyBusinessWorkspaces(userId)).map((workspace) => workspace.id) },
+      },
+      select: { id: true, packageId: true },
     });
-    // Somebody who left the business no longer answers for it.
-    if (!attempt || !(await actsForBusinessOf(userId, { matchedProviderId: userId, matchedWorkspaceId: attempt.workspaceId }))) {
+    if (!attempt) {
       return res.status(404).json({ error: 'No active invitation found for this provider on this order' });
     }
 
@@ -3063,7 +3068,7 @@ router.put('/:id/assign-staff', authenticate, async (req: AuthRequest, res: Resp
       return res.status(400).json({ error: 'Order has no matched workspace' });
     }
     try {
-      await assertWorkspaceMember(userId, order.matchedWorkspaceId);
+      await assertWorkspaceCrmAccess(userId, order.matchedWorkspaceId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) {
         return res.status(403).json({ error: 'Forbidden: not a workspace member' });

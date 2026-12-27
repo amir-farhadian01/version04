@@ -56,6 +56,24 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
   next();
 }
 
+/** For public pages that show more to somebody signed in. A token that `authenticate` refuses counts as no token. */
+export async function optionalAuthenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
+  const authHeader = req.headers.authorization;
+  if (authHeader?.startsWith('Bearer ')) {
+    try {
+      const token = authHeader.slice(7);
+      const decoded = verifyAccessToken(token);
+      const dbUser = await prisma.user.findUnique({ where: { id: decoded.userId }, select: { role: true, status: true } });
+      if (dbUser && dbUser.status !== 'suspended' && !(await isTokenBlacklisted(token))) {
+        (req as AuthRequest).user = { ...decoded, role: dbUser.role };
+      }
+    } catch {
+      // Goes on as a guest.
+    }
+  }
+  next();
+}
+
 export function requireRole(...roles: string[]) {
   return (req: AuthRequest, res: Response, next: NextFunction): void => {
     if (!req.user) {

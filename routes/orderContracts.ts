@@ -10,7 +10,7 @@ import { publish } from '../lib/bus.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { phaseFromStatus } from '../lib/orderPhase.js';
 import { customerForBusiness, customerPickedBusiness, hideContactInOrder, hideInText } from '../lib/customerContact.js';
-import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { actsForBusinessOf, assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import { userHasActiveInboxAttemptForOrder } from '../lib/orderNegotiationAccess.js';
 import { generateContractDraft } from '../lib/contractDraft.js';
 import { analyzeMismatch } from '../lib/contractMismatchGuard.js';
@@ -126,15 +126,8 @@ async function resolveParticipantRole(
   if (!uid || !role) return 'forbidden';
   if (ADMIN_ROLES.has(role)) return 'admin';
   if (uid === order.customerId) return 'customer';
-  if (order.matchedWorkspaceId) {
-    try {
-      // The business side only: a member with the `client` role is a customer of the workspace.
-      await assertWorkspaceCrmAccess(uid, order.matchedWorkspaceId);
-      return 'provider';
-    } catch (e) {
-      if (!(e instanceof WorkspaceAccessError)) throw e;
-    }
-  }
+  // The business side only: a member with the `client` role is a customer of the workspace.
+  if (await actsForBusinessOf(uid, order)) return 'provider';
   if (!order.matchedProviderId && (await userHasActiveInboxAttemptForOrder(uid, order.id, { businessSideOnly: true }))) {
     return 'invited_provider';
   }

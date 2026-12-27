@@ -216,6 +216,22 @@ describe('actions of the business', () => {
     expect(post).toHaveBeenCalledWith('/orders/order-1/time-proposals/proposal-1/accept')
   })
 
+  it('loads the tab that is shown when an action ends after a change of tab', async () => {
+    const cancelled = { ...confirmed, status: 'cancelled', cancelReason: 'Changed my plans', cancelledBy: 'customer' }
+    get.mockImplementation(async (_path: string, { params }: { params: { status: string[] } }) =>
+      order(params.status.includes('cancelled') ? cancelled : confirmed))
+    let finish = (_value: object) => {}
+    post.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
+    openMessages()
+    await click('Start work')
+    await click('History')
+    await screen.findByText('Cancelled by the customer')
+    finish({ data: {} })
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(3))
+    expect(get.mock.calls[2][1].params.status).toEqual(['cancelled'])
+    expect(await screen.findByText('Cancelled by the customer')).toBeInTheDocument()
+  })
+
   it('shows who cancelled an order and why', async () => {
     get.mockResolvedValue(order({ ...confirmed, status: 'cancelled', cancelReason: 'Changed my plans', cancelledBy: 'customer' }))
     openMessages()

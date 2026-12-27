@@ -13,7 +13,7 @@ import {
 import { phaseFromStatus } from '../lib/orderPhase.js';
 import { capturePaymentForOrder, initiatePaymentForOrder } from '../lib/stripeService.js';
 import { paymentProviders } from '../lib/paymentProvider.js';
-import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { actsForBusinessOf } from '../lib/workspaceAccess.js';
 import { userHasActiveInboxAttemptForOrder } from '../lib/orderNegotiationAccess.js';
 
 const router = Router({ mergeParams: true });
@@ -31,18 +31,7 @@ async function paymentStatusAudience(
   const role = req.user?.role;
   if (!uid || !role) return 'deny';
   if (uid === order.customerId || STAFF_ROLES.has(role)) return 'full';
-  if (order.matchedWorkspaceId) {
-    try {
-      await assertWorkspaceCrmAccess(uid, order.matchedWorkspaceId);
-      return 'full';
-    } catch (e) {
-      if (e instanceof WorkspaceAccessError) {
-        // not a member of matched workspace — may still be an invited inbox workspace
-      } else {
-        throw e;
-      }
-    }
-  }
+  if (await actsForBusinessOf(uid, order)) return 'full';
   if (!order.matchedProviderId && (await userHasActiveInboxAttemptForOrder(uid, order.id))) {
     return 'inbox_preview';
   }

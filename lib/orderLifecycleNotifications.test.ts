@@ -104,14 +104,14 @@ describe('notifyEscrowReleased', () => {
         matchedWorkspace: {
           select: {
             ownerId: true,
-            members: { select: { userId: true } },
+            members: { where: { role: { not: 'client' } }, select: { userId: true } },
           },
         },
       },
     });
 
-    // Should create notifications for provider-1, owner-1, member-1, member-2
-    expect(prisma.notification.create).toHaveBeenCalledTimes(4);
+    // provider-1 is not a member any more: only the owner and the members, owner-1, member-1, member-2
+    expect(prisma.notification.create).toHaveBeenCalledTimes(3);
 
     // Check one of the calls
     expect(prisma.notification.create).toHaveBeenCalledWith({

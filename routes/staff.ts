@@ -232,6 +232,17 @@ router.delete('/:workspaceId/:userId', authenticate, async (req: AuthRequest, re
       return res.status(400).json({ error: 'Cannot remove the workspace owner' });
     }
 
+    const liveDriverWork = await prisma.deliveryAssignment.count({
+      where: {
+        businessDriver: { companyId: workspaceId, userId },
+        status: { in: ['offered', 'accepted'] },
+        fulfillment: { status: { in: ['assigned', 'accepted', 'picked_up', 'in_transit'] } },
+      },
+    });
+    if (liveDriverWork > 0) {
+      return res.status(409).json({ code: 'LIVE_DRIVER_WORK', error: 'This member still has a delivery to finish' });
+    }
+
     // Remove staff assignments first
     await prisma.packageStaffAssignment.deleteMany({
       where: { staffId: userId, package: { workspaceId } },
