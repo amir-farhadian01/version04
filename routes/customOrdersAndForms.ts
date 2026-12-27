@@ -4,6 +4,12 @@ import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import {
+  assertBookingPartyEligible,
+  PROVIDER_NOT_ELIGIBLE_RESPONSE,
+  ProviderNotEligibleError,
+  requireBookablePackage,
+} from '../lib/providerEligibility.js';
+import {
   computeOverallScheduleWindow,
   CustomBundleOrderSchema,
   CustomIntakeFormSchema,
@@ -40,7 +46,52 @@ function mapBaseStatusToOrderStatus(baseStatus: BaseOrderStatus): OrderStatus {
   }
 }
 
+/** Statuses that mean the customer is committed to the business. */
+const COMMITTED_STATUSES: ReadonlySet<OrderStatus> = new Set([
+  OrderStatus.contracted,
+  OrderStatus.paid,
+  OrderStatus.in_progress,
+  OrderStatus.completed,
+  OrderStatus.disputed,
+  OrderStatus.closed,
+]);
+
+/**
+ * A custom bundle names its business when the customer sends it. Any other order
+ * needs a selection first (`matched`). A cancelled order has no choice left.
+ */
+function customerChoseBusiness(order: {
+  orderKind: OrderKind;
+  status: OrderStatus;
+  cancelledAt: Date | null;
+}): boolean {
+  if (order.cancelledAt || order.status === OrderStatus.cancelled) return false;
+  return (
+    order.orderKind === OrderKind.custom_bundle ||
+    order.status === OrderStatus.matched ||
+    COMMITTED_STATUSES.has(order.status)
+  );
+}
+
+class OrderStageConflictError extends Error {}
+
 function handleRouteError(res: Response, err: unknown): void {
+  if (err instanceof ProviderNotEligibleError) {
+    res.status(409).json({
+      status: 'error',
+      code: PROVIDER_NOT_ELIGIBLE_RESPONSE.code,
+      error: PROVIDER_NOT_ELIGIBLE_RESPONSE.message,
+    });
+    return;
+  }
+  if (err instanceof OrderStageConflictError) {
+    res.status(409).json({
+      status: 'error',
+      code: 'ORDER_CHANGED',
+      error: 'The order changed in the meantime. Reload it and try again.',
+    });
+    return;
+  }
   if (err instanceof WorkspaceAccessError) {
     res.status(err.statusCode).json({
       status: 'error',
@@ -327,6 +378,17 @@ customBundleOrdersRoutes.post(
       });
 
       const createdOrder = await prisma.$transaction(async (tx) => {
+        await assertBookingPartyEligible(tx, {
+          packageId: null,
+          providerId: workspace.ownerId,
+          workspaceId,
+        });
+        for (const packageId of new Set(packageIds)) {
+          const pkg = packageById.get(packageId);
+          if (!pkg) throw new ProviderNotEligibleError();
+          await requireBookablePackage(tx, { packageId, providerId: pkg.providerId, workspaceId });
+        }
+
         const order = await tx.order.create({
           data: {
             customerId: req.user!.userId,
@@ -413,7 +475,14 @@ customBundleOrdersRoutes.patch(
 
       const order = await prisma.order.findUnique({
         where: { id: req.params.id },
-        select: { id: true, matchedWorkspaceId: true, status: true, currentStageId: true },
+        select: {
+          id: true,
+          matchedWorkspaceId: true,
+          status: true,
+          currentStageId: true,
+          orderKind: true,
+          cancelledAt: true,
+        },
       });
       if (!order) {
         res.status(404).json({ status: 'error', error: 'Order not found' });
@@ -451,15 +520,50 @@ customBundleOrdersRoutes.patch(
         return;
       }
 
-      const nextOrderStatus = mapBaseStatusToOrderStatus(stage.baseStatus);
+      const stageStatus = mapBaseStatusToOrderStatus(stage.baseStatus);
+      if (order.status === OrderStatus.cancelled && stageStatus !== OrderStatus.cancelled) {
+        res.status(409).json({
+          status: 'error',
+          code: 'ORDER_CANCELLED',
+          error: 'A cancelled order cannot be reopened by the business',
+        });
+        return;
+      }
+      const chosen = customerChoseBusiness(order);
+      if (COMMITTED_STATUSES.has(stageStatus) && !chosen) {
+        res.status(409).json({
+          status: 'error',
+          code: 'CUSTOMER_CHOICE_REQUIRED',
+          error: 'The customer has not chosen this business for the order yet',
+        });
+        return;
+      }
+
+      // An earlier CRM stage must not erase the customer's selection, which only the status records.
+      const keepsSelection =
+        chosen &&
+        order.orderKind !== OrderKind.custom_bundle &&
+        stageStatus !== OrderStatus.cancelled &&
+        !COMMITTED_STATUSES.has(stageStatus);
+      const nextOrderStatus = keepsSelection ? order.status : stageStatus;
 
       const updatedOrder = await prisma.$transaction(async (tx) => {
-        const updated = await tx.order.update({
-          where: { id: order.id },
+        const moved = await tx.order.updateMany({
+          // The rules above were checked against this state of the order.
+          where: {
+            id: order.id,
+            status: order.status,
+            matchedWorkspaceId: order.matchedWorkspaceId,
+            cancelledAt: order.cancelledAt,
+          },
           data: {
             currentStageId: stage.id,
             status: nextOrderStatus,
           },
+        });
+        if (moved.count !== 1) throw new OrderStageConflictError();
+        const updated = await tx.order.findUniqueOrThrow({
+          where: { id: order.id },
           include: {
             currentStage: true,
             lineItems: true,

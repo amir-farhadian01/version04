@@ -4,8 +4,8 @@ import express from 'express';
 import { BaseOrderStatus, OrderKind, OrderStatus } from '@prisma/client';
 
 const db = vi.hoisted(() => ({
-  user: { findUnique: vi.fn() },
-  company: { findUnique: vi.fn() },
+  user: { findUnique: vi.fn(), count: vi.fn().mockResolvedValue(1) },
+  company: { findUnique: vi.fn(), count: vi.fn().mockResolvedValue(1) },
   companyUser: { findUnique: vi.fn() },
   customIntakeForm: { findFirst: vi.fn(), updateMany: vi.fn(), create: vi.fn() },
   workspacePipelineStage: {
@@ -15,8 +15,8 @@ const db = vi.hoisted(() => ({
     deleteMany: vi.fn(),
     createMany: vi.fn(),
   },
-  providerServicePackage: { findMany: vi.fn() },
-  order: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  providerServicePackage: { findMany: vi.fn(), findFirst: vi.fn().mockResolvedValue({ maxDailyBookings: 10 }) },
+  order: { create: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), updateMany: vi.fn() },
   auditLog: { create: vi.fn() },
   $transaction: vi.fn(),
 }));
@@ -225,7 +225,7 @@ describe('Custom Bundle Order & CRM Stage Update APIs', () => {
       .send({ stageId: 'st-cancel' });
 
     expect(res.status).toBe(400);
-    expect(db.order.update).not.toHaveBeenCalled();
+    expect(db.order.updateMany).not.toHaveBeenCalled();
   });
 
   it('updates pipeline stage and writes audit log for authorized workspace member', async () => {
@@ -241,7 +241,8 @@ describe('Custom Bundle Order & CRM Stage Update APIs', () => {
       name: 'ارزیابی فنی',
       baseStatus: BaseOrderStatus.InReview,
     });
-    db.order.update.mockResolvedValue({
+    db.order.updateMany.mockResolvedValue({ count: 1 });
+    db.order.findUniqueOrThrow.mockResolvedValue({
       id: 'order-1',
       status: OrderStatus.matching,
       currentStageId: 'st-2',

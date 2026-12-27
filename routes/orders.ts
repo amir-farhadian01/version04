@@ -841,11 +841,13 @@ router.post('/walk-in', async (req: AuthRequest, res: Response) => {
       providerId: string;
       serviceCatalogId: string;
       isActive: boolean;
+      archivedAt: null;
       id?: string;
     } = {
       providerId,
       serviceCatalogId,
       isActive: true,
+      archivedAt: null,
     };
     if (packageId) {
       packageWhere.id = packageId;
@@ -896,6 +898,11 @@ router.post('/walk-in', async (req: AuthRequest, res: Response) => {
     const result = await prisma.$transaction(async (tx) => {
       const lockKey = JSON.stringify(['direct-booking', providerId]);
       await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await requireBookablePackage(tx, {
+        packageId: providerPackage.id,
+        providerId,
+        workspaceId: providerPackage.workspaceId,
+      });
       const dayStart = new Date(scheduledAt);
       dayStart.setHours(0, 0, 0, 0);
       const dayEnd = new Date(dayStart);
@@ -1017,6 +1024,9 @@ router.post('/walk-in', async (req: AuthRequest, res: Response) => {
 
     res.status(201).json({ data: created ? await orderToCustomerJson(created) : result });
   } catch (err: unknown) {
+    if (err instanceof ProviderNotEligibleError) {
+      return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+    }
     console.error(err);
     res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
   }
