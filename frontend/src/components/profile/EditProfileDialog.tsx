@@ -81,8 +81,9 @@ export function EditProfileDialog({ user, displayName, onClose, onSaved, refresh
     const now = { ...saved }
     for (const field of changed) {
       try {
-        await changes[field]()
-        now[field] = next[field]
+        const answer = await changes[field]() as { data?: { newUsername?: string } } | undefined
+        // The server writes a username its own way, such as `sam-lee` for `Sam Lee`.
+        now[field] = answer?.data?.newUsername ?? next[field]
       } catch (err) {
         problems[field] = apiErrorMessage(err, 'This could not be saved. Please try again.')
       }
@@ -92,6 +93,7 @@ export function EditProfileDialog({ user, displayName, onClose, onSaved, refresh
     if (Object.keys(problems).length === 0) { onSaved(); return }
     // What was saved stays saved; the rest stays here to be corrected.
     setSaved(now)
+    setForm((current) => ({ ...current, username: problems.username ? current.username : now.username }))
     setErrors(problems)
   }
 

@@ -119,8 +119,11 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
     for (final field in send.keys) {
       if (next[field] == _saved[field]) continue;
       try {
-        await send[field]!();
-        _saved[field] = next[field]!;
+        final answer = await send[field]!();
+        // The server writes a username its own way: `sam-lee` for `Sam Lee`.
+        final username = answer is Map ? answer['newUsername'] : null;
+        _saved[field] = username is String ? username : next[field]!;
+        if (username is String) _fields[field]!.text = username;
         _savedSomething = true;
       } catch (error) {
         problems[field] = error is ApiException

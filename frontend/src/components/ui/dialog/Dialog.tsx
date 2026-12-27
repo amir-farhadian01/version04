@@ -143,7 +143,8 @@ export function Dialog({
         aria-labelledby={labelledBy ?? titleId}
         aria-describedby={describedBy ?? (description ? descriptionId : undefined)}
         tabIndex={-1}
-        className={className}
+        // The backdrop is positioned, so the panel must be too, or it lies under it and gets no clicks.
+        className={`relative ${className}`}
         style={dialogStyle}
         onClick={onDialogClick}
         onKeyDown={onDialogKeyDown}

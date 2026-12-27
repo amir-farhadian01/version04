@@ -465,7 +465,7 @@ export default function Profile() {
           </div>
         )}
         {addrModal && (
-          <Dialog title={addrModal.existing ? 'Edit Address' : 'Add Address'} labelledBy="address-subscreen-modal-title" onClose={closeAddress} returnFocusRef={addressTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6 max-h-[90vh] overflow-y-auto">
+          <Dialog title={addrModal.existing ? 'Edit Address' : 'Add Address'} labelledBy="address-subscreen-modal-title" onClose={closeAddress} closeOnBackdrop={false} returnFocusRef={addressTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6 max-h-[90vh] overflow-y-auto">
               <h3 id="address-subscreen-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{addrModal.existing ? 'Edit Address' : 'Add Address'}</h3>
               {addressFields}
               <div className="flex justify-end gap-3 mt-5">
@@ -511,7 +511,7 @@ export default function Profile() {
           </div>
         )}
         {carModal && (
-          <Dialog title={carModal.existing ? 'Edit Car' : 'Add Car'} labelledBy="car-subscreen-modal-title" onClose={closeCar} returnFocusRef={carTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6 max-h-[90vh] overflow-y-auto">
+          <Dialog title={carModal.existing ? 'Edit Car' : 'Add Car'} labelledBy="car-subscreen-modal-title" onClose={closeCar} closeOnBackdrop={false} returnFocusRef={carTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6 max-h-[90vh] overflow-y-auto">
               <h3 id="car-subscreen-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{carModal.existing ? 'Edit Car' : 'Add Car'}</h3>
               {carFields}
               <div className="flex justify-end gap-3 mt-5">
@@ -696,7 +696,7 @@ export default function Profile() {
 
       {/* ── Address Form Modal ── */}
       {addrModal && (
-        <Dialog title={addrModal.existing ? 'Edit Address' : 'Add Address'} labelledBy="address-modal-title" onClose={closeAddress} returnFocusRef={addressTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6 max-h-[90vh] overflow-y-auto">
+        <Dialog title={addrModal.existing ? 'Edit Address' : 'Add Address'} labelledBy="address-modal-title" onClose={closeAddress} closeOnBackdrop={false} returnFocusRef={addressTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6 max-h-[90vh] overflow-y-auto">
             <h3 id="address-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{addrModal.existing ? 'Edit Address' : 'Add Address'}</h3>
             {addressFields}
             <div className="flex justify-end gap-3 mt-5">
@@ -708,7 +708,7 @@ export default function Profile() {
 
       {/* ── Car Form Modal ── */}
       {carModal && (
-        <Dialog title={carModal.existing ? 'Edit Car' : 'Add Car'} labelledBy="car-modal-title" onClose={closeCar} returnFocusRef={carTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6 max-h-[90vh] overflow-y-auto">
+        <Dialog title={carModal.existing ? 'Edit Car' : 'Add Car'} labelledBy="car-modal-title" onClose={closeCar} closeOnBackdrop={false} returnFocusRef={carTriggerRef} overlayClassName="z-[1000] items-center" backdropClassName="bg-black/50" className="bg-nh-surface rounded-2xl w-full max-w-sm mx-4 p-6 max-h-[90vh] overflow-y-auto">
             <h3 id="car-modal-title" className="text-nh-text font-display font-semibold text-lg mb-4">{carModal.existing ? 'Edit Car' : 'Add Car'}</h3>
             {carFields}
             <div className="flex justify-end gap-3 mt-5">

@@ -98,4 +98,9 @@ describe('Dialog', () => {
     fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })
     expect(last).toHaveFocus()
   })
+
+  it('puts the panel above its backdrop, so that a tap on it does not close it', () => {
+    render(<Dialog title="Plain" onClose={() => {}} className="bg-nh-surface">Body</Dialog>)
+    expect(screen.getByRole('dialog', { name: 'Plain' })).toHaveClass('relative')
+  })
 })
