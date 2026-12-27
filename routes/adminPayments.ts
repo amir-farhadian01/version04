@@ -1,7 +1,7 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
-import { authenticate, isAdmin, type AuthRequest } from '../lib/auth.middleware.js';
+import { authenticate, isAdmin, requireRole, type AuthRequest } from '../lib/auth.middleware.js';
 import { getCommissionSummary, getCommissionByProvider } from '../lib/commissionTracking.js';
 import { refundPaymentForOrder } from '../lib/stripeService.js';
 
@@ -569,18 +569,12 @@ router.post('/:orderId/refund', async (req: AuthRequest, res: Response) => {
 });
 
 // POST /admin/payments/:orderId/stripe-payout — Stripe Connect payout to provider
-const payoutSchema = z.object({
-  stripeAccountId: z.string().min(1, 'stripeAccountId is required'),
-});
-
-router.post('/:orderId/stripe-payout', async (req: AuthRequest, res: Response) => {
+router.post('/:orderId/stripe-payout', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const orderId = req.params.orderId?.trim();
     if (!orderId) {
       return res.status(400).json({ code: 'MISSING_ORDER_ID', message: 'orderId is required' });
     }
-
-    const input = payoutSchema.parse(req.body);
 
     const payment = await prisma.payment.findUnique({ where: { orderId } });
     if (!payment) {
@@ -591,12 +585,17 @@ router.post('/:orderId/stripe-payout', async (req: AuthRequest, res: Response) =
       return res.status(400).json({ code: 'NO_STRIPE_PI', message: 'No Stripe PaymentIntent associated — payment was likely internal only' });
     }
 
+    // Always the account of the business that did the work, never one from the request.
+    const order = await prisma.order.findUnique({ where: { id: orderId }, select: { matchedWorkspace: { select: { stripeAccountId: true } } } });
+    const account = order?.matchedWorkspace?.stripeAccountId;
+    if (!account) return res.status(400).json({ code: 'NO_STRIPE_ACCOUNT', message: 'This business has not connected a Stripe account' });
+
     // Best-effort: create payout via Stripe
     const { createPayoutToProvider } = await import('../lib/stripeService.js');
     const payoutResult = await createPayoutToProvider({
       amount: payment.deduction,
       currency: 'cad',
-      stripeAccountId: input.stripeAccountId,
+      stripeAccountId: account,
       paymentIntentId: payment.stripePaymentIntentId,
       orderId,
     });

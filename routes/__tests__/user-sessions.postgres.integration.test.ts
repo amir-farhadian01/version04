@@ -75,6 +75,18 @@ describePostgres('Several devices of one person (PostgreSQL, opt-in disposable t
     expect(await prisma.userSession.count({ where: { userId: id } })).toBe(1);
   });
 
+  it('removes a passkey and a linked account with a new password', async () => {
+    const phone = await signIn();
+    await prisma.webAuthnCredential.create({ data: { userId: id, credentialID: id, credentialPublicKey: 'x', counter: 0 } });
+    await prisma.user.update({ where: { id }, data: { googleId: `g-${id}` } });
+    const { createPasswordResetToken } = await import('../../lib/passwordReset.js');
+    const token = await createPasswordResetToken(id);
+    await request(app).post('/api/auth/reset-password').send({ token, newPassword: password }).expect(200);
+    expect(await prisma.webAuthnCredential.count({ where: { userId: id } })).toBe(0);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id } })).googleId).toBeNull();
+    expect(await renews(phone)).toBe(401);
+  });
+
   it('erases the details and every way in when the account is deleted', async () => {
     const [phone, laptop] = [await signIn(), await signIn()];
     await post('/gdpr/delete', phone).expect(200);

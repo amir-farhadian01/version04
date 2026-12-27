@@ -5,6 +5,7 @@ import {
   hasContractedOrderWithWorkspace,
   isAdminRole,
   CONTACT_FIELDS,
+  roughLocation,
 } from '../lib/profileVisibility.js';
 
 const router = Router();
@@ -25,6 +26,7 @@ async function maskContactFieldsIfNeeded(
     for (const field of CONTACT_FIELDS) {
       company[field] = null;
     }
+    company.location = roughLocation(company.location);
     company.contactHidden = true;
     return;
   }
@@ -33,6 +35,7 @@ async function maskContactFieldsIfNeeded(
     for (const field of CONTACT_FIELDS) {
       company[field] = null;
     }
+    company.location = roughLocation(company.location);
     company.contactHidden = true;
   }
 }

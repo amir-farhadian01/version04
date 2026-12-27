@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   endAllSessions: vi.fn(),
   userUpdate: vi.fn(),
   userDelete: vi.fn(),
+  userFindMany: vi.fn(),
   actor: { userId: 'admin-user', role: 'platform_admin' },
   isEmailConfigured: vi.fn(),
   sendEmail: vi.fn(),
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../lib/db.js', () => {
   const db = {
-    user: { findUnique: mocks.userFindUnique, update: mocks.userUpdate, delete: mocks.userDelete },
+    user: { findUnique: mocks.userFindUnique, findMany: mocks.userFindMany, update: mocks.userUpdate, delete: mocks.userDelete },
     webAuthnCredential: { deleteMany: vi.fn() },
     auditLog: { create: mocks.auditCreate },
     $transaction: (work: (tx: unknown) => unknown) => work(db),
@@ -151,6 +152,23 @@ describe('admin password-reset logging', () => {
   it('lets a platform admin give a role and correct the sign-in email', async () => {
     as('platform_admin', 'customer');
     expect(await send('put', '/users/target-user', { role: 'support', email: 'New@Example.test' })).toBe(200);
-    expect(mocks.userUpdate.mock.calls[0][0].data).toEqual({ role: 'support', email: 'New@Example.test', normalizedEmail: 'new@example.test' });
+    expect(mocks.userUpdate.mock.calls[0][0].data).toEqual({
+      role: 'support', email: 'New@Example.test', normalizedEmail: 'new@example.test', isVerified: false,
+    });
+    expect(mocks.endAllSessions).toHaveBeenCalledWith('target-user', expect.anything());
+    expect(mocks.endTokens).toHaveBeenCalledWith('target-user', expect.anything());
+    expect(await send('put', '/users/target-user', { email: null })).toBe(400);
+  });
+
+  it('follows the same rules for many accounts at once', async () => {
+    as('support', 'customer');
+    mocks.userFindMany.mockResolvedValue([{ role: 'customer' }, { role: 'owner' }]);
+    expect(await send('post', '/users/bulk', { ids: ['a', 'b'], action: 'suspend' })).toBe(403);
+    as('platform_admin', 'customer');
+    expect(await send('post', '/users/bulk', { ids: ['a', 'b'], action: 'delete' })).toBe(403);
+    expect(mocks.userUpdate).not.toHaveBeenCalled();
+    expect(mocks.userDelete).not.toHaveBeenCalled();
+    mocks.userFindMany.mockResolvedValue([{ role: 'customer' }, { role: 'provider' }]);
+    expect(await send('post', '/users/bulk', { ids: ['a', 'b'], action: 'suspend' })).toBe(200);
   });
 });

@@ -688,6 +688,9 @@ business.post('/submit', async (req: AuthRequest, res: Response) => {
     if (!company) {
       return res.status(403).json({ error: 'Not allowed for this company' });
     }
+    // Only the owner speaks for the business here, and a finished review is not opened again by sending another one.
+    if (company.ownerId !== userId) return res.status(403).json({ error: 'Only the owner can send the business for verification' });
+    if (company.kycStatus === 'verified') return res.status(400).json({ error: 'Already approved' });
 
     const active = await getActiveBusinessSchemaRow();
     if (!active || !isBusinessKycFormV1(active.schema)) {
@@ -805,6 +808,9 @@ business.post('/resubmit', async (req: AuthRequest, res: Response) => {
     if (!company) {
       return res.status(403).json({ error: 'Not allowed for this company' });
     }
+    // Only the owner speaks for the business here, and a finished review is not opened again by sending another one.
+    if (company.ownerId !== userId) return res.status(403).json({ error: 'Only the owner can send the business for verification' });
+    if (company.kycStatus === 'verified') return res.status(400).json({ error: 'Already approved' });
 
     const active = await getActiveBusinessSchemaRow();
     if (!active || !isBusinessKycFormV1(active.schema)) {

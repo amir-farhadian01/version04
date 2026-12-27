@@ -42,7 +42,8 @@ vi.mock('../../lib/db.js', () => ({
 
 // ── Mock profileVisibility (inline factory) ──────────────────────────────────
 
-vi.mock('../../lib/profileVisibility.js', () => ({
+vi.mock('../../lib/profileVisibility.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/profileVisibility.js')>()),
   hasContractedOrderWithWorkspace: vi.fn(),
   isAdminRole: vi.fn(),
   CONTACT_FIELDS: ['phone', 'address', 'website', 'socialLinks'],
@@ -128,7 +129,7 @@ const mockCompany = {
   website: 'https://testbusiness.com',
   type: 'company',
   kycStatus: 'approved',
-  location: null,
+  location: { lat: 43.651234, lng: -79.471234 },
   experienceDate: new Date('2020-01-01'),
   owner: { id: 'owner-1', displayName: 'Owner Name', avatarUrl: null },
   members: [],
@@ -240,6 +241,7 @@ describe('GET /api/business-page/:companyId', () => {
     expect(res.body.company.address).toBeNull();
     expect(res.body.company.website).toBeNull();
     expect(res.body.company.contactHidden).toBe(true);
+    expect(res.body.company.location).toEqual({ lat: 43.65, lng: -79.47 });
     app.close();
   });
 

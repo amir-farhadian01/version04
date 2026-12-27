@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   verifyAuthenticationResponse: vi.fn(),
   createPasswordResetToken: vi.fn(),
   sendEmail: vi.fn(),
+  isSessionLive: vi.fn(),
   isEmailConfigured: vi.fn(),
 }));
 
@@ -51,9 +52,9 @@ vi.mock('../lib/jwt.js', () => ({
   generateTokenPair: () => ({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token' }),
   verifyRefreshToken: vi.fn(),
   signAccessToken: vi.fn(),
-  verifyAccessToken: () => ({ userId: 'session-user', email: 'session@example.test', role: 'customer' }),
+  verifyAccessToken: () => ({ userId: 'session-user', email: 'session@example.test', role: 'customer', sid: 'device' }),
 }));
-vi.mock('../lib/userSessions.js', () => ({ SESSION_TTL_MS: 604_800_000, startSession: async () => ({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token' }) }));
+vi.mock('../lib/userSessions.js', () => ({ SESSION_TTL_MS: 604_800_000, isSessionLive: mocks.isSessionLive, startSession: async () => ({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token' }) }));
 vi.mock('../lib/bus.js', () => ({ publish: vi.fn() }));
 vi.mock('../lib/rateLimiter.js', () => ({ authLimiter: (_req: Request, _res: Response, next: NextFunction) => next() }));
 vi.mock('../lib/tokenBlacklist.js', () => ({ blacklistToken: vi.fn(), isTokenBlacklisted: vi.fn().mockResolvedValue(false) }));
@@ -166,11 +167,19 @@ describe('authentication security boundaries', () => {
       registrationInfo: { credential: { id: 'credential-id', publicKey: new Uint8Array([1, 2]), counter: 0 } },
     });
     mocks.credentialCreate.mockResolvedValue({});
+    mocks.isSessionLive.mockResolvedValue(true);
 
     const options = await request(app()).post('/api/auth/register-options')
       .set('authorization', 'Bearer session-token').send({ userId: 'victim-user', email: 'victim@example.test' });
     expect(options.status).toBe(200);
     const cookie = options.headers['set-cookie'][0].split(';')[0];
+
+    // Signed out, or a new password, after the options were asked for.
+    mocks.isSessionLive.mockResolvedValueOnce(false);
+    const ended = await request(app()).post('/api/auth/verify-registration')
+      .set('authorization', 'Bearer session-token').set('cookie', cookie).send({ body: { response: { transports: [] } } });
+    expect(ended.status).toBe(401);
+    expect(mocks.credentialCreate).not.toHaveBeenCalled();
 
     const first = await request(app()).post('/api/auth/verify-registration')
       .set('authorization', 'Bearer session-token').set('cookie', cookie)

@@ -12,7 +12,7 @@ import {
 import type { RegistrationResponseJSON, AuthenticationResponseJSON } from '@simplewebauthn/types';
 import prisma from '../lib/db.js';
 import { verifyAccessToken } from '../lib/jwt.js';
-import { endAllSessions, endOtherSessions, endSession, endSessionOfToken, findSession, renewSession, startSession, SESSION_TTL_MS } from '../lib/userSessions.js';
+import { endAllSessions, endOtherSessions, endSession, endSessionOfToken, findSession, isSessionLive, renewSession, startSession, SESSION_TTL_MS } from '../lib/userSessions.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { publish } from '../lib/bus.js';
 import { authLimiter } from '../lib/rateLimiter.js';
@@ -527,8 +527,8 @@ router.post('/reset-password', authLimiter, async (req: Request, res: Response) 
     const hashed = await bcrypt.hash(newPassword as string, 12);
     const { userId } = result;
     await prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: userId }, data: { password: hashed } });
-      // Somebody who got in may have left a passkey behind.
+      // Somebody who got in may have left a passkey or their own Google or Apple account behind.
+      await tx.user.update({ where: { id: userId }, data: { password: hashed, googleId: null, appleId: null } });
       await tx.webAuthnCredential.deleteMany({ where: { userId } });
       await endAllSessions(userId, tx);
     });
@@ -1096,6 +1096,9 @@ router.post('/verify-registration', authenticate, async (req: AuthRequest, res: 
     return res.status(400).json({ error: 'Missing data or challenge' });
 
   res.clearCookie('registrationChallenge', { sameSite: 'lax', secure: process.env.NODE_ENV === 'production' });
+  // A new password or a sign-out in the meantime also ends this.
+  const { userId, sid } = req.user!;
+  if (!sid || !(await isSessionLive(userId, sid))) return res.status(401).json({ error: 'Session has to be renewed' });
   const challenge = consumeWebAuthnChallenge(expectedChallenge, 'registration');
   if (!challenge || challenge.userId !== req.user!.userId) {
     return res.status(400).json({ error: 'Invalid or expired registration challenge', code: 'INVALID_CHALLENGE' });

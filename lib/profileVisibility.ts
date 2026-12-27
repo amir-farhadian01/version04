@@ -97,3 +97,11 @@ export const CONTACT_FIELDS = [
   'website',
   'socialLinks',
 ] as const;
+
+/** About one kilometre: enough for "near me", and not the front door of somebody who works from home. */
+export function roughLocation(location: unknown): { lat: number | null; lng: number | null } | null {
+  if (!location || typeof location !== 'object') return null;
+  const { lat, lng } = location as { lat?: unknown; lng?: unknown };
+  const round = (value: unknown) => (typeof value === 'number' ? Math.round(value * 100) / 100 : null);
+  return { lat: round(lat), lng: round(lng) };
+}

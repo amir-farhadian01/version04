@@ -9,6 +9,7 @@ import {
   isAdminRole,
   CONTACT_FIELDS,
   PUBLIC_COMPANY_FIELDS,
+  roughLocation,
 } from '../lib/profileVisibility.js';
 
 const router = Router();
@@ -43,20 +44,17 @@ const publicCompany = {
 } satisfies Prisma.CompanySelect;
 type PublicCompany = Prisma.CompanyGetPayload<{ select: typeof publicCompany }>;
 
-/** About one kilometre: enough for "near me", and not the front door of somebody who works from home. */
-const roughly = (value: unknown) => (typeof value === 'number' ? Math.round(value * 100) / 100 : null);
-
 /** Contact details and the exact place are for the business itself, admins and customers with a confirmed booking. */
 async function forViewer(company: PublicCompany, viewer: AuthRequest['user']) {
   const { userId, role } = viewer ?? {};
   const inside = !!userId && (isAdminRole(role) || company.ownerId === userId
     || company.members.some((member) => member.userId === userId && member.role !== 'client'));
   if (inside || (userId && await hasContractedOrderWithWorkspace(userId, company.id))) return company;
-  const place = company.location as { lat?: unknown; lng?: unknown } | null;
   return {
     ...company,
     ...Object.fromEntries(CONTACT_FIELDS.map((field) => [field, null])),
-    location: place && { lat: roughly(place.lat), lng: roughly(place.lng) },
+    location: roughLocation(company.location),
+    members: company.members.filter((member) => member.role !== 'client'),
     contactHidden: true,
   };
 }
@@ -149,8 +147,10 @@ router.put('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     if ('error' in input) return res.status(400).json(input);
     // What was verified is this name; under another one it would vouch for a business nobody looked at.
     const renamed = (['name', 'type'] as const).some((field) => input.data[field] !== undefined && input.data[field] !== company[field]);
-    if (renamed && company.kycStatus === 'verified' && !isAdmin) {
-      return res.status(409).json({ error: 'Your business is verified under this name. Contact us to change it.', code: 'VERIFIED_NAME' });
+    const reviewed = renamed && !isAdmin && (company.kycStatus === 'verified'
+      || await prisma.businessKycSubmission.count({ where: { companyId: company.id, status: 'pending' } }) > 0);
+    if (reviewed) {
+      return res.status(409).json({ error: 'Your business is verified or under review with this name. Contact us to change it.', code: 'VERIFIED_NAME' });
     }
     const updated = await prisma.company.update({ where: { id: req.params.id }, data: toCompanyData(input.data) });
 
@@ -214,7 +214,7 @@ router.delete('/:id/members/:userId', authenticate, async (req: AuthRequest, res
 router.get('/:id/staff', authenticate, async (req: AuthRequest, res: Response) => {
   try {
     const members = await prisma.companyUser.findMany({
-      where: { companyId: req.params.id },
+      where: { companyId: req.params.id, role: { not: 'client' } },
       include: {
         user: {
           select: {

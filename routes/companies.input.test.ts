@@ -6,6 +6,7 @@ const db = vi.hoisted(() => ({
   company: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
   user: { update: vi.fn() },
   order: { count: vi.fn() },
+  businessKycSubmission: { count: vi.fn() },
   businessPortfolio: { upsert: vi.fn() },
 }));
 const setLocation = vi.hoisted(() => vi.fn());
@@ -81,7 +82,7 @@ describe('what the owner may save about a business', () => {
 describe('what other people see of a business', () => {
   const stored = {
     id: 'ws-1', name: 'Clean Co', ownerId: 'owner-1', phone: '416 555 0100', address: '1 Main St', website: null, socialLinks: null,
-    location: { lat: 43.651234, lng: -79.471234 }, owner: { id: 'owner-1', displayName: 'Sam' }, members: [{ userId: 'staff-1', role: 'staff' }],
+    location: { lat: 43.651234, lng: -79.471234 }, owner: { id: 'owner-1', displayName: 'Sam' }, members: [{ userId: 'staff-1', role: 'staff' }, { userId: 'client-1', role: 'client' }],
   };
   const see = async (userId?: string, role = 'customer') => {
     viewer.current = userId ? { userId, role } : undefined;
@@ -106,6 +107,7 @@ describe('what other people see of a business', () => {
   it('shows contact details and the exact place only to those who need them', async () => {
     for (const body of [await see(), await see('stranger')]) {
       expect(body).toMatchObject({ phone: null, address: null, contactHidden: true, location: { lat: 43.65, lng: -79.47 } });
+      expect(body.members).toEqual([{ userId: 'staff-1', role: 'staff' }]);
     }
     for (const body of [await see('owner-1'), await see('staff-1'), await see('x', 'support')]) {
       expect(body).toMatchObject({ phone: '416 555 0100', location: { lat: 43.651234 } });
@@ -117,6 +119,9 @@ describe('what other people see of a business', () => {
   it('keeps the name that was verified', async () => {
     db.company.findUnique.mockResolvedValue({ ...stored, type: 'solo', kycStatus: 'verified' });
     expect((await save({ name: 'Somebody Else' }).expect(409)).body.code).toBe('VERIFIED_NAME');
+    db.company.findUnique.mockResolvedValue({ ...stored, type: 'solo', kycStatus: 'pending' });
+    db.businessKycSubmission.count.mockResolvedValue(1);
+    await save({ name: 'Somebody Else' }).expect(409);
     db.company.update.mockResolvedValue(stored);
     await save({ name: 'Clean Co', about: 'New text' }).expect(200);
   });

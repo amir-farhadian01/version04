@@ -64,6 +64,10 @@ export async function renewSession(session: { id: string; user: SessionUser }, o
   return renewed.count === 1 ? tokens : null;
 }
 
+export async function isSessionLive(userId: string, sessionId: string): Promise<boolean> {
+  return (await prisma.userSession.count({ where: { id: sessionId, userId, expiresAt: { gt: new Date() } } })) > 0;
+}
+
 export async function endSession(userId: string, sessionId: string): Promise<void> {
   await prisma.userSession.deleteMany({ where: { id: sessionId, userId } });
 }

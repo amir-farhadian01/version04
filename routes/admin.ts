@@ -38,7 +38,7 @@ router.post('/change-password', requireRole('owner', 'platform_admin'), async (r
     // Open reset links and the running sessions end with the old password.
     await prisma.$transaction(async (tx) => {
       await endPasswordResetTokens(userId, tx);
-      await tx.user.update({ where: { id: userId }, data: { password: hashed } });
+      await tx.user.update({ where: { id: userId }, data: { password: hashed, googleId: null, appleId: null } });
       await tx.webAuthnCredential.deleteMany({ where: { userId } });
       await endAllSessions(userId, tx);
     });
@@ -98,6 +98,8 @@ router.post(
   }
   const actorId = req.user!.userId;
   try {
+    const targets = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { role: true } });
+    if (!targets.every((target) => canManageAccount(req.user!.role, target.role))) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
     let affected = 0;
     if (action === 'delete') {
       await prisma.$transaction(async (tx) => {
@@ -188,7 +190,8 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
   const { role, status, isVerified, creditLimit, firstName, lastName, displayName, email, phone, gender, address, bio } = req.body;
 
   // Input validation — reject malformed email and empty displayName.
-  if (email !== undefined && email !== null) {
+  if (email === null) return res.status(400).json({ error: 'Invalid email address' });
+  if (email !== undefined) {
     const emailStr = String(email).trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailStr)) {
       return res.status(400).json({ error: 'Invalid email address' });
@@ -248,28 +251,37 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
     if (address !== undefined) data.address = address;
     if (bio !== undefined) data.bio = bio;
 
-    const updated = await prisma.user.update({
-      where: { id: target.id },
-      data,
-      // Never expose password hash, refresh token, or other sensitive fields.
-      select: {
-        id: true,
-        email: true,
-        phone: true,
-        firstName: true,
-        lastName: true,
-        displayName: true,
-        username: true,
-        role: true,
-        staffRole: true,
-        status: true,
-        isVerified: true,
-        mfaEnabled: true,
-        companyId: true,
-        avatarUrl: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+    // The old address may be in the wrong hands: its open links and sessions end, and the new one is not proven yet.
+    if (data.email) data.isVerified = false;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      if (data.email) {
+        await endPasswordResetTokens(target.id, tx);
+        await endAllSessions(target.id, tx);
+      }
+      return tx.user.update({
+        where: { id: target.id },
+        data,
+        // Never expose password hash, refresh token, or other sensitive fields.
+        select: {
+          id: true,
+          email: true,
+          phone: true,
+          firstName: true,
+          lastName: true,
+          displayName: true,
+          username: true,
+          role: true,
+          staffRole: true,
+          status: true,
+          isVerified: true,
+          mfaEnabled: true,
+          companyId: true,
+          avatarUrl: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
     });
 
     await prisma.auditLog.create({
@@ -362,10 +374,7 @@ router.put('/kyc/:id', async (req: AuthRequest, res: Response) => {
   try {
     const kyc = await prisma.kYC.update({ where: { id: req.params.id }, data: { status } });
     if (status === 'verified') {
-      const company = await prisma.company.findFirst({ where: { owner: { kyc: { id: req.params.id } } } });
-      if (company) {
-        await prisma.company.update({ where: { id: company.id }, data: { kycStatus: 'verified' } });
-      }
+      // The person only. A business is verified by its own review (routes/adminKyc.ts).
       await prisma.user.update({ where: { id: kyc.userId }, data: { isVerified: true } });
     }
     res.json(kyc);
