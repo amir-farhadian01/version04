@@ -12,7 +12,7 @@ import {
 import type { RegistrationResponseJSON, AuthenticationResponseJSON } from '@simplewebauthn/types';
 import prisma from '../lib/db.js';
 import { verifyAccessToken } from '../lib/jwt.js';
-import { endAllSessions, endSession, endSessionOfToken, findSession, renewSession, startSession, SESSION_TTL_MS } from '../lib/userSessions.js';
+import { endAllSessions, endOtherSessions, endSession, endSessionOfToken, findSession, renewSession, startSession, SESSION_TTL_MS } from '../lib/userSessions.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { publish } from '../lib/bus.js';
 import { authLimiter } from '../lib/rateLimiter.js';
@@ -515,7 +515,7 @@ router.post('/reset-password', authLimiter, async (req: Request, res: Response) 
     const { userId } = result;
     await prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { password: hashed } });
-      await endAllSessions(userId, {}, tx);
+      await endAllSessions(userId, tx);
     });
 
     res.json({ success: true });
@@ -833,10 +833,9 @@ router.post('/logout', async (req: Request, res: Response) => {
 // ─── Sign out everywhere else ────────────────────────────────────────────────
 router.post('/logout-others', authenticate, async (req: AuthRequest, res: Response) => {
   const { userId, sid } = req.user!;
-  // A token from before sessions had an id. The app renews it on a 401 and asks again.
-  if (!sid) return res.status(401).json({ error: 'Session has to be renewed' });
   try {
-    await endAllSessions(userId, { except: sid });
+    // Also for a token from before sessions had an id: the app renews it on a 401 and asks again.
+    if (!sid || !(await endOtherSessions(userId, sid))) return res.status(401).json({ error: 'Session has to be renewed' });
     res.json({ success: true });
   } catch {
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
@@ -1003,7 +1002,7 @@ router.put('/me/password', authLimiter, authenticate, async (req: AuthRequest, r
     const hashed = await bcrypt.hash(newPassword as string, 12);
     const updated = await prisma.$transaction(async (tx) => {
       await endPasswordResetTokens(user.id, tx);
-      await endAllSessions(user.id, {}, tx);
+      await endAllSessions(user.id, tx);
       return tx.user.update({ where: { id: user.id }, data: { password: hashed } });
     });
     // Every device is signed out; this one goes on with a new session.

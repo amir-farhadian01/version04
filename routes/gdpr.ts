@@ -4,6 +4,7 @@
 // - POST /auth/gdpr/delete  — Schedule account deletion (soft delete + anonymize)
 // ---------------------------------------------------------------------------
 import { Router, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { endAllSessions } from '../lib/userSessions.js';
@@ -99,30 +100,33 @@ router.post('/gdpr/delete', authenticate, async (req: AuthRequest, res: Response
     const scheduledDeletionAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     // Anonymize PII and soft-delete
-    await prisma.user.update({
-      where: { id: userId },
-      data: {
-        email: `deleted-${userId}@anonymized.local`,
-        normalizedEmail: `deleted-${userId}@anonymized.local`,
-        phone: null,
-        displayName: 'Deleted User',
-        normalizedDisplayName: `deleted-user-${userId}`,
-        password: null,
-        firstName: null,
-        lastName: null,
-        address: null,
-        bio: null,
-        avatarUrl: null,
-        birthDate: null,
-        gender: null,
-        location: null,
-        googleId: null,
-        accountPreferences: null,
-        status: 'suspended' as any,
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          email: `deleted-${userId}@anonymized.local`,
+          normalizedEmail: `deleted-${userId}@anonymized.local`,
+          phone: null,
+          displayName: 'Deleted User',
+          normalizedDisplayName: `deleted-user-${userId}`,
+          password: null,
+          firstName: null,
+          lastName: null,
+          address: null,
+          bio: null,
+          avatarUrl: null,
+          birthDate: null,
+          gender: null,
+          location: null,
+          googleId: null,
+          appleId: null,
+          accountPreferences: Prisma.DbNull,
+          status: 'suspended' as any,
+        },
+      });
+      await tx.webAuthnCredential.deleteMany({ where: { userId } });
+      await endAllSessions(userId, tx);
     });
-
-    await endAllSessions(userId);
 
     // Log the deletion request
     await prisma.auditLog.create({
@@ -141,7 +145,8 @@ router.post('/gdpr/delete', authenticate, async (req: AuthRequest, res: Response
       scheduledDeletionAt: scheduledDeletionAt.toISOString(),
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'DELETE_FAILED', message: err.message });
+    console.error('[gdpr] account deletion failed', err);
+    res.status(500).json({ code: 'DELETE_FAILED', message: 'Your account was not deleted. Please try again.' });
   }
 });
 

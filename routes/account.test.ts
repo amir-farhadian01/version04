@@ -12,7 +12,7 @@ const db = vi.hoisted(() => ({
 const notice = vi.hoisted(() => vi.fn());
 const compare = vi.hoisted(() => vi.fn());
 const sessions = vi.hoisted(() => ({
-  SESSION_TTL_MS: 604_800_000, startSession: vi.fn(), endSession: vi.fn(), endSessionOfToken: vi.fn(), endAllSessions: vi.fn(), findSession: vi.fn(), renewSession: vi.fn(),
+  SESSION_TTL_MS: 604_800_000, startSession: vi.fn(), endSession: vi.fn(), endSessionOfToken: vi.fn(), endAllSessions: vi.fn(), endOtherSessions: vi.fn(), findSession: vi.fn(), renewSession: vi.fn(),
 }));
 const blacklist = vi.hoisted(() => ({ blacklistToken: vi.fn(), isTokenBlacklisted: vi.fn() }));
 
@@ -100,7 +100,7 @@ describe('the account of a signed-in person', () => {
     const res = await call('put', '/api/auth/me/password').send({ currentPassword: 'old', newPassword: 'long-enough-1' }).expect(200);
     expect(res.body.accessToken).toBe('new-access');
     expect(db.user.update.mock.calls[0][0].data).toEqual({ password: 'new-hash' });
-    expect(sessions.endAllSessions).toHaveBeenCalledWith('me', {}, db);
+    expect(sessions.endAllSessions).toHaveBeenCalledWith('me', db);
     // A reset link that was still open ends too.
     expect(db.passwordResetToken.updateMany.mock.calls[0][0].where).toMatchObject({ userId: 'me', usedAt: null });
     expect(sessions.startSession).toHaveBeenCalledTimes(1);
@@ -156,8 +156,11 @@ describe('sign-out', () => {
   });
 
   it('signs out the other devices and keeps this one', async () => {
+    sessions.endOtherSessions.mockResolvedValueOnce(true).mockResolvedValue(false);
     await call('post', '/api/auth/logout-others').expect(200);
-    expect(sessions.endAllSessions).toHaveBeenCalledWith('me', { except: 'phone' });
+    expect(sessions.endOtherSessions).toHaveBeenCalledWith('me', 'phone');
+    // This device was signed out itself.
+    await call('post', '/api/auth/logout-others').expect(401);
     await call('post', '/api/auth/logout-others', 'expired').expect(401);
   });
 });

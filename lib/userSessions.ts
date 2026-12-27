@@ -8,6 +8,8 @@ export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** More devices than anybody uses. Past it the one that was away longest is signed out. */
 export const MAX_SESSIONS = 10;
 
+const REPLAY_GRACE_MS = 60 * 1000;
+
 type Db = Prisma.TransactionClient;
 type SessionUser = Pick<User, 'id' | 'email' | 'role' | 'username'>;
 
@@ -32,13 +34,24 @@ export async function startSession(user: SessionUser, device: string | null) {
   return tokens;
 }
 
-/** The person and session of a refresh token, or null when that session has ended. */
+/**
+ * The person and session of a refresh token, or null when that session has ended.
+ * A token that was replaced a while ago is in the hands of somebody else too: that session ends.
+ */
 export async function findSession(refreshToken: string) {
-  const { userId } = verifyRefreshToken(refreshToken);
-  return prisma.userSession.findFirst({
-    where: { tokenHash: hashToken(refreshToken), userId, expiresAt: { gt: new Date() } },
+  const { userId, sid } = verifyRefreshToken(refreshToken);
+  const tokenHash = hashToken(refreshToken);
+  // A token from before sessions had an id is found by its hash.
+  const session = await prisma.userSession.findFirst({
+    where: { userId, expiresAt: { gt: new Date() }, ...(sid ? { id: sid } : { tokenHash }) },
     include: { user: true },
   });
+  if (!session || session.tokenHash === tokenHash) return session;
+  // Two requests at the same moment are no theft.
+  await prisma.userSession.deleteMany({
+    where: { id: session.id, lastUsedAt: { lt: new Date(Date.now() - REPLAY_GRACE_MS) } },
+  });
+  return null;
 }
 
 /** New tokens for the same device. Null when the old token was used in the meantime or the session has ended. */
@@ -56,11 +69,23 @@ export async function endSession(userId: string, sessionId: string): Promise<voi
 }
 
 export async function endSessionOfToken(refreshToken: string): Promise<void> {
-  const { userId } = verifyRefreshToken(refreshToken);
-  await prisma.userSession.deleteMany({ where: { tokenHash: hashToken(refreshToken), userId } });
+  const { userId, sid } = verifyRefreshToken(refreshToken);
+  await prisma.userSession.deleteMany({ where: { userId, ...(sid ? { id: sid } : { tokenHash: hashToken(refreshToken) }) } });
 }
 
-/** Signs a person out everywhere, or everywhere but on the device with this session. */
-export async function endAllSessions(userId: string, options: { except?: string } = {}, db: Db = prisma): Promise<void> {
-  await db.userSession.deleteMany({ where: { userId, ...(options.except && { id: { not: options.except } }) } });
+/** Signs a person out everywhere. */
+export async function endAllSessions(userId: string, db: Db = prisma): Promise<void> {
+  await db.userSession.deleteMany({ where: { userId } });
+}
+
+/** Signs out every device but this one. False when this session has ended itself: then it may end nobody else's. */
+export async function endOtherSessions(userId: string, sessionId: string): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    // Locked, so that two devices that do this at the same moment do not sign each other out.
+    const live = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "user_sessions" WHERE "user_id" = ${userId} AND "expires_at" > NOW() AT TIME ZONE 'UTC' ORDER BY "id" FOR UPDATE`;
+    if (!live.some((session) => session.id === sessionId)) return false;
+    await tx.userSession.deleteMany({ where: { userId, id: { not: sessionId } } });
+    return true;
+  });
 }

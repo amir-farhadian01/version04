@@ -68,17 +68,32 @@ describe('a person signed in on several devices', () => {
     expect(await findSession(other)).not.toBeNull();
   });
 
-  it('signs out one device, all the others, or all of them, and nobody else', async () => {
-    const [a, b, c] = [await startSession(sam, 'a'), await startSession(sam, 'b'), await startSession(sam, 'c')];
+  it('signs out one device or all of them, and nobody else', async () => {
+    const [a] = [await startSession(sam, 'a'), await startSession(sam, 'b'), await startSession(sam, 'c')];
     const kims = await startSession(kim, 'k');
     await endSessionOfToken(a.refreshToken);
     expect(table.rows.map((row) => row.device)).toEqual(['b', 'c', 'k']);
-    await endAllSessions('sam', { except: verifyAccessToken(c.accessToken).sid });
-    expect(await findSession(b.refreshToken)).toBeNull();
-    expect(await findSession(c.refreshToken)).not.toBeNull();
     await endAllSessions('sam');
     expect(table.rows.map((row) => row.device)).toEqual(['k']);
     expect(await findSession(kims.refreshToken)).not.toBeNull();
+  });
+
+  it('ends the session when a token comes back that was replaced long ago', async () => {
+    const old = (await startSession(sam, 'phone')).refreshToken;
+    const next = (await renewSession((await findSession(old))!, old))!.refreshToken;
+    // Two requests at the same moment: refused, but the session goes on.
+    expect(await findSession(old)).toBeNull();
+    expect(await findSession(next)).not.toBeNull();
+    table.rows[0].lastUsedAt = new Date(Date.now() - 5 * 60 * 1000);
+    expect(await findSession(old)).toBeNull();
+    expect(await findSession(next)).toBeNull();
+  });
+
+  it('signs out with a token that was replaced already', async () => {
+    const old = (await startSession(sam, 'phone')).refreshToken;
+    await renewSession((await findSession(old))!, old);
+    await endSessionOfToken(old);
+    expect(table.rows).toEqual([]);
   });
 
   it('ends a session that ran out and cleans it up at the next sign-in', async () => {

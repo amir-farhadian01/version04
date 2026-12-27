@@ -93,7 +93,7 @@ interface JwtPayload {
 
 | Token | Lifetime | Renewal | Invalidation |
 |---|---|---|---|
-| Access Token | 15 minutes | Automatic via refresh token | On expiry or password change |
+| Access Token | 15 minutes | Automatic via refresh token | On expiry, or on sign-out of this device (blacklist) |
 | Refresh Token | 7 days | Replaced on each use; the old one stops working | On sign-out (this device), on "Sign out other devices", and on every device after a new password (`lib/userSessions.ts`) |
 
 **Recommended (not yet implemented):**

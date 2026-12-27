@@ -50,7 +50,8 @@ describe('what the owner may save about a business', () => {
   });
 
   it.each(['', '/portfolio'])('refuses a link that runs code (%s)', async (path) => {
-    for (const body of [{ website: 'javascript:alert(1)' }, { logoUrl: 'data:text/html,x' }, { socialLinks: { instagram: 'javascript:x' } }]) {
+    for (const body of [{ website: 'javascript:alert(1)' }, { logoUrl: 'data:text/html,x' }, { socialLinks: { instagram: 'javascript:x' } },
+      { socialLinks: { instagram: 'java\tscript:x' } }, { socialLinks: { instagram: '\u0001javascript:x' } }, { socialLinks: { instagram: '//evil.example' } }]) {
       await save(body, `/ws-1${path}`).expect(400);
     }
     expect(db.company.update).not.toHaveBeenCalled();

@@ -97,6 +97,6 @@ describe('admin password-reset logging', () => {
   it('ends every session and open links when an admin sets a password', async () => {
     await post('/change-password', { userId: 'target-user', newPassword: 'long-enough-1' }).expect(200);
     expect(mocks.endTokens).toHaveBeenCalledWith('target-user', expect.anything());
-    expect(mocks.endAllSessions).toHaveBeenCalledWith('target-user', {}, expect.anything());
+    expect(mocks.endAllSessions).toHaveBeenCalledWith('target-user', expect.anything());
   });
 });

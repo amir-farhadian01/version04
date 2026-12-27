@@ -33,7 +33,7 @@ router.post('/change-password', async (req: AuthRequest, res: Response) => {
     await prisma.$transaction(async (tx) => {
       await endPasswordResetTokens(userId, tx);
       await tx.user.update({ where: { id: userId }, data: { password: hashed } });
-      await endAllSessions(userId, {}, tx);
+      await endAllSessions(userId, tx);
     });
     await prisma.auditLog.create({
       data: {
