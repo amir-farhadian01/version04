@@ -21,7 +21,7 @@ const db = vi.hoisted(() => ({
   orderSession: { updateMany: vi.fn() },
   product: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   payment: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
-  transaction: { findMany: vi.fn(), create: vi.fn() },
+  transaction: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn() },
   providerServicePackage: { findFirst: vi.fn() },
   offerMatchAttempt: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   notification: { create: vi.fn(), createMany: vi.fn() },

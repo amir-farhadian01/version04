@@ -41,6 +41,7 @@ import {
   WorkspaceAccessError,
 } from '../lib/workspaceAccess.js';
 import {
+  getCapturedPayment,
   getOrderPaymentSummary,
   releaseEscrowPayment,
   refundEscrowPayment,
@@ -2972,7 +2973,7 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
     }
     assertMayCancel(by, order);
     // What was paid is given back, also when a contract or a price changed afterwards.
-    const paid = order.status === OrderStatus.paid ? await getOrderPaymentSummary(id) : null;
+    const paid = order.status === OrderStatus.paid ? await getCapturedPayment(id) : null;
     const now = new Date();
     const { waitingWorkspaceIds } = await prisma.$transaction(async (tx) => {
       // Claimed first: a refund must not follow a cancellation that lost against the start.
@@ -2981,9 +2982,8 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
       // --- paid: create a refund transaction ---
       if (order.status === OrderStatus.paid) {
         const agreed = resolveOrderAmount(order);
-        const captured = paid?.status === 'paid' && paid.lastAmount != null ? paid.lastAmount : null;
-        const refundAmount = captured ?? agreed.amount;
-        const refundCurrency = (captured != null && paid?.currency) || agreed.currency;
+        const refundAmount = paid?.amount ?? agreed.amount;
+        const refundCurrency = paid?.currency ?? agreed.currency;
         await tx.transaction.create({
           data: {
             customerId: order.customerId,

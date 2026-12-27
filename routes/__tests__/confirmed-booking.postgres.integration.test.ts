@@ -8,6 +8,8 @@ import prisma from '../../lib/db.js';
 import ordersRoutes from '../orders.js';
 import orderContractsRoutes from '../orderContracts.js';
 import { buildProviderWorkspaceFinance } from '../../lib/buildProviderWorkspaceFinance.js';
+import { evaluateOrderPaymentGate } from '../../lib/orderPayments.js';
+import adminOrdersRoutes from '../adminOrders.js';
 import workspacesRoutes from '../workspaces.js';
 import { signAccessToken } from '../../lib/jwt.js';
 
@@ -28,6 +30,7 @@ app.use(express.json());
 app.use('/api/orders/:orderId/contracts', orderContractsRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/workspaces', workspacesRoutes);
+app.use('/api/admin/orders', adminOrdersRoutes);
 
 describePostgres('Confirmed booking (PostgreSQL, opt-in disposable target only)', () => {
   const ids = { customer: crypto.randomUUID(), provider: crypto.randomUUID(), catalog: crypto.randomUUID(), pkg: '', workspace: '', product: '' };
@@ -186,7 +189,10 @@ describePostgres('Confirmed booking (PostgreSQL, opt-in disposable target only)'
         return [refund!.amount, refund!.description!.split('currency:')[1]];
       };
       await prisma.transaction.create({ data: {
-        customerId: ids.customer, type: 'income', amount: 88, category: 'order_payment_capture', description: `order:${selected.id} currency:CAD`,
+        customerId: ids.customer, type: 'income', amount: 88, category: 'order_payment_capture', description: `order:${selected.id}|currency:CAD|`,
+      } });
+      await prisma.transaction.create({ data: {
+        customerId: ids.customer, type: 'income', amount: 70, category: 'order_payment_session', description: `order:${selected.id}|currency:CAD|`,
       } });
       expect(await refunds(selected.id)).toEqual([88, 'CAD']);
       expect(await refunds(matched.id)).toEqual([99, 'USD']);
@@ -197,6 +203,19 @@ describePostgres('Confirmed booking (PostgreSQL, opt-in disposable target only)'
       await setPrice(200);
       expect((await call('post', `${waiting.id}/contracts/${drafted.body.version.id}/approve`, 'customer')).status).toBe(200);
       expect(await prisma.order.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ status: 'contracted', agreedPrice: 150, agreedCurrency: 'USD' });
+      expect(await evaluateOrderPaymentGate(waiting.id)).toMatchObject({ ok: true, amount: 150, currency: 'USD' });
+
+      // Another match by an admin starts again: the customer sees the new price, and the old contract unlocks no payment.
+      const admin = crypto.randomUUID();
+      await prisma.user.create({ data: {
+        id: admin, email: `${admin}@example.invalid`, normalizedEmail: `${admin}@example.invalid`, password: 'synthetic', role: 'owner', isVerified: true, status: 'active', onboardingInterests: [],
+      } });
+      const override = await request(app).post(`/api/admin/orders/${waiting.id}/match-override`)
+        .set('Authorization', `Bearer ${signAccessToken({ userId: admin, role: 'owner', email: `${admin}@example.invalid` })}`).send({ packageId: ids.pkg });
+      expect(override.status).toBe(200);
+      expect(await shown(waiting.id)).toBe(200);
+      expect((await call('post', `${waiting.id}/confirm-booking`, 'customer', { packageId: ids.pkg, price: 200, currency: 'CAD' })).status).toBe(200);
+      expect((await evaluateOrderPaymentGate(waiting.id)).ok).toBe(false);
     } finally {
       await setPrice(79);
     }

@@ -83,6 +83,14 @@ export async function evaluateOrderPaymentGate(orderId: string): Promise<Payment
   };
 }
 
+/** What the customer paid online; a payment page that was opened later does not count. */
+export async function getCapturedPayment(orderId: string): Promise<{ amount: number; currency: string | null } | null> {
+  const capture = await prisma.transaction.findFirst({
+    where: { category: 'order_payment_capture', description: { startsWith: `order:${orderId}|` } },
+  });
+  return capture && { amount: capture.amount, currency: parseOrderPayment(capture).currency };
+}
+
 export async function getOrderPaymentSummary(orderId: string): Promise<OrderPaymentSummary> {
   const txs = await prisma.transaction.findMany({
     where: {

@@ -23,6 +23,7 @@ import {
   roundRobinInviteOffer,
   RoundRobinValidationError,
 } from '../lib/matching/roundRobin.js';
+import { closeContracts } from '../lib/orderCancellation.js';
 import { invitedPackage } from '../lib/agreedPrice.js';
 
 const router = Router();
@@ -490,8 +491,14 @@ router.post('/:id/match-override', requireRole('owner', 'platform_admin'), async
     }
     try {
       const { attemptId } = await manualMatchOffer(id, packageId, req.user!.userId);
-      // The customer has to confirm the new match, so the price of an earlier booking is over.
-      await prisma.order.updateMany({ where: { id, status: OrderStatus.matched }, data: { agreedPrice: null, agreedCurrency: null } });
+      // The customer has to confirm the new match: the price and the contract of an earlier booking are over.
+      await prisma.$transaction(async (tx) => {
+        const waiting = await tx.order.updateMany({
+          where: { id, status: OrderStatus.matched, matchedPackageId: packageId },
+          data: { agreedPrice: null, agreedCurrency: null },
+        });
+        if (waiting.count === 1) await closeContracts(tx, id);
+      });
       res.json({ attemptId });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'match failed';

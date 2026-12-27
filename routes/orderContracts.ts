@@ -681,7 +681,7 @@ router.post('/draft-from-template', async (req: AuthRequest, res: Response) => {
     const pkg = order.matchedPackage;
     const amount =
       pkg?.finalPrice != null && Number.isFinite(pkg.finalPrice) ? pkg.finalPrice : null;
-    const currency = (pkg?.currency ?? 'CAD').toUpperCase();
+    const currency = pkg?.currency ?? 'CAD';
 
     const mismatchWarnings = analyzeMismatch({
       chatSummary,
