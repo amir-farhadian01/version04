@@ -6,8 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   usernameHistory: { findUnique: vi.fn(), create: vi.fn(), upsert: vi.fn() },
+  passwordResetToken: { updateMany: vi.fn() },
   $transaction: vi.fn(),
 }));
+const notice = vi.hoisted(() => vi.fn());
 const compare = vi.hoisted(() => vi.fn());
 const blacklist = vi.hoisted(() => ({ blacklistToken: vi.fn(), isTokenBlacklisted: vi.fn() }));
 
@@ -16,7 +18,10 @@ vi.mock('google-auth-library', () => ({ OAuth2Client: class {} }));
 vi.mock('../lib/db.js', () => ({ default: db }));
 vi.mock('../lib/jwt.js', () => ({
   generateTokenPair: () => ({ accessToken: 'new-access', refreshToken: 'new-refresh' }),
-  verifyRefreshToken: vi.fn(),
+  verifyRefreshToken: (token: string) => {
+    if (token !== 'mine') throw new Error('unknown');
+    return { userId: 'me' };
+  },
   verifyAccessToken: (token: string) => {
     if (token !== 'live') throw new Error('expired');
     return { userId: 'me', email: 'me@example.test', role: 'customer' };
@@ -25,6 +30,9 @@ vi.mock('../lib/jwt.js', () => ({
 vi.mock('../lib/bus.js', () => ({ publish: vi.fn() }));
 vi.mock('../lib/rateLimiter.js', () => ({ authLimiter: (_req: Request, _res: Response, next: NextFunction) => next() }));
 vi.mock('../lib/tokenBlacklist.js', () => blacklist);
+vi.mock('../lib/passwordResetEmail.js', () => ({
+  isPasswordResetEmailReady: () => true, sendPasswordResetEmail: vi.fn(), sendEmailChangedNotice: notice,
+}));
 vi.mock('../lib/locationCache.js', () => ({ setUserLocation: vi.fn() }));
 
 import authRouter from './auth.js';
@@ -46,6 +54,7 @@ beforeEach(() => {
   blacklist.isTokenBlacklisted.mockResolvedValue(false);
   db.user.findUnique.mockImplementation(async ({ where }: Where) => (where.id === 'me' ? me : null));
   db.user.findFirst.mockResolvedValue(null);
+  notice.mockResolvedValue(undefined);
   db.user.update.mockImplementation(async ({ data }: { data: object }) => ({ ...me, ...data }));
   db.usernameHistory.findUnique.mockResolvedValue(null);
   db.$transaction.mockImplementation(async (work: (tx: typeof db) => unknown) => work(db));
@@ -90,8 +99,29 @@ describe('the account of a signed-in person', () => {
     compare.mockResolvedValue(true);
     const res = await call('put', '/api/auth/me/password').send({ currentPassword: 'old', newPassword: 'long-enough-1' }).expect(200);
     expect(res.body.accessToken).toBe('new-access');
-    expect(db.user.update.mock.calls[0][0].data).toEqual({ password: 'new-hash' });
+    expect(db.user.update.mock.calls[0][0].data).toEqual({ password: 'new-hash', refreshToken: null });
+    // A reset link that was still open ends too.
+    expect(db.passwordResetToken.updateMany.mock.calls[0][0].where).toMatchObject({ userId: 'me', usedAt: null });
     expect(db.user.update.mock.calls[1][0].data).toEqual({ refreshToken: 'new-refresh' });
+  });
+
+  it('asks for the password before the email changes, ends reset links and tells the old address', async () => {
+    const send = (body: object) => call('put', '/api/auth/me/email').send({ email: 'new@example.test', ...body });
+    expect((await send({}).expect(400)).body.code).toBe('WRONG_PASSWORD');
+    compare.mockResolvedValue(false);
+    expect((await send({ currentPassword: 'x' }).expect(400)).body.code).toBe('WRONG_PASSWORD');
+    expect(db.user.update).not.toHaveBeenCalled();
+    compare.mockResolvedValue(true);
+    await send({ currentPassword: 'old' }).expect(200);
+    expect(db.user.update.mock.calls[0][0].data).toMatchObject({ email: 'new@example.test', isVerified: false });
+    expect(db.passwordResetToken.updateMany).toHaveBeenCalledTimes(1);
+    expect(notice).toHaveBeenCalledWith('me@example.test');
+  });
+
+  it('does not change the email of an account without a password', async () => {
+    db.user.findUnique.mockImplementation(async ({ where }: Where) => (where.id ? { ...me, password: null } : null));
+    const res = await call('put', '/api/auth/me/email').send({ email: 'new@example.test' }).expect(400);
+    expect(res.body.code).toBe('NO_PASSWORD');
   });
 
   it('never changes a password without the current one', async () => {
@@ -110,12 +140,14 @@ describe('sign-out', () => {
 
   it('ends the session of the cookie when the access token has expired', async () => {
     const res = await call('post', '/api/auth/logout', 'expired').set('Cookie', 'refreshToken=mine').expect(200);
-    expect(db.user.updateMany.mock.calls).toEqual([[{ where: { refreshToken: 'mine' }, data: { refreshToken: null } }]]);
+    expect(db.user.updateMany.mock.calls).toEqual([[{ where: { id: 'me', refreshToken: 'mine' }, data: { refreshToken: null } }]]);
     expect(res.headers['set-cookie'][0]).toMatch(/^refreshToken=;/);
   });
 
-  it('touches nobody without a token or a cookie', async () => {
-    await request(app).post('/api/auth/logout').expect(200);
+  it('touches nobody and no cookie when another website posts here', async () => {
+    const res = await request(app).post('/api/auth/logout').expect(200);
+    await request(app).post('/api/auth/logout').set('Cookie', 'refreshToken=junk').expect(200);
+    expect(res.headers['set-cookie']).toBeUndefined();
     expect(db.user.updateMany).not.toHaveBeenCalled();
   });
 });
@@ -126,6 +158,11 @@ describe('usernames', () => {
     expect(res.body).toEqual({ available: true, normalized: 'new-name' });
     db.user.findUnique.mockResolvedValue({ id: 'other' });
     expect((await request(app).get('/api/users/validate-username?username=sam')).body.available).toBe(false);
+  });
+
+  it('survives a username that is sent twice', async () => {
+    const res = await request(app).get('/api/users/validate-username?username=a&username=b').expect(200);
+    expect(res.body.available).toBe(false);
   });
 
   it('does not call the username of the person taken', async () => {

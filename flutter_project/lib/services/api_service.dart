@@ -309,6 +309,13 @@ class ApiService
 
   Future<bool>? _renewal;
 
+  /// No connection or a busy server: the session may still be good, so this is
+  /// not a 401 and nobody is signed out for it.
+  static final ApiException _renewalUnknown = ApiException(
+    statusCode: 503,
+    message: 'Could not connect. Please try again.',
+  );
+
   void setToken(String? token) {
     _accessToken = token;
   }
@@ -394,16 +401,17 @@ class ApiService
         await _sessionStore.write(null);
         return false;
       }
-      if (response.statusCode != 200) return false;
+      if (response.statusCode != 200) throw _renewalUnknown;
       final body = jsonDecode(response.body);
       final token = body is Map<String, dynamic> ? body['accessToken'] : null;
-      if (token is! String || token.isEmpty) return false;
+      if (token is! String || token.isEmpty) throw _renewalUnknown;
       _accessToken = token;
       await _keepRefreshCookie(response);
       return true;
+    } on ApiException {
+      rethrow;
     } catch (_) {
-      // No connection: the session may still be good, so nothing is forgotten.
-      return false;
+      throw _renewalUnknown;
     } finally {
       client.close();
     }

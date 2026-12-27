@@ -12,7 +12,7 @@ const SEND_TIMEOUT_MS = 10_000;
 /** Postmark error code for an address it has deactivated (hard bounce, spam complaint, suppression). */
 const POSTMARK_INACTIVE_RECIPIENT = 406;
 
-export type EmailPurpose = 'password_reset' | 'invoice';
+export type EmailPurpose = 'password_reset' | 'email_changed' | 'invoice';
 export type EmailErrorCode = 'EMAIL_NOT_CONFIGURED' | 'EMAIL_RECIPIENT_REJECTED' | 'EMAIL_DELIVERY_FAILED';
 
 const EMAIL_ERRORS: Record<EmailErrorCode, { status: number; message: string }> = {

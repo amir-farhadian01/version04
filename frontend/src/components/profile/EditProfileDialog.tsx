@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent, type RefObject } from 'react'
 import api from '../../lib/api.js'
-import { apiErrorMessage } from '../../lib/apiError.js'
+import { apiErrorCode, apiErrorMessage } from '../../lib/apiError.js'
 import type { User } from '../../store/authStore.js'
-import { AuthField } from '../auth/AuthField.js'
+import { AuthField, PasswordField } from '../auth/AuthField.js'
 import { FormAlert, SubmitButton } from '../auth/SubmitButton.js'
 import { ProfileDialog } from './ProfileDialog.js'
 
 type Field = 'name' | 'email' | 'phone' | 'username'
+type Problems = Partial<Record<Field | 'password', string>>
 type UsernameCheck = { state: 'idle' | 'checking' | 'free' | 'taken' | 'invalid'; saved?: string; suggestion?: string }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
@@ -27,11 +28,13 @@ export function EditProfileDialog({ user, displayName, onClose, onSaved, refresh
     username: user.username ?? '',
   })
   const [form, setForm] = useState(saved)
-  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
+  const [errors, setErrors] = useState<Problems>({})
+  const [password, setPassword] = useState('')
   const [saving, setSaving] = useState(false)
   const [check, setCheck] = useState<UsernameCheck>({ state: 'idle' })
 
   const username = form.username.trim()
+  const emailChanged = form.email.trim() !== saved.email
   const usernameChanged = username !== saved.username
 
   useEffect(() => {
@@ -61,15 +64,16 @@ export function EditProfileDialog({ user, displayName, onClose, onSaved, refresh
     event.preventDefault()
     if (saving) return
     const next: Record<Field, string> = { name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(), username }
-    const problems: Partial<Record<Field, string>> = {}
+    const problems: Problems = {}
     if (next.name.length < 2) problems.name = 'Use at least 2 characters.'
     if (!EMAIL_PATTERN.test(next.email)) problems.email = 'Enter a valid email address.'
     if (!next.username && saved.username) problems.username = 'Enter a username.'
+    if (next.email !== saved.email && !password) problems.password = 'Enter your password to change the email.'
     if (Object.keys(problems).length > 0) { setErrors(problems); return }
 
     const changes: Record<Field, () => Promise<unknown>> = {
       name: () => api.put('/auth/me', { displayName: next.name }),
-      email: () => api.put('/auth/me/email', { email: next.email }),
+      email: () => api.put('/auth/me/email', { email: next.email, currentPassword: password }),
       phone: () => api.put('/auth/me/phone', { phone: next.phone }),
       username: () => api.patch('/users/username', { username: next.username }),
     }
@@ -85,10 +89,11 @@ export function EditProfileDialog({ user, displayName, onClose, onSaved, refresh
         // The server writes a username its own way, such as `sam-lee` for `Sam Lee`.
         now[field] = answer?.data?.newUsername ?? next[field]
       } catch (err) {
-        problems[field] = apiErrorMessage(err, 'This could not be saved. Please try again.')
+        if (field === 'email' && apiErrorCode(err) === 'WRONG_PASSWORD') problems.password = 'This is not your password, so the email is not changed.'
+        else problems[field] = apiErrorMessage(err, 'This could not be saved. Please try again.')
       }
     }
-    if (changed.some((field) => !problems[field])) await refreshUser()
+    if (changed.some((field) => now[field] !== saved[field])) await refreshUser()
     setSaving(false)
     if (Object.keys(problems).length === 0) { onSaved(); return }
     // What was saved stays saved; the rest stays here to be corrected.
@@ -115,7 +120,13 @@ export function EditProfileDialog({ user, displayName, onClose, onSaved, refresh
         <fieldset disabled={saving} className="space-y-4">
           {failed && <FormAlert message="Some of your details are not saved yet. Please check the marked fields." />}
           <AuthField label="Name" autoComplete="name" maxLength={80} value={form.name} onChange={set('name')} error={errors.name} />
-          <AuthField label="Email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={form.email} onChange={set('email')} error={errors.email} />
+          <AuthField label="Email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={form.email} onChange={set('email')} error={errors.email}
+            disabled={user.hasPassword === false} hint={user.hasPassword === false ? 'It comes from your Google or Apple sign-in.' : undefined} />
+          {emailChanged && (
+            <PasswordField label="Your password" autoComplete="current-password" value={password}
+              onChange={(e) => { setPassword(e.target.value); setErrors((current) => ({ ...current, password: undefined })) }}
+              error={errors.password} hint="Needed to change the email." />
+          )}
           <AuthField label="Phone (optional)" type="tel" autoComplete="tel" placeholder="+1 416 555 0100" value={form.phone} onChange={set('phone')} error={errors.phone} />
           <AuthField label="Username" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={30} value={form.username} onChange={set('username')} error={usernameError}
             hint={usernameHint} />

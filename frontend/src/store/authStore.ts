@@ -91,6 +91,12 @@ function mapBackendUser(backendUser: {
   }
 }
 
+/** The server takes each refresh cookie once, so tabs that need a new token wait for each other. */
+async function oneTabAtATime(work: () => Promise<boolean>): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !navigator.locks) return work()
+  return await navigator.locks.request('neighborly-session', work)
+}
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -192,26 +198,34 @@ export const useAuthStore = create<AuthState>()(
         // (credentials: 'include') and the response only carries a new
         // accessToken.
         const before = get().token
-        const res = await fetch(
-          `${import.meta.env.VITE_API_URL ?? '/api'}/auth/refresh`,
-          {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-          }
-        )
-        if (res.status === 401 || res.status === 403) {
-          // Another tab may have renewed the shared cookie a moment earlier.
+        /** The token another tab saved, if it renewed the shared cookie first. */
+        const fromOtherTab = async () => {
           await useAuthStore.persist.rehydrate()
           const now = get().token
-          return now !== null && now !== before
+          return now !== before ? now : null
         }
-        // Too many requests or a server that is down says nothing about the session.
-        if (!res.ok) throw new Error(`Session refresh failed (${res.status})`)
-        const data = (await res.json()) as { accessToken?: string }
-        if (!data.accessToken) return false
-        set({ token: data.accessToken })
-        return true
+        return oneTabAtATime(async () => {
+          if (await fromOtherTab()) return true
+          if (before && !get().token) return false // Signed out in another tab.
+          const res = await fetch(
+            `${import.meta.env.VITE_API_URL ?? '/api'}/auth/refresh`,
+            {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+            }
+          )
+          if (res.status === 401 || res.status === 403) {
+            // Without the lock (old browsers) another tab may have been faster.
+            return (await fromOtherTab()) !== null
+          }
+          // Too many requests or a server that is down says nothing about the session.
+          if (!res.ok) throw new Error(`Session refresh failed (${res.status})`)
+          const data = (await res.json()) as { accessToken?: string }
+          if (!data.accessToken) return false
+          set({ token: data.accessToken })
+          return true
+        })
       },
 
       refreshUser: async () => {

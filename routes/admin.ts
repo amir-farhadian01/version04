@@ -10,6 +10,7 @@ import {
   type DependencyCatalogV1,
 } from '../lib/dependencyCatalog.js';
 import { getAdminUsersList, getAdminUserIds } from '../lib/adminUsersList.js';
+import { normalizePhone } from '../lib/phone.js';
 import { toAuditLogEntry } from '../lib/adminAudit.js';
 import { fetchAdminUserFull } from '../lib/adminUserDetail.js';
 import { computeAdminOverviewStats, computeOrdersSubmittedTrend } from '../lib/adminOverviewStats.js';
@@ -212,7 +213,7 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
       data.normalizedDisplayName = displayName.toLowerCase();
     }
     if (email !== undefined) data.email = email;
-    if (phone !== undefined) data.phone = phone;
+    if (phone !== undefined) data.phone = typeof phone === 'string' ? normalizePhone(phone) ?? (phone.trim() || null) : phone;
     if (gender !== undefined) data.gender = gender;
     if (address !== undefined) data.address = address;
     if (bio !== undefined) data.bio = bio;

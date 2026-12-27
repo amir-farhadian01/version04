@@ -52,6 +52,7 @@ it('stays open with the reason at the field, and does not send the saved part tw
   })
   type('Name', 'Samira Lee')
   type('Email', 'taken@example.test')
+  type('Your password', 'my-pass-1')
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('Email already in use')).toBeInTheDocument()
   expect(screen.getByLabelText('Email')).toHaveValue('taken@example.test')
@@ -61,7 +62,20 @@ it('stays open with the reason at the field, and does not send the saved part tw
   type('Email', 'free@example.test')
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(calls.onSaved).toHaveBeenCalled())
-  expect(put.mock.calls).toEqual([['/auth/me/email', { email: 'free@example.test' }]])
+  expect(put.mock.calls).toEqual([['/auth/me/email', { email: 'free@example.test', currentPassword: 'my-pass-1' }]])
+})
+
+it('asks for the password only when the email changes, and says when it is wrong', async () => {
+  openEdit()
+  expect(screen.queryByLabelText('Your password')).toBeNull()
+  type('Email', 'new@example.test')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('Enter your password to change the email.')).toBeInTheDocument()
+  expect(put).not.toHaveBeenCalled()
+  put.mockRejectedValue(serverError('Current password is incorrect', 'WRONG_PASSWORD'))
+  type('Your password', 'wrong')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('This is not your password, so the email is not changed.')).toBeInTheDocument()
 })
 
 it('checks only a new username and tells a wrong one from a taken one', async () => {

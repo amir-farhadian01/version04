@@ -17,8 +17,8 @@ import { publish } from '../lib/bus.js';
 import { authLimiter } from '../lib/rateLimiter.js';
 import { blacklistToken, isTokenBlacklisted } from '../lib/tokenBlacklist.js';
 import { EmailError } from '../lib/emailSender.js';
-import { consumePasswordResetToken } from '../lib/passwordReset.js';
-import { isPasswordResetEmailReady, sendPasswordResetEmail } from '../lib/passwordResetEmail.js';
+import { consumePasswordResetToken, endPasswordResetTokens } from '../lib/passwordReset.js';
+import { isPasswordResetEmailReady, sendEmailChangedNotice, sendPasswordResetEmail } from '../lib/passwordResetEmail.js';
 import { verifyAppleIdentityToken } from '../lib/appleIdentityToken.js';
 import {
   normalizeUsername,
@@ -826,11 +826,17 @@ router.post('/logout', async (req: Request, res: Response) => {
       }
     }
 
+    // Another website can post here, but then the browser leaves the cookie out: nothing to clear.
     const refreshToken = req.cookies?.refreshToken;
     if (typeof refreshToken === 'string' && refreshToken) {
-      await prisma.user.updateMany({ where: { refreshToken }, data: { refreshToken: null } });
+      try {
+        const { userId } = verifyRefreshToken(refreshToken);
+        await prisma.user.updateMany({ where: { id: userId, refreshToken }, data: { refreshToken: null } });
+      } catch {
+        // Not a session (any more).
+      }
+      res.clearCookie('refreshToken');
     }
-    res.clearCookie('refreshToken');
     res.json({ success: true });
   } catch {
     res.status(500).json({ error: 'Logout failed' });
@@ -925,10 +931,10 @@ router.put('/me/phone', authenticate, async (req: AuthRequest, res: Response) =>
 });
 
 // ─── Update Email ────────────────────────────────────────────────────────────
-router.put('/me/email', authenticate, async (req: AuthRequest, res: Response) => {
+router.put('/me/email', authLimiter, authenticate, async (req: AuthRequest, res: Response) => {
   try {
-    const { email } = req.body as { email?: string };
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const { email, currentPassword } = req.body as { email?: unknown; currentPassword?: unknown };
+    if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({ error: 'Valid email is required' });
     }
     const newEmail = email.trim().toLowerCase();
@@ -941,11 +947,30 @@ router.put('/me/email', authenticate, async (req: AuthRequest, res: Response) =>
     if (existingByNormalized && existingByNormalized.id !== req.user!.userId) {
       return res.status(409).json({ error: 'Email already in use' });
     }
-    const user = await prisma.user.update({
-      where: { id: req.user!.userId },
-      // A new address is unproven until it is verified again.
-      data: { email: newEmail, normalizedEmail, ...(existing?.id === req.user!.userId ? {} : { isVerified: false }) },
-      select: { email: true },
+    // It is their address already, in the same or another spelling.
+    if (existing) return res.json({ email: newEmail });
+
+    // Whoever has the address can reset the password, so changing it asks for the password too.
+    const account = await prisma.user.findUnique({ where: { id: req.user!.userId }, select: { email: true, password: true } });
+    if (!account) return res.status(404).json({ error: 'User not found' });
+    if (!account.password) {
+      return res.status(400).json({ error: 'You sign in with Google or Apple, so the email cannot be changed here.', code: 'NO_PASSWORD' });
+    }
+    if (typeof currentPassword !== 'string' || !(await bcrypt.compare(currentPassword, account.password))) {
+      return res.status(400).json({ error: 'Current password is incorrect', code: 'WRONG_PASSWORD' });
+    }
+
+    const user = await prisma.$transaction(async (tx) => {
+      await endPasswordResetTokens(req.user!.userId, tx);
+      return tx.user.update({
+        where: { id: req.user!.userId },
+        // A new address is unproven until it is verified again.
+        data: { email: newEmail, normalizedEmail, isVerified: false },
+        select: { email: true },
+      });
+    });
+    sendEmailChangedNotice(account.email).catch(() => {
+      // sendEmail has already recorded the failure.
     });
     res.json(user);
 
@@ -976,7 +1001,10 @@ router.put('/me/password', authLimiter, authenticate, async (req: AuthRequest, r
       return res.status(400).json({ error: 'Current password is incorrect', code: 'WRONG_PASSWORD' });
     }
     const hashed = await bcrypt.hash(newPassword as string, 12);
-    const updated = await prisma.user.update({ where: { id: user.id }, data: { password: hashed } });
+    const updated = await prisma.$transaction(async (tx) => {
+      await endPasswordResetTokens(user.id, tx);
+      return tx.user.update({ where: { id: user.id }, data: { password: hashed, refreshToken: null } });
+    });
     // A new session for this device; its refresh token takes the place of every older one.
     return issueSession(req, res, updated);
   } catch (err: any) {

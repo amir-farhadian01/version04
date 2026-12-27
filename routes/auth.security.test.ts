@@ -59,6 +59,7 @@ vi.mock('../lib/tokenBlacklist.js', () => ({ blacklistToken: vi.fn(), isTokenBla
 vi.mock('../lib/passwordReset.js', () => ({
   createPasswordResetToken: mocks.createPasswordResetToken,
   consumePasswordResetToken: vi.fn(),
+  endPasswordResetTokens: vi.fn(),
   PASSWORD_RESET_TTL_MS: 15 * 60 * 1000,
 }));
 vi.mock('../lib/emailSender.js', async (importOriginal) => ({

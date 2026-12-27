@@ -37,6 +37,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
           entry.key: TextEditingController(text: entry.value),
       };
   final Map<String, String> _errors = <String, String>{};
+  final _password = TextEditingController();
   Timer? _debounce;
   String? _usernameHint;
   bool _saving = false;
@@ -48,6 +49,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _password.dispose();
     for (final controller in _fields.values) {
       controller.dispose();
     }
@@ -96,6 +98,8 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
         'email': 'Enter a valid email address.',
       if (next['username']!.isEmpty && _saved['username']!.isNotEmpty)
         'username': 'Enter a username.',
+      if (next['email'] != _saved['email'] && _password.text.isEmpty)
+        'password': 'Enter your password to change the email.',
     };
     if (problems.isNotEmpty) {
       setState(() {
@@ -108,7 +112,10 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
 
     final send = <String, Future<Object?> Function()>{
       'name': () => _api.put('/auth/me', body: {'displayName': next['name']}),
-      'email': () => _api.put('/auth/me/email', body: {'email': next['email']}),
+      'email': () => _api.put(
+        '/auth/me/email',
+        body: {'email': next['email'], 'currentPassword': _password.text},
+      ),
       'phone': () => _api.put('/auth/me/phone', body: {'phone': next['phone']}),
       'username': () => _api.updateUsername(next['username']!),
     };
@@ -126,6 +133,11 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
         if (username is String) _fields[field]!.text = username;
         _savedSomething = true;
       } catch (error) {
+        if (error is ApiException && error.body['code'] == 'WRONG_PASSWORD') {
+          problems['password'] =
+              'This is not your password, so the email is not changed.';
+          continue;
+        }
         problems[field] = error is ApiException
             ? error.message
             : 'Could not connect. Please try again.';
@@ -161,7 +173,20 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
           controller: _fields['email']!,
           error: _errors['email'],
           keyboardType: TextInputType.emailAddress,
+          enabled: widget.user['hasPassword'] != false,
+          helper: widget.user['hasPassword'] == false
+              ? 'It comes from your Google or Apple sign-in.'
+              : null,
+          onChanged: (_) => setState(() => _errors.remove('email')),
         ),
+        if (_value('email') != _saved['email'])
+          AccountField(
+            label: 'Your password',
+            controller: _password,
+            error: _errors['password'],
+            helper: 'Needed to change the email.',
+            obscure: true,
+          ),
         AccountField(
           label: 'Phone (optional)',
           controller: _fields['phone']!,
@@ -429,19 +454,21 @@ class AccountField extends StatelessWidget {
   final String? error;
   final String? helper;
   final bool obscure;
+  final bool enabled;
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
 
-  const AccountField({
-    super.key,
+  /// The label is its key, so a field that comes or goes does not move the others.
+  AccountField({
     required this.label,
     required this.controller,
     this.error,
     this.helper,
     this.obscure = false,
+    this.enabled = true,
     this.keyboardType,
     this.onChanged,
-  });
+  }) : super(key: ValueKey<String>(label));
 
   @override
   Widget build(BuildContext context) {
@@ -451,6 +478,7 @@ class AccountField extends StatelessWidget {
     );
     return TextField(
       controller: controller,
+      enabled: enabled,
       obscureText: obscure,
       keyboardType: keyboardType,
       autocorrect: false,

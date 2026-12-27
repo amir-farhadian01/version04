@@ -156,7 +156,12 @@ void main() {
       server
         ..live = 'expired-before'
         ..refreshStatus = 429;
-      await expectLater(api.get('/orders/1'), throwsA(isA<ApiException>()));
+      await expectLater(
+        api.get('/orders/1'),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 503)),
+      );
+      expect(await auth.tryRestoreSession(), isTrue);
+      expect(await _storage.read(key: _refreshKey), 'refresh-1');
       server.refreshStatus = 200;
       expect(await api.get('/orders/1'), containsPair('id', 'u1'));
     });
@@ -224,6 +229,11 @@ void main() {
       await tester.enterText(
         find.widgetWithText(TextField, 'Email'),
         'taken@example.test',
+      );
+      await tester.pump();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Your password'),
+        'my-pass-1',
       );
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();

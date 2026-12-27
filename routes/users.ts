@@ -224,7 +224,7 @@ router.post('/me/become-provider', authenticate, async (req: AuthRequest, res: R
 // GET /api/users/validate-username?username=value
 // Above /:id, which would read the word as an id.
 router.get('/validate-username', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
-  const raw = (req.query.username as string) || '';
+  const raw = typeof req.query.username === 'string' ? req.query.username : '';
   const normalized = normalizeUsername(raw);
 
   if (!normalized || !isValidUsername(normalized)) {

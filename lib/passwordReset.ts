@@ -7,18 +7,42 @@ import { createHash, randomBytes } from 'crypto';
 import prisma from './db.js';
 
 export const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const COOLDOWN_MS = 60 * 1000;
+const WINDOW_MS = 60 * 60 * 1000;
+const MAX_PER_WINDOW = 5;
 
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+/** Ends every open reset link of a person, for example after the password or email changed. */
+export async function endPasswordResetTokens(
+  userId: string,
+  db: Pick<typeof prisma, 'passwordResetToken'> = prisma,
+): Promise<void> {
+  // The rows stay for an hour, because they are also the count of what was sent.
+  await db.passwordResetToken.updateMany({
+    where: { userId, usedAt: null, expiresAt: { gt: new Date() } },
+    data: { expiresAt: new Date() },
+  });
+}
+
 /**
  * Create a new password reset token for a user. Any previous outstanding
  * tokens for that user are invalidated (one active link at a time).
- * Returns the plaintext token to embed in the reset link.
+ * Returns the plaintext token to embed in the reset link, or null when this
+ * person got a link a moment ago or too many in the last hour. The last link
+ * keeps working then, so nobody can block a recovery by asking again and again.
  */
-export async function createPasswordResetToken(userId: string): Promise<string> {
-  await prisma.passwordResetToken.deleteMany({ where: { userId } });
+export async function createPasswordResetToken(userId: string): Promise<string | null> {
+  const windowStart = new Date(Date.now() - WINDOW_MS);
+  await prisma.passwordResetToken.deleteMany({ where: { userId, createdAt: { lt: windowStart } } });
+  const recent = await prisma.passwordResetToken.findMany({
+    where: { userId }, select: { createdAt: true }, orderBy: { createdAt: 'desc' }, take: MAX_PER_WINDOW,
+  });
+  if (recent.length >= MAX_PER_WINDOW || (recent[0] && Date.now() - recent[0].createdAt.getTime() < COOLDOWN_MS)) return null;
+
+  await endPasswordResetTokens(userId);
   const token = randomBytes(32).toString('hex');
   await prisma.passwordResetToken.create({
     data: {

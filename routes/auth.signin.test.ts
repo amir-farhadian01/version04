@@ -33,7 +33,7 @@ vi.mock('../lib/jwt.js', () => ({
 vi.mock('../lib/bus.js', () => ({ publish: vi.fn() }));
 vi.mock('../lib/rateLimiter.js', () => ({ authLimiter: (_req: Request, _res: Response, next: NextFunction) => next() }));
 vi.mock('../lib/tokenBlacklist.js', () => ({ blacklistToken: vi.fn(), isTokenBlacklisted: vi.fn().mockResolvedValue(false) }));
-vi.mock('../lib/passwordReset.js', () => ({ createPasswordResetToken: vi.fn(), consumePasswordResetToken: mocks.consumeReset }));
+vi.mock('../lib/passwordReset.js', () => ({ createPasswordResetToken: vi.fn(), endPasswordResetTokens: vi.fn(), consumePasswordResetToken: mocks.consumeReset }));
 vi.mock('../lib/appleIdentityToken.js', () => ({ verifyAppleIdentityToken: mocks.verifyApple }));
 
 import authRouter from './auth.js';

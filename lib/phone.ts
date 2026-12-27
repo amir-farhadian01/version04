@@ -20,7 +20,17 @@ export function phoneSpellings(input: string): string[] {
   const spellings = [input.trim()];
   if (phone) {
     spellings.push(phone, phone.replace('+', ''));
-    if (/^\+1\d{10}$/.test(phone)) spellings.push(phone.slice(2));
+    const local = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(phone);
+    if (local) {
+      const [, area, prefix, line] = local;
+      for (const number of [
+        `${area}${prefix}${line}`,
+        `${area} ${prefix} ${line}`, `${area}-${prefix}-${line}`, `${area}.${prefix}.${line}`,
+        `(${area}) ${prefix}-${line}`, `(${area}) ${prefix} ${line}`, `(${area})${prefix}-${line}`, `${area} ${prefix}-${line}`,
+      ]) {
+        spellings.push(number, ...['+1 ', '+1', '1 ', '1-', '+1-'].map((code) => code + number));
+      }
+    }
   }
   return [...new Set(spellings.filter(Boolean))];
 }

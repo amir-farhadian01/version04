@@ -32,6 +32,18 @@ describe('renewing the session', () => {
     expect(useAuthStore.getState().token).toBe('from-other-tab')
   })
 
+  it('asks the server once when several tabs need a new token together', async () => {
+    let last: Promise<unknown> = Promise.resolve()
+    vi.stubGlobal('navigator', { locks: { request: (_name: string, work: () => Promise<unknown>) => (last = last.then(work)) } })
+    const fetch = answer(200, { accessToken: 'new' })
+    vi.stubGlobal('fetch', fetch)
+    // The other tab holds the lock and saves its token before it lets go.
+    void navigator.locks.request('neighborly-session', async () => { otherTab({ token: 'from-other-tab', user }) })
+    await expect(useAuthStore.getState().refresh()).resolves.toBe(true)
+    expect(useAuthStore.getState().token).toBe('from-other-tab')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it.each([429, 500, 503])('does not sign the person out when the server answers %i', async (status) => {
     vi.stubGlobal('fetch', answer(status))
     const logout = vi.spyOn(useAuthStore.getState(), 'logout')

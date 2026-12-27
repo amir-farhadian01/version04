@@ -14,6 +14,10 @@ it('keeps numbers of other countries', () => {
 });
 
 it('finds a number that was saved before it had one spelling', () => {
-  expect(phoneSpellings('416 555 0100')).toEqual(['416 555 0100', '+14165550100', '14165550100', '4165550100']);
+  const spellings = phoneSpellings('4165550100');
+  for (const old of ['+14165550100', '14165550100', '416 555 0100', '+1 416 555 0100', '(416) 555-0100', '+1 (416) 555-0100', '1-416-555-0100']) {
+    expect(spellings).toContain(old);
+  }
+  expect(new Set(spellings.map(normalizePhone))).toEqual(new Set(['+14165550100']));
   expect(phoneSpellings('sam')).toEqual(['sam']);
 });
