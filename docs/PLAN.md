@@ -25,7 +25,7 @@ BOOKING-ELIG-002: a provider who stops being eligible can still slip through sel
 Limits: do not touch `lib/matching/`.
 Done when: a test for each of the three paths fails without the fix and passes with it.
 
-## 4. امن کردن راه‌های دیگر رزرو — IN REVIEW
+## 4. امن کردن راه‌های دیگر رزرو — DONE
 Who: `backend`, then `reviewer` and `security`. Branch: `task/4-safe-booking-doors`.
 Guest checkout, walk-in and custom orders follow the same eligibility check. A guest token covers one order. A business moves an order to accepted or later only after the customer chose it, and does not reopen a cancelled one.
 Limits: no change in `lib/matching/`, chat, schema or UI.
@@ -33,13 +33,13 @@ Done when: every new rule has a test that fails on the old code, and the normal 
 
 Tasks 5 to 14 come from `docs/product/booking.md`, which says when each one is finished. The first version uses ready package prices only (Amir, 2026-12-26); custom quotes come later.
 
-## 5. برداشتن دکمه Counter-offer در وب — WAITING
+## 5. برداشتن دکمه Counter-offer در وب — IN REVIEW
 Who: `web`, then `tester`. The button must not accept an invitation by accident.
 
-## 6. شروع و پایان کار بدون پرداخت آنلاین — WAITING
+## 6. شروع و پایان کار بدون پرداخت آنلاین — IN REVIEW
 Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. Show the text for payment by agreement.
 
-## 7. قطعی شدن رزرو با انتخاب کسب‌وکار — WAITING
+## 7. قطعی شدن رزرو با انتخاب کسب‌وکار — IN REVIEW
 Who: `backend`, `web`, `mobile`, then `tester` and `reviewer`. The contract is optional: only where the business asks for one.
 
 ## 8. ثبت درخواست در موبایل — WAITING
@@ -72,6 +72,7 @@ Who: `backend`, then `tester`, `reviewer` and `security`. Rules to add, each wit
 - An open dispute ends only through the dispute flow, not through a CRM stage.
 - Guest checkout and walk-in accept the package ids that the database really uses; today they expect another format.
 - A guest can turn the guest account into a full account after proving the email address.
+- A started order of any kind cannot be cancelled by first moving it to an earlier stage.
 
 ## 16. رمزهای آزمایشی داخل scripts قبل از انتشار حذف شوند — WAITING
 Who: `devops`, then `security`. Known places: `scripts/p1.1-verify.ts:13`, `frontend/e2e/utils/auth.ts:150`.

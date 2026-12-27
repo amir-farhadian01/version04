@@ -429,7 +429,8 @@ Active (Default — must load first and fast):
 - Incoming order offers requiring response
 - Unread count badge on tab visible at all times
 - Each offer card: customer info, service requested, proposed date/time, initial message
-- Actions per offer: Accept, Decline, Counter-offer, Open Chat
+- Actions per offer: Accept, Decline, Open Chat (a price per request comes later)
+- Confirmed bookings: business, package, price, time, and Start work / Finish work
 - Expiry countdown per offer — auto-expires if no response within configured window
 - Lost-deal feedback prompt shown after expiry or decline
 

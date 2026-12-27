@@ -328,13 +328,15 @@ stateDiagram-v2
   matching --> matched : Provider matched
   matching --> submitted : Auto-match exhausted (reverts)
 
-  matched --> contracted : Provider sends contract
+  matching --> contracted : Customer picks the business (booking confirmed)
+  matched --> contracted : Booking confirmed
   matched --> cancelled : Customer cancels
 
   contracted --> paid : Customer pays
   contracted --> cancelled : Cancelled
 
-  paid --> in_progress : Provider starts work
+  contracted --> in_progress : Provider starts work (payment by agreement)
+  paid --> in_progress : Provider starts work (paid online)
 
   in_progress --> completed : Provider marks done
   in_progress --> disputed : Customer disputes
@@ -387,9 +389,11 @@ stateDiagram-v2
 - `draft → submitted`: Customer confirms the order (triggers matching)
 - `submitted → matching`: Auto-matching engine begins
 - `matching → matched`: Provider found via auto or manual match
-- `matched → contracted`: Contract sent by provider
+- `matching → contracted`: Customer picks the business; the booking is confirmed and a contract is optional
+- `matched → contracted`: Booking confirmed after an automatic or manual match
 - `contracted → paid`: Customer pays (platform payment)
-- `paid → in_progress`: Provider starts job
+- `contracted → in_progress`: Provider starts job; a contract that was sent must be approved first
+- `paid → in_progress`: Provider starts job after an online payment
 - `in_progress → completed`: Provider marks job done
 - `completed → closed`: System auto-closes or admin closes
 - `in_progress → disputed → closed`: Dispute resolution path
