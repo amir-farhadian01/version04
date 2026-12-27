@@ -37,7 +37,7 @@ test.describe('Admin Moderation Dashboard', () => {
     await page.evaluate(() => {
       localStorage.setItem('neighborly-admin-auth', JSON.stringify({
         state: {
-          token: 'mock-admin-token-for-testing',
+          token: 'mock-token',
           user: {
             id: 'admin-test-id',
             email: 'admin@neighborly.com',
@@ -64,7 +64,7 @@ test.describe('Admin Moderation Dashboard', () => {
 
     // Fill and verify form fields
     await page.locator('#email').fill('admin@neighborly.com')
-    await page.locator('#password').fill('test-password')
+    await page.locator('#password').fill('synthetic-password')
 
     const emailValue = await page.locator('#email').inputValue()
     const passwordValue = await page.locator('#password').inputValue()

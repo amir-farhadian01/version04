@@ -1,3 +1,9 @@
+import { fileURLToPath } from 'node:url';
+import { config } from 'dotenv';
+
+// The .env of the repository, also for e2e tests that run in frontend/.
+config({ path: fileURLToPath(new URL('../../.env', import.meta.url)), quiet: true });
+
 /** Reads a value that must never be written in the code. The error names the variable, never a value. */
 export function requiredEnv(name, env = process.env) {
   const value = env[name];

@@ -110,16 +110,17 @@ describePostgres('INTEGRATION-20261217 T2 (PostgreSQL, disposable target only)',
     const app = express().use(express.json()).use(cookieParser()).use('/api/auth', authRoutes);
     const email = `signin-${suffix}@example.invalid`;
 
-    const reg = await request(app).post('/api/auth/register').send({ email: email.toUpperCase(), password: 'Strong-pass-123', firstName: 'Tara', lastName: 'Two' });
+    const password = crypto.randomUUID();
+    const reg = await request(app).post('/api/auth/register').send({ email: email.toUpperCase(), password, firstName: 'Tara', lastName: 'Two' });
     expect(reg.status).toBe(201);
     created.userIds.push(reg.body.user.id);
     const stored = await prisma.user.findUnique({ where: { id: reg.body.user.id } });
     expect(stored?.email).toBe(email);
 
-    const login = await request(app).post('/api/auth/login').send({ login: email.toUpperCase(), password: 'Strong-pass-123' });
+    const login = await request(app).post('/api/auth/login').send({ login: email.toUpperCase(), password });
     expect(login.status).toBe(200);
     expect(login.body.accessToken).toBeTruthy();
-    expect((await request(app).post('/api/auth/login').send({ login: email, password: 'wrong-pass-123' })).body.code).toBe('INVALID_CREDENTIALS');
+    expect((await request(app).post('/api/auth/login').send({ login: email, password: crypto.randomUUID() })).body.code).toBe('INVALID_CREDENTIALS');
 
     google.verifyIdToken.mockResolvedValue({ getPayload: () => ({ sub: `g-${suffix}`, email, email_verified: true }) });
     const social = await request(app).post('/api/auth/google').send({ idToken: 'token' });

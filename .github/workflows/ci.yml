@@ -51,8 +51,8 @@ jobs:
       - run: npx vitest run --config vitest.backend.config.ts
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/neighborly_test
-          JWT_SECRET: ci-test-secret
-          JWT_REFRESH_SECRET: ci-test-refresh-secret
+          JWT_SECRET: synthetic-ci-jwt-secret
+          JWT_REFRESH_SECRET: synthetic-ci-refresh-secret
           NODE_ENV: test
       - uses: actions/upload-artifact@v4
         with:

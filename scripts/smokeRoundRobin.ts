@@ -56,7 +56,7 @@ async function customerToken(): Promise<string | null> {
     return null;
   }
   const { status, json } = await api('POST', '/api/auth/login', null, { email, password });
-  console.log('POST /api/auth/login', status, JSON.stringify(json, null, 2));
+  console.log('POST /api/auth/login', status);
   if (status !== 200 || !json || typeof json !== 'object') return null;
   const tok = (json as Record<string, unknown>).accessToken;
   return typeof tok === 'string' ? tok : null;
