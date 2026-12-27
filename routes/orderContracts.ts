@@ -15,6 +15,11 @@ import { generateContractDraft } from '../lib/contractDraft.js';
 import { analyzeMismatch } from '../lib/contractMismatchGuard.js';
 import { createContractEvent } from '../lib/contractEvents.js';
 import {
+  assertBookingPartyEligible,
+  PROVIDER_NOT_ELIGIBLE_RESPONSE,
+  ProviderNotEligibleError,
+} from '../lib/providerEligibility.js';
+import {
   getContractTemplateDefinition,
   listContractTemplateDefinitions,
 } from '../lib/contractTemplateCatalog.js';
@@ -67,6 +72,28 @@ async function loadOrderForContracts(orderId: string) {
       },
     },
   });
+}
+
+/** Before one of these ends, an approval is what confirms the booking. */
+const UNCONFIRMED_STATUSES: OrderStatus[] = [OrderStatus.submitted, OrderStatus.matching, OrderStatus.matched];
+
+class OrderChangedError extends Error {}
+
+/** A version sent by an earlier business stays in the contract after a new match. */
+async function sentByMatchedBusiness(
+  sentById: string | null,
+  order: { matchedProviderId: string | null; matchedWorkspaceId: string | null },
+): Promise<boolean> {
+  if (!sentById) return false;
+  if (sentById === order.matchedProviderId) return true;
+  if (!order.matchedWorkspaceId) return false;
+  try {
+    await assertWorkspaceMember(sentById, order.matchedWorkspaceId);
+    return true;
+  } catch (e) {
+    if (e instanceof WorkspaceAccessError) return false;
+    throw e;
+  }
 }
 
 async function resolveParticipantRole(
@@ -725,9 +752,41 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ error: 'Only the newest sent version can be approved' });
     }
 
+    if (!(await sentByMatchedBusiness(version.sentById, order))) {
+      return res.status(409).json({
+        code: 'CONTRACT_OF_ANOTHER_BUSINESS',
+        error: 'This contract was not sent by the business of this order. Ask the business for a new one.',
+      });
+    }
+
     const phase = phaseFromStatus(OrderStatus.contracted, order.phase);
+    const match = {
+      matchedPackageId: order.matchedPackageId,
+      matchedProviderId: order.matchedProviderId,
+      matchedWorkspaceId: order.matchedWorkspaceId,
+    };
 
     const { version: vOut, order: oOut } = await prisma.$transaction(async (tx) => {
+      // An approval confirms a booking; it never moves paid or started work back.
+      const confirmed = await tx.order.updateMany({
+        where: { id: orderId, status: { in: UNCONFIRMED_STATUSES }, ...match },
+        data: { status: OrderStatus.contracted, phase },
+      });
+      const o = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
+      if (confirmed.count === 1) {
+        await assertBookingPartyEligible(tx, {
+          packageId: match.matchedPackageId,
+          providerId: match.matchedProviderId,
+          workspaceId: match.matchedWorkspaceId,
+        });
+      } else if (
+        UNCONFIRMED_STATUSES.includes(order.status) ||
+        o.status === OrderStatus.cancelled ||
+        o.matchedProviderId !== match.matchedProviderId ||
+        o.matchedWorkspaceId !== match.matchedWorkspaceId
+      ) {
+        throw new OrderChangedError();
+      }
       await tx.contractVersion.updateMany({
         where: {
           contractId: shell.id,
@@ -748,15 +807,6 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
         where: { id: shell.id },
         data: { currentVersionId: v.id },
       });
-      // An approval confirms a booking; it never moves paid or started work back.
-      await tx.order.updateMany({
-        where: {
-          id: orderId,
-          status: { in: [OrderStatus.submitted, OrderStatus.matching, OrderStatus.matched] },
-        },
-        data: { status: OrderStatus.contracted, phase },
-      });
-      const o = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
       await createContractEvent(tx, {
         contractId: shell.id,
         versionId: v.id,
@@ -774,6 +824,10 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
     });
     return res.json({ version: vOut, order: oOut });
   } catch (err: unknown) {
+    if (err instanceof ProviderNotEligibleError) return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+    if (err instanceof OrderChangedError) {
+      return res.status(409).json({ code: 'ORDER_CHANGED', error: 'The order changed in the meantime. Reload it and try again.' });
+    }
     console.error(err);
     return res.status(500).json({ error: 'Internal server error' });
   }

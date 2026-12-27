@@ -17,6 +17,7 @@ const db = vi.hoisted(() => ({
   product: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   payment: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
   transaction: { findMany: vi.fn(), create: vi.fn() },
+  providerServicePackage: { findFirst: vi.fn() },
   offerMatchAttempt: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   notification: { create: vi.fn() },
   workspacePipelineStage: { findUnique: vi.fn() },
@@ -45,7 +46,7 @@ app.use('/api/orders', customBundleOrdersRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/workspaces', workspacesRoutes);
 
-type Version = { id: string; versionNumber: number; status: ContractVersionStatus; sentAt: Date | null };
+type Version = { id: string; versionNumber: number; status: ContractVersionStatus; sentAt: Date | null; sentById?: string };
 type State = {
   status: OrderStatus;
   orderKind: OrderKind;
@@ -59,7 +60,7 @@ let state: State;
 const members: Record<string, string> = { 'staff-1': 'staff', 'client-1': 'client' };
 const contract = (...statuses: ContractVersionStatus[]) => {
   state.versions = statuses.map((status, index) => ({
-    id: `version-${index + 1}`, versionNumber: index + 1, status, sentAt: status === ContractVersionStatus.draft ? null : new Date(),
+    id: `version-${index + 1}`, versionNumber: index + 1, status, sentAt: status === ContractVersionStatus.draft ? null : new Date(), sentById: 'owner-1',
   }));
   state.approvedVersionId = state.versions.find((version) => version.status === ContractVersionStatus.approved)?.id ?? null;
 };
@@ -132,6 +133,7 @@ beforeEach(() => {
   });
   db.payment.findUnique.mockImplementation(async () => state.payment);
   db.transaction.findMany.mockResolvedValue([]);
+  db.providerServicePackage.findFirst.mockResolvedValue({ maxDailyBookings: 5 });
 });
 
 const as = (userId: string) => `Bearer ${signAccessToken({ userId, role: 'customer', email: `${userId}@example.test` })}`;
@@ -276,6 +278,33 @@ describe('contract of a confirmed booking', () => {
     contract(ContractVersionStatus.sent);
     state.status = OrderStatus.matched;
     expect((await post('contracts/version-1/approve', 'customer-1')).body.order.status).toBe(OrderStatus.contracted);
+  });
+
+  it('an approval does not confirm a business that can no longer be booked', async () => {
+    contract(ContractVersionStatus.sent);
+    state.status = OrderStatus.matched;
+    db.providerServicePackage.findFirst.mockResolvedValue(null);
+    const response = await post('contracts/version-1/approve', 'customer-1');
+    expect([response.status, response.body.code]).toEqual([409, 'PROVIDER_NOT_ELIGIBLE']);
+    expect([state.status, state.versions[0].status]).toEqual([OrderStatus.matched, ContractVersionStatus.sent]);
+  });
+
+  it.each([OrderStatus.matched, OrderStatus.contracted])('a contract sent by an earlier business is not approved (%s)', async (status) => {
+    contract(ContractVersionStatus.sent);
+    state.versions[0].sentById = 'earlier-business';
+    state.status = status;
+    const response = await post('contracts/version-1/approve', 'customer-1');
+    expect([response.status, response.body.code]).toEqual([409, 'CONTRACT_OF_ANOTHER_BUSINESS']);
+    expect([state.status, state.versions[0].status]).toEqual([status, ContractVersionStatus.sent]);
+  });
+
+  it('an approval that loses against a cancellation changes nothing', async () => {
+    contract(ContractVersionStatus.sent);
+    state.status = OrderStatus.matched;
+    db.order.updateMany.mockImplementationOnce(async () => { state.status = OrderStatus.cancelled; return { count: 0 }; });
+    const response = await post('contracts/version-1/approve', 'customer-1');
+    expect([response.status, response.body.code]).toEqual([409, 'ORDER_CHANGED']);
+    expect(state.versions[0].status).toBe(ContractVersionStatus.sent);
   });
 });
 

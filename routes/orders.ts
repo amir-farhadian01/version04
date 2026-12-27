@@ -2677,7 +2677,7 @@ router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
       return res.status(409).json({ code: 'ORDER_CHANGED', error: 'The order changed in the meantime. Reload it and try again.' });
     }
     console.error(err);
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 

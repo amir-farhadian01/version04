@@ -40,7 +40,7 @@ export async function notifyCustomerOrderMatchedFromEvent(data: unknown): Promis
     data: {
       userId: order.customerId,
       title: 'Provider matched',
-      message: `${who} was matched for ${service}. Open your order to chat and continue.`,
+      message: `${who} was matched for ${service}. Open your order to confirm the booking.`,
       type: 'order_matched',
       link: `/orders/${order.id}`,
     },
