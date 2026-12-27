@@ -3,6 +3,8 @@ import '../theme/app_theme.dart';
 import '../widgets/flutter_app_scaffold.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../l10n/order_localizations.dart';
+import '../widgets/booking_ui.dart';
 
 /// Business dashboard — server-backed workspace overview.
 ///
@@ -496,6 +498,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 2),
           Text('Workspace overview',
               style: TextStyle(fontSize: 12, color: text3)),
+          const SizedBox(height: 14),
+          BookingButton(
+            label: OrderLocalizations.of(context).invitationsAndBookings,
+            color: AppColors.accent,
+            onPressed: () => Navigator.of(context).pushNamed(
+              '/business/bookings',
+              arguments: _selectedWorkspace,
+            ),
+          ),
           const SizedBox(height: 14),
           Row(
             children: <Widget>[

@@ -19,6 +19,7 @@ import 'screens/customer/order_detail_screen.dart';
 import 'screens/customer/messages_screen.dart';
 import 'screens/customer/contract_chat_screen.dart';
 import 'screens/customer/new_order_screen.dart';
+import 'screens/business/business_bookings_screen.dart';
 import 'screens/business/business_page_screen.dart';
 import 'screens/profile/upgrade_to_business_screen.dart';
 import 'screens/profile/kyc_verification_screen.dart';
@@ -138,6 +139,19 @@ class NeighborHubApp extends StatelessWidget {
             builder: (_) => ResponsiveScaffold(
               expandOnDesktop: true,
               child: CustomerContractChatScreen(chatId: chatId),
+            ),
+          );
+        }
+        if (settings.name == '/business/bookings') {
+          final args = settings.arguments;
+          final workspace = args is Map ? args : const <String, dynamic>{};
+          return MaterialPageRoute(
+            builder: (_) => ResponsiveScaffold(
+              expandOnDesktop: true,
+              child: BusinessBookingsScreen(
+                workspaceId: workspace['id'] as String? ?? '',
+                workspaceName: workspace['name'] as String?,
+              ),
             ),
           );
         }
