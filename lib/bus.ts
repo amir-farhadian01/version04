@@ -16,7 +16,7 @@ import {
 /**
  * Published subjects: Sprint L contracts `contracts.sent`, `contracts.approved`,
  * `contracts.rejected`; Sprint I matching `orders.submitted`, `orders.matched`,
- * `orders.auto_matched`, `orders.auto_match_exhausted`, `orders.provider_acknowledged`,
+ * `orders.auto_matched`, `orders.auto_match_exhausted`, `orders.customer_confirmed_match`,
  * `orders.provider_declined`; Sprint G2 quotes `quotes.sent`, `quotes.accepted`,
  * `quotes.rejected`.
  * In-process consumers: {@link startNatsNotificationConsumers} (customer/provider notifications).
@@ -28,7 +28,7 @@ export const EventSubjects = {
   ORDERS_MATCHED: 'orders.matched',
   ORDERS_AUTO_MATCHED: 'orders.auto_matched',
   ORDERS_AUTO_MATCH_EXHAUSTED: 'orders.auto_match_exhausted',
-  ORDERS_PROVIDER_ACKNOWLEDGED: 'orders.provider_acknowledged',
+  ORDERS_CUSTOMER_CONFIRMED_MATCH: 'orders.customer_confirmed_match',
   ORDERS_PROVIDER_DECLINED: 'orders.provider_declined',
   ORDERS_COMPLETED: 'orders.completed',
   ORDER_STATUS_CHANGED: 'order.status.changed',

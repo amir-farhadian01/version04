@@ -28,8 +28,9 @@ interface ActiveOffer {
 
 type OfferAction = 'accepting' | 'declining' | 'starting' | 'finishing'
 
-/** The customer has picked this business: the invitation is over and the work can be run. */
+/** The order has this business: the invitation is over. A match still waits for the customer. */
 const CONFIRMED_LABELS: Record<string, string> = {
+  matched: 'Waiting for the customer to confirm',
   contracted: 'Booking confirmed',
   paid: 'Booking confirmed',
   in_progress: 'Work in progress',
@@ -360,10 +361,10 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
               </>
             )}
 
-            {/* Confirmed bookings: run the work, or open the order */}
+            {/* The business has the order: run the work once it is confirmed, or open the order */}
             {confirmedLabel && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-                <button
+                {offer.status !== 'matched' && <button
                   onClick={() => (offer.status === 'in_progress' ? handleFinish(offer.id) : handleStart(offer.id))}
                   disabled={Boolean(acting)}
                   style={{
@@ -380,7 +381,7 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
                   }}
                 >
                   {acting === 'starting' ? 'Starting...' : acting === 'finishing' ? 'Finishing...' : offer.status === 'in_progress' ? 'Finish work' : 'Start work'}
-                </button>
+                </button>}
                 <button
                   onClick={() => {
                     window.open(`/orders/${offer.id}`, '_blank')

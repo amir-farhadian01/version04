@@ -103,6 +103,21 @@ describePostgres('Confirmed booking (PostgreSQL, opt-in disposable target only)'
     expect((await call('post', `${id}/review`, 'customer', { rating: 5 })).body.status).toBe(OrderStatus.closed);
   });
 
+  it('a match is confirmed once, by the customer and not by the business', async () => {
+    const { id } = await prisma.order.create({ data: {
+      customerId: ids.customer, serviceCatalogId: ids.catalog, schemaSnapshot: {}, answers: {}, photos: [],
+      description: 'A synthetic request.', scheduleFlexibility: 'asap', address: 'Synthetic address', status: OrderStatus.matched, phase: 'order',
+      matchedProviderId: ids.provider, matchedWorkspaceId: ids.workspace, matchedPackageId: ids.pkg,
+    } });
+    const confirm = (who: 'customer' | 'provider') => call('post', `${id}/confirm-booking`, who, { packageId: ids.pkg });
+    expect((await call('post', `${id}/start-job`, 'provider')).status).toBe(400);
+    expect((await confirm('provider')).status).toBe(403);
+    const answers = await Promise.all([1, 2, 3].map(() => confirm('customer')));
+    expect(answers.filter(({ status }) => status === 200)).toHaveLength(1);
+    expect(await prisma.order.findUniqueOrThrow({ where: { id }, include: { jobRecord: true } }))
+      .toMatchObject({ status: OrderStatus.contracted, phase: 'job', jobRecord: { status: 'scheduled' } });
+  });
+
   it('keeps the stock and the booking when a material is missing', async () => {
     await prisma.product.update({ where: { id: ids.product }, data: { stockQuantity: 1 } });
     const { id } = await prisma.order.create({ data: {

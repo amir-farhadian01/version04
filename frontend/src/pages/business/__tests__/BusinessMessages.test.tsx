@@ -132,6 +132,13 @@ describe('actions of the business', () => {
     expect(post.mock.calls.map(([path]) => path)).toEqual(['/orders/order-1/start-job', '/orders/order-1/complete'])
   })
 
+  it('shows a match that waits for the customer, without actions that need a confirmed booking', async () => {
+    get.mockResolvedValue(order({ ...confirmed, status: 'matched', phase: 'order' }))
+    openMessages()
+    expect(await screen.findByText('Waiting for the customer to confirm')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Accept|Decline|Start work|Finish work/ })).not.toBeInTheDocument()
+  })
+
   it('shows why the work cannot start yet', async () => {
     get.mockResolvedValue(order(confirmed))
     post.mockRejectedValue(refusal({ code: 'CONTRACT_NOT_APPROVED', error: 'The customer has not approved the contract yet.' }))

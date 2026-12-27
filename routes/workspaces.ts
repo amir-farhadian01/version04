@@ -830,47 +830,13 @@ router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: R
     }
 
     if (attempt.status !== MatchAttemptStatus.matched) {
-      return res.status(400).json({ error: 'Only matched or invited attempts can be acknowledged' });
+      return res.status(400).json({ error: 'Only invited attempts can be acknowledged' });
     }
-    const now = new Date();
-    await prisma.$transaction(async (tx) => {
-      // Claim the order before its attempt, consistently with selection.
-      const order = await tx.order.updateMany({
-        where: currentInboxMatch(attempt),
-        data: {
-          status: OrderStatus.contracted,
-          phase: phaseFromStatus(OrderStatus.contracted),
-        },
-      });
-      if (order.count !== 1) throw new MatchedInboxReplyConflict();
-      const reply = await tx.offerMatchAttempt.updateMany({
-        where: { id: attempt.id, workspaceId: req.params.id, status: MatchAttemptStatus.matched },
-        data: { status: MatchAttemptStatus.accepted, respondedAt: now },
-      });
-      if (reply.count !== 1) throw new MatchedInboxReplyConflict();
-      await tx.auditLog.create({
-        data: {
-          actorId: req.user!.userId,
-          action: 'ORDER_PROVIDER_ACKNOWLEDGED',
-          resourceType: 'order',
-          resourceId: attempt.offerId,
-          metadata: { attemptId: attempt.id } as Prisma.InputJsonValue,
-        },
-      });
+    return res.status(409).json({
+      code: 'BOOKING_NOT_CONFIRMED',
+      error: 'Only the customer can confirm this booking',
     });
-    try {
-      await publish('orders.provider_acknowledged', {
-        orderId: attempt.offerId,
-        attemptId: attempt.id,
-      });
-    } catch {
-      /* NATS optional */
-    }
-    res.json({ success: true, orderId: attempt.offerId });
   } catch (err: unknown) {
-    if (err instanceof MatchedInboxReplyConflict) {
-      return res.status(409).json({ error: 'The matched order changed before the response was saved' });
-    }
     if (isWorkspaceAccessError(err)) {
       return res.status(err.statusCode).json(err.body ?? { error: err.message });
     }

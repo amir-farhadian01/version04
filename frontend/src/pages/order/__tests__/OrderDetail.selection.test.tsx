@@ -104,3 +104,34 @@ it.each([['paid online', { payment: { status: 'paid', lastAmount: 79, currency: 
     await screen.findByText('Oil change')
     expect(screen.queryByText(notice)).not.toBeInTheDocument()
   })
+
+const matchedOrder = { ...confirmedOrder, status: 'matched', phase: 'order', matchedPackageId: 'package-1' }
+
+it('lets the customer confirm a matched business, and shows it as confirmed only afterwards', async () => {
+  let order = matchedOrder
+  mocks.get.mockImplementation(async () => ({ data: order }))
+  mocks.post.mockImplementation(async () => { order = { ...matchedOrder, status: 'contracted' }; return { data: {} } })
+  renderDetail()
+  const confirm = await screen.findByRole('button', { name: 'Confirm booking' })
+  expect(screen.queryByText('Your booking is confirmed')).not.toBeInTheDocument()
+  fireEvent.click(confirm)
+  expect(await screen.findByText('Your booking is confirmed')).toBeInTheDocument()
+  expect(mocks.post).toHaveBeenCalledWith('/orders/order-1/confirm-booking', { packageId: 'package-1' })
+  expect(screen.queryByRole('button', { name: 'Confirm booking' })).not.toBeInTheDocument()
+})
+
+it('shows why a match could not be confirmed', async () => {
+  mocks.get.mockResolvedValue({ data: matchedOrder })
+  mocks.post.mockRejectedValue({ response: { data: { message: 'This business is not available for booking right now.' } } })
+  renderDetail()
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm booking' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('This business is not available for booking right now.')
+})
+
+it('does not offer the confirmation to the business', async () => {
+  mocks.currentUser = { id: 'provider-1' }
+  mocks.get.mockResolvedValue({ data: matchedOrder })
+  renderDetail()
+  await screen.findByText('Oil change')
+  expect(screen.queryByRole('button', { name: 'Confirm booking' })).not.toBeInTheDocument()
+})

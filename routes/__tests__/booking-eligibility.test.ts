@@ -194,6 +194,78 @@ describe('POST /api/orders/:id/select-provider', () => {
   });
 });
 
+describe('POST /api/orders/:id/confirm-booking', () => {
+  const confirm = (body: object = { packageId: 'package-1' }, as = asCustomer) => request(app)
+    .post('/api/orders/order-1/confirm-booking').set('Authorization', as).send(body);
+  const nothingSaved = () => {
+    expect(db.jobRecord.upsert).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+  };
+  let status: OrderStatus;
+
+  beforeEach(() => {
+    status = OrderStatus.matched;
+    db.order.findUnique.mockImplementation(async () => ({ ...baseOrder, ...matchedParty, status }));
+    db.order.updateMany.mockImplementation(async ({ where, data }: { where: Record<string, unknown>; data: { status: OrderStatus } }) => {
+      if (!matches({ ...baseOrder, ...matchedParty, status }, where)) return { count: 0 };
+      status = data.status;
+      return { count: 1 };
+    });
+    db.$transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => {
+      const before = status;
+      try {
+        return await callback(db);
+      } catch (error) {
+        status = before;
+        throw error;
+      }
+    });
+  });
+
+  it('confirms the business that was matched', async () => {
+    const response = await confirm();
+    expect(response.status).toBe(200);
+    expect(response.body.order.status).toBe(OrderStatus.contracted);
+    expect(db.jobRecord.upsert).toHaveBeenCalledTimes(1);
+    expect(db.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('is only for the customer, not for the matched business', async () => {
+    expect((await confirm({ packageId: 'package-1' }, asProvider)).status).toBe(403);
+    expect(status).toBe(OrderStatus.matched);
+    nothingSaved();
+  });
+
+  it.each(lostEligibility)('is refused and the match stays open when %s', async (_label, change) => {
+    change(row);
+    expectRefused(await confirm());
+    expect(status).toBe(OrderStatus.matched);
+    nothingSaved();
+  });
+
+  it('does not confirm another match than the one the customer saw', async () => {
+    const response = await confirm({ packageId: 'package-2' });
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('ORDER_CHANGED');
+    expect(status).toBe(OrderStatus.matched);
+    nothingSaved();
+  });
+
+  it('needs the package the customer saw', async () => {
+    expect((await confirm({})).status).toBe(400);
+    nothingSaved();
+  });
+
+  it.each([OrderStatus.draft, OrderStatus.matching, OrderStatus.contracted, OrderStatus.in_progress, OrderStatus.cancelled])(
+    'does nothing for an order that is %s', async (other) => {
+      status = other;
+      expect((await confirm()).status).toBe(400);
+      expect(status).toBe(other);
+      nothingSaved();
+    });
+});
+
 describe('POST /api/orders/:id/reorder', () => {
   const reorder = () => request(app)
     .post('/api/orders/order-1/reorder').set('Authorization', asCustomer).send({});

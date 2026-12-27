@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { ContractVersionStatus, MatchAttemptStatus, OrderEntryPoint, OrderPhase, OrderStatus, OrderUrgency, PaymentStatus, Prisma } from '@prisma/client';
+import { ContractVersionStatus, JobStatus, MatchAttemptStatus, OrderEntryPoint, OrderPhase, OrderStatus, OrderUrgency, PaymentStatus, Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
 import { publish } from '../lib/bus.js';
 import { isWorkspaceOpenForWalkIn } from '../lib/businessHours.js';
@@ -2442,6 +2442,12 @@ router.get('/:id/candidates', async (req: AuthRequest, res: Response) => {
 class ProviderSelectionConflict extends Error {}
 class ProviderSelectionCapacityExceeded extends Error {}
 
+/** A confirmed booking has a job that waits for its start. */
+async function scheduleJob(tx: Prisma.TransactionClient, order: { id: string; scheduledAt: Date | null }) {
+  const job = { status: JobStatus.scheduled, scheduledStartAt: order.scheduledAt };
+  await tx.jobRecord.upsert({ where: { orderId: order.id }, create: { orderId: order.id, ...job }, update: job });
+}
+
 router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.userId;
@@ -2538,18 +2544,7 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
         },
         data: { status: MatchAttemptStatus.superseded, supersededAt: now },
       });
-      await tx.jobRecord.upsert({
-        where: { orderId: id },
-        create: {
-          orderId: id,
-          status: 'scheduled',
-          scheduledStartAt: order.scheduledAt ?? null,
-        },
-        update: {
-          status: 'scheduled',
-          scheduledStartAt: order.scheduledAt ?? null,
-        },
-      });
+      await scheduleJob(tx, order);
       if (savePriorityTemplate && priorityTemplate) {
         await tx.user.update({
           where: { id: userId },
@@ -2612,6 +2607,77 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
   }
 });
 
+/**
+ * After an automatic or admin match the customer confirms the business, so the booking is
+ * `matched` → `contracted`. `packageId` is the package the customer saw: the match may have changed.
+ */
+router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.userId;
+    const { id } = req.params;
+    const packageId = pickStr((req.body as Record<string, unknown>)?.packageId);
+    if (!packageId) return res.status(400).json({ error: 'packageId is required' });
+
+    const order = await prisma.order.findUnique({
+      where: { id },
+      select: {
+        id: true, customerId: true, status: true, scheduledAt: true,
+        matchedPackageId: true, matchedProviderId: true, matchedWorkspaceId: true,
+      },
+    });
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (order.customerId !== userId) return res.status(403).json({ error: 'Forbidden' });
+    if (order.status !== OrderStatus.matched) {
+      return res.status(400).json({ error: 'Order is not waiting for your confirmation' });
+    }
+
+    const match = {
+      matchedPackageId: packageId,
+      matchedProviderId: order.matchedProviderId,
+      matchedWorkspaceId: order.matchedWorkspaceId,
+    };
+    await prisma.$transaction(async (tx) => {
+      // Claimed first: a match that changed is reported as changed, not as unavailable.
+      const claimed = await tx.order.updateMany({
+        where: { id, customerId: userId, status: OrderStatus.matched, ...match },
+        data: {
+          status: OrderStatus.contracted,
+          phase: phaseFromStatus(OrderStatus.contracted),
+          matchingExpiresAt: null,
+        },
+      });
+      if (claimed.count !== 1) throw new ProviderSelectionConflict();
+      await assertBookingPartyEligible(tx, {
+        packageId, providerId: order.matchedProviderId, workspaceId: order.matchedWorkspaceId,
+      });
+      await scheduleJob(tx, order);
+      await tx.auditLog.create({
+        data: {
+          actorId: userId,
+          action: 'ORDER_CUSTOMER_CONFIRMED_MATCH',
+          resourceType: 'order',
+          resourceId: id,
+          metadata: match as Prisma.InputJsonValue,
+        },
+      });
+    });
+    try {
+      await publish('orders.customer_confirmed_match', { orderId: id });
+    } catch {
+      /* NATS optional */
+    }
+    const updated = await prisma.order.findUnique({ where: { id } });
+    if (!updated) return res.status(500).json({ error: 'Order not found after confirmation' });
+    res.json({ order: await orderToCustomerJson(updated) });
+  } catch (err: unknown) {
+    if (err instanceof ProviderNotEligibleError) return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+    if (err instanceof ProviderSelectionConflict) {
+      return res.status(409).json({ code: 'ORDER_CHANGED', error: 'The order changed in the meantime. Reload it and try again.' });
+    }
+    console.error(err);
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
+  }
+});
 
 /** Provider accepts or declines a round-robin invitation for an order in matching status. */
 router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {

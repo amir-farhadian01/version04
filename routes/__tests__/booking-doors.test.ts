@@ -186,7 +186,7 @@ describe('PATCH /api/orders/:id/pipeline-stage', () => {
     });
 
   it.each<[string, object, BaseOrderStatus]>([
-    ['accept an order the customer gave to this business', { status: OrderStatus.matched }, BaseOrderStatus.Accepted],
+    ['keep an order the customer confirmed as accepted', { status: OrderStatus.contracted }, BaseOrderStatus.Accepted],
     ['accept a custom bundle', { status: OrderStatus.submitted, orderKind: OrderKind.custom_bundle }, BaseOrderStatus.Accepted],
     ['accept a custom bundle after review', { status: OrderStatus.matching, orderKind: OrderKind.custom_bundle }, BaseOrderStatus.Accepted],
     ['start an accepted order', { status: OrderStatus.contracted }, BaseOrderStatus.InProgress],
@@ -195,6 +195,13 @@ describe('PATCH /api/orders/:id/pipeline-stage', () => {
   ])('still lets the business %s', async (_name, order, stage) => {
     expect((await move(order, stage)).status).toBe(200);
     expect(saved()).toHaveLength(1);
+  });
+
+  it.each(late)('does not move a match to %s before the customer confirms it', async (stage) => {
+    const response = await move({ status: OrderStatus.matched }, stage);
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('BOOKING_NOT_CONFIRMED');
+    expect(saved()).toEqual([]);
   });
 
   it.each([BaseOrderStatus.Submitted, BaseOrderStatus.InReview, ...late].flatMap((stage) =>
@@ -215,10 +222,10 @@ describe('PATCH /api/orders/:id/pipeline-stage', () => {
 
   it('changes nothing when the order changed in the meantime', async () => {
     db.order.updateMany.mockResolvedValue({ count: 0 });
-    const response = await move({ status: OrderStatus.matched }, BaseOrderStatus.Accepted);
+    const response = await move({ status: OrderStatus.contracted }, BaseOrderStatus.InProgress);
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('ORDER_CHANGED');
-    expect(db.order.updateMany.mock.calls[0][0].where).toMatchObject({ status: OrderStatus.matched, cancelledAt: null });
+    expect(db.order.updateMany.mock.calls[0][0].where).toMatchObject({ status: OrderStatus.contracted, cancelledAt: null });
     expect(db.auditLog.create).not.toHaveBeenCalled();
   });
 });

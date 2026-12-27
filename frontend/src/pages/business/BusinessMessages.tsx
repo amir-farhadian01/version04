@@ -219,7 +219,7 @@ export default function BusinessMessages() {
 
   const activeOrders = orders.filter(
     (o) => ['matching', 'negotiation', 'contracted', 'in_progress'].includes(o.phase) ||
-           ['matching', 'contracted', 'paid', 'in_progress'].includes(o.status),
+           ['matching', 'matched', 'contracted', 'paid', 'in_progress'].includes(o.status),
   )
 
   const historyOrders = orders.filter(

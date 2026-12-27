@@ -32,6 +32,7 @@ vi.mock('../../lib/bus.js', () => ({ publish: vi.fn() }));
 vi.mock('../../lib/tokenBlacklist.js', () => ({ isTokenBlacklisted: async () => false }));
 
 import ordersRoutes from '../orders.js';
+import workspacesRoutes from '../workspaces.js';
 import orderContractsRoutes from '../orderContracts.js';
 import { customBundleOrdersRoutes } from '../customOrdersAndForms.js';
 import { signAccessToken } from '../../lib/jwt.js';
@@ -42,6 +43,7 @@ app.use(express.json());
 app.use('/api/orders/:orderId/contracts', orderContractsRoutes);
 app.use('/api/orders', customBundleOrdersRoutes);
 app.use('/api/orders', ordersRoutes);
+app.use('/api/workspaces', workspacesRoutes);
 
 type Version = { id: string; versionNumber: number; status: ContractVersionStatus; sentAt: Date | null };
 type State = {
@@ -275,6 +277,19 @@ describe('contract of a confirmed booking', () => {
     state.status = OrderStatus.matched;
     expect((await post('contracts/version-1/approve', 'customer-1')).body.order.status).toBe(OrderStatus.contracted);
   });
+});
+
+it('the business cannot confirm a match by acknowledging it', async () => {
+  state.status = OrderStatus.matched;
+  db.offerMatchAttempt.findFirst.mockResolvedValue({
+    id: 'attempt-1', offerId: 'order-1', providerId: 'provider-1', packageId: 'package-1', workspaceId: 'workspace-1', status: 'matched',
+  });
+  db.offerMatchAttempt.updateMany.mockResolvedValue({ count: 1 });
+  const response = await request(app).post('/api/workspaces/workspace-1/inbox/attempt-1/acknowledge').set('Authorization', as('owner-1')).send({});
+  expect(response.status).toBe(409);
+  expect(response.body.code).toBe('BOOKING_NOT_CONFIRMED');
+  expect(state.status).toBe(OrderStatus.matched);
+  expect(db.offerMatchAttempt.updateMany).not.toHaveBeenCalled();
 });
 
 describe('CRM stages', () => {

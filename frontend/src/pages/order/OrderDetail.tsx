@@ -5,6 +5,7 @@ import api from '../../lib/api.js';
 import { NHCard } from '../../components/ui/NHCard.js';
 import { NHButton } from '../../components/ui/NHButton.js';
 import { OfflinePaymentNotice } from '../../components/orders/OfflinePaymentNotice.js';
+import { apiErrorMessage } from '../../lib/apiError.js';
 import { bookingTime } from '../../lib/bookingTime.js';
 import { cn } from '../../lib/cn.js';
 import type { OrderDetailData } from '../../services/orders.js';
@@ -35,7 +36,7 @@ const STATUS_LABELS: Record<string, string> = {
   draft: 'Draft',
   submitted: 'Submitted',
   matching: 'Matching',
-  matched: 'Matched',
+  matched: 'Waiting for customer confirmation',
   contracted: 'Booking confirmed',
   paid: 'Paid',
   in_progress: 'In Progress',
@@ -90,6 +91,12 @@ export default function OrderDetail() {
       await api.post(`/orders/${id}/select-provider`, { attemptId });
     },
     onSettled: () => Promise.all([refetch(), candidates.refetch()]),
+  });
+  const confirmation = useMutation({
+    mutationFn: async (packageId: string) => {
+      await api.post(`/orders/${id}/confirm-booking`, { packageId });
+    },
+    onSettled: () => refetch(),
   });
 
   if (isLoading) {
@@ -218,6 +225,20 @@ export default function OrderDetail() {
           <p className="text-sm text-nh-muted">
             Time: <span className="text-nh-text">{bookingTime(order.scheduledAt, order.scheduleFlexibility)}</span>
           </p>
+          {order.status === 'matched' && order.customerId === userId && (
+            <div className="space-y-2">
+              <p className="text-sm text-nh-text">This business was found for you. The booking is confirmed only after you accept it.</p>
+              <NHButton
+                loading={confirmation.isPending}
+                onClick={() => order.matchedPackageId && confirmation.mutate(order.matchedPackageId)}
+              >
+                Confirm booking
+              </NHButton>
+            </div>
+          )}
+          {confirmation.isError && (
+            <p role="alert" className="text-sm text-nh-danger">{apiErrorMessage(confirmation.error, 'Could not confirm the booking. Try again.')}</p>
+          )}
           {order.status === 'contracted' && order.customerContract?.currentVersion?.status === 'sent' && (
             <p className="text-sm text-nh-text">
               The business sent a contract. Work starts after you approve it.{' '}

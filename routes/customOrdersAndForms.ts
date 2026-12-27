@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { BaseOrderStatus, OrderKind, OrderStatus, Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
-import { JobStartRefusedError, STARTABLE_STATUSES, finishJob, hasWorkStarted, startJob } from '../lib/orderJob.js';
+import { JobStartRefusedError, finishJob, hasWorkStarted, startJob } from '../lib/orderJob.js';
 import { assertWorkspaceCrmAccess, assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import {
   assertBookingPartyEligible,
@@ -544,17 +544,16 @@ customBundleOrdersRoutes.patch(
         return;
       }
 
-      // Same rule as /start-job. A custom bundle has no selection step: the customer named the business.
+      // A match waits for the customer. A custom bundle has no such step: the customer named the business.
       if (
-        hasWorkStarted(stageStatus) &&
-        !hasWorkStarted(order.status) &&
-        order.orderKind !== OrderKind.custom_bundle &&
-        !STARTABLE_STATUSES.includes(order.status)
+        COMMITTED_STATUSES.has(stageStatus) &&
+        !COMMITTED_STATUSES.has(order.status) &&
+        order.orderKind !== OrderKind.custom_bundle
       ) {
         res.status(409).json({
           status: 'error',
           code: 'BOOKING_NOT_CONFIRMED',
-          error: 'The booking is not confirmed yet, so the work cannot start',
+          error: 'The customer has not confirmed this booking yet',
         });
         return;
       }
