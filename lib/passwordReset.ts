@@ -31,16 +31,18 @@ export async function endPasswordResetTokens(
  * Create a new password reset token for a user. Any previous outstanding
  * tokens for that user are invalidated (one active link at a time).
  * Returns the plaintext token to embed in the reset link, or null when this
- * person got a link a moment ago or too many in the last hour. The last link
- * keeps working then, so nobody can block a recovery by asking again and again.
+ * person got a link a moment ago or too many in the last hour, and that link
+ * still works. So nobody can block a recovery by asking again and again.
  */
 export async function createPasswordResetToken(userId: string): Promise<string | null> {
   const windowStart = new Date(Date.now() - WINDOW_MS);
   await prisma.passwordResetToken.deleteMany({ where: { userId, createdAt: { lt: windowStart } } });
   const recent = await prisma.passwordResetToken.findMany({
-    where: { userId }, select: { createdAt: true }, orderBy: { createdAt: 'desc' }, take: MAX_PER_WINDOW,
+    where: { userId }, select: { createdAt: true, usedAt: true, expiresAt: true }, orderBy: { createdAt: 'desc' }, take: MAX_PER_WINDOW,
   });
-  if (recent.length >= MAX_PER_WINDOW || (recent[0] && Date.now() - recent[0].createdAt.getTime() < COOLDOWN_MS)) return null;
+  const now = Date.now();
+  const last = recent.find((row) => !row.usedAt && row.expiresAt.getTime() > now);
+  if (last && (recent.length >= MAX_PER_WINDOW || now - last.createdAt.getTime() < COOLDOWN_MS)) return null;
 
   await endPasswordResetTokens(userId);
   const token = randomBytes(32).toString('hex');

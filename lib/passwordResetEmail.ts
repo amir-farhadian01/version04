@@ -15,13 +15,13 @@ export function isPasswordResetEmailReady(): boolean {
   return isEmailConfigured() && webAppUrl() !== null;
 }
 
-/** Issues a single-use token and emails its link, unless one was sent a moment ago. Throws EmailError if the email was not accepted. */
-export async function sendPasswordResetEmail(user: { id: string; email: string }): Promise<void> {
+/** Issues a single-use token and emails its link, or returns false when the last one was sent a moment ago and still works. Throws EmailError if the email was not accepted. */
+export async function sendPasswordResetEmail(user: { id: string; email: string }): Promise<boolean> {
   const baseUrl = webAppUrl();
   if (!baseUrl || !isEmailConfigured()) throw new EmailError('EMAIL_NOT_CONFIGURED');
 
   const token = await createPasswordResetToken(user.id);
-  if (!token) return;
+  if (!token) return false;
   await sendEmail({
     purpose: 'password_reset',
     to: user.email,
@@ -33,6 +33,7 @@ export async function sendPasswordResetEmail(user: { id: string; email: string }
       'If you did not ask for this, you can ignore this email. Your password has not changed.',
     ].join('\n\n'),
   });
+  return true;
 }
 
 /** Tells the old address that the account has a new one, so that its owner notices a change by somebody else. */

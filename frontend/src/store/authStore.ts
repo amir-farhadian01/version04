@@ -212,6 +212,8 @@ export const useAuthStore = create<AuthState>()(
             {
               method: 'POST',
               credentials: 'include',
+              // Other tabs wait for this answer.
+              signal: AbortSignal.timeout(15_000),
               headers: { 'Content-Type': 'application/json' },
             }
           )

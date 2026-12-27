@@ -1,7 +1,9 @@
 import { Router, Response } from 'express';
 import bcrypt from 'bcrypt';
 import prisma from '../lib/db.js';
-import { createPasswordResetToken } from '../lib/passwordReset.js';
+import { EmailError } from '../lib/emailSender.js';
+import { endPasswordResetTokens } from '../lib/passwordReset.js';
+import { sendPasswordResetEmail } from '../lib/passwordResetEmail.js';
 import { authenticate, isAdmin, requireRole, AuthRequest } from '../lib/auth.middleware.js';
 import {
   buildDefaultDependencyCatalog,
@@ -26,7 +28,11 @@ router.post('/change-password', async (req: AuthRequest, res: Response) => {
   }
   try {
     const hashed = await bcrypt.hash(newPassword, 12);
-    await prisma.user.update({ where: { id: userId }, data: { password: hashed } });
+    // Open reset links and the running session end with the old password.
+    await prisma.$transaction(async (tx) => {
+      await endPasswordResetTokens(userId, tx);
+      await tx.user.update({ where: { id: userId }, data: { password: hashed, refreshToken: null } });
+    });
     await prisma.auditLog.create({
       data: {
         actorId: req.user!.userId,
@@ -277,9 +283,9 @@ router.post('/users/:id/reset-password-email', async (req: AuthRequest, res: Res
     });
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    // Tokens must only be delivered through a dedicated private transport.
-    // Never put the token, reset URL, or user email in application/audit logs.
-    await createPasswordResetToken(user.id);
+    // The token leaves only in the email to its owner. Never put the token, reset URL, or user email in application/audit logs.
+    const sent = await sendPasswordResetEmail(user);
+    if (!sent) return res.status(429).json({ error: 'A reset email was sent a moment ago. Its link still works.', code: 'RESET_SENT_RECENTLY' });
 
     await prisma.auditLog.create({
       data: {
@@ -293,6 +299,7 @@ router.post('/users/:id/reset-password-email', async (req: AuthRequest, res: Res
 
     res.json({ success: true, message: 'Password reset requested' });
   } catch (err: any) {
+    if (err instanceof EmailError) return res.status(err.status).json({ error: err.message, code: err.code });
     res.status(500).json({ error: err.message });
   }
 });
