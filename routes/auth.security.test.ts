@@ -53,6 +53,7 @@ vi.mock('../lib/jwt.js', () => ({
   signAccessToken: vi.fn(),
   verifyAccessToken: () => ({ userId: 'session-user', email: 'session@example.test', role: 'customer' }),
 }));
+vi.mock('../lib/userSessions.js', () => ({ SESSION_TTL_MS: 604_800_000, startSession: async () => ({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token' }) }));
 vi.mock('../lib/bus.js', () => ({ publish: vi.fn() }));
 vi.mock('../lib/rateLimiter.js', () => ({ authLimiter: (_req: Request, _res: Response, next: NextFunction) => next() }));
 vi.mock('../lib/tokenBlacklist.js', () => ({ blacklistToken: vi.fn(), isTokenBlacklisted: vi.fn().mockResolvedValue(false) }));

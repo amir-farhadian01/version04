@@ -9,6 +9,7 @@ import { AUTH_STORAGE_KEY } from '../../store/authStore'
 import { Dialog } from '../../components/ui/dialog/Dialog'
 import { ChangePasswordDialog } from '../../components/profile/ChangePasswordDialog'
 import { EditProfileDialog } from '../../components/profile/EditProfileDialog'
+import { SignOutOthersDialog } from '../../components/profile/SignOutOthersDialog'
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 interface Address {
@@ -93,6 +94,11 @@ const icons = {
       <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" />
     </svg>
   ),
+  devices: (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-nh-text-secondary" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M13 17H4a2 2 0 01-2-2V6a2 2 0 012-2h13a2 2 0 012 2v1M6 21h7" /><rect x="16" y="10" width="6" height="11" rx="1.5" />
+    </svg>
+  ),
   settings: (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-nh-text-secondary" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
@@ -173,6 +179,7 @@ export default function Profile() {
   // Edit profile modal
   const [editOpen, setEditOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
+  const [signOutOthersOpen, setSignOutOthersOpen] = useState(false)
 
   // Address management
   const [showAddresses, setShowAddresses] = useState(false)
@@ -215,6 +222,7 @@ export default function Profile() {
 
   const editTriggerRef = useRef<HTMLElement | null>(null)
   const passwordTriggerRef = useRef<HTMLElement | null>(null)
+  const signOutOthersTriggerRef = useRef<HTMLElement | null>(null)
   const shareTriggerRef = useRef<HTMLElement | null>(null)
   const addressTriggerRef = useRef<HTMLElement | null>(null)
   const carTriggerRef = useRef<HTMLElement | null>(null)
@@ -223,6 +231,7 @@ export default function Profile() {
 
   const closeEdit = useCallback(() => setEditOpen(false), [])
   const closePassword = useCallback(() => setPasswordOpen(false), [])
+  const closeSignOutOthers = useCallback(() => setSignOutOthersOpen(false), [])
   const closeShare = useCallback(() => setShowShare(false), [])
   const closeAddress = useCallback(() => setAddrModal(null), [])
   const closeCar = useCallback(() => setCarModal(null), [])
@@ -619,6 +628,8 @@ export default function Profile() {
               <Divider />
             </>
           )}
+          <MenuItem icon={icons.devices} title="Sign out other devices" onClick={event => { signOutOthersTriggerRef.current = event.currentTarget; setSignOutOthersOpen(true) }} />
+          <Divider />
           <MenuItem icon={icons.trash} title="Clear Cache" onClick={event => { clearCacheTriggerRef.current = event.currentTarget; setShowClearCache(true) }} />
         </div>
 
@@ -652,6 +663,14 @@ export default function Profile() {
           onClose={closePassword}
           onSaved={() => { closePassword(); showSnack('Your password is changed') }}
           returnFocusRef={passwordTriggerRef}
+        />
+      )}
+
+      {signOutOthersOpen && (
+        <SignOutOthersDialog
+          onClose={closeSignOutOthers}
+          onDone={() => { closeSignOutOthers(); showSnack('Your other devices are signed out') }}
+          returnFocusRef={signOutOthersTriggerRef}
         />
       )}
 

@@ -1,6 +1,8 @@
 import { Router, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { parseCompanyInput, toCompanyData } from '../lib/companyInput.js';
 import { setWorkspaceLocation } from '../lib/locationCache.js';
 import {
   hasContractedOrderWithWorkspace,
@@ -9,6 +11,15 @@ import {
 } from '../lib/profileVisibility.js';
 
 const router = Router();
+
+/** Two businesses cannot have the same web address. */
+function sendSaveError(res: Response, err: unknown) {
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+    return res.status(409).json({ error: 'Another business already has this', code: 'ALREADY_TAKEN' });
+  }
+  console.error('[companies] save failed', err);
+  return res.status(500).json({ error: 'Something went wrong. Please try again.' });
+}
 
 async function canManageMembers(companyId: string, userId: string): Promise<boolean> {
   const company = await prisma.company.findUnique({ where: { id: companyId }, select: { ownerId: true } });
@@ -133,23 +144,25 @@ router.get('/by-slug/:slug', async (req, res: Response) => {
 
 // POST /api/companies
 router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
-  const { name, slug, type, about, phone, address, website, socialLinks } = req.body;
-  if (!name) return res.status(400).json({ error: 'Missing name' });
+  const input = parseCompanyInput(req.body);
+  if ('error' in input) return res.status(400).json(input);
+  const { name } = input.data;
+  if (!name) return res.status(400).json({ error: 'Enter the name of the business', field: 'name' });
 
   try {
     const existing = await prisma.company.findUnique({ where: { ownerId: req.user!.userId } });
     if (existing) return res.status(409).json({ error: 'Already have a company' });
 
     const company = await prisma.company.create({
-      data: { name, slug, type: type || 'solo', about, phone, address, website, socialLinks, ownerId: req.user!.userId },
+      data: { ...toCompanyData(input.data), name, ownerId: req.user!.userId },
     });
 
     // Update user companyId
     await prisma.user.update({ where: { id: req.user!.userId }, data: { companyId: company.id } });
 
     res.status(201).json(company);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch (err) {
+    sendSaveError(res, err);
   }
 });
 
@@ -163,24 +176,17 @@ router.put('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     const isAdmin = ['owner', 'platform_admin'].includes(req.user!.role);
     if (!isOwner && !isAdmin) return res.status(403).json({ error: 'Forbidden' });
 
-    const data = { ...req.body };
-    delete data.id;
-    delete data.ownerId;
-    delete data.createdAt;
-    delete data.updatedAt;
-    const updated = await prisma.company.update({ where: { id: req.params.id }, data });
+    const input = parseCompanyInput(req.body);
+    if ('error' in input) return res.status(400).json(input);
+    const updated = await prisma.company.update({ where: { id: req.params.id }, data: toCompanyData(input.data) });
 
     // If location was updated, sync to Redis cache and GEO index
-    if (data.location != null) {
-      const loc = data.location as Record<string, unknown> | null;
-      if (loc && typeof loc.lat === 'number' && typeof loc.lng === 'number') {
-        await setWorkspaceLocation(req.params.id, loc.lat, loc.lng);
-      }
-    }
+    const { location } = input.data;
+    if (location) await setWorkspaceLocation(req.params.id, location.lat, location.lng);
 
     res.json(updated);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch (err) {
+    sendSaveError(res, err);
   }
 });
 
@@ -276,17 +282,13 @@ router.put('/:id/portfolio', authenticate, async (req: AuthRequest, res: Respons
     if (!isOwner && !isAdmin) return res.status(403).json({ error: 'Forbidden' });
 
     // Only allow editing supplementary fields — reject KYC-critical fields
-    const { slogan, about, logoUrl, coverImageUrl, website, socialLinks, history, mission, galleryUrls, businessHours, tags } = req.body;
+    const { history, mission, galleryUrls, businessHours, tags } = req.body;
+    const { slogan, about, logoUrl, coverImageUrl, website, socialLinks } = req.body;
+    const input = parseCompanyInput({ slogan, about, logoUrl, coverImageUrl, website, socialLinks });
+    if ('error' in input) return res.status(400).json(input);
 
     // Update Company editable fields
-    const companyData: Record<string, unknown> = {};
-    if (slogan !== undefined) companyData.slogan = slogan;
-    if (about !== undefined) companyData.about = about;
-    if (logoUrl !== undefined) companyData.logoUrl = logoUrl;
-    if (coverImageUrl !== undefined) companyData.coverImageUrl = coverImageUrl;
-    if (website !== undefined) companyData.website = website;
-    if (socialLinks !== undefined) companyData.socialLinks = socialLinks;
-
+    const companyData = toCompanyData(input.data);
     if (Object.keys(companyData).length > 0) {
       await prisma.company.update({
         where: { id: req.params.id },

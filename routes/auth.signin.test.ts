@@ -13,22 +13,27 @@ const mocks = vi.hoisted(() => ({
   usernameCreate: vi.fn(),
   verifyIdToken: vi.fn(),
   verifyApple: vi.fn(),
-  userUpdateMany: vi.fn(),
-  verifyRefresh: vi.fn(),
   consumeReset: vi.fn(),
+  findSession: vi.fn(),
+  renewSession: vi.fn(),
+  endAllSessions: vi.fn(),
 }));
 
 vi.mock('bcrypt', () => ({ default: { hash: vi.fn().mockResolvedValue('password-hash'), compare: mocks.passwordCompare } }));
 vi.mock('google-auth-library', () => ({ OAuth2Client: class { verifyIdToken = mocks.verifyIdToken; } }));
 vi.mock('../lib/db.js', () => ({ default: {
-  user: { findUnique: mocks.userFindUnique, findFirst: mocks.userFindFirst, create: mocks.userCreate, update: mocks.userUpdate, updateMany: mocks.userUpdateMany },
+  user: { findUnique: mocks.userFindUnique, findFirst: mocks.userFindFirst, create: mocks.userCreate, update: mocks.userUpdate },
   usernameHistory: { findUnique: mocks.usernameFindUnique, create: mocks.usernameCreate },
 } }));
 vi.mock('../lib/jwt.js', () => ({
   generateTokenPair: () => ({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token' }),
-  verifyRefreshToken: mocks.verifyRefresh,
+  verifyRefreshToken: vi.fn(),
   signAccessToken: vi.fn(),
   verifyAccessToken: vi.fn(),
+}));
+vi.mock('../lib/userSessions.js', () => ({
+  SESSION_TTL_MS: 604_800_000, startSession: async () => ({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token' }),
+  findSession: mocks.findSession, renewSession: mocks.renewSession, endAllSessions: mocks.endAllSessions,
 }));
 vi.mock('../lib/bus.js', () => ({ publish: vi.fn() }));
 vi.mock('../lib/rateLimiter.js', () => ({ authLimiter: (_req: Request, _res: Response, next: NextFunction) => next() }));
@@ -174,17 +179,19 @@ describe('sign-in and sign-up flows', () => {
   });
 
   it('rotates the refresh token and refuses the old one afterwards', async () => {
-    mocks.verifyRefresh.mockReturnValue({ userId: 'existing-1' });
-    mocks.userFindUnique.mockResolvedValue({ ...existingUser, refreshToken: 'old-refresh' });
-    mocks.userUpdateMany.mockResolvedValue({ count: 1 });
-    const res = await request(app()).post('/api/auth/refresh').set('Cookie', 'refreshToken=old-refresh');
-    expect(res.status).toBe(200);
-    expect(mocks.userUpdateMany).toHaveBeenCalledWith({ where: { id: 'existing-1', refreshToken: 'old-refresh' }, data: { refreshToken: 'test-refresh-token' } });
-    expect(String(res.headers['set-cookie'])).toContain('refreshToken=test-refresh-token');
-
-    mocks.userFindUnique.mockResolvedValue({ ...existingUser, refreshToken: 'test-refresh-token' });
-    const replay = await request(app()).post('/api/auth/refresh').set('Cookie', 'refreshToken=old-refresh');
-    expect(replay.status).toBe(401);
+    const session = { id: 'phone', userId: 'existing-1', user: existingUser };
+    mocks.findSession.mockResolvedValue(session);
+    mocks.renewSession.mockResolvedValueOnce({ accessToken: 'next-access', refreshToken: 'next-refresh' }).mockResolvedValue(null);
+    const refresh = () => request(app()).post('/api/auth/refresh').set('Cookie', 'refreshToken=old-refresh');
+    const res = await refresh();
+    expect(res.body).toEqual({ accessToken: 'next-access' });
+    expect(mocks.renewSession).toHaveBeenCalledWith(session, 'old-refresh');
+    expect(String(res.headers['set-cookie'])).toContain('refreshToken=next-refresh');
+    expect((await refresh()).status).toBe(401);
+    mocks.findSession.mockResolvedValue(null);
+    expect((await refresh()).status).toBe(401);
+    mocks.findSession.mockResolvedValue({ ...session, user: { ...existingUser, status: 'suspended' } });
+    expect((await refresh()).status).toBe(403);
   });
 
   it('checks the new password type and length on reset', async () => {

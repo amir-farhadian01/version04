@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 
 const ACCESS_EXPIRY = '15m';
@@ -16,6 +17,8 @@ export interface JwtPayload {
   email: string;
   role: string;
   username?: string;
+  /** The session (device) this token belongs to. */
+  sid?: string;
 }
 
 export function getJwtSecrets(): { accessSecret: string; refreshSecret: string } {
@@ -43,8 +46,9 @@ export function signAccessToken(payload: JwtPayload): string {
   return jwt.sign(payload, getJwtSecrets().accessSecret, { expiresIn: ACCESS_EXPIRY });
 }
 
+/** Its own id, so that two tokens of the same second are never the same token. */
 export function signRefreshToken(payload: JwtPayload): string {
-  return jwt.sign(payload, getJwtSecrets().refreshSecret, { expiresIn: REFRESH_EXPIRY });
+  return jwt.sign(payload, getJwtSecrets().refreshSecret, { expiresIn: REFRESH_EXPIRY, jwtid: randomUUID() });
 }
 
 export function verifyAccessToken(token: string): JwtPayload {

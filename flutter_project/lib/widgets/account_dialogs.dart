@@ -205,6 +205,60 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
   }
 }
 
+/// Closes with true once the other devices were signed out.
+class SignOutOthersDialog extends StatefulWidget {
+  const SignOutOthersDialog({super.key});
+
+  @override
+  State<SignOutOthersDialog> createState() => _SignOutOthersDialogState();
+}
+
+class _SignOutOthersDialogState extends State<SignOutOthersDialog> {
+  bool _sending = false;
+  String? _error;
+
+  Future<void> _send() async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await AuthService().logoutOthers();
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _error = error is ApiException
+            ? error.message
+            : 'Could not connect. Please try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AccountDialog(
+      title: 'Sign out other devices',
+      action: 'Sign out',
+      busy: _sending,
+      onCancel: () => Navigator.pop(context),
+      onSubmit: _send,
+      children: [
+        const Text(
+          'You stay signed in here. Every other phone and computer is signed out within 15 minutes.',
+          style: TextStyle(color: AppColors.text2, fontSize: 14),
+        ),
+        if (_error != null)
+          Text(
+            _error!,
+            style: const TextStyle(color: AppColors.red, fontSize: 14),
+          ),
+      ],
+    );
+  }
+}
+
 /// Closes with true once the password was changed.
 class ChangePasswordDialog extends StatefulWidget {
   const ChangePasswordDialog({super.key});

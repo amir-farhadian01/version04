@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   auditCreate: vi.fn(),
   createPasswordResetToken: vi.fn(),
   endTokens: vi.fn(),
+  endAllSessions: vi.fn(),
   userUpdate: vi.fn(),
   isEmailConfigured: vi.fn(),
   sendEmail: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock('../lib/passwordReset.js', () => ({
 vi.mock('../lib/emailSender.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/emailSender.js')>()), isEmailConfigured: mocks.isEmailConfigured, sendEmail: mocks.sendEmail,
 }));
+vi.mock('../lib/userSessions.js', () => ({ endAllSessions: mocks.endAllSessions }));
 vi.mock('../lib/auth.middleware.js', () => ({
   authenticate: (req: Request & { user?: unknown }, _res: Response, next: NextFunction) => {
     req.user = { userId: 'admin-user', role: 'platform_admin' };
@@ -92,9 +94,9 @@ describe('admin password-reset logging', () => {
     expect(mocks.auditCreate).toHaveBeenCalledTimes(1);
   });
 
-  it('ends the session and open links when an admin sets a password', async () => {
+  it('ends every session and open links when an admin sets a password', async () => {
     await post('/change-password', { userId: 'target-user', newPassword: 'long-enough-1' }).expect(200);
     expect(mocks.endTokens).toHaveBeenCalledWith('target-user', expect.anything());
-    expect(mocks.userUpdate.mock.calls[0][0].data.refreshToken).toBeNull();
+    expect(mocks.endAllSessions).toHaveBeenCalledWith('target-user', {}, expect.anything());
   });
 });

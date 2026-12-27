@@ -282,6 +282,32 @@ void main() {
     expect(find.text('This is not your current password.'), findsOneWidget);
   });
 
+  testWidgets('signs out the other devices, and says so when that failed', (
+    tester,
+  ) async {
+    api.setToken(server.live);
+    final paths = <String>[];
+    server.answer = (request) {
+      paths.add('${request.method} ${request.url.path}');
+      return paths.length == 1
+          ? http.Response('{"error":"Please try again."}', 500, headers: _json)
+          : http.Response('{"success":true}', 200, headers: _json);
+    };
+    await server.run(() async {
+      await open(tester, const SignOutOthersDialog());
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final button = find.widgetWithText(ElevatedButton, 'Sign out');
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Please try again.'), findsOneWidget);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    });
+    expect(paths.toSet(), {'POST /api/auth/logout-others'});
+    expect(find.byType(SignOutOthersDialog), findsNothing);
+  });
+
   testWidgets('sign-in offers a way back for a forgotten password', (
     tester,
   ) async {

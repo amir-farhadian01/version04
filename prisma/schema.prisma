@@ -316,7 +316,9 @@ model User {
   /// Client-driven settings: privacy, device whitelist, safety flags (see app JSON contract).
   accountPreferences  Json?
   orderPriorities     Json?
-  refreshToken        String?     // for JWT refresh
+  /// Unused since user_sessions; empty. Kept so that the release before it still starts.
+  refreshToken        String?
+  sessions            UserSession[]
   /// Incremented on each pre-contract PII violation. Auto-flag for admin review at threshold.
   circumventionScore  Int         @default(0)
   /// Chat restriction level triggered by circumvention score thresholds
@@ -508,6 +510,22 @@ model Company {
   workspacePipelineStages WorkspacePipelineStage[]
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
+}
+
+/// One device a person is signed in on.
+model UserSession {
+  id         String   @id
+  userId     String   @map("user_id")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// sha256 of the refresh token; the token itself is never stored.
+  tokenHash  String   @unique @map("token_hash")
+  device     String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  lastUsedAt DateTime @default(now()) @map("last_used_at")
+  expiresAt  DateTime @map("expires_at")
+
+  @@index([userId, lastUsedAt])
+  @@map("user_sessions")
 }
 
 model CompanyUser {

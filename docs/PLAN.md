@@ -124,8 +124,37 @@ Seen but not done: a request saved as a draft on the server has no phase, so `GE
 Who: `backend`, `web`, `mobile`, then `tester`, `reviewer` and `security`. Amir asked for this on 2026-12-27.
 Corrected: people fell out of the mobile app after 15 minutes; a short loss of connection or a second tab ended a web session; the username check and change failed; two people could not have the same name; sign-in with a phone number written another way; the account forms on the web lay under their own shadow, so a tap closed them; forms closed and lost the text when saving failed; sign-in and sign-up lost the page the person came from; business accounts could not open their own profile. New: change the password (web and mobile), changing the email asks for the password and tells the old address, a limit on reset emails per person, a phone number in the profile, "Forgot password" in the mobile app. A reset link is sent only when the email service is set (`POSTMARK_*`, `APP_URL`); until then the page says so.
 Done when: these work on screen on web and mobile, with tests.
-Needs Amir: signing in on a second device ends the session on the first (one session per person; more needs a database change). An email service for password resets.
+Several devices at once: task 24. Needs Amir: an email service for password resets.
 Seen but not done: an access token stays valid for up to 15 minutes after a password reset; the share link of a profile opens nothing on the web; pictures of posts and stories on mobile do not resolve paths of the server (`ApiService.mediaUrl` does).
+
+## 24. چند دستگاه هم‌زمان، و حفظ اطلاعات کسب‌وکار — IN REVIEW
+Who: `backend`, `web`, `mobile`, then `tester`, `reviewer` and `security`. Amir asked on 2026-12-27 to do what is needed before starting.
+Each device has its own session (`user_sessions`, `lib/userSessions.ts`): signing in somewhere else no longer signs the first device out, at most ten devices. Signing out ends this device only; "Sign out other devices" is in the profile on web and mobile; a new password signs out everywhere. The business routes save only the listed fields of a business (`lib/companyInput.ts`).
+Done when: two devices stay signed in, the button signs out the other one, and a business can save only its own details, with tests.
+
+# Before the first real business (meeting of 2026-12-27)
+A booking works with sample data. A real business cannot start yet. Tasks 25 to 30 are in this order. Which service and which part of the city come first is Amir's choice; the proposal is home cleaning in fixed packages with three to five businesses.
+
+## 25. کسب‌وکار خودش ثبت‌نام کند — NEXT
+Who: `web`, `backend`. No screen creates a business: `UpgradeToBusiness.tsx` only lists existing ones and submits to a route that does not exist.
+Done when: a new person creates a business, sends it for verification, and an admin approves it, all on screen.
+
+## 26. کسب‌وکار تازه پیدا شود — TODO
+Who: `web`, `backend`. Matching needs a place on the map, which no business screen asks for, and a new package gets a way of booking that matching does not use.
+Done when: a business that was just approved receives the request of a customer nearby, without touching the database by hand.
+
+## 27. کسب‌وکار از درخواست تازه باخبر شود — TODO
+Who: `backend`. In the app first; email needs a service (Amir).
+Done when: a business sees a notice for each new request.
+
+## 28. درخواست برای کسب‌وکاری برود که مشتری انتخاب کرد — WAITING FOR AMIR
+Who: `backend`, `web`. The chosen business is not sent with the request. Touches `lib/matching/`, so Amir has to allow it.
+
+## 29. قوانین، حریم خصوصی و صفحه‌های ساختگی — TODO
+Sign-up asks people to agree to texts that are not published; `/services/:id` shows an invented business. The texts need Amir.
+
+## 30. جایی که اپ در اینترنت اجرا شود — WAITING FOR AMIR
+A server, a domain and an email service cost money. Nothing is bought or deployed without Amir's yes.
 
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.

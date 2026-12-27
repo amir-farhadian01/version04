@@ -142,6 +142,9 @@ class AuthService {
     }
   }
 
+  /// This device stays signed in.
+  Future<void> logoutOthers() => _api.post('/auth/logout-others');
+
   /// Try to restore a saved session.
   Future<bool> tryRestoreSession() async {
     try {

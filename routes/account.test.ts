@@ -11,22 +11,21 @@ const db = vi.hoisted(() => ({
 }));
 const notice = vi.hoisted(() => vi.fn());
 const compare = vi.hoisted(() => vi.fn());
+const sessions = vi.hoisted(() => ({
+  SESSION_TTL_MS: 604_800_000, startSession: vi.fn(), endSession: vi.fn(), endSessionOfToken: vi.fn(), endAllSessions: vi.fn(), findSession: vi.fn(), renewSession: vi.fn(),
+}));
 const blacklist = vi.hoisted(() => ({ blacklistToken: vi.fn(), isTokenBlacklisted: vi.fn() }));
 
 vi.mock('bcrypt', () => ({ default: { hash: async () => 'new-hash', compare } }));
 vi.mock('google-auth-library', () => ({ OAuth2Client: class {} }));
 vi.mock('../lib/db.js', () => ({ default: db }));
 vi.mock('../lib/jwt.js', () => ({
-  generateTokenPair: () => ({ accessToken: 'new-access', refreshToken: 'new-refresh' }),
-  verifyRefreshToken: (token: string) => {
-    if (token !== 'mine') throw new Error('unknown');
-    return { userId: 'me' };
-  },
   verifyAccessToken: (token: string) => {
     if (token !== 'live') throw new Error('expired');
-    return { userId: 'me', email: 'me@example.test', role: 'customer' };
+    return { userId: 'me', email: 'me@example.test', role: 'customer', sid: 'phone' };
   },
 }));
+vi.mock('../lib/userSessions.js', () => sessions);
 vi.mock('../lib/bus.js', () => ({ publish: vi.fn() }));
 vi.mock('../lib/rateLimiter.js', () => ({ authLimiter: (_req: Request, _res: Response, next: NextFunction) => next() }));
 vi.mock('../lib/tokenBlacklist.js', () => blacklist);
@@ -55,6 +54,7 @@ beforeEach(() => {
   db.user.findUnique.mockImplementation(async ({ where }: Where) => (where.id === 'me' ? me : null));
   db.user.findFirst.mockResolvedValue(null);
   notice.mockResolvedValue(undefined);
+  sessions.startSession.mockResolvedValue({ accessToken: 'new-access', refreshToken: 'new-refresh' });
   db.user.update.mockImplementation(async ({ data }: { data: object }) => ({ ...me, ...data }));
   db.usernameHistory.findUnique.mockResolvedValue(null);
   db.$transaction.mockImplementation(async (work: (tx: typeof db) => unknown) => work(db));
@@ -99,10 +99,11 @@ describe('the account of a signed-in person', () => {
     compare.mockResolvedValue(true);
     const res = await call('put', '/api/auth/me/password').send({ currentPassword: 'old', newPassword: 'long-enough-1' }).expect(200);
     expect(res.body.accessToken).toBe('new-access');
-    expect(db.user.update.mock.calls[0][0].data).toEqual({ password: 'new-hash', refreshToken: null });
+    expect(db.user.update.mock.calls[0][0].data).toEqual({ password: 'new-hash' });
+    expect(sessions.endAllSessions).toHaveBeenCalledWith('me', {}, db);
     // A reset link that was still open ends too.
     expect(db.passwordResetToken.updateMany.mock.calls[0][0].where).toMatchObject({ userId: 'me', usedAt: null });
-    expect(db.user.update.mock.calls[1][0].data).toEqual({ refreshToken: 'new-refresh' });
+    expect(sessions.startSession).toHaveBeenCalledTimes(1);
   });
 
   it('asks for the password before the email changes, ends reset links and tells the old address', async () => {
@@ -135,20 +136,29 @@ describe('sign-out', () => {
   it('ends the session when the access token is live', async () => {
     await call('post', '/api/auth/logout').expect(200);
     expect(blacklist.blacklistToken).toHaveBeenCalledWith('live', 900);
-    expect(db.user.updateMany).toHaveBeenCalledWith({ where: { id: 'me' }, data: { refreshToken: null } });
+    expect(sessions.endSession.mock.calls).toEqual([['me', 'phone']]);
+    expect(sessions.endAllSessions).not.toHaveBeenCalled();
   });
 
   it('ends the session of the cookie when the access token has expired', async () => {
     const res = await call('post', '/api/auth/logout', 'expired').set('Cookie', 'refreshToken=mine').expect(200);
-    expect(db.user.updateMany.mock.calls).toEqual([[{ where: { id: 'me', refreshToken: 'mine' }, data: { refreshToken: null } }]]);
+    expect(sessions.endSessionOfToken.mock.calls).toEqual([['mine']]);
+    expect(sessions.endSession).not.toHaveBeenCalled();
     expect(res.headers['set-cookie'][0]).toMatch(/^refreshToken=;/);
   });
 
   it('touches nobody and no cookie when another website posts here', async () => {
     const res = await request(app).post('/api/auth/logout').expect(200);
-    await request(app).post('/api/auth/logout').set('Cookie', 'refreshToken=junk').expect(200);
     expect(res.headers['set-cookie']).toBeUndefined();
-    expect(db.user.updateMany).not.toHaveBeenCalled();
+    expect(sessions.endSessionOfToken).not.toHaveBeenCalled();
+    sessions.endSessionOfToken.mockRejectedValue(new Error('jwt malformed'));
+    await request(app).post('/api/auth/logout').set('Cookie', 'refreshToken=junk').expect(200);
+  });
+
+  it('signs out the other devices and keeps this one', async () => {
+    await call('post', '/api/auth/logout-others').expect(200);
+    expect(sessions.endAllSessions).toHaveBeenCalledWith('me', { except: 'phone' });
+    await call('post', '/api/auth/logout-others', 'expired').expect(401);
   });
 });
 

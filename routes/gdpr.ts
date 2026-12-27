@@ -6,6 +6,7 @@
 import { Router, Response } from 'express';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { endAllSessions } from '../lib/userSessions.js';
 
 const router = Router();
 
@@ -115,12 +116,13 @@ router.post('/gdpr/delete', authenticate, async (req: AuthRequest, res: Response
         birthDate: null,
         gender: null,
         location: null,
-        refreshToken: null,
         googleId: null,
         accountPreferences: null,
         status: 'suspended' as any,
       },
     });
+
+    await endAllSessions(userId);
 
     // Log the deletion request
     await prisma.auditLog.create({

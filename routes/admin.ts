@@ -13,6 +13,7 @@ import {
 } from '../lib/dependencyCatalog.js';
 import { getAdminUsersList, getAdminUserIds } from '../lib/adminUsersList.js';
 import { normalizePhone } from '../lib/phone.js';
+import { endAllSessions } from '../lib/userSessions.js';
 import { toAuditLogEntry } from '../lib/adminAudit.js';
 import { fetchAdminUserFull } from '../lib/adminUserDetail.js';
 import { computeAdminOverviewStats, computeOrdersSubmittedTrend } from '../lib/adminOverviewStats.js';
@@ -28,10 +29,11 @@ router.post('/change-password', async (req: AuthRequest, res: Response) => {
   }
   try {
     const hashed = await bcrypt.hash(newPassword, 12);
-    // Open reset links and the running session end with the old password.
+    // Open reset links and the running sessions end with the old password.
     await prisma.$transaction(async (tx) => {
       await endPasswordResetTokens(userId, tx);
-      await tx.user.update({ where: { id: userId }, data: { password: hashed, refreshToken: null } });
+      await tx.user.update({ where: { id: userId }, data: { password: hashed } });
+      await endAllSessions(userId, {}, tx);
     });
     await prisma.auditLog.create({
       data: {

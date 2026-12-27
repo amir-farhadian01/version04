@@ -169,6 +169,15 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (changed == true) _showSnack('Your password is changed');
   }
 
+  Future<void> _signOutOthers() async {
+    final done = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const SignOutOthersDialog(),
+    );
+    if (done == true) _showSnack('Your other devices are signed out');
+  }
+
   // ─── Clear Cache ─────────────────────────────────────────────────────
   Future<void> _clearCache() async {
     final confirmed = await showDialog<bool>(
@@ -705,6 +714,12 @@ class _ProfileScreenState extends State<ProfileScreen>
                 color: AppColors.primary,
                 onTap: _changePassword,
               ),
+            _menuItem(
+              icon: Icons.devices_outlined,
+              title: 'Sign out other devices',
+              color: AppColors.primary,
+              onTap: _signOutOthers,
+            ),
             _menuItem(
               icon: Icons.delete_outline,
               title: 'Clear Cache',

@@ -94,10 +94,9 @@ interface JwtPayload {
 | Token | Lifetime | Renewal | Invalidation |
 |---|---|---|---|
 | Access Token | 15 minutes | Automatic via refresh token | On expiry or password change |
-| Refresh Token | 7 days | Re-issued on use (rotation recommended) | On password reset ([`routes/auth.ts:302`](routes/auth.ts:302): `refreshToken: null`) |
+| Refresh Token | 7 days | Replaced on each use; the old one stops working | On sign-out (this device), on "Sign out other devices", and on every device after a new password (`lib/userSessions.ts`) |
 
 **Recommended (not yet implemented):**
-- Refresh token rotation: invalidate old refresh token on each use
 - Token revocation list for immediate session termination
 - Device fingerprint binding to tokens
 
@@ -154,10 +153,10 @@ This applies to all routes under `/api/admin/*` (per [ADR-0002](docs/DECISIONS.m
 
 ### 2.5 Session Management
 
-- **Stateless sessions:** JWT tokens are self-contained; no server-side session store is required
-- **Refresh token storage:** Stored as `refreshToken` on the `User` model in PostgreSQL
-- **Password change invalidation:** [`routes/auth.ts:302`](routes/auth.ts:302) sets `refreshToken: null` on password reset, invalidating all active refresh tokens
-- **⚠️ Gap:** No explicit logout endpoint that invalidates access tokens (tokens remain valid until expiry). A token blacklist (Redis) is recommended for production.
+- **Access token:** self-contained, 15 minutes. After a sign-out elsewhere it works until it expires
+- **Refresh token:** one row for each device in `user_sessions`, at most ten; only a sha256 hash is stored
+- **New password** (change, reset or by an admin): deletes every session of the person
+- **Sign-out:** `POST /api/auth/logout` ends the session of this device and puts its access token on the blacklist (Redis)
 
 ### 2.6 Password Policies
 

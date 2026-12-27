@@ -4,8 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import api from '../../lib/api.js'
 import { ChangePasswordDialog } from './ChangePasswordDialog.js'
 import { EditProfileDialog } from './EditProfileDialog.js'
+import { SignOutOthersDialog } from './SignOutOthersDialog.js'
 
-vi.mock('../../lib/api.js', () => ({ default: { get: vi.fn(), put: vi.fn(), patch: vi.fn() } }))
+vi.mock('../../lib/api.js', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() } }))
 
 const put = vi.mocked(api.put)
 const patch = vi.mocked(api.patch)
@@ -109,4 +110,17 @@ it('changes the password only with matching new passwords and names a wrong curr
   fireEvent.click(save)
   await waitFor(() => expect(onSaved).toHaveBeenCalled())
   expect(changePassword).toHaveBeenLastCalledWith('right-one', 'long-enough-1')
+})
+
+it('signs out the other devices, and says so when that failed', async () => {
+  const onDone = vi.fn()
+  vi.mocked(api.post).mockRejectedValueOnce(serverError('Something went wrong. Please try again.')).mockResolvedValue({ data: {} })
+  render(<SignOutOthersDialog onClose={vi.fn()} onDone={onDone} returnFocusRef={createRef()} />)
+  const button = screen.getByRole('button', { name: 'Sign out other devices' })
+  fireEvent.click(button)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
+  expect(onDone).not.toHaveBeenCalled()
+  fireEvent.click(button)
+  await waitFor(() => expect(onDone).toHaveBeenCalled())
+  expect(vi.mocked(api.post)).toHaveBeenCalledWith('/auth/logout-others')
 })

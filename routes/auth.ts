@@ -11,7 +11,8 @@ import {
 } from '@simplewebauthn/server';
 import type { RegistrationResponseJSON, AuthenticationResponseJSON } from '@simplewebauthn/types';
 import prisma from '../lib/db.js';
-import { generateTokenPair, verifyAccessToken, verifyRefreshToken } from '../lib/jwt.js';
+import { verifyAccessToken } from '../lib/jwt.js';
+import { endAllSessions, endSession, endSessionOfToken, findSession, renewSession, startSession, SESSION_TTL_MS } from '../lib/userSessions.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { publish } from '../lib/bus.js';
 import { authLimiter } from '../lib/rateLimiter.js';
@@ -127,7 +128,6 @@ function newPasswordProblem(value: unknown): string | null {
   return null;
 }
 const MAX_PASSWORD_LENGTH = 128;
-const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Hash of a random throwaway value, compared against when no account matches. */
 let timingDummyHash: Promise<string> | null = null;
 function dummyPasswordHash(): Promise<string> {
@@ -197,25 +197,23 @@ function publicUser(user: User) {
   };
 }
 
+function setRefreshCookie(res: Response, refreshToken: string) {
+  res.cookie('refreshToken', refreshToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: SESSION_TTL_MS,
+  });
+}
+
 /** Issue access + refresh tokens and send the standard sign-in response. */
 async function issueSession(req: Request, res: Response, user: User, status = 200) {
   if (user.status === 'suspended') {
     return res.status(403).json({ error: 'Account suspended', code: 'ACCOUNT_SUSPENDED' });
   }
-  const tokens = generateTokenPair({
-    userId: user.id,
-    email: user.email,
-    role: user.role,
-    username: user.username ?? undefined,
-  });
-  await prisma.user.update({ where: { id: user.id }, data: { refreshToken: tokens.refreshToken } });
+  const tokens = await startSession(user, userAgentToShortLabel(req.headers['user-agent']));
   await touchUserSessionOnAuth(req, user.id);
-  res.cookie('refreshToken', tokens.refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: REFRESH_COOKIE_MAX_AGE_MS,
-  });
+  setRefreshCookie(res, tokens.refreshToken);
   return res.status(status).json({
     accessToken: tokens.accessToken,
     user: publicUser(user),
@@ -422,7 +420,7 @@ router.post('/register', authLimiter, async (req: Request, res: Response) => {
     });
     await publish('user.registered', { userId: user.id, email: user.email, role: user.role, provider: 'email' });
 
-    return issueSession(req, res, user, 201);
+    return await issueSession(req, res, user, 201);
   } catch (err: unknown) {
     if (isUniqueViolation(err)) {
       return res.status(409).json({ error: 'An account with these details already exists.', code: 'ACCOUNT_EXISTS' });
@@ -459,7 +457,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
     const valid = await bcrypt.compare(password, user?.password ?? (await dummyPasswordHash()));
     if (!user || !user.password || !valid) return res.status(401).json(INVALID_CREDENTIALS);
 
-    return issueSession(req, res, user);
+    return await issueSession(req, res, user);
   } catch (err: unknown) {
     console.error('Login error:', (err as Error)?.message);
     res.status(500).json({ error: 'Sign-in failed. Please try again.', code: 'LOGIN_FAILED' });
@@ -514,9 +512,10 @@ router.post('/reset-password', authLimiter, async (req: Request, res: Response) 
     }
 
     const hashed = await bcrypt.hash(newPassword as string, 12);
-    await prisma.user.update({
-      where: { id: result.userId },
-      data: { password: hashed, refreshToken: null },
+    const { userId } = result;
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data: { password: hashed } });
+      await endAllSessions(userId, {}, tx);
     });
 
     res.json({ success: true });
@@ -584,7 +583,7 @@ router.post('/apple', authLimiter, async (req: Request, res: Response) => {
       firstName: givenName || undefined,
       lastName: familyName || undefined,
     });
-    return issueSession(req, res, user, created ? 201 : 200);
+    return await issueSession(req, res, user, created ? 201 : 200);
   } catch (err: unknown) {
     if (err instanceof SocialSignInError) {
       return res.status(err.status).json({ error: err.message, code: err.code === 'EMAIL_NOT_VERIFIED' ? 'APPLE_EMAIL_NOT_VERIFIED' : err.code });
@@ -720,7 +719,7 @@ router.post('/google', authLimiter, async (req: Request, res: Response) => {
 
   try {
     const { user, created } = await findOrCreateSocialUser(req, identity);
-    return issueSession(req, res, user, created ? 201 : 200);
+    return await issueSession(req, res, user, created ? 201 : 200);
   } catch (err: unknown) {
     if (err instanceof SocialSignInError) {
       return res.status(err.status).json({ error: err.message, code: err.code });
@@ -780,25 +779,14 @@ router.post('/refresh', authLimiter, async (req: Request, res: Response) => {
   if (!token) return res.status(401).json({ error: 'No refresh token' });
 
   try {
-    const payload = verifyRefreshToken(token);
-    const user = await prisma.user.findUnique({ where: { id: payload.userId } });
-    if (!user || user.refreshToken !== token) return res.status(401).json({ error: 'Invalid refresh token' });
-
-    if (user.status === 'suspended') return res.status(403).json({ error: 'Account suspended', code: 'ACCOUNT_SUSPENDED' });
+    const session = await findSession(token);
+    if (!session) return res.status(401).json({ error: 'Invalid refresh token' });
+    if (session.user.status === 'suspended') return res.status(403).json({ error: 'Account suspended', code: 'ACCOUNT_SUSPENDED' });
     // Rotate: the old refresh token stops working as soon as a new one is issued.
-    const tokens = generateTokenPair({ userId: user.id, email: user.email, role: user.role, username: user.username ?? undefined });
-    const rotated = await prisma.user.updateMany({
-      where: { id: user.id, refreshToken: token },
-      data: { refreshToken: tokens.refreshToken },
-    });
-    if (rotated.count !== 1) return res.status(401).json({ error: 'Invalid refresh token' });
-    await touchUserSessionOnAuth(req, user.id);
-    res.cookie('refreshToken', tokens.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: REFRESH_COOKIE_MAX_AGE_MS,
-    });
+    const tokens = await renewSession(session, token);
+    if (!tokens) return res.status(401).json({ error: 'Invalid refresh token' });
+    await touchUserSessionOnAuth(req, session.userId);
+    setRefreshCookie(res, tokens.refreshToken);
     res.json({ accessToken: tokens.accessToken });
   } catch {
     res.status(401).json({ error: 'Invalid or expired refresh token' });
@@ -813,16 +801,16 @@ router.post('/logout', async (req: Request, res: Response) => {
     const authHeader = req.headers.authorization;
     const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
     if (token && !(await isTokenBlacklisted(token))) {
-      let userId: string | null = null;
+      let live: { userId: string; sid?: string } | null = null;
       try {
-        userId = verifyAccessToken(token).userId;
+        live = verifyAccessToken(token);
       } catch {
         // Expired: the refresh cookie below still ends the session.
       }
-      if (userId) {
+      if (live) {
         // Blacklist for 15 minutes (matching ACCESS_EXPIRY)
         await blacklistToken(token, 15 * 60);
-        await prisma.user.updateMany({ where: { id: userId }, data: { refreshToken: null } });
+        if (live.sid) await endSession(live.userId, live.sid);
       }
     }
 
@@ -830,8 +818,7 @@ router.post('/logout', async (req: Request, res: Response) => {
     const refreshToken = req.cookies?.refreshToken;
     if (typeof refreshToken === 'string' && refreshToken) {
       try {
-        const { userId } = verifyRefreshToken(refreshToken);
-        await prisma.user.updateMany({ where: { id: userId, refreshToken }, data: { refreshToken: null } });
+        await endSessionOfToken(refreshToken);
       } catch {
         // Not a session (any more).
       }
@@ -840,6 +827,19 @@ router.post('/logout', async (req: Request, res: Response) => {
     res.json({ success: true });
   } catch {
     res.status(500).json({ error: 'Logout failed' });
+  }
+});
+
+// ─── Sign out everywhere else ────────────────────────────────────────────────
+router.post('/logout-others', authenticate, async (req: AuthRequest, res: Response) => {
+  const { userId, sid } = req.user!;
+  // A token from before sessions had an id. The app renews it on a 401 and asks again.
+  if (!sid) return res.status(401).json({ error: 'Session has to be renewed' });
+  try {
+    await endAllSessions(userId, { except: sid });
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -1003,10 +1003,11 @@ router.put('/me/password', authLimiter, authenticate, async (req: AuthRequest, r
     const hashed = await bcrypt.hash(newPassword as string, 12);
     const updated = await prisma.$transaction(async (tx) => {
       await endPasswordResetTokens(user.id, tx);
-      return tx.user.update({ where: { id: user.id }, data: { password: hashed, refreshToken: null } });
+      await endAllSessions(user.id, {}, tx);
+      return tx.user.update({ where: { id: user.id }, data: { password: hashed } });
     });
-    // A new session for this device; its refresh token takes the place of every older one.
-    return issueSession(req, res, updated);
+    // Every device is signed out; this one goes on with a new session.
+    return await issueSession(req, res, updated);
   } catch (err: any) {
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
@@ -1194,13 +1195,8 @@ router.post('/verify-login', authLimiter, async (req: Request, res: Response) =>
       if (!user) return res.status(404).json({ error: 'User not found' });
       if (user.status === 'suspended') return res.status(403).json({ error: 'Account suspended', code: 'ACCOUNT_SUSPENDED' });
 
-      const tokens = generateTokenPair({ userId: user.id, email: user.email, role: user.role });
-      await prisma.user.update({ where: { id: user.id }, data: { refreshToken: tokens.refreshToken } });
-
-      res.cookie('refreshToken', tokens.refreshToken, {
-        httpOnly: true, secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax', maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
+      const tokens = await startSession(user, userAgentToShortLabel(req.headers['user-agent']));
+      setRefreshCookie(res, tokens.refreshToken);
 
       res.json({
         verified: true,
