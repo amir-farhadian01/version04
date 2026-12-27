@@ -193,6 +193,9 @@ void main() {
     expect(find.text('Oil change'), findsWidgets);
     await tap(tester, 'Continue the request');
     expect((arguments as Map)['serviceCatalogId'], 'service-1');
+    tester.state<NavigatorState>(find.byType(Navigator)).maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('Continue the request'), findsNothing);
   });
 
   _FakeApi withContract() =>
@@ -200,7 +203,7 @@ void main() {
           _order('contracted', {
             ..._match,
             'customerContract': {
-              'currentVersion': {'status': 'sent'},
+              'currentVersion': {'id': 'version-2', 'status': 'sent'},
             },
           }),
         )
@@ -222,6 +225,23 @@ void main() {
     await tap(tester, 'Approve contract');
     expect(api.calls, ['approve version-2']);
     expect(find.text('Approve contract'), findsNothing);
+  });
+
+  testWidgets('shows the approved contract after a later one was declined', (
+    tester,
+  ) async {
+    final api = _FakeApi(
+      _order('contracted', {
+        ..._match,
+        'customerContract': {
+          'currentVersion': {'id': 'version-1', 'status': 'approved'},
+        },
+      }),
+    )..versions = [_version(2, 'rejected'), _version(1, 'approved')];
+    await open(tester, api);
+    await tap(tester, 'Contract');
+    expect(find.text('Contract 1'), findsOneWidget);
+    expect(find.text('Contract 2'), findsNothing);
   });
 
   testWidgets('the customer declines a contract with a reason', (tester) async {

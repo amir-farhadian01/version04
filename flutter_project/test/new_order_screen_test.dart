@@ -225,6 +225,10 @@ void main() {
     await open(tester, arguments: {'packageId': 'package-1'});
     expect(find.text('CAD 95.00'), findsOneWidget);
     expect(find.textContaining('From'), findsNothing);
+    expect(
+      find.textContaining('Another business may have another price'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('does not go on without the answers and a description', (
@@ -238,7 +242,7 @@ void main() {
       find.text('Describe the job with at least 20 characters.'),
       findsOneWidget,
     );
-    expect(find.text('Time and address'), findsNothing);
+    expect(find.text('Address'), findsNothing);
 
     await tap(tester, 'Large');
     await tester.enterText(find.byType(TextFormField), 'many');
@@ -266,6 +270,20 @@ void main() {
     await tap(tester, 'Next');
     await tap(tester, 'Send request');
     expect(api.sent.single['address'], '2 Other Rd, Toronto');
+    expect(api.sent.single['locationLat'], isNull);
+    expect(api.sent.single['locationLng'], isNull);
+  });
+
+  testWidgets('an address saved without a position is sent without one', (
+    tester,
+  ) async {
+    api.addresses = [
+      {...api.addresses.single, 'latitude': 0, 'longitude': 0},
+    ];
+    await open(tester, arguments: service);
+    await fill(tester);
+    await tap(tester, 'Send request');
+    expect(api.sent.single['address'], '1 Sample St, Toronto, ON A1A 1A1');
     expect(api.sent.single['locationLat'], isNull);
     expect(api.sent.single['locationLng'], isNull);
   });
@@ -335,21 +353,31 @@ void main() {
     expect(opened, isEmpty);
   });
 
-  testWidgets('a request that is already saved opens its order', (
-    tester,
-  ) async {
-    api.submitAnswers.add(
-      ApiException(
-        statusCode: 409,
-        message: 'No capacity',
-        body: {'code': 'CAPACITY_EXCEEDED', 'orderSaved': true},
-      ),
-    );
-    await open(tester, arguments: service);
-    await fill(tester);
-    await tap(tester, 'Send request');
-    expect(opened, ['order-1']);
-  });
+  for (final (status, body) in [
+    (409, {'code': 'CAPACITY_EXCEEDED', 'orderSaved': true}),
+    (
+      400,
+      {
+        'order': {'id': 'order-1', 'status': 'submitted'},
+      },
+    ),
+  ]) {
+    testWidgets('a request that is already saved opens its order ($status)', (
+      tester,
+    ) async {
+      api.submitAnswers.add(
+        ApiException(
+          statusCode: status,
+          message: 'Not matched',
+          body: Map<String, dynamic>.from(body),
+        ),
+      );
+      await open(tester, arguments: service);
+      await fill(tester);
+      await tap(tester, 'Send request');
+      expect(opened, ['order-1']);
+    });
+  }
 
   testWidgets('two quick taps send one request', (tester) async {
     api.holdSubmit = Completer();

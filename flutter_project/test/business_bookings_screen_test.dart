@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:neighborly_app/l10n/order_localizations.dart';
 import 'package:neighborly_app/screens/business/business_bookings_screen.dart';
 import 'package:neighborly_app/screens/dashboard_screen.dart';
 import 'package:neighborly_app/services/api_service.dart';
+import 'package:neighborly_app/widgets/booking_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Keeps the state of one order like the server does.
@@ -16,6 +19,10 @@ class _FakeApi implements BusinessBookingsApi {
   String orderWorkspace = 'w1';
   final List<String> calls = [];
   Object? failure;
+
+  /// A second package of the same business for the same order.
+  bool twoPackages = false;
+  Completer<void>? holdInbox;
 
   Future<void> _act(String call, void Function() change) async {
     calls.add(call);
@@ -47,6 +54,16 @@ class _FakeApi implements BusinessBookingsApi {
           },
         },
     ];
+    if (twoPackages && items.isNotEmpty) {
+      items.add({
+        ...items.first,
+        'id': 'attempt-2',
+        'package': {'name': 'Premium', 'finalPrice': 140, 'currency': 'CAD'},
+      });
+    }
+    final hold = holdInbox;
+    holdInbox = null;
+    await hold?.future;
     return {'items': items, 'total': items.length};
   }
 
@@ -69,12 +86,18 @@ class _FakeApi implements BusinessBookingsApi {
   }
 
   @override
-  Future<void> acceptInvitation(String orderId) =>
-      _act('accept $orderId', () => attempt = 'accepted');
+  Future<void> acceptInvitation(String workspaceId, String attemptId) =>
+      _act('accept $workspaceId $attemptId', () => attempt = 'accepted');
 
   @override
-  Future<void> declineInvitation(String orderId, String reason) =>
-      _act('decline $orderId $reason', () => attempt = 'declined');
+  Future<void> declineInvitation(
+    String workspaceId,
+    String attemptId,
+    String reason,
+  ) => _act(
+    'decline $workspaceId $attemptId $reason',
+    () => attempt = 'declined',
+  );
 
   @override
   Future<void> startJob(String orderId) =>
@@ -128,7 +151,7 @@ void main() {
       expect(find.text(text), findsOneWidget);
     }
     await tap(tester, 'Accept');
-    expect(api.calls, ['accept order-1']);
+    expect(api.calls, ['accept w1 attempt-1']);
     expect(find.text('Waiting for the customer to choose'), findsOneWidget);
     expect(find.text('Accept'), findsNothing);
     expect(find.text('Start work'), findsNothing);
@@ -159,8 +182,70 @@ void main() {
 
     api.failure = null;
     await tap(tester, 'Send decline');
-    expect(api.calls.last, 'decline order-1 No staff today');
+    expect(api.calls.last, 'decline w1 attempt-1 No staff today');
     expect(find.text('No new invitations.'), findsOneWidget);
+  });
+
+  testWidgets('answers the invitation of the package that was tapped', (
+    tester,
+  ) async {
+    final api = _FakeApi(attempt: 'invited')..twoPackages = true;
+    await open(tester, api);
+    final second = find.ancestor(
+      of: find.text('Premium'),
+      matching: find.byType(BookingCard),
+    );
+    Finder inSecond(String text) =>
+        find.descendant(of: second, matching: find.text(text));
+    await tester.ensureVisible(inSecond('Decline'));
+    await tester.tap(inSecond('Decline'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    await tap(tester, 'Cancel');
+    await tester.ensureVisible(inSecond('Accept'));
+    await tester.tap(inSecond('Accept'));
+    await tester.pumpAndSettle();
+    expect(api.calls, ['accept w1 attempt-2']);
+  });
+
+  testWidgets('an older load does not bring an answered invitation back', (
+    tester,
+  ) async {
+    final api = _FakeApi(attempt: 'invited');
+    await open(tester, api);
+    final old = api.holdInbox = Completer<void>();
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Accept'));
+    await tester.tap(find.text('Accept'));
+    await tester.pumpAndSettle();
+    expect(find.text('Waiting for the customer to choose'), findsOneWidget);
+    old.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Accept'), findsNothing);
+  });
+
+  testWidgets('a conflict shows the reason and how the order is now', (
+    tester,
+  ) async {
+    final api = _FakeApi(attempt: 'invited')
+      ..failure = ApiException(statusCode: 409, message: 'It changed');
+    await open(tester, api);
+    api.attempt = 'expired';
+    await tap(tester, 'Accept');
+    expect(find.text('It changed'), findsOneWidget);
+    expect(find.text('No new invitations.'), findsOneWidget);
+  });
+
+  testWidgets('keeps closed work and shows a dispute without actions', (
+    tester,
+  ) async {
+    await open(tester, _FakeApi(order: 'closed'));
+    expect(find.text('Order closed'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, _FakeApi(order: 'disputed'));
+    expect(find.text('In dispute'), findsOneWidget);
+    expect(find.text('Start work'), findsNothing);
   });
 
   testWidgets('starts and finishes a confirmed booking', (tester) async {

@@ -32,6 +32,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   Object? _loadError;
   VoidCallback? _retryLoad;
 
+  /// A chosen service is loading, not a list to choose from.
+  bool _loadingService = false;
+
   /// Only the newest load may change the screen.
   int _loadSequence = 0;
 
@@ -118,14 +121,18 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     });
   }
 
-  Future<void> _loadCategories() => _load(() async {
-    final categories = await _api.getCategories(tree: true);
-    return () => _categories = categories;
-  });
+  Future<void> _loadCategories() {
+    _loadingService = false;
+    return _load(() async {
+      final categories = await _api.getCategories(tree: true);
+      return () => _categories = categories;
+    });
+  }
 
   void _chooseCategory(String id) {
     setState(() {
       _categoryId = id;
+      _loadingService = false;
       _services = const [];
     });
     _load(() async {
@@ -134,7 +141,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     });
   }
 
-  Future<void> _openPackage(String packageId) => _load(() async {
+  Future<void> _openPackage(String packageId) => _loadService(() async {
     final package = await _api.getCatalogPackage(packageId);
     return _serviceLoaded(
       package['serviceId'] as String,
@@ -143,7 +150,12 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   });
 
   Future<void> _openService(String serviceId) =>
-      _load(() => _serviceLoaded(serviceId));
+      _loadService(() => _serviceLoaded(serviceId));
+
+  Future<void> _loadService(Future<VoidCallback> Function() load) {
+    _loadingService = true;
+    return _load(load);
+  }
 
   Future<VoidCallback> _serviceLoaded(String serviceId, {String? price}) async {
     final loaded = await Future.wait([
@@ -309,11 +321,18 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     final visible = {
       for (final question in _visibleQuestions) question['id'] as String,
     };
+    final latitude = _savedAddress?['latitude'];
+    final longitude = _savedAddress?['longitude'];
+    // An address saved without a position has 0/0: a real point far from everyone.
+    final hasLocation =
+        latitude is num &&
+        longitude is num &&
+        !(latitude == 0 && longitude == 0);
     return {
       'description': _description.text.trim(),
       'address': _address,
-      'locationLat': _savedAddress?['latitude'],
-      'locationLng': _savedAddress?['longitude'],
+      'locationLat': hasLocation ? latitude : null,
+      'locationLng': hasLocation ? longitude : null,
       'scheduleFlexibility': _flexibility,
       'scheduledAt': _flexibility == 'specific'
           ? _time!.toUtc().toIso8601String()
@@ -356,7 +375,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       // The request itself is saved: for example no business has room.
-      if (error.statusCode == 409 && error.body['orderSaved'] == true) {
+      if (error.body['orderSaved'] == true || error.body['order'] is Map) {
         _openOrder();
         return;
       }
@@ -449,7 +468,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     BookingTitle(strings.chooseService),
     if (_loadError != null) ...[
       BookingError(
-        bookingErrorText(_loadError!, strings, strings.couldNotLoadServices),
+        bookingErrorText(
+          _loadError!,
+          strings,
+          _loadingService
+              ? strings.couldNotLoadForm
+              : strings.couldNotLoadServices,
+        ),
         onRetry: _retryLoad,
       ),
       if (_categories.isEmpty)
@@ -539,6 +564,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         BookingRow(strings.service, _serviceName),
         if (_price != null)
           BookingRow(strings.selectedPrice, _priceText(strings)!),
+        // The request goes to every business, not only to the one of this package.
+        if (_price != null && !_priceIsLowest)
+          BookingText(strings.priceMayDiffer),
       ],
     ),
     if (_sendError != null && _questionErrors.isNotEmpty)
@@ -655,6 +683,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         BookingRow(strings.service, _serviceName),
         if (_price != null)
           BookingRow(strings.selectedPrice, _priceText(strings)!),
+        // The request goes to every business, not only to the one of this package.
+        if (_price != null && !_priceIsLowest)
+          BookingText(strings.priceMayDiffer),
         for (final question in _visibleQuestions)
           if (_answerText(question, strings) case final String answer)
             BookingRow(question['label'] as String, answer),

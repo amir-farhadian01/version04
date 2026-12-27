@@ -106,32 +106,23 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
     ]);
   }
 
-  /// The version to decide on is the newest one the business has sent.
+  /// The server names the version to show: the one that waits for a decision first.
   Future<void> _loadContract() async {
+    final contract = _order?['customerContract'] as Map;
+    final shownId = (contract['currentVersion'] as Map)['id'];
     setState(() {
       _loadingContract = true;
       _contractError = null;
     });
     try {
       final bundle = await _decisions.getOrderContracts(widget.orderId);
-      final versions =
-          [
-            for (final version
-                in bundle['versions'] as List<dynamic>? ?? const [])
-              if (version is Map<String, dynamic> &&
-                  version['status'] != 'draft')
-                version,
-          ]..sort(
-            (a, b) => (b['versionNumber'] as num).compareTo(a['versionNumber']),
-          );
-      final sent = versions.where((version) => version['status'] == 'sent');
+      final versions = (bundle['versions'] as List<dynamic>? ?? const [])
+          .cast<Map<String, dynamic>>();
       if (!mounted) return;
       setState(
-        () => _contractVersion = sent.isNotEmpty
-            ? sent.first
-            : versions.isNotEmpty
-            ? versions.first
-            : null,
+        () => _contractVersion = versions
+            .where((version) => version['id'] == shownId)
+            .firstOrNull,
       );
     } catch (error) {
       if (!mounted) return;
@@ -503,7 +494,8 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
         BookingText(strings.draftNotSent),
         BookingButton(
           label: strings.continueRequest,
-          onPressed: () => Navigator.pushNamed(
+          // Replaced: this page would still offer a request that was sent.
+          onPressed: () => Navigator.pushReplacementNamed(
             context,
             '/order/new',
             arguments: <String, dynamic>{

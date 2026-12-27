@@ -50,8 +50,14 @@ abstract interface class BusinessBookingsApi {
     List<String> statuses,
   );
   Future<Map<String, dynamic>> getProviderOrders(List<String> statuses);
-  Future<void> acceptInvitation(String orderId);
-  Future<void> declineInvitation(String orderId, String reason);
+
+  /// One order can bring several invitations, one per package.
+  Future<void> acceptInvitation(String workspaceId, String attemptId);
+  Future<void> declineInvitation(
+    String workspaceId,
+    String attemptId,
+    String reason,
+  );
   Future<void> startJob(String orderId);
   Future<void> completeJob(String orderId);
 }
@@ -764,15 +770,17 @@ class ApiService
       get(_listPath('/orders/provider/me', statuses));
 
   @override
-  Future<void> acceptInvitation(String orderId) => post(
-    '/orders/$orderId/accept-invite',
-    body: <String, dynamic>{'accepted': true},
-  );
+  Future<void> acceptInvitation(String workspaceId, String attemptId) =>
+      post('/workspaces/$workspaceId/inbox/$attemptId/accept');
 
   @override
-  Future<void> declineInvitation(String orderId, String reason) => post(
-    '/orders/$orderId/accept-invite',
-    body: <String, dynamic>{'accepted': false, 'declineReason': reason},
+  Future<void> declineInvitation(
+    String workspaceId,
+    String attemptId,
+    String reason,
+  ) => post(
+    '/workspaces/$workspaceId/inbox/$attemptId/decline',
+    body: <String, dynamic>{'reason': reason},
   );
 
   @override

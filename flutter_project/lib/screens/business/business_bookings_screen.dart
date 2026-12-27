@@ -28,11 +28,15 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
     'contracted',
     'paid',
     'in_progress',
+    'disputed',
   ];
 
   BusinessBookingsApi get _api => widget.api ?? ApiService();
 
   bool _loading = true;
+
+  /// Only the newest load may change the lists.
+  int _loadSequence = 0;
   Object? _loadError;
   bool _hasMore = false;
   List<Map<String, dynamic>> _invitations = const [];
@@ -41,11 +45,11 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
   List<Map<String, dynamic>> _finished = const [];
   Map<String, String> _customers = const {};
 
-  /// The order whose action runs; one action at a time.
-  String? _busyOrderId;
-  String? _errorOrderId;
+  /// The invitation or order whose action runs; one action at a time.
+  String? _busyId;
+  String? _errorId;
   Object? _actionError;
-  String? _decliningOrderId;
+  String? _decliningAttemptId;
   bool _reasonTooShort = false;
   final _reason = TextEditingController();
 
@@ -65,6 +69,7 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
       (response['items'] as List<dynamic>).cast<Map<String, dynamic>>();
 
   Future<void> _load() async {
+    final sequence = ++_loadSequence;
     setState(() {
       _loading = true;
       _loadError = null;
@@ -77,9 +82,9 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
           'matched',
         ]),
         _api.getProviderOrders(_openStatuses),
-        _api.getProviderOrders(const ['completed']),
+        _api.getProviderOrders(const ['completed', 'closed']),
       ]);
-      if (!mounted) return;
+      if (!mounted || sequence != _loadSequence) return;
       final attempts = _items(responses[0]);
       List<Map<String, dynamic>> attemptsWith(String status) => [
         for (final attempt in attempts)
@@ -106,10 +111,12 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
         });
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || sequence != _loadSequence) return;
       setState(() => _loadError = error);
     }
-    if (mounted) setState(() => _loading = false);
+    if (mounted && sequence == _loadSequence) {
+      setState(() => _loading = false);
+    }
   }
 
   static String _customerName(Map<String, dynamic> attempt) {
@@ -123,41 +130,46 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
     ].whereType<String>().join(' ').trim();
   }
 
-  Future<void> _run(String orderId, Future<void> Function() action) async {
-    if (_busyOrderId != null) return;
+  Future<void> _run(String id, Future<void> Function() action) async {
+    if (_busyId != null) return;
     setState(() {
-      _busyOrderId = orderId;
-      _errorOrderId = null;
+      _busyId = id;
+      _errorId = null;
       _actionError = null;
     });
     try {
       await action();
       if (!mounted) return;
-      if (_decliningOrderId == orderId) _closeDecline();
+      if (_decliningAttemptId == id) _closeDecline();
       await _load();
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _errorOrderId = orderId;
+        _errorId = id;
         _actionError = error;
       });
+      // Somebody else changed it: show how it is now, next to the reason.
+      if (error is ApiException && error.statusCode == 409) await _load();
     }
-    if (mounted) setState(() => _busyOrderId = null);
+    if (mounted) setState(() => _busyId = null);
   }
 
   void _closeDecline() {
     _reason.clear();
     setState(() {
-      _decliningOrderId = null;
+      _decliningAttemptId = null;
       _reasonTooShort = false;
     });
   }
 
-  void _sendDecline(String orderId) {
+  void _sendDecline(String attemptId) {
     final reason = _reason.text.trim();
     setState(() => _reasonTooShort = reason.length < 5);
     if (_reasonTooShort) return;
-    _run(orderId, () => _api.declineInvitation(orderId, reason));
+    _run(
+      attemptId,
+      () => _api.declineInvitation(widget.workspaceId, attemptId, reason),
+    );
   }
 
   @override
@@ -207,7 +219,11 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
     );
   }
 
+  bool get _errorCardShown =>
+      [..._invitations, ..._bookings].any((item) => item['id'] == _errorId);
+
   List<Widget> _sections(OrderLocalizations strings) => [
+    if (_errorId != null && !_errorCardShown) _error(strings),
     BookingTitle(strings.invitations),
     if (_invitations.isEmpty) BookingText(strings.noInvitations),
     for (final attempt in _invitations) _invitationCard(attempt, strings),
@@ -253,24 +269,24 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
     ];
   }
 
-  Widget _error(String orderId, OrderLocalizations strings) =>
+  Widget _error(OrderLocalizations strings) =>
       BookingError(bookingErrorText(_actionError!, strings));
 
   Widget _invitationCard(
     Map<String, dynamic> attempt,
     OrderLocalizations strings,
   ) {
-    final orderId = (attempt['order'] as Map)['id'] as String;
+    final attemptId = attempt['id'] as String;
     final expires = DateTime.tryParse('${attempt['expiresAt']}')?.toLocal();
-    final busy = _busyOrderId != null;
+    final busy = _busyId != null;
     return BookingCard(
       children: [
         ..._attemptRows(attempt, strings),
         if (expires != null)
           BookingRow(strings.answerBefore, formatDateTime(context, expires)),
-        if (_errorOrderId == orderId) _error(orderId, strings),
+        if (_errorId == attemptId) _error(strings),
         const SizedBox(height: 10),
-        if (_decliningOrderId == orderId) ...[
+        if (_decliningAttemptId == attemptId) ...[
           TextField(
             controller: _reason,
             maxLines: 2,
@@ -297,7 +313,7 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
                 child: BookingButton(
                   label: strings.confirmDecline,
                   color: AppColors.red,
-                  onPressed: busy ? null : () => _sendDecline(orderId),
+                  onPressed: busy ? null : () => _sendDecline(attemptId),
                 ),
               ),
             ],
@@ -311,7 +327,7 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
                       ? null
                       : () {
                           _closeDecline();
-                          setState(() => _decliningOrderId = orderId);
+                          setState(() => _decliningAttemptId = attemptId);
                         },
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
@@ -332,8 +348,13 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
                   color: AppColors.accent,
                   onPressed: busy
                       ? null
-                      : () =>
-                            _run(orderId, () => _api.acceptInvitation(orderId)),
+                      : () => _run(
+                          attemptId,
+                          () => _api.acceptInvitation(
+                            widget.workspaceId,
+                            attemptId,
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -383,14 +404,14 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
       children: [
         ..._orderRows(order, strings),
         if (!paidOnline) BookingText(strings.offlinePaymentNoticeForBusiness),
-        if (_errorOrderId == orderId) _error(orderId, strings),
+        if (_errorId == orderId) _error(strings),
         // A match is not a booking yet: only the customer can confirm it.
-        if (status != 'matched') ...[
+        if (status != 'matched' && status != 'disputed') ...[
           const SizedBox(height: 10),
           BookingButton(
             label: working ? strings.finishWork : strings.startWork,
             color: working ? AppColors.secondary : AppColors.accent,
-            onPressed: _busyOrderId != null
+            onPressed: _busyId != null
                 ? null
                 : () => _run(
                     orderId,

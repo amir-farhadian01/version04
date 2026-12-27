@@ -47,6 +47,8 @@ class OrderLocalizations {
     'contracted' => _isFrench ? 'Réservation confirmée' : 'Booking confirmed',
     'in_progress' => _isFrench ? 'Travail en cours' : 'Work in progress',
     'completed' => _isFrench ? 'Travail terminé' : 'Work finished',
+    'closed' => _isFrench ? 'Commande fermée' : 'Order closed',
+    'disputed' => _isFrench ? 'En litige' : 'In dispute',
     _ => status.toUpperCase(),
   };
   String get selectedTime => _isFrench ? 'Date et heure' : 'Time';
@@ -122,8 +124,6 @@ class OrderLocalizations {
   String get couldNotLoadForm => _isFrench
       ? 'Impossible de charger les questions de ce service.'
       : 'Could not load the questions for this service.';
-  String get change => _isFrench ? 'Modifier' : 'Change';
-  String get back => _isFrench ? 'Retour' : 'Back';
   String get next => _isFrench ? 'Suivant' : 'Next';
   String get yes => _isFrench ? 'Oui' : 'Yes';
   String get no => _isFrench ? 'Non' : 'No';
@@ -149,7 +149,6 @@ class OrderLocalizations {
   String get width => _isFrench ? 'Largeur' : 'Width';
   String get height => _isFrench ? 'Hauteur' : 'Height';
   String get depth => _isFrench ? 'Profondeur' : 'Depth';
-  String get whenAndWhere => _isFrench ? 'Date et adresse' : 'Time and address';
   String get specificTime =>
       _isFrench ? 'Date et heure précises' : 'Date and time';
   String get chooseFutureTime => _isFrench
@@ -250,6 +249,9 @@ class OrderLocalizations {
       : 'Payment for this order is made by agreement or in person between you and the customer. No online payment is needed.';
   String stepOf(int step, int total) =>
       _isFrench ? 'Étape $step sur $total' : 'Step $step of $total';
+  String get priceMayDiffer => _isFrench
+      ? 'C’est le prix du forfait que vous avez ouvert. Une autre entreprise peut avoir un autre prix; vous le voyez avant de choisir.'
+      : 'This is the price of the package you opened. Another business may have another price; you see it before you choose.';
   String priceFrom(String price) =>
       _isFrench ? 'À partir de $price' : 'From $price';
 }
