@@ -1,22 +1,21 @@
 import { MatchAttemptStatus, OrderStatus, type Prisma } from '@prisma/client';
 import prisma from './db.js';
-import {
-  findEligibleNegotiationPackagesForOffer,
-  findEligiblePackagesForOffer,
-} from './matching/eligibility.js';
+import { findEligiblePackagesForOffer } from './matching/eligibility.js';
 import { autoMatchOffer } from './matching/orchestrator.js';
 import { roundRobinInviteOffer } from './matching/roundRobin.js';
+import { closeContracts, lockOrderSearch } from './orderCancellation.js';
+import { MATCH_REFUSED_ACTION } from './orderJob.js';
 import { phaseFromStatus } from './orderPhase.js';
 
 export class MatchChangedError extends Error {}
 
 /**
  * The customer does not want the business that was found. The order is open again,
- * and the business is remembered on its match so that later searches leave it out.
+ * and the audit log remembers the business so that later searches leave it out.
  */
 export async function refuseMatch(
   tx: Prisma.TransactionClient,
-  order: { id: string; customerId: string },
+  order: { id: string; customerId: string; serviceCatalogId: string },
   match: { matchedPackageId: string; matchedProviderId: string | null; matchedWorkspaceId: string | null },
   now: Date,
 ): Promise<void> {
@@ -31,25 +30,17 @@ export async function refuseMatch(
     },
   });
   if (claimed.count !== 1) throw new MatchChangedError();
-  const attempts = await tx.offerMatchAttempt.findMany({
+  await tx.offerMatchAttempt.updateMany({
     where: { offerId: order.id, status: MatchAttemptStatus.matched },
-    select: { id: true, metadata: true },
+    // Not `declined`: that counts as an answer of the business.
+    data: { status: MatchAttemptStatus.superseded, supersededAt: now },
   });
-  for (const attempt of attempts) {
-    await tx.offerMatchAttempt.update({
-      where: { id: attempt.id },
-      data: {
-        // Not `declined`: that counts as an answer of the business.
-        status: MatchAttemptStatus.superseded,
-        supersededAt: now,
-        metadata: { ...(attempt.metadata as Prisma.JsonObject | null), refusedByCustomer: true },
-      },
-    });
-  }
+  await closeContracts(tx, order.id);
+  await closeOtherPackages(tx, order, match.matchedWorkspaceId, now);
   await tx.auditLog.create({
     data: {
       actorId: order.customerId,
-      action: 'ORDER_CUSTOMER_REFUSED_MATCH',
+      action: MATCH_REFUSED_ACTION,
       resourceType: 'order',
       resourceId: order.id,
       metadata: match as Prisma.InputJsonValue,
@@ -57,15 +48,61 @@ export async function refuseMatch(
   });
 }
 
+/**
+ * An invitation goes to every package without an attempt on this order. A closed one
+ * keeps the other packages of the refused business out, and leaves room for the others.
+ */
+async function closeOtherPackages(
+  tx: Prisma.TransactionClient,
+  order: { id: string; serviceCatalogId: string },
+  workspaceId: string | null,
+  now: Date,
+): Promise<void> {
+  if (!workspaceId) return;
+  const packages = await tx.providerServicePackage.findMany({
+    where: { workspaceId, serviceCatalogId: order.serviceCatalogId },
+    select: { id: true, providerId: true },
+  });
+  const attempts = await tx.offerMatchAttempt.findMany({
+    where: { offerId: order.id, workspaceId },
+    select: { packageId: true },
+  });
+  const known = new Set(attempts.map((attempt) => attempt.packageId));
+  await tx.offerMatchAttempt.createMany({
+    data: packages.filter((pkg) => !known.has(pkg.id)).map((pkg) => ({
+      offerId: order.id,
+      packageId: pkg.id,
+      providerId: pkg.providerId,
+      workspaceId,
+      status: MatchAttemptStatus.superseded,
+      score: 0,
+      supersededAt: now,
+    })),
+  });
+  // An open invitation of another package of the same business ends too.
+  await tx.offerMatchAttempt.updateMany({
+    where: {
+      offerId: order.id,
+      workspaceId,
+      status: { in: [MatchAttemptStatus.invited, MatchAttemptStatus.accepted] },
+    },
+    data: { status: MatchAttemptStatus.superseded, supersededAt: now },
+  });
+}
+
 /** Every package of the businesses the customer refused for this order. */
 export async function refusedPackageIds(orderId: string): Promise<string[]> {
-  const refused = await prisma.offerMatchAttempt.findMany({
-    where: { offerId: orderId, metadata: { path: ['refusedByCustomer'], equals: true } },
-    select: { workspaceId: true },
+  const refusals = await prisma.auditLog.findMany({
+    where: { resourceType: 'order', resourceId: orderId, action: MATCH_REFUSED_ACTION },
+    select: { metadata: true },
   });
-  if (refused.length === 0) return [];
+  const workspaceIds = refusals.flatMap(({ metadata }) => {
+    const id = (metadata as { matchedWorkspaceId?: string | null } | null)?.matchedWorkspaceId;
+    return id ? [id] : [];
+  });
+  if (workspaceIds.length === 0) return [];
   const packages = await prisma.providerServicePackage.findMany({
-    where: { workspaceId: { in: refused.map((attempt) => attempt.workspaceId) } },
+    where: { workspaceId: { in: workspaceIds } },
     select: { id: true },
   });
   return packages.map((pkg) => pkg.id);
@@ -81,34 +118,36 @@ const stillOpen = (orderId: string): Prisma.OrderWhereInput => ({
 /**
  * Looks for another business, as after sending the request: first one that can be booked
  * directly, then invitations. When nobody is found the request stays saved.
+ * The search saves the order by its id only, so a cancellation waits until it has ended.
  */
 export async function searchAgain(orderId: string): Promise<void> {
-  const refused = await refusedPackageIds(orderId);
+  await prisma.$transaction(async (tx) => {
+    await lockOrderSearch(tx, orderId);
+    if ((await prisma.order.count({ where: stillOpen(orderId) })) === 1) await search(orderId);
+  }, { timeout: 30_000 });
+}
+
+async function search(orderId: string): Promise<void> {
+  const strict = { propagateErrors: true };
+  // Who declined this order is not asked again either.
+  const declined = await prisma.offerMatchAttempt.findMany({
+    where: { offerId: orderId, status: MatchAttemptStatus.declined },
+    select: { packageId: true },
+  });
+  const excludePackageIds = [
+    ...new Set([...(await refusedPackageIds(orderId)), ...declined.map((attempt) => attempt.packageId)]),
+  ];
   let outcome = 'no_eligible_providers';
 
-  if ((await findEligiblePackagesForOffer(orderId, refused)).length > 0) {
-    const result = await autoMatchOffer(orderId, { excludePackageIds: refused });
+  if ((await findEligiblePackagesForOffer(orderId, excludePackageIds, strict)).length > 0) {
+    const result = await autoMatchOffer(orderId, { excludePackageIds, ...strict });
     if (result.matched) return;
     if (result.reason === 'capacity_exceeded') outcome = 'capacity_exceeded';
   }
 
-  const attempted = await prisma.offerMatchAttempt.findMany({
-    where: { offerId: orderId },
-    select: { packageId: true },
-  });
-  const invitable = await findEligibleNegotiationPackagesForOffer(
-    orderId,
-    attempted.map((attempt) => attempt.packageId),
-  );
-  // The invitations choose their own packages, so none may belong to a refused business.
-  if (
-    invitable.length > 0 &&
-    !invitable.some((candidate) => refused.includes(candidate.package.id)) &&
-    (await prisma.order.count({ where: stillOpen(orderId) })) === 1
-  ) {
-    const { invitedCount } = await roundRobinInviteOffer(orderId);
-    if (invitedCount > 0) return;
-  }
+  // Leaves out every package that already has an attempt on this order.
+  const { invitedCount } = await roundRobinInviteOffer(orderId, strict);
+  if (invitedCount > 0) return;
 
   await recordNobodyFound(orderId, outcome);
 }

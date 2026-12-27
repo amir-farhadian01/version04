@@ -2699,7 +2699,7 @@ router.post('/:id/refuse-match', async (req: AuthRequest, res: Response) => {
     const order = await prisma.order.findUnique({
       where: { id },
       select: {
-        id: true, customerId: true, status: true, scheduledAt: true,
+        id: true, customerId: true, serviceCatalogId: true, status: true, scheduledAt: true,
         matchedProviderId: true, matchedWorkspaceId: true,
       },
     });
@@ -2995,7 +2995,7 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
           // non-fatal
         }
       }
-    });
+    }, { timeout: 30_000 });
 
     try {
       await publish('order.cancelled', { orderId: id, previousStatus: order.status, reason, cancelledBy: by });

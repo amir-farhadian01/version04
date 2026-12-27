@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import crypto from 'crypto';
 import express from 'express';
 import request from 'supertest';
@@ -8,6 +8,16 @@ import prisma from '../../lib/db.js';
 import ordersRoutes from '../orders.js';
 import workspacesRoutes from '../workspaces.js';
 import { signAccessToken } from '../../lib/jwt.js';
+
+/** Runs while the search is about to save its invitations. */
+const duringSearch = vi.hoisted(() => ({ run: async () => {} }));
+vi.mock('../../lib/matching/roundRobin.js', async (original) => {
+  const real = await original<typeof import('../../lib/matching/roundRobin.js')>();
+  return { ...real, roundRobinInviteOffer: async (...args: Parameters<typeof real.roundRobinInviteOffer>) => {
+    await duringSearch.run();
+    return real.roundRobinInviteOffer(...args);
+  } };
+});
 
 // Opt-in, like orders.persistence: a disposable loopback database named cycle* only.
 const isolatedTarget = (() => {
@@ -179,6 +189,63 @@ describePostgres('Cancelling and refusing (PostgreSQL, opt-in disposable target 
     expect(await read(id)).toMatchObject({ status: OrderStatus.submitted, matchedProviderId: null });
   });
 
+  it('gives one time to only one of two bookings that arrive together', async () => {
+    const { id: catalogId, businesses: [business] } = await catalog([BookingMode.quote_first]);
+    for (let round = 0; round < 4; round++) {
+      const time = { scheduleFlexibility: 'specific', scheduledAt: new Date(Date.UTC(2032, 1, 1 + round, 15)) };
+      const orders = await Promise.all([0, 1].map(() => order(catalogId, OrderStatus.matching, undefined, time)));
+      const offers = await Promise.all(orders.map(({ id }) => attempt(id, business!, MatchAttemptStatus.accepted)));
+      const answers = await Promise.all(orders.map(({ id }, i) =>
+        call(`orders/${id}/select-provider`, customer, { attemptId: offers[i]!.id })));
+      expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+    }
+  });
+
+  it('asks the others, but neither who declined nor another package of who was refused', async () => {
+    const found = await catalog([BookingMode.direct_booking, BookingMode.direct_booking, BookingMode.quote_first]);
+    const [declined, refused, other] = found.businesses as [Business, Business, Business];
+    const second = await addPackage(found.id, refused, BookingMode.quote_first);
+    const { id } = await order(found.id, OrderStatus.matched, refused);
+    await attempt(id, declined, MatchAttemptStatus.declined);
+    await attempt(id, refused, MatchAttemptStatus.matched);
+    const contract = await prisma.orderContract.create({ data: { orderId: id } });
+    await prisma.contractVersion.create({ data: {
+      contractId: contract.id, versionNumber: 1, status: ContractVersionStatus.sent, title: 'Contract',
+      sentById: refused.owner, sentAt: new Date(), termsMarkdown: 'Terms', policiesMarkdown: '',
+    } });
+    expect((await call(`orders/${id}/refuse-match`, customer, { packageId: refused.pkg })).body.order.status).toBe('matching');
+    const { matchAttempts } = await read(id);
+    const invited = matchAttempts.filter(({ status }) => status === 'invited');
+    expect(invited.map(({ workspaceId }) => workspaceId)).toEqual([other.workspace]);
+    expect(matchAttempts.find(({ packageId }) => packageId === second.id)?.status).toBe('superseded');
+
+    // The contract of the refused business is closed and does not bind the next one.
+    expect((await prisma.contractVersion.findFirstOrThrow({ where: { contractId: contract.id } })).status).toBe('superseded');
+    await prisma.offerMatchAttempt.update({ where: { id: invited[0]!.id }, data: { status: 'accepted' } });
+    expect((await call(`orders/${id}/select-provider`, customer, { attemptId: invited[0]!.id })).status).toBe(200);
+    expect((await call(`orders/${id}/start-job`, other.owner)).status).toBe(200);
+  });
+
+  it('does not reopen an order that is cancelled during the search', async () => {
+    const { id: catalogId, businesses: [first] } = await catalog([BookingMode.direct_booking, BookingMode.quote_first]);
+    const { id } = await order(catalogId, OrderStatus.matched, first);
+    await attempt(id, first!, MatchAttemptStatus.matched);
+    let cancelled: Promise<{ status: number }> | undefined;
+    duringSearch.run = async () => {
+      cancelled = call(`orders/${id}/cancel`, customer, reason).then((answer) => answer);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    };
+    try {
+      await call(`orders/${id}/refuse-match`, customer, { packageId: first!.pkg });
+      expect((await cancelled)!.status).toBe(200);
+    } finally {
+      duringSearch.run = async () => {};
+    }
+    const after = await read(id);
+    expect(after.status).toBe(OrderStatus.cancelled);
+    expect(after.matchAttempts.filter(({ status }) => status === 'invited')).toEqual([]);
+  });
+
   it('invites other businesses, or says that nobody was found, and the request can be cancelled', async () => {
     const mixed = await catalog([BookingMode.direct_booking, BookingMode.quote_first]);
     const [first, second] = mixed.businesses as [Business, Business];
@@ -195,7 +262,7 @@ describePostgres('Cancelling and refusing (PostgreSQL, opt-in disposable target 
     await attempt(id, alone.businesses[0]!, MatchAttemptStatus.matched);
     expect((await call(`orders/${id}/refuse-match`, customer, { packageId: alone.businesses[0]!.pkg })).status).toBe(200);
     expect(await read(id)).toMatchObject({ status: OrderStatus.submitted, matchedWorkspaceId: null, lastSubmitMatchOutcome: 'no_eligible_providers' });
-    expect((await read(id)).matchAttempts).toHaveLength(1);
+    expect((await read(id)).matchAttempts.map(({ status }) => status)).toEqual(['superseded', 'superseded']);
     expect((await call(`orders/${id}/cancel`, customer, reason)).status).toBe(200);
   });
 });

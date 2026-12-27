@@ -35,12 +35,24 @@ export class JobStartRefusedError extends Error {
   }
 }
 
+/** Audit entry of a customer who did not want the business that was found (`lib/matchRefusal.ts`). */
+export const MATCH_REFUSED_ACTION = 'ORDER_CUSTOMER_REFUSED_MATCH';
+
 /** A contract is optional, but one that was sent needs the customer's approval. */
 async function assertContractAllowsStart(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
-  const versions = await tx.contractVersion.findMany({
+  const all = await tx.contractVersion.findMany({
     where: { contract: { orderId } },
     select: { status: true, sentAt: true },
   });
+  // What a refused business sent does not bind the next one.
+  const refusal = all.length === 0 ? null : await tx.auditLog.findFirst({
+    where: { resourceType: 'order', resourceId: orderId, action: MATCH_REFUSED_ACTION },
+    orderBy: { timestamp: 'desc' },
+    select: { timestamp: true },
+  });
+  const versions = refusal
+    ? all.filter(({ sentAt }) => sentAt === null || sentAt > refusal.timestamp)
+    : all;
   const has = (status: ContractVersionStatus) => versions.some((version) => version.status === status);
   if (has(ContractVersionStatus.sent)) {
     throw new JobStartRefusedError(

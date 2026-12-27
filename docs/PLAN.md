@@ -77,7 +77,12 @@ Who: `backend`, then `tester`, `reviewer` and `security`. Rules to add, each wit
 - A booking keeps the package price the customer agreed to, also when the business changes the package later. This probably needs a schema change: ask Amir first.
 - Writing and sending a contract is for the business side of a workspace, not for its members with the `client` role.
 - A request that starts from one package goes to every business that offers the service. Decide whether it goes to that business first. This is in `lib/matching/`: ask Amir first.
-- Looking for another business leaves out every package of a refused business, for invitations too, and saves only while the request is still open. This is in `lib/matching/`: ask Amir first.
+- Automatic matching and the invitations save only while the request is still open. This is in `lib/matching/`: ask Amir first.
+- The contract of a business that declined a match does not bind the next business; for a refusal by the customer this is done.
+- A cancellation is also told to businesses that accepted the invitation and were waiting for the choice of the customer.
+- A cancelled order with a planned delivery also frees the time of the driver.
+- A matched provider who has left the business no longer acts for it on an order.
+- A decline reason has a maximum length, as a cancellation reason has.
 - A contract whose sender has left the business is sent again by a current member before the customer can approve it.
 - Accepting an invitation from the inbox is written in the audit log.
 - Uploads accept a list of allowed file types.
@@ -106,4 +111,4 @@ Who: `web`, `mobile`, then `tester` and `reviewer`. The server can write and sen
 Done when: a business writes and sends a contract for a confirmed booking, and the customer approves or declines it, on web and mobile.
 
 ## Conditions for later work
-- Online payment: a payment that arrives late never moves started or finished work back to `paid`. Add this rule and its test before any online payment work.
+- Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. Add this rule and its test before any online payment work.

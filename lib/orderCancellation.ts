@@ -63,6 +63,24 @@ export function assertMayCancel(
   });
 }
 
+/** One at a time per order: looking for another business, or cancelling. Take it before any row lock. */
+export async function lockOrderSearch(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
+  const lockKey = JSON.stringify(['order-search', orderId]);
+  await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+}
+
+/** Nobody can approve or rely on what the business sent. */
+export async function closeContracts(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
+  await tx.contractVersion.updateMany({
+    where: {
+      contract: { orderId },
+      status: { in: [ContractVersionStatus.sent, ContractVersionStatus.approved] },
+    },
+    data: { status: ContractVersionStatus.superseded },
+  });
+  await tx.orderContract.updateMany({ where: { orderId }, data: { currentVersionId: null } });
+}
+
 /**
  * Cancels the order as it was read: a start, a confirmation or another cancellation in
  * the meantime wins, and nothing is saved here. It closes what was still open. Stock is
@@ -79,6 +97,7 @@ export async function cancelOrder(
   },
   { actorId, by, reason, now }: { actorId: string; by: 'customer' | 'business'; reason: string; now: Date },
 ): Promise<void> {
+  await lockOrderSearch(tx, order.id);
   const claimed = await tx.order.updateMany({
     where: {
       id: order.id,
@@ -108,14 +127,7 @@ export async function cancelOrder(
     },
     data: { status: MatchAttemptStatus.superseded, supersededAt: now },
   });
-  await tx.contractVersion.updateMany({
-    where: {
-      contract: { orderId: order.id },
-      status: { in: [ContractVersionStatus.sent, ContractVersionStatus.approved] },
-    },
-    data: { status: ContractVersionStatus.superseded },
-  });
-  await tx.orderContract.updateMany({ where: { orderId: order.id }, data: { currentVersionId: null } });
+  await closeContracts(tx, order.id);
   // Time kept free for a member of the team. A delivery assignment releases its own time.
   await tx.staffSlotBlock.deleteMany({ where: { orderId: order.id, deliveryAssignment: null } });
   await tx.orderSession.updateMany({

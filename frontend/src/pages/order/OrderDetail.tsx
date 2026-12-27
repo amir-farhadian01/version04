@@ -187,7 +187,7 @@ export default function OrderDetail() {
         </NHCard>
       )}
 
-      {isCustomer && order.status === 'submitted' && (
+      {isCustomer && order.status === 'submitted' && !order.matchedWorkspaceId && (
         <NHCard className="p-4">
           <p role="status" className="text-sm text-nh-text">
             {order.lastSubmitMatchOutcome === 'capacity_exceeded'

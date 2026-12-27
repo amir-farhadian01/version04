@@ -25,7 +25,7 @@ const db = vi.hoisted(() => ({
   offerMatchAttempt: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   notification: { create: vi.fn(), createMany: vi.fn() },
   workspacePipelineStage: { findUnique: vi.fn() },
-  auditLog: { create: vi.fn(), findMany: vi.fn() },
+  auditLog: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 }));

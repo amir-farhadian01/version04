@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { z } from 'zod';
-import { ContractVersionStatus, OrderStatus, OrderUrgency } from '@prisma/client';
+import { OrderStatus, OrderUrgency } from '@prisma/client';
 
 // Mock prisma
 vi.mock('../lib/db.js', () => ({
@@ -77,7 +77,6 @@ vi.mock('../lib/businessHours.js', () => ({
 
 import prisma from '../lib/db.js';
 import { publish } from '../lib/bus.js';
-import { phaseFromStatus } from '../lib/orderPhase.js';
 
 // Helper to get the mock function regardless of type
 // Start, complete and cancel are tested on the real routes in __tests__/confirmed-booking.test.ts.

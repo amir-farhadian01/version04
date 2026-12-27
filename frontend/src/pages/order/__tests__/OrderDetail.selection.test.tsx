@@ -212,3 +212,10 @@ it('offers the refusal and the cancellation of the customer to nobody else', asy
   await screen.findByText('Oil change')
   expect(screen.queryByRole('button', { name: /Look for another|Cancel order/ })).not.toBeInTheDocument()
 })
+
+it('does not say that nobody was found for a custom order that waits for its business', async () => {
+  mocks.get.mockResolvedValue({ data: { ...confirmedOrder, status: 'submitted', matchedWorkspaceId: 'workspace-1' } })
+  renderDetail()
+  await screen.findByText('Oil change')
+  expect(screen.queryByText(/no business/)).not.toBeInTheDocument()
+})

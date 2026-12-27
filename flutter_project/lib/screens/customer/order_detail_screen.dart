@@ -549,7 +549,8 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
         ),
         const SizedBox(height: 16),
       ],
-      'submitted' => [
+      // A custom order already names its business and waits for its answer.
+      'submitted' when order['matchedWorkspaceId'] == null => [
         BookingText(
           order['lastSubmitMatchOutcome'] == 'capacity_exceeded'
               ? strings.noCapacityYet
