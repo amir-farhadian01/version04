@@ -507,7 +507,10 @@ router.post('/:id/match-override', requireRole('owner', 'platform_admin'), async
           where: { id, status: OrderStatus.matched, matchedPackageId: packageId },
           data: { agreedPrice: null, agreedCurrency: null },
         });
-        if (waiting.count === 1) await closeContracts(tx, id);
+        if (waiting.count !== 1) return;
+        await closeContracts(tx, id);
+        // The planned job belongs to the earlier booking. With it the new business would count as picked.
+        await tx.jobRecord.deleteMany({ where: { orderId: id, actualStartAt: null } });
       });
       res.json({ attemptId });
     } catch (e: unknown) {

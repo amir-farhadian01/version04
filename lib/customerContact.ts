@@ -67,9 +67,38 @@ const OTHER_PHONE =
 const UNIT = /^(apt|apartment|unit|suite|floor|appartement|bureau|app)\b/i;
 const HIDDEN = '•••';
 
+/** A number with every digit apart: `4 1 6 5 5 5 0 1 4 2`. */
+const SPACED_PHONE = /(?<!\d)\d(?:[\s.-]{1,3}\d){9,14}(?!\d)/g;
+/** A street that is written in another way than in the order: `12 Main St`, `12 rue Sainte-Catherine`. */
+const STREET_IN_TEXT = [
+  /(?<![\w.])\d{1,6}[a-z]?\s+(?!(?:min|hour|day|week|month|year|km|kilomet)\p{L}*\s)(?:\p{L}[\p{L}'.-]*\s+){1,3}(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|crescent|cres|court|ct|highway|hwy|parkway|pkwy|terrace)(?![\p{L}\d])(?:\.?\s(?:n|s|e|w|north|south|east|west)(?![\p{L}\d]))?/giu,
+  /(?<![\w.])\d{1,6}[a-z]?,?\s+(?:rue|avenue|av|boulevard|boul|chemin|allée)\.?\s+(?:(?:de|du|des|la|le|les)\s+)*[\p{L}'-]+/giu,
+];
+
+/** Persian and Arabic digits as 0 to 9. The length stays the same, so a place in one text is the same in the other. */
+function withPlainDigits(text: string): string {
+  return text.replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) & 0xf));
+}
+
+/** Hides every place where a rule fits; the digits of the rest stay as they were written. */
+function hideMatches(text: string, rules: readonly RegExp[]): string {
+  let shown = text;
+  for (const rule of rules) {
+    const plain = withPlainDigits(shown);
+    let next = '';
+    let end = 0;
+    for (const match of plain.matchAll(rule)) {
+      next += shown.slice(end, match.index) + HIDDEN;
+      end = match.index + match[0].length;
+    }
+    shown = next + shown.slice(end);
+  }
+  return shown;
+}
+
 /** Free text of the customer, without an email, a phone number or the address of the order. */
 export function hideInText(text: string, address: string | null | undefined): string {
-  let shown = text.replace(EMAIL, HIDDEN).replace(PHONE, HIDDEN).replace(OTHER_PHONE, HIDDEN).replace(POSTAL_CODE, HIDDEN);
+  let shown = hideMatches(text, [EMAIL, PHONE, OTHER_PHONE, SPACED_PHONE, POSTAL_CODE]);
   const parts = (address ?? '').split(/[,\n]/).map((part) => part.trim());
   const streets = parts.filter((part, index) => index === 0 || /\d/.test(part) || STREET_NAME.test(part));
   for (const known of [address?.trim() ?? '', ...streets]) {
@@ -77,7 +106,7 @@ export function hideInText(text: string, address: string | null | undefined): st
     const literal = known.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     shown = shown.replace(new RegExp(literal, 'gi'), HIDDEN);
   }
-  return shown;
+  return hideMatches(shown, STREET_IN_TEXT);
 }
 
 const CONTACT_FIELD = /^(your |the |customer |client )?name$|\bcontact\b|^contact_|\bcell(ular|phone)?\b|\btel\b|^(lat|lng|lon|latitude|longitude)$|phone|mobile|e-?mail|courriel|téléphone|address|adresse|postal|street|surname|last.?name|full.?name/i;

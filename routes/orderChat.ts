@@ -100,6 +100,8 @@ function messageFor(roleKind: RoleKind, order: ChatOrder, message: OrderChatMess
     originalText: text,
     // A translation can write a number or an address in a way that the rule does not find.
     translatedText: null,
+    // Notes of the support team can hold contact details too.
+    metadata: null,
   };
 }
 

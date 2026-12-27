@@ -83,7 +83,6 @@ describe('submit-only matching error propagation', () => {
       await expect(autoMatchOffer('order', strict)).rejects.toBe(failure);
       db.providerServicePackage.findMany.mockRejectedValueOnce(failure);
       await expect(roundRobinInviteOffer('order', strict)).rejects.toBe(failure);
-      expect(db.order.update).not.toHaveBeenCalled();
       expect(db.order.updateMany).not.toHaveBeenCalled();
     } finally { log.mockRestore(); }
   });

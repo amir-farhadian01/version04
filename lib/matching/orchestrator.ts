@@ -206,10 +206,11 @@ export async function autoMatchOffer(
       return { matched: true, attemptId: attempt.id };
     }
 
-    if (capacityRejections === eligible.length) {
+    if (capacityRejections > 0) {
       return { matched: false, reason: 'capacity_exceeded' };
     }
-    if (options?.propagateErrors) throw new Error('Direct booking packages changed during matching');
+    // As if the search had found nobody: the caller goes on to the businesses that send an offer.
+    await markOrderAutoMatchExhausted(orderId, depth);
     return { matched: false, reason: 'package_unavailable' };
   } catch (err) {
     if (options?.propagateErrors) throw err;

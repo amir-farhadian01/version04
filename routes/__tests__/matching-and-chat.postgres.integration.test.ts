@@ -100,8 +100,8 @@ describePostgres('Looking for a business, and the order chat (PostgreSQL, opt-in
     const direct = await party(BookingMode.direct_booking);
     const quoting = await party(BookingMode.quote_first);
     const booked = await order(direct, OrderStatus.submitted);
-    expect(await during(suspend(direct), () => autoMatchOffer(booked.id))).toMatchObject({ value: { matched: false, reason: 'package_unavailable' } });
-    expect(await read(booked.id)).toMatchObject({ status: OrderStatus.submitted, matchedProviderId: null, matchAttempts: [] });
+    expect(await during(suspend(direct), () => autoMatchOffer(booked.id, { propagateErrors: true }))).toMatchObject({ value: { matched: false, reason: 'package_unavailable' } });
+    expect(await read(booked.id)).toMatchObject({ status: OrderStatus.submitted, matchedProviderId: null, autoMatchExhausted: true, matchAttempts: [] });
     const invited = await order(quoting, OrderStatus.submitted);
     expect(await during(suspend(quoting), () => roundRobinInviteOffer(invited.id))).toMatchObject({ value: { invitedCount: 0 } });
     expect(await read(invited.id)).toMatchObject({ status: OrderStatus.submitted, autoMatchExhausted: true, matchAttempts: [] });
@@ -117,6 +117,14 @@ describePostgres('Looking for a business, and the order chat (PostgreSQL, opt-in
     const replaced = await order(quoting, OrderStatus.matching);
     expect((await replaceAttempt(replaced.id, 'other', new Date(Date.now() + 60_000))).reMatched).toBe(true);
     expect((await read(replaced.id)).matchAttempts).toMatchObject([{ status: MatchAttemptStatus.invited, packageId: quoting.pkg }]);
+  });
+
+  it('invites a business once when two searches run together', async () => {
+    const quoting = await party(BookingMode.quote_first);
+    const { id } = await order(quoting, OrderStatus.submitted);
+    const both = await Promise.all([roundRobinInviteOffer(id), roundRobinInviteOffer(id)]);
+    expect(both.map(({ invitedCount }) => invitedCount).sort()).toEqual([0, 1]);
+    expect(await read(id)).toMatchObject({ status: OrderStatus.matching, autoMatchExhausted: false, matchAttempts: [{ packageId: quoting.pkg }] });
   });
 
   it('does not let an admin match an order that is paid at the same moment', async () => {
@@ -146,7 +154,7 @@ describePostgres('Looking for a business, and the order chat (PostgreSQL, opt-in
     for (const { id } of [invitedOrder, matchedOrder]) {
       const thread = await prisma.orderChatThread.create({ data: { orderId: id, customerId: customer, providerId: business.provider } });
       messages[id] = (await prisma.orderChatMessage.create({ data: {
-        threadId: thread.id, senderId: customer, senderRole: 'customer', originalText: text, displayText: text, translatedText: text, targetLang: 'fr',
+        threadId: thread.id, senderId: customer, senderRole: 'customer', originalText: text, displayText: text, translatedText: text, targetLang: 'fr', metadata: { moderationReview: { internalNote: 'Caller 604-555-0142' } },
       } })).id;
     }
     const call = (method: 'get' | 'post', path: string, userId: string) => request(app)[method](`/api/orders/${path}`)

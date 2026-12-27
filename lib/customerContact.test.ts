@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaOfAddress, customerForBusiness, customerNameForBusiness, customerPickedBusiness, hideContactInOrder } from './customerContact.js';
+import { areaOfAddress, customerForBusiness, customerNameForBusiness, customerPickedBusiness, hideContactInOrder, hideInText } from './customerContact.js';
 
 describe('customerPickedBusiness', () => {
   it.each([
@@ -48,6 +48,15 @@ it.each([
     .map((text) => ['', text, text]),
 ])('hides other ways to write a contact detail (%s)', (address, description, shown) => {
   expect(hideContactInOrder({ address, description }).description).toBe(shown);
+});
+
+it('hides a number or a street that is written in another way', () => {
+  for (const text of ['۴۱۶۵۵۵۰۱۴۲', '٤١٦ ٥٥٥ ٠١٤٢', '4 1 6 5 5 5 0 1 4 2', '4-1-6-5-5-5-0-1-4-2', '12 Main St', '12 main st w', '12 King George Avenue', '12 rue Sainte-Catherine', '12, boul. de la Paix']) {
+    expect(hideInText(`Here: ${text}, thanks`, '12 Main Street, Toronto')).toBe('Here: •••, thanks');
+  }
+  for (const text of ['قیمت ۱۲۰ دلار، ساعت ۱۰:۳۰', '2027-01-05 10:30', '2 cars and 4 tires', 'Sizes 1 2 3 4 5', '1200 square feet', '10 minutes drive', 'In 2 days, between 10 and 12']) {
+    expect(hideInText(text, '12 Main Street, Toronto')).toBe(text);
+  }
 });
 
 it('stays fast for a very long text', () => {

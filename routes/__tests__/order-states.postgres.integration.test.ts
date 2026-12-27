@@ -131,7 +131,9 @@ describePostgres('States of an order (PostgreSQL, opt-in disposable target only)
     await approvedContract(interrupted.id);
     expect((await match(interrupted.id)).status).toBe(409);
     expect((await call(`orders/${interrupted.id}/payments/session`, 'customer')).body.code).toBe('ALREADY_PAID');
-    expect((await match((await order(OrderStatus.contracted)).id)).status).toBe(200);
+    const booked = await order(OrderStatus.contracted, { jobRecord: { create: { status: 'scheduled' } } });
+    expect((await match(booked.id)).status).toBe(200);
+    expect(await prisma.jobRecord.count({ where: { orderId: booked.id } })).toBe(0);
   });
 
   it('writes the total of a custom bundle into its contract', async () => {

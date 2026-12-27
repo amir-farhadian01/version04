@@ -58,6 +58,12 @@ async function stillBookable(tx: Prisma.TransactionClient, { package: pkg }: Can
   }
 }
 
+/** For a caller that holds the request: another search may have invited since the list was read. */
+async function attemptedPackageIds(tx: Prisma.TransactionClient, orderId: string): Promise<Set<string>> {
+  const rows = await tx.offerMatchAttempt.findMany({ where: { offerId: orderId }, select: { packageId: true } });
+  return new Set(rows.map((row) => row.packageId));
+}
+
 /** Nobody can be invited. An order that was cancelled or chosen in the meantime stays as it is. */
 async function markNobodyToInvite(orderId: string): Promise<void> {
   await prisma.order.updateMany({
@@ -115,8 +121,11 @@ export async function roundRobinInviteOffer(
   const expiresAt = new Date(now.getTime() + (Number.isFinite(WINDOW_MS) && WINDOW_MS > 0 ? WINDOW_MS : 86400000));
   const created = await prisma.$transaction(async (tx) => {
     if (!(await holdRequest(tx, orderId))) return 'order_changed' as const;
+    const invitedNow = await attemptedPackageIds(tx, orderId);
+    const open = eligible.filter((row) => !invitedNow.has(row.package.id));
+    if (open.length === 0) return 'order_changed' as const;
     const picked: typeof eligible = [];
-    for (const row of eligible) {
+    for (const row of open) {
       if (picked.length === pool) break;
       if (await stillBookable(tx, row)) picked.push(row);
     }
@@ -210,9 +219,10 @@ export async function replaceAttempt(
   const weightMultipliers = parseOrderPriorityWeights(order?.customer?.orderPriorities ?? null);
   const candidates = await findEligibleNegotiationPackagesForOffer(orderId, attempted, weightMultipliers);
   return prisma.$transaction(async (tx) => {
-    if (!(await holdRequest(tx, orderId, [OrderStatus.matching]))) return { reMatched: false };
+    if (!(await holdRequest(tx, orderId))) return { reMatched: false };
+    const invitedNow = await attemptedPackageIds(tx, orderId);
     for (const candidate of candidates) {
-      if (!(await stillBookable(tx, candidate))) continue;
+      if (invitedNow.has(candidate.package.id) || !(await stillBookable(tx, candidate))) continue;
       const created = await tx.offerMatchAttempt.create({
         data: {
           offerId: orderId,

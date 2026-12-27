@@ -25,12 +25,11 @@ export async function holdOrder(
   return order && statuses.includes(order.status) ? { matchedProviderId: order.matchedProviderId } : null;
 }
 
-/** As `holdOrder`, for an order that has no business yet. */
+/** As `holdOrder`, for a request that still looks for a business. */
 export async function holdRequest(
   tx: Prisma.TransactionClient,
   orderId: string,
-  statuses: readonly OrderStatus[] = SEARCHING,
 ): Promise<boolean> {
-  const order = await holdOrder(tx, orderId, statuses);
+  const order = await holdOrder(tx, orderId, SEARCHING);
   return order !== null && order.matchedProviderId === null;
 }

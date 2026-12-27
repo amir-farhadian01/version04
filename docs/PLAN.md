@@ -76,7 +76,8 @@ Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-
 - Saving an admin match and ending the old price and contract in the same step is in `lib/matching/`: ask Amir first.
 - A quote changes an order only in the states that allow it.
 - The pages for group and repeated sessions of an order let nobody in; repair them with the same rule for who acts for a business.
-- Order chat: members with the `client` role do not read it. This is a chat file: ask Amir first.
+- Order chat: members with the `client` role and providers who left do not read it, a new business does not read the messages of the earlier one, notes of support stay with support, and errors do not show their cause. These are chat files: ask Amir first.
+- A contract draft that is being written while an admin matches another business is not saved for the new one.
 - The name on a public profile, the staff who can be assigned to an order, and the reason of a cancellation follow the same contact rule. Also check the older direct requests, tickets and delivery routes.
 - The documents of a verification check the type from the content too (`lib/uploadedFile.ts`), and uploads get a limit per account.
 - Decide how long a driver reads the exact address after a finished delivery.
