@@ -106,6 +106,21 @@ describe('validateReleaseInfo', () => {
     expect(validateReleaseInfo(input).join(' ')).toContain('contradict the manifest database block');
   });
 
+  it('leaves older entries as they were when a migration is added', () => {
+    const input = cloneBase();
+    const [old] = input.ledger.stagingBuilds;
+    const added = '20260104000000_d';
+    input.migrationDirs.push(added);
+    Object.assign(input.manifest.database, { migrationCount: 4, latestMigration: added });
+    // Same day as the old one: the later entry in the file is the newest.
+    input.ledger.stagingBuilds.push({ ...old, id: 'cand-2', migrations: { latest: added, count: 4 } });
+    expect(old.migrations.count).toBe(3);
+    expect(validateReleaseInfo(input)).toEqual([]);
+
+    input.ledger.stagingBuilds.push({ ...old, id: 'cand-3', createdAt: '2026-10-06' });
+    expect(validateReleaseInfo(input)).toEqual(['stagingBuilds[2].migrations contradict the manifest database block']);
+  });
+
   it('flags a missing evidence file', () => {
     const input = cloneBase();
     input.fileExists = () => false;

@@ -70,6 +70,8 @@ export function validateReleaseInfo(input) {
   if (!builds) problems.push('Ledger must contain a stagingBuilds array');
   else {
     const shaRe = /^[0-9a-f]{40}$/;
+    // An older entry records what was tested then; a later migration does not change it.
+    const newest = builds.reduce((latest, b) => (latest && String(latest.createdAt) > String(b.createdAt) ? latest : b), undefined);
     for (const [i, b] of builds.entries()) {
       const at = `stagingBuilds[${i}]`;
       if (!b.id) problems.push(`${at}.id is required`);
@@ -89,7 +91,7 @@ export function validateReleaseInfo(input) {
       } else {
         problems.push(`${at}.tests is required`);
       }
-      if (b.migrations && manifest.database) {
+      if (b === newest && b.migrations && manifest.database) {
         if (b.migrations.count !== manifest.database.migrationCount || b.migrations.latest !== manifest.database.latestMigration) {
           problems.push(`${at}.migrations contradict the manifest database block`);
         }
