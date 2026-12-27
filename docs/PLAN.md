@@ -79,6 +79,7 @@ Who: `backend`, then `tester`, `reviewer` and `security`. First part (`task/15a-
 - Automatic matching and the invitations save only while the request is still open. This is in `lib/matching/`: ask Amir first. Then looking for another business no longer needs to keep a database connection while it searches.
 - A contract whose sender has left the business is sent again by a current member before the customer can approve it.
 - Uploads accept a list of allowed file types.
+- An admin match is refused once an order is paid or its work has started, so that a refund is never lost. Ending the old price and contract in the same step as the match is in `lib/matching/`: ask Amir first.
 - The admin match, a payment and a quote each change an order only in the states that allow it.
 - The inbox of a business no longer lists a request as won after the customer refused that business.
 - A driver whose delivery was cancelled or given to somebody else no longer reads its exact address.
