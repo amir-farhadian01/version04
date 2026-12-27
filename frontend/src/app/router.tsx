@@ -46,22 +46,22 @@ function ErrorBoundary() {
   const error = useRouteError()
   if (isRouteErrorResponse(error)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0A0A0A] text-white p-8">
+      <div className="flex min-h-screen items-center justify-center bg-nh-bg text-nh-text p-8">
         <div className="text-center max-w-md">
-          <h1 className="text-4xl font-bold text-red-500 mb-4">{error.status}</h1>
-          <p className="text-lg text-gray-300 mb-4">{error.statusText || 'An unexpected error occurred'}</p>
+          <h1 className="text-4xl font-bold text-nh-danger mb-4">{error.status}</h1>
+          <p className="text-lg text-nh-text-secondary mb-4">{error.statusText || 'An unexpected error occurred'}</p>
           <p className="text-sm text-gray-500 mb-6">{error.data?.message || ''}</p>
-          <a href="/" className="text-blue-400 hover:underline">Return Home</a>
+          <a href="/" className="text-nh-primary hover:underline">Return Home</a>
         </div>
       </div>
     )
   }
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0A0A0A] text-white p-8">
+    <div className="flex min-h-screen items-center justify-center bg-nh-bg text-nh-text p-8">
       <div className="text-center max-w-md">
-        <h1 className="text-4xl font-bold text-red-500 mb-4">Oops!</h1>
-        <p className="text-lg text-gray-300 mb-6">Something went wrong. Please try again.</p>
-        <a href="/" className="text-blue-400 hover:underline">Return Home</a>
+        <h1 className="text-4xl font-bold text-nh-danger mb-4">Oops!</h1>
+        <p className="text-lg text-nh-text-secondary mb-6">Something went wrong. Please try again.</p>
+        <a href="/" className="text-nh-primary hover:underline">Return Home</a>
       </div>
     </div>
   )

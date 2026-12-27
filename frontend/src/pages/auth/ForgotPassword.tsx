@@ -33,7 +33,7 @@ export default function ForgotPassword() {
   if (sent) {
     return (
       <AuthShell title="Check your inbox" footer={back}>
-        <div className="rounded-2xl border border-white/10 bg-nh-surface p-6 text-center">
+        <div className="rounded-2xl border border-nh-border bg-nh-surface p-6 text-center">
           <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-nh-success/15 text-nh-success"><MailCheck size={28} aria-hidden="true" /></span>
           <p className="text-[15px] leading-relaxed text-nh-text-secondary" role="status">
             If an account exists for <span className="font-semibold text-nh-text">{email.trim()}</span>, we’ve sent a link to reset your password. It expires in 15 minutes.

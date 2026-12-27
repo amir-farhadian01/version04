@@ -18,7 +18,7 @@ export function AuthField({ label, icon, hint, error, trailing, id, ...input }: 
       <label htmlFor={inputId} className="mb-1.5 block text-[13px] font-semibold text-nh-text-secondary">{label}</label>
       <div
         className={`group flex items-center gap-3 rounded-xl border bg-nh-surface px-4 transition-all focus-within:border-nh-primary focus-within:ring-4 focus-within:ring-nh-primary/15 ${
-          error ? 'border-nh-danger/70' : 'border-nh-border-elevated hover:border-white/20'
+          error ? 'border-nh-danger/70' : 'border-nh-border-elevated hover:border-nh-primary'
         }`}
       >
         {icon && <span className="text-nh-text-muted transition-colors group-focus-within:text-nh-primary" aria-hidden="true">{icon}</span>}
@@ -71,7 +71,7 @@ export function PasswordField({ showStrength = false, ...props }: Omit<AuthField
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="-mr-1 grid h-9 w-9 place-items-center rounded-lg text-nh-text-muted transition-colors hover:bg-white/5 hover:text-nh-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-nh-primary"
+          className="-mr-1 grid h-9 w-9 place-items-center rounded-lg text-nh-text-muted transition-colors hover:bg-nh-surface-elevated hover:text-nh-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-nh-primary"
           aria-label={visible ? 'Hide password' : 'Show password'}
           aria-pressed={visible}
         >
@@ -83,7 +83,7 @@ export function PasswordField({ showStrength = false, ...props }: Omit<AuthField
           <div className="flex items-center gap-3" aria-live="polite">
             <div className="flex flex-1 gap-1">
               {[1, 2, 3, 4].map((step) => (
-                <span key={step} className={`h-1 flex-1 rounded-full transition-colors ${score >= step ? strength.color : 'bg-white/10'}`} />
+                <span key={step} className={`h-1 flex-1 rounded-full transition-colors ${score >= step ? strength.color : 'bg-nh-border-elevated'}`} />
               ))}
             </div>
             <span className="w-20 text-right">{strength.label}</span>

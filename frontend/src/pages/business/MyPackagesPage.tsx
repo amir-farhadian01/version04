@@ -143,7 +143,7 @@ function PackageCard({ pkg, onEdit, onArchive, onUnarchive }: PackageCardProps) 
 
   return (
     <div
-      className={`rounded-xl p-4 mx-4 mb-2.5 border border-border ${pkg.archivedAt ? 'bg-yellow-50/50 dark:bg-yellow-900/10 opacity-70' : 'bg-card'}`}
+      className={`rounded-xl p-4 mx-4 mb-2.5 border border-border ${pkg.archivedAt ? 'bg-nh-warning/10 opacity-70' : 'bg-card'}`}
     >
       <div className="flex justify-between items-start mb-2">
         <div className="flex-1">
@@ -178,7 +178,7 @@ function PackageCard({ pkg, onEdit, onArchive, onUnarchive }: PackageCardProps) 
         </div>
         {pkg.margin && (
           <div
-            className={`text-[10px] px-2 py-0.5 rounded-md ${pkg.margin.margin >= 0 ? 'text-emerald-600 bg-emerald-500/10' : 'text-destructive bg-destructive/10'}`}
+            className={`text-[10px] px-2 py-0.5 rounded-md ${pkg.margin.margin >= 0 ? 'text-nh-success bg-nh-success/10' : 'text-destructive bg-destructive/10'}`}
           >
             Margin: {pkg.margin.marginPercent.toFixed(0)}%
           </div>
@@ -198,7 +198,7 @@ function PackageCard({ pkg, onEdit, onArchive, onUnarchive }: PackageCardProps) 
         {pkg.archivedAt ? (
           <button
             onClick={() => onUnarchive(pkg)}
-            className="bg-transparent border border-emerald-500/30 rounded-lg px-2.5 py-1 text-[11px] text-emerald-600 cursor-pointer hover:bg-emerald-50"
+            className="bg-transparent border border-nh-success/30 rounded-lg px-2.5 py-1 text-[11px] text-nh-success cursor-pointer hover:bg-nh-success/10"
           >
             Unarchive
           </button>

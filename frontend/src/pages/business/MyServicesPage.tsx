@@ -85,7 +85,7 @@ function ServiceCard({ service, onEdit, onArchive, onUnarchive }: ServiceCardPro
 
   return (
     <div
-      className={`rounded-xl p-4 mx-4 mb-2.5 border border-border ${service.archivedAt ? 'bg-yellow-50/50 dark:bg-yellow-900/10 opacity-70' : 'bg-card'}`}
+      className={`rounded-xl p-4 mx-4 mb-2.5 border border-border ${service.archivedAt ? 'bg-nh-warning/10 opacity-70' : 'bg-card'}`}
     >
       <div className="flex justify-between items-start">
         <div className="flex-1">
@@ -129,14 +129,14 @@ function ServiceCard({ service, onEdit, onArchive, onUnarchive }: ServiceCardPro
             {service.archivedAt ? (
               <button
                 onClick={() => onUnarchive(service)}
-                className="bg-transparent border border-emerald-500/30 rounded-lg px-2.5 py-1 text-[11px] text-emerald-600 cursor-pointer hover:bg-emerald-50"
+                className="bg-transparent border border-nh-success/30 rounded-lg px-2.5 py-1 text-[11px] text-nh-success cursor-pointer hover:bg-nh-success/10"
               >
                 Unarchive
               </button>
             ) : (
               <button
                 onClick={() => onArchive(service)}
-                className="bg-transparent border border-red-500/30 rounded-lg px-2.5 py-1 text-[11px] text-destructive cursor-pointer hover:bg-red-50"
+                className="bg-transparent border border-nh-danger/30 rounded-lg px-2.5 py-1 text-[11px] text-destructive cursor-pointer hover:bg-nh-danger/10"
               >
                 Archive
               </button>

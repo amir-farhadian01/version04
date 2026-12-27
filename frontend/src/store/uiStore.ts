@@ -29,7 +29,7 @@ export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
       sidebarOpen: false,
-      theme: 'dark',
+      theme: 'system',
       notifications: [],
       unreadCount: 0,
 
@@ -64,6 +64,9 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: 'neighborly-ui',
+      // Before version 1 nobody could choose, and 'dark' was only the default.
+      version: 1,
+      migrate: (saved) => ({ ...(saved as Partial<UiState>), theme: 'system' }) as UiState,
       partialize: (state) => ({ theme: state.theme, sidebarOpen: state.sidebarOpen }),
     }
   )

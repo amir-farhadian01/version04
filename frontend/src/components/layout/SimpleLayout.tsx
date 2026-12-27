@@ -16,14 +16,16 @@ import { PublicInfoLinks } from '../ui/PublicInfoLinks.js'
  * Does NOT include the full BottomNav — that's for AppShell only.
  */
 
+type RouteMeta = { title: string; showBack: boolean; onBlue?: boolean }
+
 /** Map route prefixes to page titles and back visibility */
-const ROUTE_META: Record<string, { title: string; showBack: boolean }> = {
+const ROUTE_META: Record<string, RouteMeta> = {
   '/auth': { title: 'Sign In', showBack: true },
   '/order/new': { title: 'New Order', showBack: true },
-  '/orders/': { title: 'Order Details', showBack: true },
+  '/orders/': { title: 'Your order', showBack: true, onBlue: true },
 }
 
-function getRouteMeta(pathname: string): { title: string; showBack: boolean } {
+function getRouteMeta(pathname: string): RouteMeta {
   // Check exact prefixes first (longer matches take priority)
   const matches = Object.entries(ROUTE_META)
     .filter(([prefix]) => pathname.startsWith(prefix))
@@ -36,14 +38,14 @@ function getRouteMeta(pathname: string): { title: string; showBack: boolean } {
 
 export function SimpleLayout() {
   const location = useLocation()
-  const { title, showBack } = getRouteMeta(location.pathname)
+  const { title, showBack, onBlue } = getRouteMeta(location.pathname)
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-nh-bg sm:px-4 sm:py-5 font-sans">
       <PhoneContainer>
         <div className="relative h-full flex flex-col bg-nh-bg">
           {/* ── Header ── */}
-          <PageHeader title={title} showBack={showBack} />
+          <PageHeader title={title} showBack={showBack} onBlue={onBlue} />
 
           {/* ── Content ── */}
           <div className="flex-1 overflow-auto">
@@ -53,11 +55,6 @@ export function SimpleLayout() {
           {/* ── Footer ── */}
           <div className="shrink-0 border-t border-nh-border bg-nh-bg/90 backdrop-blur-lg">
             <PublicInfoLinks />
-            <div className="flex items-center justify-center px-4 py-2">
-              <span className="text-xs text-nh-text-muted">
-                © Neighborly
-              </span>
-            </div>
           </div>
         </div>
       </PhoneContainer>

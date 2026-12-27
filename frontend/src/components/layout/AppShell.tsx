@@ -36,7 +36,9 @@ import { AccountAvatarBadge } from '../ui/AccountAvatarBadge'
 export const NAV_ACTIVE_ROUTE_ALIASES: Record<string, { exact: string[]; prefixes: string[] }> = {
   home: { exact: ['/', '/home', '/app/home'], prefixes: [] },
   social: { exact: ['/explore', '/social', '/app/social'], prefixes: ['/explorer'] },
-  activity: { exact: ['/activity', '/app/activity'], prefixes: [] },
+  orders: { exact: [], prefixes: ['/app/orders'] },
+  // Notifications open from the profile page
+  profile: { exact: ['/app/profile', '/activity', '/app/activity'], prefixes: ['/profile'] },
   biz: { exact: [], prefixes: ['/business'] },
 }
 
@@ -60,7 +62,8 @@ export function AppShell() {
   // BottomNav usage keeps its explicit active/callback behavior.
   const isHomeActive = matchesNavRouteFamily('home', pathname)
   const isExplorerActive = matchesNavRouteFamily('social', pathname)
-  const isActivityActive = matchesNavRouteFamily('activity', pathname)
+  const isOrdersActive = matchesNavRouteFamily('orders', pathname)
+  const isProfileActive = matchesNavRouteFamily('profile', pathname)
   const isBusinessActive = matchesNavRouteFamily('biz', pathname)
 
   // On mount, refresh user data to ensure avatarUrl and other fields are up to date
@@ -78,13 +81,13 @@ export function AppShell() {
         <ShellNavOwnershipProvider>
           <div className="relative h-full flex flex-col bg-nh-bg">
             {/* ── Header ── */}
-            <div className="sticky top-0 z-50 bg-nh-bg/90 backdrop-blur-lg border-b border-nh-border shrink-0">
-              <div className="flex items-center justify-between px-4 py-2">
-                <Link to="/" className="font-heading text-base font-bold text-nh-text no-underline">Neighborly</Link>
+            <div className={`sticky top-0 z-50 shrink-0 ${isHomeActive ? 'bg-nh-primary' : 'border-b border-nh-border bg-nh-bg'}`}>
+              <div className="flex min-h-[60px] items-center justify-between px-5 py-2">
+                <Link to="/" className={`text-lg font-extrabold no-underline ${isHomeActive ? 'text-white' : 'text-nh-text'}`}>Neighborly</Link>
                 {user ? (
                   <AccountAvatarBadge user={user} size="sm" />
                 ) : (
-                  <Link to={signInPath(location)} className="rounded-full bg-nh-primary px-4 py-2 text-sm font-semibold text-white no-underline">Sign in</Link>
+                  <Link to={signInPath(location)} className={`rounded-nh-btn px-4 py-2.5 text-sm font-bold text-white no-underline ${isHomeActive ? 'bg-nh-ink' : 'bg-nh-primary'}`}>Sign in</Link>
                 )}
               </div>
             </div>
@@ -100,8 +103,9 @@ export function AppShell() {
                 isShellOwned
                 items={[
                   { id: 'home', label: 'Home', icon: NavIcons.home, active: isHomeActive },
-                  { id: 'social', label: 'Explorer', icon: NavIcons.social, active: isExplorerActive },
-                  { id: 'activity', label: 'Activity', icon: NavIcons.activity, active: isActivityActive },
+                  { id: 'social', label: 'Explore', icon: NavIcons.social, active: isExplorerActive },
+                  { id: 'orders', label: 'Orders', icon: NavIcons.orders, active: isOrdersActive },
+                  { id: 'profile', label: 'Profile', icon: NavIcons.profile, active: isProfileActive },
                   { id: 'biz', label: 'Business', isBiz: true, icon: NavIcons.business, active: isBusinessActive },
                 ]}
               />

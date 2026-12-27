@@ -75,7 +75,7 @@ export function MessagesTab({ onNavigate }: MessagesTabProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-48" role="status">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-nh-primary" />
         <span className="sr-only">Loading conversations...</span>
       </div>
     );
@@ -84,10 +84,10 @@ export function MessagesTab({ onNavigate }: MessagesTabProps) {
   if (error) {
     return (
       <div className="text-center py-12">
-        <p className="text-red-500 mb-4">{error}</p>
+        <p className="text-nh-danger mb-4">{error}</p>
         <button
           onClick={fetchConversations}
-          className="text-blue-600 hover:underline focus:outline-none"
+          className="text-nh-primary hover:underline focus:outline-none"
         >
           Try again
         </button>

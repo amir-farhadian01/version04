@@ -10,18 +10,18 @@ interface OrdersTabProps {
 const TERMINAL_STATUSES: OrderStatus[] = ['completed', 'cancelled', 'closed', 'expired'];
 
 const STATUS_LABELS: Record<OrderStatus, { label: string; color: string }> = {
-  draft: { label: 'Draft', color: 'bg-gray-100 text-gray-700' },
-  submitted: { label: 'Submitted', color: 'bg-blue-100 text-blue-700' },
-  matching: { label: 'Matching', color: 'bg-yellow-100 text-yellow-700' },
-  matched: { label: 'Matched', color: 'bg-green-100 text-green-700' },
-  contracted: { label: 'Booking confirmed', color: 'bg-purple-100 text-purple-700' },
-  paid: { label: 'Paid', color: 'bg-indigo-100 text-indigo-700' },
-  in_progress: { label: 'In Progress', color: 'bg-teal-100 text-teal-700' },
-  completed: { label: 'Completed', color: 'bg-green-100 text-green-700' },
-  cancelled: { label: 'Cancelled', color: 'bg-red-100 text-red-700' },
-  closed: { label: 'Closed', color: 'bg-gray-100 text-gray-700' },
-  disputed: { label: 'Under review', color: 'bg-gray-100 text-gray-700' },
-  expired: { label: 'Expired', color: 'bg-gray-100 text-gray-700' },
+  draft: { label: 'Draft', color: 'bg-nh-surface-elevated text-nh-text-secondary' },
+  submitted: { label: 'Submitted', color: 'bg-nh-primary/10 text-nh-primary' },
+  matching: { label: 'Matching', color: 'bg-nh-warning/10 text-nh-warning' },
+  matched: { label: 'Matched', color: 'bg-nh-success/10 text-nh-success' },
+  contracted: { label: 'Booking confirmed', color: 'bg-nh-purple/10 text-nh-purple' },
+  paid: { label: 'Paid', color: 'bg-nh-primary/10 text-nh-primary' },
+  in_progress: { label: 'In Progress', color: 'bg-nh-success/10 text-nh-success' },
+  completed: { label: 'Completed', color: 'bg-nh-success/10 text-nh-success' },
+  cancelled: { label: 'Cancelled', color: 'bg-nh-danger/10 text-nh-danger' },
+  closed: { label: 'Closed', color: 'bg-nh-surface-elevated text-nh-text-secondary' },
+  disputed: { label: 'Under review', color: 'bg-nh-surface-elevated text-nh-text-secondary' },
+  expired: { label: 'Expired', color: 'bg-nh-surface-elevated text-nh-text-secondary' },
 };
 
 type SegmentId = 'active' | 'completed';
@@ -161,7 +161,7 @@ function OrderCard({
 }) {
   const statusInfo = STATUS_LABELS[order.status] ?? {
     label: order.status,
-    color: 'bg-gray-100 text-gray-700',
+    color: 'bg-nh-surface-elevated text-nh-text-secondary',
   };
 
   return (

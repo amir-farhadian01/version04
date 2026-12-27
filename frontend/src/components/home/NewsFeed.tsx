@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom'
 import { useHomeNews } from '../../services/homeContentApi.js'
 
 const CATEGORY_TABS = [
-  { key: 'sports', label: 'Sports', icon: '⚽', color: 'bg-blue-500/15 text-blue-400' },
-  { key: 'community', label: 'Community', icon: '🤝', color: 'bg-emerald-500/15 text-emerald-400' },
-  { key: 'events', label: 'Events', icon: '🎉', color: 'bg-purple-500/15 text-purple-400' },
-  { key: 'city', label: 'City', icon: '🏙️', color: 'bg-amber-500/15 text-amber-400' },
-  { key: 'promotions', label: 'Promotions', icon: '💸', color: 'bg-pink-500/15 text-pink-400' },
+  { key: 'sports', label: 'Sports', icon: '⚽', color: 'bg-nh-primary/15 text-nh-primary' },
+  { key: 'community', label: 'Community', icon: '🤝', color: 'bg-nh-success/15 text-nh-success' },
+  { key: 'events', label: 'Events', icon: '🎉', color: 'bg-nh-purple/15 text-nh-purple' },
+  { key: 'city', label: 'City', icon: '🏙️', color: 'bg-nh-warning/15 text-nh-warning' },
+  { key: 'promotions', label: 'Promotions', icon: '💸', color: 'bg-nh-purple/15 text-nh-purple' },
 ] as const
 
 function formatPublishedDate(dateStr: string | null): string {
@@ -45,7 +45,7 @@ export default function NewsFeed() {
           className={`flex-shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition-all ${
             activeCategory === 'all'
               ? 'bg-nh-primary text-white'
-              : 'border border-nh-border text-nh-text-secondary hover:border-nh-border-elevated hover:text-white'
+              : 'border border-nh-border text-nh-text-secondary hover:border-nh-border-elevated hover:text-nh-text'
           }`}
         >
           All
@@ -58,7 +58,7 @@ export default function NewsFeed() {
             className={`flex-shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition-all ${
               activeCategory === cat.key
                 ? `${cat.color} ring-1 ring-current/20`
-                : 'border border-nh-border text-nh-text-secondary hover:border-nh-border-elevated hover:text-white'
+                : 'border border-nh-border text-nh-text-secondary hover:border-nh-border-elevated hover:text-nh-text'
             }`}
           >
             <span className="text-xs">{cat.icon}</span>

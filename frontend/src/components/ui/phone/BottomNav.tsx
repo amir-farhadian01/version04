@@ -84,6 +84,9 @@ export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
       case 'activity':
         navigate('/app/activity')
         break
+      case 'orders':
+        navigate('/app/orders')
+        break
       case 'profile':
         navigate('/app/profile')
         break
@@ -117,9 +120,9 @@ export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
       <div
         className={isShellOwned ? undefined : 'relative rounded-[28px] backdrop-blur-[20px]'}
         style={isShellOwned ? undefined : {
-          background: 'rgba(18, 18, 26, 0.85)',
-          boxShadow: '0 4px 24px rgba(0,0,0,0.4)',
-          border: '1px solid rgba(255,255,255,0.08)',
+          background: 'var(--nh-surface)',
+          boxShadow: '0 4px 16px rgba(12,18,38,0.16)',
+          border: '1px solid var(--nh-border)',
         }}
       >
         <div
@@ -159,7 +162,7 @@ export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
               </svg>
               <span
                 className={cn(
-                  'text-[10px] font-medium transition-all duration-200',
+                  'text-xs font-semibold transition-all duration-200',
                   getLabelColor(item)
                 )}
               >
@@ -175,6 +178,8 @@ export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
 
 // Common nav icons as React elements — matching Flutter's Material Icons
 export const NavIcons = {
+  orders: <path d="M16.53 11.06 15.47 10l-4.88 4.88-2.12-2.12-1.06 1.06L10.59 17l5.94-5.94zM19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z" />,
+  profile: <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />,
   home: <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />,
   social: <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />,
   activity: <path d="M19.03 2.97c-.38-.38-.9-.59-1.42-.59-.52 0-1.04.21-1.43.59l-8.06 8.06-.31 2.35 2.35-.31 8.06-8.06c.39-.39.59-.91.59-1.43 0-.52-.2-1.04-.59-1.43zM17 7.34L10.94 13.4l-1.05.14.14-1.05L16.34 6.4l.66.94zM3 5v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V9h-2v10H5V5h7V3H5c-1.1 0-2 .9-2 2z" />,

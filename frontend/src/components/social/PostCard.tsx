@@ -81,7 +81,7 @@ export default function PostCard({ post }: PostCardProps) {
         <div className="flex items-center gap-2.5 px-3 py-2.5">
           <button type="button" onClick={navigateToBusiness} disabled={!post.isBusinessPost} aria-label={`View ${authorName}'s business page`} className="border-0 bg-transparent p-0" style={{ cursor: post.isBusinessPost ? 'pointer' : 'default' }}>
             <div className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white text-base font-heading shrink-0 overflow-hidden"
-              style={{ background: post.author.avatarUrl ? `url(${post.author.avatarUrl}) center/cover` : undefined }}>
+              style={{ background: post.author.avatarUrl ? `url(${post.author.avatarUrl}) center/cover` : 'var(--primary-fill)' }}>
               {!post.author.avatarUrl && getAuthorInitial(post.author)}
             </div>
           </button>
@@ -152,7 +152,7 @@ export default function PostCard({ post }: PostCardProps) {
                 )}
                 <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
                   {post.media.map((_, i) => (
-                    <div key={i} className={`w-1.5 h-1.5 rounded-full ${i === mediaIndex ? 'bg-nh-primary' : 'bg-white/50'}`} />
+                    <div key={i} className={`w-1.5 h-1.5 rounded-full ${i === mediaIndex ? 'bg-nh-primary' : 'bg-nh-surface-elevated0'}`} />
                   ))}
                 </div>
               </>

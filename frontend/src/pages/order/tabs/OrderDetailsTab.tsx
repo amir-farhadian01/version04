@@ -3,34 +3,14 @@ import { cn } from '../../../lib/cn.js';
 import type { OrderDetailData } from '../../../services/orders.js';
 import { bookingTime } from '../../../lib/bookingTime.js';
 
-const STATUS_TIMELINE: Record<string, { label: string; order: number }> = {
-  draft: { label: 'Draft created', order: 0 },
-  submitted: { label: 'Order submitted', order: 1 },
-  matching: { label: 'Finding a business', order: 2 },
-  matched: { label: 'Business found', order: 3 },
-  contracted: { label: 'Booking confirmed', order: 4 },
-  paid: { label: 'Payment received', order: 5 },
-  in_progress: { label: 'Job in progress', order: 6 },
-  completed: { label: 'Job completed', order: 7 },
-  closed: { label: 'Closed', order: 8 },
-};
-
-function getTimelineStep(activeStatus: string): number {
-  return STATUS_TIMELINE[activeStatus]?.order ?? -1;
-}
-
 interface Props {
   order: OrderDetailData;
   viewer?: 'customer' | 'business';
 }
 
 export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
-  const activeStep = getTimelineStep(order.status);
   // Most orders are paid by agreement: show a payment only when it really happened online.
   const paidOnline = order.status === 'paid' || order.payment?.status === 'paid';
-  const timelineSteps = Object.entries(STATUS_TIMELINE)
-    .filter(([status, v]) => v.order <= Math.max(activeStep, 0) && (status !== 'paid' || paidOnline))
-    .sort(([, a], [, b]) => a.order - b.order);
 
   return (
     <div className="space-y-6">
@@ -43,58 +23,6 @@ export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
             AI-assisted description
           </span>
         )}
-      </NHCard>
-
-      {/* Status Timeline */}
-      <NHCard className="p-4">
-        <h3 className="text-sm font-semibold text-nh-muted mb-4">Progress</h3>
-        <div className="relative">
-          {timelineSteps.map(([status, info], idx) => {
-            const isComplete = info.order <= activeStep;
-            const isCurrent = info.order === activeStep;
-            const isCancelled = order.status === 'cancelled' && info.order >= activeStep;
-            return (
-              <div key={status} className="flex items-start gap-3 pb-4 last:pb-0">
-                {/* Line */}
-                <div className="flex flex-col items-center">
-                  <div
-                    className={cn(
-                      'h-3 w-3 rounded-full border-2 shrink-0 mt-1',
-                      isCancelled
-                        ? 'border-red-400 bg-transparent'
-                        : isComplete
-                          ? 'border-nh-primary bg-nh-primary'
-                          : 'border-nh-border bg-transparent',
-                    )}
-                  />
-                  {idx < timelineSteps.length - 1 && (
-                    <div
-                      className={cn(
-                        'w-0.5 h-full min-h-[24px]',
-                        isComplete ? 'bg-nh-primary' : 'bg-nh-border',
-                      )}
-                    />
-                  )}
-                </div>
-                <div>
-                  <p
-                    className={cn(
-                      'text-sm font-medium',
-                      isCancelled ? 'text-red-400 line-through' : isCurrent ? 'text-nh-text' : 'text-nh-muted',
-                    )}
-                  >
-                    {info.label}
-                  </p>
-                  {isCurrent && (
-                    <span className="inline-block mt-1 px-2 py-0.5 text-[10px] font-medium rounded-full bg-nh-primary/10 text-nh-primary">
-                      Current
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
       </NHCard>
 
       {/* Order Info */}
@@ -112,6 +40,7 @@ export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
             value={`${order.matchedSummary?.package.currency ?? 'CAD'} ${(order.budgetMin / 100).toFixed(2)} - ${(order.budgetMax / 100).toFixed(2)}`}
           />
         )}
+        {paidOnline && <InfoRow label="Payment" value="Paid online" />}
         <InfoRow label="Full order number" value={order.id} mono />
         {order.assignedStaff && (
           <div className="flex items-center justify-between py-1">
@@ -132,7 +61,7 @@ export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
             {Array.from({ length: 5 }).map((_, i) => (
               <svg
                 key={i}
-                className={cn('w-4 h-4', i < order.customerReview!.rating ? 'text-amber-400' : 'text-nh-border')}
+                className={cn('w-4 h-4', i < order.customerReview!.rating ? 'text-nh-warning' : 'text-nh-border')}
                 fill="currentColor"
                 viewBox="0 0 20 20"
                 aria-hidden="true"

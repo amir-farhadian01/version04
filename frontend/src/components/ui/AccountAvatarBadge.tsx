@@ -25,7 +25,7 @@ export function AccountAvatarBadge({ user, className, size = 'md' }: AccountAvat
   const href = '/profile'
   const label = [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || user.email
   const box = size === 'sm' ? 'h-9 w-9 min-h-9 min-w-9' : 'h-10 w-10 min-h-10 min-w-10'
-  const textSize = size === 'sm' ? 'text-[10px]' : 'text-xs'
+  const textSize = size === 'sm' ? 'text-sm' : 'text-xs'
 
   return (
     <Link
@@ -33,9 +33,8 @@ export function AccountAvatarBadge({ user, className, size = 'md' }: AccountAvat
       title={label}
       aria-label={`Account: ${label}`}
       className={cn(
-        'shrink-0 rounded-full p-0.5 ring-2 ring-nh-border-elevated bg-nh-surface-elevated shadow-sm',
-        'hover:ring-nh-text-secondary transition-[box-shadow,ring-color]',
-        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
+        'shrink-0 rounded-full border border-nh-border-elevated bg-nh-surface no-underline',
+        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nh-text',
         className
       )}
     >
@@ -48,7 +47,7 @@ export function AccountAvatarBadge({ user, className, size = 'md' }: AccountAvat
       ) : (
         <span
           className={cn(
-            'flex items-center justify-center rounded-full font-black text-nh-primary bg-nh-primary/15',
+            'flex items-center justify-center rounded-full font-bold text-nh-text bg-nh-surface',
             box,
             textSize
           )}

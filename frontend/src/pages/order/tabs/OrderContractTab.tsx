@@ -8,7 +8,7 @@ import type { OrderDetailData } from '../../../services/orders.js';
 import { fetchContractBundle, approveContract, rejectContract, type ContractBundle } from '../../../services/orderContracts.js';
 
 const VSL: Record<string, string> = { draft: 'Draft', sent: 'Sent', approved: 'Approved', rejected: 'Rejected', superseded: 'Superseded' };
-const VSC: Record<string, string> = { draft: 'bg-nh-muted/10 text-nh-muted', sent: 'bg-blue-400/10 text-blue-400', approved: 'bg-green-400/10 text-green-400', rejected: 'bg-red-400/10 text-red-400', superseded: 'bg-nh-muted/5 text-nh-muted/60' };
+const VSC: Record<string, string> = { draft: 'bg-nh-muted/10 text-nh-muted', sent: 'bg-nh-primary/10 text-nh-primary', approved: 'bg-nh-success/10 text-nh-success', rejected: 'bg-nh-danger/10 text-nh-danger', superseded: 'bg-nh-muted/5 text-nh-muted/60' };
 
 interface Props { orderId: string; order: OrderDetailData; }
 
@@ -51,7 +51,7 @@ export default function OrderContractTab({ orderId, order }: Props) {
   return (
     <div className="space-y-6">
       {msg && (
-        <div className={cn('p-3 rounded-md text-sm', approve.isError || reject.isError ? 'bg-red-400/10 text-red-400 border border-red-400/20' : 'bg-green-400/10 text-green-400 border border-green-400/20')}>
+        <div className={cn('p-3 rounded-md text-sm', approve.isError || reject.isError ? 'bg-nh-danger/10 text-nh-danger border border-nh-danger/20' : 'bg-nh-success/10 text-nh-success border border-nh-success/20')}>
           {msg}
         </div>
       )}

@@ -46,14 +46,14 @@ export function NHInput({
           className={cn(
             'w-full rounded-nh-input bg-nh-surface px-4 py-2.5 text-sm text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200',
             'focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary',
-            error && 'border-red-500 focus:border-red-500 focus:ring-red-500',
+            error && 'border-nh-danger focus:border-nh-danger focus:ring-nh-danger',
             icon && 'pl-10',
             className,
           )}
           {...rest}
         />
       </div>
-      {error && <p id={errorId} className="text-xs text-red-400">{error}</p>}
+      {error && <p id={errorId} className="text-xs text-nh-danger">{error}</p>}
     </div>
   )
 }

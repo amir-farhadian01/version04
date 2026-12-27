@@ -70,8 +70,8 @@ export default function OrderChatTab({ orderId, order }: Props) {
   return (
     <div className="space-y-4">
       {/* PII Warning Banner */}
-      <div className="p-3 rounded-md bg-amber-400/10 border border-amber-400/20">
-        <p className="text-xs text-amber-400 font-medium">⚠️ Privacy Notice</p>
+      <div className="p-3 rounded-md bg-nh-warning/10 border border-nh-warning/20">
+        <p className="text-xs text-nh-warning font-medium">⚠️ Privacy Notice</p>
         <p className="text-xs text-nh-muted mt-1">
           Sharing personal contact information (phone, email, address) is blocked for your safety.
           Keep all communication in-app until a contract is approved.
@@ -105,7 +105,7 @@ export default function OrderChatTab({ orderId, order }: Props) {
               <div className={cn('max-w-[80%] rounded-lg px-3 py-2 text-sm', isMe ? 'bg-nh-primary/20 text-nh-text' : 'bg-nh-surface-elevated text-nh-text')}>
                 <p className="whitespace-pre-wrap break-words">{msg.displayText}</p>
                 {msg.moderationStatus !== 'clean' && (
-                  <p className="text-[10px] text-amber-400 mt-1">⚠️ Content moderated</p>
+                  <p className="text-[10px] text-nh-warning mt-1">⚠️ Content moderated</p>
                 )}
                 <p className="text-[10px] text-nh-muted mt-1 text-right">
                   {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -119,7 +119,7 @@ export default function OrderChatTab({ orderId, order }: Props) {
 
       {/* Send error */}
       {sendErr && (
-        <div className="p-2 rounded-md bg-red-400/10 text-red-400 text-xs">{sendErr}</div>
+        <div className="p-2 rounded-md bg-nh-danger/10 text-nh-danger text-xs">{sendErr}</div>
       )}
 
       {/* "I have reached an agreement" button */}

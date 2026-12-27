@@ -168,6 +168,7 @@ export type MyOrdersResponse = {
 
 export type MyOrdersParams = {
   phase?: string
+  status?: OrderStatus[]
   page?: number
   pageSize?: number
 }

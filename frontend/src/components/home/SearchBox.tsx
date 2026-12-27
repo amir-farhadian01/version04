@@ -82,9 +82,9 @@ export default function SearchBox() {
     <div className="relative w-full" ref={wrapperRef}>
       {/* Search input */}
       <div>
-        <div className="flex items-center gap-3 bg-nh-surface rounded-2xl px-4 py-3.5 border border-nh-border transition-all focus-within:border-nh-primary">
+        <div className="flex items-center gap-3 rounded-nh-btn bg-nh-surface px-4 py-4 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-white">
           <svg
-            className="w-4 h-4 sm:w-5 sm:h-5 text-nh-text-muted flex-shrink-0"
+            className="h-6 w-6 shrink-0 text-nh-text-secondary"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -100,10 +100,12 @@ export default function SearchBox() {
             onFocus={handleFocus}
             aria-label="Search for a service"
             placeholder="Search for a service"
-            className="flex-1 bg-transparent min-w-0 text-base text-nh-text placeholder-nh-text-muted outline-none"
+            className="flex-1 bg-transparent min-w-0 text-lg text-nh-text placeholder:text-nh-text-secondary outline-none"
           />
           {query && (
             <button
+              type="button"
+              aria-label="Clear search"
               onClick={() => {
                 setQuery('')
                 setShowResults(false)
@@ -151,31 +153,31 @@ export default function SearchBox() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 sm:gap-2">
-                      <span className="text-[13px] sm:text-sm font-medium text-nh-text truncate">{result.title}</span>
-                      <span className="text-[9px] sm:text-[10px] text-nh-text-muted flex-shrink-0">
+                      <span className="text-base font-medium text-nh-text truncate">{result.title}</span>
+                      <span className="text-sm text-nh-text-muted flex-shrink-0">
                         {TYPE_LABELS[result.type] ?? result.type}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 sm:gap-2 mt-0.5">
                       {result.subtitle && (
-                        <span className="text-[10px] sm:text-[11px] text-nh-text-secondary truncate">{result.subtitle}</span>
+                        <span className="text-sm text-nh-text-secondary truncate">{result.subtitle}</span>
                       )}
                       {result.rating != null && (
-                        <span className="flex items-center gap-0.5 text-[9px] sm:text-[10px] text-amber-400">
+                        <span className="flex items-center gap-0.5 text-sm text-nh-warning">
                           ★ {result.rating.toFixed(1)}
                         </span>
                       )}
                       {result.price != null && (
-                        <span className="text-[9px] sm:text-[10px] text-emerald-400">${result.price}</span>
+                        <span className="text-sm text-nh-success">${result.price}</span>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5 sm:gap-2 mt-1">
                       {result.distance != null && (
-                        <span className="text-[9px] sm:text-[10px] text-nh-text-muted">{result.distance.toFixed(1)} km</span>
+                        <span className="text-sm text-nh-text-muted">{result.distance.toFixed(1)} km</span>
                       )}
                       {result.availableNow && (
-                        <span className="inline-flex items-center gap-0.5 text-[9px] sm:text-[10px] text-emerald-400">
-                          <span className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-emerald-400" /> Available
+                        <span className="inline-flex items-center gap-0.5 text-sm text-nh-success">
+                          <span className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-nh-success" /> Available
                         </span>
                       )}
                     </div>
@@ -186,8 +188,8 @@ export default function SearchBox() {
           ) : query.length >= 2 ? (
             <div className="p-6 sm:p-8 text-center">
               <div className="text-2xl sm:text-3xl mb-2 sm:mb-3">🔍</div>
-              <p className="text-[13px] sm:text-sm text-nh-text-secondary">No results for "{query}"</p>
-              <p className="text-[10px] sm:text-[11px] text-nh-text-muted mt-1">Try a different search term</p>
+              <p className="text-base text-nh-text-secondary">No results for "{query}"</p>
+              <p className="text-sm text-nh-text-muted mt-1">Try a different search term</p>
             </div>
           ) : null}
         </div>

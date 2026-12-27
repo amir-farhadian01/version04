@@ -1,97 +1,108 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  :root,
-  [data-theme='dark'] {
-    /* NeighborHub Dark Theme */
-    --bg: #0A0A0F;
-    --bg2: #12121A;
-    --bg3: #1A1A26;
-    --text: #FFFFFF;
-    --text2: #9494A8;
-    --text3: #5A5A72;
-    --card: #12121A;
-    --card2: #1A1A26;
-    --border: rgba(255,255,255,0.08);
-    --border2: rgba(255,255,255,0.12);
-    --primary: #4F8EF7;
-    --secondary: #22C55E;
-    --accent: #ff7a2b;
-    --warn: #ffb800;
-    --red: #ff4d4d;
-    --purple: #8b5cf6;
-    /* NeighborHub aliases */
-    --nh-bg: #0A0A0F;
-    --nh-surface: #12121A;
-    --nh-surface-elevated: #1A1A26;
-    --nh-primary: #4F8EF7;
-    --nh-primary-hover: #3A7AE4;
-    --nh-text: #FFFFFF;
-    --nh-text-secondary: #9494A8;
-    --nh-text-muted: #5A5A72;
-    --nh-border: rgba(255,255,255,0.08);
-    --nh-border-elevated: rgba(255,255,255,0.12);
-    --nh-success: #22C55E;
-    --nh-accent: #ff7a2b;
-    --nh-warning: #ffb800;
-    --nh-danger: #ff4d4d;
-    --nh-purple: #8b5cf6;
-    --nh-card: #12121A;
-    --nh-card-elevated: #1A1A26;
-    --nh-input: #12121A;
-    --nh-category-bg: #1E1E2D;
+  /* Light and dark mode, as red green blue. The -fill colours sit under white text. */
+  :root {
+    color-scheme: light;
+    --c-bg: 255 255 255;
+    --c-surface: 255 255 255;
+    --c-raised: 238 241 247;
+    --c-text: 12 18 38;
+    --c-text-2: 74 82 104;
+    --c-text-3: 99 107 130;
+    --c-line: 225 229 238;
+    --c-line-2: 200 206 220;
+    --c-primary: 31 94 255;
+    --c-primary-2: 22 74 214;
+    --c-tint: 224 233 255;
+    --c-success: 11 122 85;
+    --c-accent: 184 62 12;
+    --c-warning: 146 84 0;
+    --c-danger: 196 32 32;
+    --c-purple: 109 60 214;
+    --c-ink: 12 18 38;
+    --c-primary-fill: 31 94 255;
+    --c-primary-fill-2: 22 74 214;
+    --c-success-fill: 11 122 85;
+    --c-accent-fill: 184 62 12;
+    --c-danger-fill: 196 32 32;
   }
 
-  [data-theme='light'] {
-    --bg: #f5f6fa;
-    --bg2: #ebedf5;
-    --bg3: #e0e3ee;
-    --text: #1a1d2e;
-    --text2: #6b7090;
-    --text3: #9ea3c0;
-    --card: #ffffff;
-    --card2: #f0f2f8;
-    --border: #dde0eb;
-    --border2: #c8cce0;
-    --primary: #2b6eff;
-    --secondary: #0fc98a;
-    --accent: #ff7a2b;
-    --warn: #ffb800;
-    --red: #ff4d4d;
-    --purple: #8b5cf6;
-    /* NeighborHub aliases — light */
-    --nh-bg: #f5f6fa;
-    --nh-surface: #ffffff;
-    --nh-surface-elevated: #f0f2f8;
-    --nh-primary: #2b6eff;
-    --nh-primary-hover: #1A5AEE;
-    --nh-text: #1a1d2e;
-    --nh-text-secondary: #6b7090;
-    --nh-text-muted: #9ea3c0;
-    --nh-border: #dde0eb;
-    --nh-border-elevated: #c8cce0;
-    --nh-success: #0fc98a;
-    --nh-accent: #ff7a2b;
-    --nh-warning: #ffb800;
-    --nh-danger: #ff4d4d;
-    --nh-purple: #8b5cf6;
-    --nh-card: #ffffff;
-    --nh-card-elevated: #f0f2f8;
-    --nh-input: #ffffff;
-    --nh-category-bg: #e0e3ee;
+  [data-theme='dark'] {
+    color-scheme: dark;
+    --c-bg: 12 18 38;
+    --c-surface: 20 28 56;
+    --c-raised: 31 41 77;
+    --c-text: 255 255 255;
+    --c-text-2: 190 199 224;
+    --c-text-3: 150 160 192;
+    --c-line: 43 54 94;
+    --c-line-2: 62 75 122;
+    --c-primary: 127 166 255;
+    --c-primary-2: 158 188 255;
+    --c-tint: 31 48 104;
+    --c-success: 82 214 160;
+    --c-accent: 255 156 102;
+    --c-warning: 255 200 92;
+    --c-danger: 255 138 138;
+    --c-purple: 184 160 255;
+    --c-ink: 27 38 80;
+  }
+
+  /* The same colours for inline styles */
+  :root {
+    --bg: rgb(var(--c-bg));
+    --bg2: rgb(var(--c-raised));
+    --bg3: rgb(var(--c-raised));
+    --text: rgb(var(--c-text));
+    --text2: rgb(var(--c-text-2));
+    --text3: rgb(var(--c-text-3));
+    --card: rgb(var(--c-surface));
+    --card2: rgb(var(--c-raised));
+    --border: rgb(var(--c-line));
+    --border2: rgb(var(--c-line-2));
+    --primary: rgb(var(--c-primary));
+    --secondary: rgb(var(--c-success));
+    --accent: rgb(var(--c-accent));
+    --warn: rgb(var(--c-warning));
+    --red: rgb(var(--c-danger));
+    --purple: rgb(var(--c-purple));
+    --nh-bg: rgb(var(--c-bg));
+    --nh-surface: rgb(var(--c-surface));
+    --nh-surface-elevated: rgb(var(--c-raised));
+    --nh-primary: rgb(var(--c-primary));
+    --nh-primary-hover: rgb(var(--c-primary-2));
+    --nh-text: rgb(var(--c-text));
+    --nh-text-secondary: rgb(var(--c-text-2));
+    --nh-text-muted: rgb(var(--c-text-3));
+    --nh-border: rgb(var(--c-line));
+    --nh-border-elevated: rgb(var(--c-line-2));
+    --nh-success: rgb(var(--c-success));
+    --nh-accent: rgb(var(--c-accent));
+    --nh-warning: rgb(var(--c-warning));
+    --nh-danger: rgb(var(--c-danger));
+    --nh-purple: rgb(var(--c-purple));
+    --nh-card: rgb(var(--c-surface));
+    --nh-card-elevated: rgb(var(--c-raised));
+    --nh-input: rgb(var(--c-surface));
+    --nh-category-bg: rgb(var(--c-raised));
+    --primary-fill: rgb(var(--c-primary-fill));
+    --success-fill: rgb(var(--c-success-fill));
+    --accent-fill: rgb(var(--c-accent-fill));
+    --danger-fill: rgb(var(--c-danger-fill));
   }
 
   body {
     @apply bg-[var(--bg)] text-[var(--text)] antialiased;
-    font-family: 'Inter', 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
     @apply tracking-tight;
   }
 

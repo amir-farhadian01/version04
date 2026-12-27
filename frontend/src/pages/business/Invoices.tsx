@@ -131,7 +131,7 @@ export default function Invoices() {
         {/* Filters */}
         <div className="bg-nh-surface rounded-xl shadow-nh-card border border-nh-border p-4 mb-6">
           <div className="flex flex-wrap gap-3 items-center">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {['', 'DRAFT', 'SENT', 'PAID', 'OVERDUE', 'CANCELLED'].map((s) => (
                 <button
                   key={s}

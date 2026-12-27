@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import type { ReactNode } from 'react'
-import { useUiStore, type Theme } from '../store/uiStore.js'
+import { useMode } from '../lib/theme.js'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -9,31 +9,12 @@ const queryClient = new QueryClient({
   },
 })
 
-function resolveTheme(theme: Theme): 'dark' | 'light' {
-  if (theme === 'system') {
-    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
-  }
-  return theme
-}
-
 function ThemeProvider({ children }: { children: ReactNode }) {
-  const theme = useUiStore((s) => s.theme)
+  const mode = useMode()
 
-  useEffect(() => {
-    const resolved = resolveTheme(theme)
-    document.documentElement.setAttribute('data-theme', resolved)
-  }, [theme])
-
-  useEffect(() => {
-    if (theme !== 'system') return
-
-    const mq = window.matchMedia('(prefers-color-scheme: light)')
-    const handler = () => {
-      document.documentElement.setAttribute('data-theme', mq.matches ? 'light' : 'dark')
-    }
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [theme])
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute('data-theme', mode)
+  }, [mode])
 
   return <>{children}</>
 }

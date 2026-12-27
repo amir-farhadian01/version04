@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
+import { ThemeToggle } from '../../components/ui/ThemeToggle.js'
 import { Link, useNavigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { useAuthStore } from '../../store/authStore'
@@ -140,11 +141,11 @@ function showSnack(msg: string) {
 }
 
 function MenuItem({ icon, title, onClick, to, pending }: { icon: React.ReactNode; title: string; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; to?: string; pending?: boolean }) {
-  const rowClass = `w-full flex items-center gap-[14px] px-4 py-[14px] text-left bg-transparent border-0 hover:bg-white/[0.02] active:scale-[0.98] transition-all duration-150 ${pending ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`
+  const rowClass = `w-full flex items-center gap-[14px] px-4 py-[14px] text-left bg-transparent border-0 hover:bg-nh-surface-elevated active:scale-[0.98] transition-all duration-150 ${pending ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`
   const rowContent = (
     <>
       {icon}
-      <span className="flex-1 font-medium text-sm text-nh-text">{title}</span>
+      <span className="flex-1 text-base font-semibold text-nh-text">{title}</span>
       {pending && <span className="px-[7px] py-[2px] bg-nh-border/50 text-nh-text-muted text-[10px] font-semibold rounded-[10px]">Coming soon</span>}
       {!pending && icons.chevron}
     </>
@@ -451,7 +452,7 @@ export default function Profile() {
   /* ─── Section Header Component ────────────────────────────────────────── */
   const SectionHeader = ({ title }: { title: string }) => (
     <div className="mx-[18px] mt-5 mb-2 first:mt-0">
-      <h4 className="text-[13px] font-semibold text-[#888] tracking-[0.8px] uppercase mb-2">{title}</h4>
+      <h4 className="mb-2 text-lg font-bold text-nh-text">{title}</h4>
       <div className="border-b border-nh-border/40" />
     </div>
   )
@@ -585,7 +586,6 @@ export default function Profile() {
             <label className="relative cursor-pointer group block">
               <div
                 className="w-24 h-24 rounded-full bg-nh-primary-dim border-2 border-nh-primary overflow-hidden"
-                style={{ boxShadow: '0 0 20px rgba(79,142,247,0.3)', animation: 'pulse-glow 2s ease-in-out infinite' }}
               >
                 {avatarUrl ? <img src={avatarUrl} className="w-full h-full object-cover" alt="" /> :
                   <span className="flex items-center justify-center w-full h-full text-[32px] font-bold font-display text-nh-primary">{initial}</span>}
@@ -596,15 +596,15 @@ export default function Profile() {
               <input type="file" accept="image/*" className="hidden" onChange={handleUploadAvatar} />
             </label>
           </div>
-           <h3 className="font-display font-bold text-xl text-nh-text text-center">{displayName}</h3>
-           <p className="text-[13px] text-nh-text-muted mt-1 text-center">{email}</p>
+           <h3 className="text-center text-[28px] font-extrabold leading-tight text-nh-text">{displayName}</h3>
+           <p className="mt-1 text-center text-base text-nh-text-secondary">{email}</p>
            <div className="flex items-center justify-center gap-3 mt-3">
-             <button onClick={event => openEditProfile(event.currentTarget)} className="px-4 py-2 rounded-[12px] bg-nh-primary text-white text-sm font-medium border-0 cursor-pointer flex items-center gap-1.5 hover:bg-nh-primary/90 active:scale-[0.95] transition-all duration-150">
+             <button onClick={event => openEditProfile(event.currentTarget)} className="min-h-12 px-5 rounded-nh-btn bg-nh-primary text-white text-base font-bold border-0 cursor-pointer flex items-center gap-1.5 hover:bg-nh-primary/90 active:scale-[0.95] transition-all duration-150">
                <span className="[&_svg]:text-white">{icons.edit}</span> Edit
              </button>
              <button
                onClick={event => { shareTriggerRef.current = event.currentTarget; setShowShare(true) }}
-               className="px-4 py-2 rounded-[12px] bg-nh-primary text-white text-sm font-medium border-0 cursor-pointer flex items-center gap-1.5 hover:bg-nh-primary/90 active:scale-[0.95] transition-all duration-150"
+               className="min-h-12 px-5 rounded-nh-btn bg-nh-primary text-white text-base font-bold border-0 cursor-pointer flex items-center gap-1.5 hover:bg-nh-primary/90 active:scale-[0.95] transition-all duration-150"
              >
                {icons.share} Share
              </button>
@@ -612,25 +612,27 @@ export default function Profile() {
         </div>
 
         {/* ═══ Section 1: MY ORDERS ═══ */}
-        <SectionHeader title="Orders" />
-        <div className="mx-[18px] bg-[#1A1A1A] rounded-[20px] border-[0.5px] border-[#2A2A2A] overflow-hidden animate-fade-in" style={{ animationDelay: '0ms' }}>
+        <SectionHeader title="Orders and posts" />
+        <div className="mx-[18px] bg-nh-surface rounded-nh-card border border-nh-border overflow-hidden animate-fade-in" style={{ animationDelay: '0ms' }}>
           <MenuItem icon={icons.calendar} title="My Orders" to="/app/orders" />
+          <Divider />
+          <MenuItem icon={icons.edit} title="My posts" to="/profile/posts" />
         </div>
 
         {/* ═══ Section 2: PERSONAL INFO (Accordion) ═══ */}
         <SectionHeader title="Personal Info" />
-        <div className="mx-[18px] bg-[#1A1A1A] rounded-[20px] border-[0.5px] border-[#2A2A2A] overflow-hidden animate-fade-in" style={{ animationDelay: '100ms' }}>
+        <div className="mx-[18px] bg-nh-surface rounded-nh-card border border-nh-border overflow-hidden animate-fade-in" style={{ animationDelay: '100ms' }}>
           {/* Accordion Header */}
           <div
             onClick={() => setPersonalInfoOpen(!personalInfoOpen)}
-            className="flex items-center gap-[14px] px-4 py-[14px] cursor-pointer hover:bg-white/[0.02] active:scale-[0.98] transition-all duration-150"
+            className="flex items-center gap-[14px] px-4 py-[14px] cursor-pointer hover:bg-nh-surface-elevated active:scale-[0.98] transition-all duration-150"
           >
             <div className="w-[44px] h-[44px] rounded-[12px] bg-nh-purple/15 flex items-center justify-center shrink-0">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-nh-purple" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 00-3-3.87" /><path d="M16 3.13a4 4 0 010 7.75" />
               </svg>
             </div>
-            <span className="flex-1 font-medium text-sm text-nh-text">My Addresses & Cars</span>
+            <span className="flex-1 text-base font-semibold text-nh-text">My Addresses & Cars</span>
             <span className={`transition-transform duration-300 ${personalInfoOpen ? 'rotate-180' : ''}`}>
               {icons.chevronDown}
             </span>
@@ -650,9 +652,12 @@ export default function Profile() {
           </div>
         </div>
 
+        <SectionHeader title="Light or dark" />
+        <div className="mx-[18px]"><ThemeToggle /></div>
+
         {/* ═══ Section 3: SETTINGS & SUPPORT ═══ */}
         <SectionHeader title="Settings & Support" />
-        <div className="mx-[18px] bg-[#1A1A1A] rounded-[20px] border-[0.5px] border-[#2A2A2A] overflow-hidden animate-fade-in" style={{ animationDelay: '200ms' }}>
+        <div className="mx-[18px] bg-nh-surface rounded-nh-card border border-nh-border overflow-hidden animate-fade-in" style={{ animationDelay: '200ms' }}>
           <MenuItem icon={icons.bell} title="Notifications" to="/app/activity" />
           <Divider />
           <MenuItem icon={icons.help} title="Help & Support" to="/contact" />

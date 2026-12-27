@@ -95,7 +95,7 @@ export default function CategoryStep({ draft, onUpdate, onNext }: CategoryStepPr
           ) : (
             <span className="w-4 shrink-0" />
           )}
-          <span className="text-sm text-nh-text">{node.name}</span>
+          <span className="text-base text-nh-text">{node.name}</span>
           {!hasChildren && (
             <svg
               className="ml-auto h-4 w-4 text-nh-text-muted shrink-0"
@@ -132,7 +132,7 @@ export default function CategoryStep({ draft, onUpdate, onNext }: CategoryStepPr
     return (
       <NHCard>
         <div className="p-6 text-center">
-          <p className="text-sm text-nh-danger mb-3">{error}</p>
+          <p className="text-base text-nh-danger mb-3">{error}</p>
           <NHButton variant="secondary" size="sm" onClick={() => window.location.reload()}>
             Retry
           </NHButton>
@@ -144,20 +144,20 @@ export default function CategoryStep({ draft, onUpdate, onNext }: CategoryStepPr
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-nh-text mb-1">Select a Category</h2>
-        <p className="text-sm text-nh-text-secondary">
+        <h2 className="mb-1 text-2xl font-extrabold text-nh-text">Select a Category</h2>
+        <p className="text-base text-nh-text-secondary">
           Choose the category that best describes your service need
         </p>
       </div>
       {draft.categoryId && (
-        <p className="text-xs text-nh-primary">
+        <p className="text-sm text-nh-primary">
           Selected: {draft.categoryName ?? draft.categoryId}
         </p>
       )}
       <NHCard>
         <div className="divide-y divide-nh-border">
           {tree.length === 0 ? (
-            <div className="p-6 text-center text-sm text-nh-text-muted">
+            <div className="p-6 text-center text-base text-nh-text-muted">
               No categories available
             </div>
           ) : (

@@ -107,7 +107,7 @@ function StepIndicator({ current }: { current: number }) {
                 justifyContent: 'center',
                 fontSize: 13,
                 fontWeight: 700,
-                background: done ? 'var(--secondary)' : active ? 'var(--primary)' : 'var(--bg3)',
+                background: done ? 'var(--success-fill)' : active ? 'var(--primary)' : 'var(--bg3)',
                 color: done || active ? '#fff' : 'var(--text3)',
                 transition: 'background 0.3s',
               }}
@@ -194,7 +194,7 @@ function BusinessHoursStep({
               height: 22,
               borderRadius: 11,
               cursor: 'pointer',
-              background: hours[day].isOpen ? 'var(--secondary)' : 'var(--bg3)',
+              background: hours[day].isOpen ? 'var(--success-fill)' : 'var(--bg3)',
               position: 'relative',
               transition: 'background 0.2s',
               flexShrink: 0,
@@ -1061,7 +1061,7 @@ export default function OnboardingWizard() {
                     disabled={saving}
                     style={{
                       flex: 1,
-                      background: saving ? 'var(--bg3)' : 'var(--primary)',
+                      background: saving ? 'var(--bg3)' : 'var(--primary-fill)',
                       borderRadius: 12,
                       padding: '14px 0',
                       textAlign: 'center',
@@ -1109,7 +1109,7 @@ export default function OnboardingWizard() {
                     disabled={saving}
                     style={{
                       flex: 2,
-                      background: saving ? 'var(--bg3)' : 'var(--primary)',
+                      background: saving ? 'var(--bg3)' : 'var(--primary-fill)',
                       borderRadius: 12,
                       padding: '14px 0',
                       textAlign: 'center',
@@ -1164,7 +1164,7 @@ export default function OnboardingWizard() {
                     disabled={saving}
                     style={{
                       flex: 2,
-                      background: saving ? 'var(--bg3)' : 'var(--primary)',
+                      background: saving ? 'var(--bg3)' : 'var(--primary-fill)',
                       borderRadius: 12,
                       padding: '14px 0',
                       textAlign: 'center',
@@ -1237,7 +1237,7 @@ export default function OnboardingWizard() {
                     disabled={saving}
                     style={{
                       flex: 1,
-                      background: saving ? 'var(--bg3)' : 'var(--primary)',
+                      background: saving ? 'var(--bg3)' : 'var(--primary-fill)',
                       borderRadius: 12,
                       padding: '14px 0',
                       textAlign: 'center',
@@ -1293,7 +1293,7 @@ export default function OnboardingWizard() {
                       disabled={connecting}
                       style={{
                         flex: 1,
-                        background: connecting ? 'var(--bg3)' : 'var(--primary)',
+                        background: connecting ? 'var(--bg3)' : 'var(--primary-fill)',
                         borderRadius: 12,
                         padding: '14px 0',
                         textAlign: 'center',

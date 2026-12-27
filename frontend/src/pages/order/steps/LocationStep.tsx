@@ -50,51 +50,51 @@ export default function LocationStep({ draft, onUpdate, onNext, onBack }: Locati
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-nh-text mb-1">Location & Schedule</h2>
-        <p className="text-sm text-nh-text-secondary">
+        <h2 className="mb-1 text-2xl font-extrabold text-nh-text">Location & Schedule</h2>
+        <p className="text-base text-nh-text-secondary">
           Where and when do you need the service?
         </p>
       </div>
 
       {/* Address */}
       <div>
-        <label htmlFor="order-address" className="block text-sm font-medium text-nh-text-secondary mb-1.5">
+        <label htmlFor="order-address" className="block text-base font-medium text-nh-text-secondary mb-1.5">
           Service Address <span className="text-nh-danger">*</span>
         </label>
         <input
           id="order-address"
           type="text"
-          className="w-full rounded-nh-input bg-nh-surface px-4 py-2.5 text-sm text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary"
+          className="w-full rounded-nh-input bg-nh-surface px-4 py-2.5 text-base text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary"
           placeholder="123 Main St, Toronto, ON M5V 1A1"
           value={address}
           onChange={(e) => setAddress(e.target.value)}
         />
         {errors.address && (
-          <p className="text-xs text-nh-danger mt-1">{errors.address}</p>
+          <p className="text-sm text-nh-danger mt-1">{errors.address}</p>
         )}
       </div>
 
       {/* Date/Time Picker */}
       <div>
-        <label htmlFor="order-date" className="block text-sm font-medium text-nh-text-secondary mb-1.5">
+        <label htmlFor="order-date" className="block text-base font-medium text-nh-text-secondary mb-1.5">
           Preferred Date & Time <span className="text-nh-danger">*</span>
         </label>
         <input
           id="order-date"
           type="datetime-local"
-          className="w-full rounded-nh-input bg-nh-surface px-4 py-2.5 text-sm text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary"
+          className="w-full rounded-nh-input bg-nh-surface px-4 py-2.5 text-base text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary"
           value={scheduledDate}
           min={minDate}
           onChange={(e) => setScheduledDate(e.target.value)}
         />
         {errors.scheduledDate && (
-          <p className="text-xs text-nh-danger mt-1">{errors.scheduledDate}</p>
+          <p className="text-sm text-nh-danger mt-1">{errors.scheduledDate}</p>
         )}
       </div>
 
       {/* Urgency */}
       <div>
-        <p className="block text-sm font-medium text-nh-text-secondary mb-2">Urgency</p>
+        <p className="block text-base font-medium text-nh-text-secondary mb-2">Urgency</p>
         <div className="grid grid-cols-2 gap-3">
           {URGENCY_OPTIONS.map((opt) => (
             <button
@@ -107,8 +107,8 @@ export default function LocationStep({ draft, onUpdate, onNext, onBack }: Locati
                   : 'border-nh-border bg-nh-surface text-nh-text-secondary hover:border-nh-primary/30'
               }`}
             >
-              <p className="text-sm font-semibold">{opt.label}</p>
-              <p className="text-xs mt-0.5 opacity-70">{opt.desc}</p>
+              <p className="text-base font-semibold">{opt.label}</p>
+              <p className="text-sm mt-0.5 opacity-70">{opt.desc}</p>
             </button>
           ))}
         </div>

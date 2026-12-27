@@ -17,25 +17,27 @@ export interface PageHeaderProps {
   showBack?: boolean
   onBack?: () => void
   rightAction?: React.ReactNode
+  /** Blue, when the page under it starts with a blue block. */
+  onBlue?: boolean
 }
 
-export function PageHeader({ title, showBack, onBack, rightAction }: PageHeaderProps) {
+export function PageHeader({ title, showBack, onBack, rightAction, onBlue }: PageHeaderProps) {
   const navigate = useNavigate()
 
   const handleBack = onBack ?? (() => navigate(-1))
 
   return (
-    <div className="sticky top-0 z-50 bg-nh-bg/90 backdrop-blur-lg border-b border-nh-border shrink-0">
-      <div className="flex items-center justify-between px-4 py-2 min-h-[44px]">
+    <div className={`sticky top-0 z-50 shrink-0 ${onBlue ? 'bg-nh-primary text-white' : 'border-b border-nh-border bg-nh-bg text-nh-text'}`}>
+      <div className="flex min-h-[60px] items-center justify-between px-3 py-2">
         {/* Left: Back button or spacer */}
-        <div className="w-10">
+        <div className="w-11">
           {showBack && (
             <button
               onClick={handleBack}
-              className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/10 transition-colors"
+              className="flex items-center justify-center h-11 w-11 rounded-full hover:bg-black/10"
               aria-label="Go back"
             >
-              <ArrowLeft className="w-5 h-5 text-nh-text" />
+              <ArrowLeft className="h-6 w-6" />
             </button>
           )}
         </div>
@@ -43,7 +45,7 @@ export function PageHeader({ title, showBack, onBack, rightAction }: PageHeaderP
         {/* Center: Title */}
         <div className="flex-1 text-center">
           {title && (
-            <h1 className="text-base font-semibold text-nh-text truncate">
+            <h1 className="text-lg font-bold truncate">
               {title}
             </h1>
           )}

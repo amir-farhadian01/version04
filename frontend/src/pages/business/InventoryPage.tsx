@@ -103,11 +103,11 @@ function ProductCard({ product, onEdit, onArchive, onUnarchive }: ProductCardPro
       ? 'text-destructive'
       : product.stockQuantity != null && product.stockQuantity <= 20
         ? 'text-warning'
-        : 'text-emerald-600';
+        : 'text-nh-success';
 
   return (
     <div
-      className={`rounded-xl p-4 mx-4 mb-2.5 border border-border ${product.archivedAt ? 'bg-yellow-50/50 dark:bg-yellow-900/10 opacity-70' : 'bg-card'}`}
+      className={`rounded-xl p-4 mx-4 mb-2.5 border border-border ${product.archivedAt ? 'bg-nh-warning/10 opacity-70' : 'bg-card'}`}
     >
       <div className="flex justify-between items-start">
         <div className="flex-1">
@@ -151,7 +151,7 @@ function ProductCard({ product, onEdit, onArchive, onUnarchive }: ProductCardPro
         {product.archivedAt ? (
           <button
             onClick={() => onUnarchive(product)}
-            className="bg-transparent border border-emerald-500/30 rounded-lg px-2.5 py-1 text-[11px] text-emerald-600 cursor-pointer hover:bg-emerald-50"
+            className="bg-transparent border border-nh-success/30 rounded-lg px-2.5 py-1 text-[11px] text-nh-success cursor-pointer hover:bg-nh-success/10"
           >
             Unarchive
           </button>

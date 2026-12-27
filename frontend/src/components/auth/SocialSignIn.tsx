@@ -90,7 +90,7 @@ export function SocialSignIn({ onSignedIn, onError, mode = 'signin' }: {
           onClick={() => run('google')}
           disabled={!providers?.google.enabled || busy !== null}
           title={providers?.google.enabled ? undefined : 'Google sign-in is not set up yet'}
-          className={`${base} border border-white/10 bg-white text-[#1f1f1f] hover:bg-[#f2f2f2]`}
+          className={`${base} border border-nh-border-elevated bg-white text-[#1f1f1f] hover:bg-[#f2f2f2]`}
         >
           {busy === 'google' ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : <GoogleLogo />}
           {verb} with Google

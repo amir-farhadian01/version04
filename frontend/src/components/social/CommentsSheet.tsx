@@ -58,7 +58,7 @@ function CommentRow({
       <div className="flex gap-2.5 py-2">
         <div
           className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-[13px] text-white shrink-0 overflow-hidden"
-          style={{ background: comment.author.avatarUrl ? `url(${comment.author.avatarUrl}) center/cover` : undefined }}
+          style={{ background: comment.author.avatarUrl ? `url(${comment.author.avatarUrl}) center/cover` : 'var(--primary-fill)' }}
         >
           {!comment.author.avatarUrl && getInitial(comment.author.displayName)}
         </div>
@@ -114,7 +114,7 @@ function CommentRow({
                 <div key={reply.id} className="flex gap-2 py-1.5">
                   <div
                     className="w-6 h-6 rounded-md flex items-center justify-center font-bold text-[10px] text-white shrink-0 overflow-hidden"
-                    style={{ background: reply.author.avatarUrl ? `url(${reply.author.avatarUrl}) center/cover` : undefined }}
+                    style={{ background: reply.author.avatarUrl ? `url(${reply.author.avatarUrl}) center/cover` : 'var(--primary-fill)' }}
                   >
                     {!reply.author.avatarUrl && getInitial(reply.author.displayName)}
                   </div>

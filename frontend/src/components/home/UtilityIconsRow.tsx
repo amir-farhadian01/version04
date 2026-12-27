@@ -48,21 +48,21 @@ export default function UtilityIconsRow() {
           <button
             key={cat.key}
             onClick={() => handleCategoryTap(cat.key)}
-            className={`flex flex-col items-center gap-1.5 flex-shrink-0 transition-all duration-200 min-w-[52px] ${
+            className={`flex flex-col items-center gap-1.5 flex-shrink-0 transition-all duration-200 min-w-[72px] ${
               selectedCategory === cat.key ? 'scale-105' : ''
             }`}
           >
             <div
               className={`w-12 h-12 rounded-xl flex items-center justify-center text-xl transition-all duration-200 ${
                 selectedCategory === cat.key
-                  ? 'bg-nh-primary shadow-lg shadow-nh-primary/30'
-                  : 'bg-nh-surface border border-nh-border hover:border-nh-border-elevated'
+                  ? 'bg-nh-primary'
+                  : 'bg-nh-surface-elevated'
               }`}
             >
               {cat.icon}
             </div>
             <span
-              className={`text-[10px] font-medium text-center leading-tight ${
+              className={`text-sm font-medium text-center leading-tight ${
                 selectedCategory === cat.key ? 'text-nh-primary' : 'text-nh-text-secondary'
               }`}
             >
@@ -76,12 +76,12 @@ export default function UtilityIconsRow() {
       {selectedCategory && (
         <div className="rounded-2xl border border-nh-border bg-nh-surface p-3 animate-in fade-in slide-in-from-top-2">
           <div className="flex items-center justify-between mb-3">
-            <h4 className="text-xs font-bold text-nh-text uppercase tracking-wider">
+            <h4 className="text-base font-bold text-nh-text">
               {UTILITY_CATEGORIES.find((c) => c.key === selectedCategory)?.label} Links
             </h4>
             <button
               onClick={() => setSelectedCategory(null)}
-              className="text-[10px] text-nh-text-secondary hover:text-white transition-colors"
+              className="text-sm text-nh-text-secondary hover:text-nh-text transition-colors"
             >
               Close
             </button>
@@ -113,11 +113,11 @@ export default function UtilityIconsRow() {
                     </div>
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-medium text-nh-text group-hover:text-white transition-colors truncate">
+                    <div className="text-base font-medium text-nh-text group-hover:text-nh-text transition-colors truncate">
                       {link.title}
                     </div>
                     {link.description && (
-                      <div className="text-[10px] text-nh-text-secondary truncate mt-0.5">{link.description}</div>
+                      <div className="text-sm text-nh-text-secondary truncate mt-0.5">{link.description}</div>
                     )}
                   </div>
                   <svg

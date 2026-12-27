@@ -51,7 +51,7 @@ export default function ServicesPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64" role="status">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-nh-primary" />
         <span className="sr-only">Loading...</span>
       </div>
     );
@@ -60,10 +60,10 @@ export default function ServicesPage() {
   if (error) {
     return (
       <div className="text-center py-12 px-4">
-        <p className="text-red-500 mb-4">{error}</p>
+        <p className="text-nh-danger mb-4">{error}</p>
         <button
           onClick={fetchOrders}
-          className="text-blue-600 hover:underline focus:outline-none"
+          className="text-nh-primary hover:underline focus:outline-none"
         >
           Try again
         </button>

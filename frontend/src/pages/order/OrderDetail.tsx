@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import api from '../../lib/api.js';
 import { NHCard } from '../../components/ui/NHCard.js';
@@ -8,9 +8,9 @@ import { BookingTimeChange } from '../../components/orders/BookingTimeChange.js'
 import { CancelOrder } from '../../components/orders/CancelOrder.js';
 import { OfflinePaymentNotice } from '../../components/orders/OfflinePaymentNotice.js';
 import { apiErrorCode, apiErrorMessage } from '../../lib/apiError.js';
-import { bookingTime } from '../../lib/bookingTime.js';
 import { cn } from '../../lib/cn.js';
 import { refuseMatch, type OrderDetailData } from '../../services/orders.js';
+import OrderHero from './OrderHero.js';
 import { orderStatusLabel } from '../../lib/orderStatus.js';
 import OrderDetailsTab from './tabs/OrderDetailsTab.js';
 import OrderContractTab from './tabs/OrderContractTab.js';
@@ -35,20 +35,6 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'chat', label: 'Chat' },
 ];
 
-const STATUS_COLORS: Record<string, string> = {
-  draft: 'text-nh-muted bg-nh-muted/10',
-  submitted: 'text-blue-400 bg-blue-400/10',
-  matching: 'text-amber-400 bg-amber-400/10',
-  matched: 'text-emerald-400 bg-emerald-400/10',
-  contracted: 'text-indigo-400 bg-indigo-400/10',
-  paid: 'text-cyan-400 bg-cyan-400/10',
-  in_progress: 'text-purple-400 bg-purple-400/10',
-  completed: 'text-green-400 bg-green-400/10',
-  closed: 'text-nh-text bg-nh-surface',
-  cancelled: 'text-red-400 bg-red-400/10',
-  disputed: 'text-amber-400 bg-amber-400/10',
-};
-
 /** Until the work starts; after that nobody can cancel. */
 const CANCELLABLE = new Set(['draft', 'submitted', 'matching', 'matched', 'contracted', 'paid']);
 
@@ -64,6 +50,7 @@ function cancelledText(by: OrderDetailData['cancelledBy'], isCustomer: boolean):
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   const userId = useAuthStore((state) => state.user?.id);
   const [activeTab, setActiveTab] = useState<TabKey>(() => (searchParams.get('tab') === 'contract' ? 'contract' : 'details'));
@@ -145,35 +132,14 @@ export default function OrderDetail() {
   const isCustomer = order.customerId === userId;
   const paidOnline = order.status === 'paid' || order.payment?.status === 'paid';
   const statusLabel = orderStatusLabel(order.status, isCustomer ? 'customer' : 'business');
-  const statusColor = STATUS_COLORS[order.status] ?? 'text-nh-muted bg-nh-muted/10';
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
-      {/* Back button */}
-      <button
-        onClick={() => navigate(-1)}
-        className="flex items-center gap-1 text-nh-muted hover:text-nh-primary text-sm transition-colors"
-      >
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-        </svg>
-        Back
-      </button>
-
-      {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-nh-text">
-            {order.serviceCatalog?.name ?? 'Your order'}
-          </h1>
-          <p className="text-nh-muted text-sm mt-1">
-            {new Date(order.createdAt).toLocaleDateString('en-US', { dateStyle: 'medium' })} · No. {order.id.slice(-6).toUpperCase()}
-          </p>
-        </div>
-        <span className={cn('px-3 py-1 text-xs font-medium rounded-full', statusColor)}>
-          {statusLabel}
-        </span>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-5 px-5 pb-8">
+      <OrderHero
+        order={order}
+        status={statusLabel}
+        onBack={pathname.startsWith('/app/') ? () => navigate(-1) : undefined}
+      />
 
       {order.status === 'cancelled' && (
         <NHCard className="p-4 space-y-1">
@@ -252,32 +218,22 @@ export default function OrderDetail() {
       {/* Chosen business, package, price and time */}
       {order.matchedSummary && (
         <NHCard className="p-4 space-y-3">
-          {order.status === 'contracted' && (
-            <h2 className="text-nh-text font-semibold">Your booking is confirmed</h2>
-          )}
           <div className="flex items-center gap-4">
-            <div className="h-10 w-10 rounded-full bg-nh-primary/20 flex items-center justify-center text-nh-primary font-bold text-sm shrink-0">
-              {order.matchedSummary.provider.displayName?.[0]?.toUpperCase()
-                ?? order.matchedSummary.provider.firstName?.[0]?.toUpperCase()
-                ?? '?'}
+            <div aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-nh-surface-elevated text-lg font-bold text-nh-text">
+              {order.matchedSummary.workspace.name[0]?.toUpperCase() ?? '?'}
             </div>
-            <div>
-              <p className="text-nh-text font-semibold">
+            <div className="min-w-0">
+              <p className="text-lg font-bold leading-snug text-nh-text">{order.matchedSummary.workspace.name}</p>
+              <p className="text-base text-nh-text-secondary">
                 {order.matchedSummary.provider.displayName
                   ?? `${order.matchedSummary.provider.firstName ?? ''} ${order.matchedSummary.provider.lastName ?? ''}`.trim()}
               </p>
-              <p className="text-nh-muted text-xs">{order.matchedSummary.workspace.name}</p>
-            </div>
-            <div className="ml-auto text-right">
-              <p className="text-nh-text font-semibold">
-                {order.matchedSummary.package.currency} {order.matchedSummary.package.finalPrice.toFixed(2)}
-              </p>
-              <p className="text-nh-muted text-xs">{order.matchedSummary.package.name}</p>
             </div>
           </div>
-          <p className="text-sm text-nh-muted">
-            Time: <span className="text-nh-text">{bookingTime(order.scheduledAt, order.scheduleFlexibility)}</span>
-          </p>
+          <div className="flex items-baseline justify-between gap-4 border-t border-nh-border pt-3 text-lg font-bold text-nh-text">
+            <span>{order.matchedSummary.package.name}</span>
+            <span className="shrink-0">{order.matchedSummary.package.currency} {order.matchedSummary.package.finalPrice.toFixed(2)}</span>
+          </div>
           {order.viewerSide && (order.status === 'contracted' || order.status === 'paid') && (
             <BookingTimeChange
               orderId={order.id}
@@ -321,12 +277,10 @@ export default function OrderDetail() {
             </div>
           )}
           {order.status === 'contracted' && order.customerContract?.currentVersion?.status === 'sent' && (
-            <p className="text-sm text-nh-text">
-              The business sent a contract. Work starts after you approve it.{' '}
-              <button type="button" className="text-nh-primary underline" onClick={() => setActiveTab('contract')}>
-                Review contract
-              </button>
-            </p>
+            <div className="space-y-3">
+              <p className="text-base text-nh-text">Work starts after you approve the contract.</p>
+              <NHButton size="lg" className="w-full" onClick={() => setActiveTab('contract')}>Review contract</NHButton>
+            </div>
           )}
         </NHCard>
       )}
@@ -339,7 +293,7 @@ export default function OrderDetail() {
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
             className={cn(
-              'px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px',
+              'flex-1 px-3 py-3.5 text-base font-bold border-b-[3px] -mb-px',
               activeTab === tab.key
                 ? 'border-nh-primary text-nh-primary'
                 : 'border-transparent text-nh-muted hover:text-nh-text',

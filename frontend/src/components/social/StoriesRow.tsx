@@ -50,7 +50,7 @@ export default function StoriesRow({ onAddStory }: StoriesRowProps) {
               <div
                 className="w-[58px] h-[58px] rounded-full p-0.5"
                 style={{ background: first?.viewed
-                  ? 'var(--nh-border-elevated-color, rgba(255,255,255,0.12))'
+                  ? 'var(--nh-border-elevated)'
                   : 'linear-gradient(135deg, var(--nh-primary), var(--nh-accent))' }}
               >
                 <div

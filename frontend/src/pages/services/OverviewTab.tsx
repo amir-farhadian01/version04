@@ -25,9 +25,9 @@ export function OverviewTab({ orders, facets, onNavigate, onCreateOrder }: Overv
 
   const stats = [
     { label: 'Orders Placed', value: total, icon: '📋', color: 'text-nh-primary' },
-    { label: 'Active', value: active.length, icon: '🔄', color: 'text-yellow-400' },
-    { label: 'Completed', value: completed, icon: '✅', color: 'text-green-400' },
-    { label: 'Cancelled', value: cancelled, icon: '❌', color: 'text-red-400' },
+    { label: 'Active', value: active.length, icon: '🔄', color: 'text-nh-warning' },
+    { label: 'Completed', value: completed, icon: '✅', color: 'text-nh-success' },
+    { label: 'Cancelled', value: cancelled, icon: '❌', color: 'text-nh-danger' },
   ];
 
   return (
@@ -53,14 +53,14 @@ export function OverviewTab({ orders, facets, onNavigate, onCreateOrder }: Overv
           <h3 className="text-sm font-semibold text-nh-text mb-3">Order Pipeline</h3>
           <div className="space-y-2">
             <FacetRow label="Offers" count={facets.phase.offer} total={total} color="bg-nh-primary" />
-            <FacetRow label="Orders" count={facets.phase.order} total={total} color="bg-yellow-500" />
-            <FacetRow label="Jobs" count={facets.phase.job} total={total} color="bg-green-500" />
+            <FacetRow label="Orders" count={facets.phase.order} total={total} color="bg-nh-warning" />
+            <FacetRow label="Jobs" count={facets.phase.job} total={total} color="bg-nh-success" />
             {facets.phase.cancelledOffer + facets.phase.cancelledOrder + facets.phase.cancelledJob > 0 && (
               <FacetRow
                 label="Cancelled"
                 count={facets.phase.cancelledOffer + facets.phase.cancelledOrder + facets.phase.cancelledJob}
                 total={total}
-                color="bg-red-500"
+                color="bg-nh-danger"
               />
             )}
           </div>

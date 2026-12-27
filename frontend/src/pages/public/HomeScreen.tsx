@@ -123,7 +123,7 @@ export default function HomeScreen() {
                 <div style={{ fontSize: 12, color: 'var(--text)', fontWeight: 500, lineHeight: 1.5 }}>{n.title}</div>
                 <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>{n.subtitle}</div>
               </div>
-              {n.unread && <div style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--primary)', flexShrink: 0, marginTop: 5 }} />}
+              {n.unread && <div style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--primary-fill)', flexShrink: 0, marginTop: 5 }} />}
             </div>
           ))}
         </div>
@@ -379,7 +379,7 @@ export default function HomeScreen() {
           <div style={{ padding: '0 14px 14px' }}>
             <div style={{ background: 'rgba(255,77,77,0.1)', borderRadius: 12, padding: 12, textAlign: 'center' }}>
               <div style={{ fontSize: 12, color: 'var(--red)', marginBottom: 8 }}>Failed to load: {error}</div>
-              <button onClick={fetchHomeData} style={{ background: 'var(--primary)', color: 'var(--text)', border: 'none', borderRadius: 8, padding: '8px 16px', fontSize: 12, cursor: 'pointer' }}>
+              <button onClick={fetchHomeData} style={{ background: 'var(--primary-fill)', color: 'var(--text)', border: 'none', borderRadius: 8, padding: '8px 16px', fontSize: 12, cursor: 'pointer' }}>
                 Retry
               </button>
             </div>

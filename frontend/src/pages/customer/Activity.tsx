@@ -199,15 +199,15 @@ export default function Activity() {
                   <div className="text-[13px] font-semibold text-nh-text leading-snug">
                     {item.title}
                   </div>
-                  <div className="text-[11px] text-nh-text-secondary mt-0.5">
+                  <div className="text-xs text-nh-text-secondary mt-0.5">
                     {item.message}
                   </div>
-                  <div className="text-[10px] text-nh-text-muted mt-1">
+                  <div className="text-xs text-nh-text-muted mt-1">
                     {formatTimestamp(item.createdAt)}
                   </div>
                   {item.category !== '' && (
                     <div className="mt-1.5">
-                      <span className="text-[10px] font-medium text-nh-text-secondary bg-nh-surface-elevated rounded-full px-2 py-0.5">
+                      <span className="text-xs font-medium text-nh-text-secondary bg-nh-surface-elevated rounded-full px-2 py-0.5">
                         {item.category.charAt(0).toUpperCase() + item.category.slice(1)}
                       </span>
                     </div>

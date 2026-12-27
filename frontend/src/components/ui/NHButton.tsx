@@ -9,22 +9,22 @@ interface NHButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const sizeClasses = {
-  sm: 'px-3 py-1.5 text-xs',
-  md: 'px-5 py-2.5 text-sm',
-  lg: 'px-6 py-3 text-base',
+  sm: 'min-h-10 px-3 py-1.5 text-sm',
+  md: 'min-h-12 px-5 py-2.5 text-base',
+  lg: 'min-h-14 px-6 py-3 text-lg',
 } as const
 
 const variantClasses = {
   primary:
     'bg-nh-primary text-white hover:bg-nh-primary-hover active:bg-nh-primary-hover/80',
   secondary:
-    'bg-nh-surface text-nh-text border border-nh-border hover:border-nh-primary/30 hover:text-nh-primary',
+    'bg-nh-surface-elevated text-nh-text hover:bg-nh-border',
   ghost: 'bg-transparent text-nh-primary hover:bg-nh-primary/10',
 } as const
 
 /**
  * NHButton — NeighborHub base button.
- * Variants: primary (filled blue), secondary (outlined dark), ghost (transparent).
+ * Variants: primary (filled blue), secondary (grey), ghost (transparent).
  */
 export function NHButton({
   variant = 'primary',
@@ -41,7 +41,7 @@ export function NHButton({
     <button
       disabled={isDisabled}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-nh-btn font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-nh-primary/50',
+        'inline-flex items-center justify-center gap-2 rounded-nh-btn font-bold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-nh-primary/50',
         sizeClasses[size],
         variantClasses[variant],
         isDisabled && 'cursor-not-allowed opacity-50',

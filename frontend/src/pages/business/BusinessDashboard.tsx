@@ -244,7 +244,7 @@ export default function BusinessDashboard() {
           to={to}
           aria-current={item.current ? 'page' : undefined}
           onClick={() => { setNotice(null); if (variant === 'drawer') setMenuOpen(false) }}
-          className={`flex items-center gap-3 ${pad} text-sm no-underline rounded-xl transition border-l-[3px] ${state} ${focusRing}${item.current || variant === 'drawer' ? '' : ' hover:bg-nh-surface-elevated hover:text-white'}`}
+          className={`flex items-center gap-3 ${pad} text-sm no-underline rounded-xl transition border-l-[3px] ${state} ${focusRing}${item.current || variant === 'drawer' ? '' : ' hover:bg-nh-surface-elevated hover:text-nh-text'}`}
         >
           <span className="text-lg w-5 text-center">{item.icon}</span>
           {item.label}

@@ -140,8 +140,8 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-nh-text mb-1">Review & Submit</h2>
-        <p className="text-sm text-nh-text-secondary">
+        <h2 className="mb-1 text-2xl font-extrabold text-nh-text">Review & Submit</h2>
+        <p className="text-base text-nh-text-secondary">
           Review your order details and set your budget
         </p>
       </div>
@@ -149,22 +149,22 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
       {/* Summary Card */}
       <NHCard>
         <div className="p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-nh-text mb-2">
+          <h3 className="text-base font-semibold text-nh-text mb-2">
             Order Summary
           </h3>
 
           {/* Category */}
           <div className="flex justify-between items-center">
-            <span className="text-xs text-nh-text-muted">Category</span>
-            <span className="text-sm text-nh-text">
+            <span className="text-sm text-nh-text-muted">Category</span>
+            <span className="text-base text-nh-text">
               {draft.categoryName ?? draft.categoryId ?? 'Not selected'}
             </span>
           </div>
 
           {/* Description */}
           <div>
-            <span className="text-xs text-nh-text-muted">Description</span>
-            <p className="text-sm text-nh-text mt-1 line-clamp-3">
+            <span className="text-sm text-nh-text-muted">Description</span>
+            <p className="text-base text-nh-text mt-1 line-clamp-3">
               {draft.description || 'No description'}
             </p>
           </div>
@@ -172,7 +172,7 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
           {/* Photos */}
           {draft.photoUrls && draft.photoUrls.length > 0 && (
             <div>
-              <span className="text-xs text-nh-text-muted">Photos</span>
+              <span className="text-sm text-nh-text-muted">Photos</span>
               <div className="flex flex-wrap gap-1.5 mt-1">
                 {draft.photoUrls.map((url, i) => (
                   <img
@@ -188,23 +188,23 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
 
           {/* Address */}
           <div className="flex justify-between items-center">
-            <span className="text-xs text-nh-text-muted">Address</span>
-            <span className="text-sm text-nh-text">{draft.address || 'Not set'}</span>
+            <span className="text-sm text-nh-text-muted">Address</span>
+            <span className="text-base text-nh-text">{draft.address || 'Not set'}</span>
           </div>
 
           {/* Date */}
           <div className="flex justify-between items-center">
-            <span className="text-xs text-nh-text-muted">Preferred Date</span>
-            <span className="text-sm text-nh-text">{formatDate(draft.scheduledDate)}</span>
+            <span className="text-sm text-nh-text-muted">Preferred Date</span>
+            <span className="text-base text-nh-text">{formatDate(draft.scheduledDate)}</span>
           </div>
 
           {/* Urgency */}
           <div className="flex justify-between items-center">
-            <span className="text-xs text-nh-text-muted">Urgency</span>
+            <span className="text-sm text-nh-text-muted">Urgency</span>
             {draft.urgency === 'high' ? (
               <NHBadge variant="featured" label="High Priority" />
             ) : (
-              <span className="text-sm text-nh-text">Normal</span>
+              <span className="text-base text-nh-text">Normal</span>
             )}
           </div>
         </div>
@@ -212,11 +212,11 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
 
       {/* Budget */}
       <div>
-        <label htmlFor="order-budget" className="block text-sm font-medium text-nh-text-secondary mb-1.5">
-          Budget (CAD) <span className="text-nh-text-muted text-xs">— optional estimate</span>
+        <label htmlFor="order-budget" className="block text-base font-medium text-nh-text-secondary mb-1.5">
+          Budget (CAD) <span className="text-nh-text-muted text-sm">— optional estimate</span>
         </label>
         <div className="relative">
-          <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-nh-text-muted text-sm">
+          <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-nh-text-muted text-base">
             $
           </span>
           <input
@@ -224,7 +224,7 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
             type="number"
             min="0"
             step="0.01"
-            className="w-full rounded-nh-input bg-nh-surface pl-8 pr-4 py-2.5 text-sm text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary"
+            className="w-full rounded-nh-input bg-nh-surface pl-8 pr-4 py-2.5 text-base text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary"
             placeholder="0.00"
             value={budgetDollars}
             onChange={(e) => setBudgetDollars(e.target.value)}
@@ -235,19 +235,19 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
       {/* Error / Success */}
       {error && (
         <div className="p-3 rounded-nh-card bg-nh-danger/10 border border-nh-danger/20">
-          <p className="text-sm text-nh-danger">{error}</p>
+          <p className="text-base text-nh-danger">{error}</p>
         </div>
       )}
       {success && (
         <div className="p-3 rounded-nh-card bg-nh-success/10 border border-nh-success/20">
-          <p className="text-sm text-nh-success">Order created successfully! Redirecting...</p>
+          <p className="text-base text-nh-success">Order created successfully! Redirecting...</p>
         </div>
       )}
 
       {/* Guest prompt */}
       {!token && (
         <div className="p-3 rounded-nh-card bg-nh-primary/10 border border-nh-primary/20">
-          <p className="text-sm text-nh-text-secondary">
+          <p className="text-base text-nh-text-secondary">
             You'll need to log in to submit your order. Your draft will be saved.
           </p>
         </div>

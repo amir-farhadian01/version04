@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { NHCard } from '../../components/ui/NHCard.js';
 import type { OrderDraft } from '../../services/orderDraft.js';
 import { loadDraft, saveDraftLocally, startAutoSave } from '../../services/orderDraft.js';
 import { apiErrorMessage } from '../../lib/apiError.js';
@@ -59,8 +58,8 @@ function RebookWizard({ orderId }: { orderId: string }) {
 function RebookingCard({ rebooking }: { rebooking: Rebooking }) {
   const { price, text } = rebookingText(rebooking);
   return (
-    <div className="mb-4 bg-nh-primary/10 border border-nh-primary/30 rounded-lg p-3 space-y-1 text-sm text-nh-text">
-      <p className="font-semibold">{rebooking.serviceName}</p>
+    <div className="mb-4 bg-nh-primary/10 border border-nh-primary/30 rounded-xl p-4 space-y-1 text-base text-nh-text">
+      <h1 className="text-2xl font-extrabold">Book {rebooking.serviceName} again</h1>
       {price && <p className="font-medium text-nh-primary">Price today: {price}</p>}
       <p>{text}</p>
       <p className="text-nh-text-secondary">Check your earlier answers and choose a new time.</p>
@@ -246,15 +245,7 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
 
   return (
     <div className="min-h-screen bg-nh-bg">
-      <div className="max-w-lg mx-auto px-4 py-6">
-        {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-xl font-bold text-nh-text">{rebooking ? 'Book Again' : 'New Service Order'}</h1>
-          <p className="text-sm text-nh-text-secondary mt-1">
-            Tell us what you need and we'll find the right provider
-          </p>
-        </div>
-
+      <div className="mx-auto max-w-lg px-5 py-6">
         {rebooking && <RebookingCard rebooking={rebooking} />}
 
         {/* Loading state for preselected fetch */}
@@ -267,28 +258,22 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
 
         {/* Preselected service/package banner */}
         {preselectedInfo && !preselectedLoading && (
-          <div className="mb-4 bg-nh-primary/10 border border-nh-primary/30 rounded-lg p-3 flex items-center gap-3">
-            <span className="text-lg">{draft.packageId ? '📦' : '📋'}</span>
+          <div className="mb-6 flex items-end justify-between gap-4">
             <div className="flex-1">
-              <div className="text-xs text-nh-text-muted">
-                {draft.packageId ? 'Selected package' : 'Requesting service'}
-              </div>
-              <div className="text-sm font-semibold text-nh-text">
+              <h1 className="text-[32px] font-extrabold leading-tight text-nh-text">
                 {preselectedInfo.name}
-                {draft.packageId && draft.serviceName && (
-                  <span className="text-xs font-normal text-nh-text-secondary ml-1">
-                    — {draft.serviceName}
-                  </span>
-                )}
-              </div>
+              </h1>
+              {draft.packageId && draft.serviceName && draft.serviceName !== preselectedInfo.name && (
+                <div className="mt-1 text-base text-nh-text-secondary">{draft.serviceName}</div>
+              )}
               {preselectedInfo.categoryName && (
-                <div className="text-xs text-nh-text-secondary">{preselectedInfo.categoryName}</div>
+                <div className="mt-1 text-base text-nh-text-secondary">{preselectedInfo.categoryName}</div>
               )}
               {preselectedInfo.businessName && (
-                <div className="text-xs text-nh-text-secondary">by {preselectedInfo.businessName}</div>
+                <div className="text-base text-nh-text-secondary">by {preselectedInfo.businessName}</div>
               )}
               {preselectedInfo.price !== undefined && preselectedInfo.price > 0 && (
-                <div className="text-xs font-medium text-nh-primary mt-0.5">
+                <div className="mt-1 text-xl font-bold text-nh-text">
                   ${preselectedInfo.price}
                 </div>
               )}
@@ -296,44 +281,17 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
           </div>
         )}
 
-        {/* Step Indicator */}
-        <NHCard className="mb-6">
-          <div className="p-4">
-            <div className="flex items-center justify-between mb-3">
-              {STEP_LABELS.map((s, i) => (
-                <div key={s.step} className="flex items-center">
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold transition-all ${
-                      currentStep === s.step
-                        ? 'bg-nh-primary text-white scale-110'
-                        : currentStep > s.step
-                          ? 'bg-nh-success text-white'
-                          : 'bg-nh-surface text-nh-text-muted border border-nh-border'
-                    }`}
-                  >
-                    {currentStep > s.step ? (
-                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
-                      </svg>
-                    ) : (
-                      s.step
-                    )}
-                  </div>
-                  {i < STEP_LABELS.length - 1 && (
-                    <div
-                      className={`hidden sm:block w-8 h-0.5 mx-1 ${
-                        currentStep > s.step ? 'bg-nh-success' : 'bg-nh-border'
-                      }`}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-nh-text-muted text-center">
-              Step {currentStep} of {TOTAL_STEPS}: {STEP_LABELS[currentStep - 1].label}
-            </p>
+        {/* How far the request is */}
+        <div className="mb-7">
+          <p className="mb-2 text-base font-bold text-nh-text">
+            Step {currentStep} of {TOTAL_STEPS}: {STEP_LABELS[currentStep - 1].label}
+          </p>
+          <div aria-hidden="true" className="flex gap-1.5">
+            {STEP_LABELS.map(({ step }) => (
+              <span key={step} className={`h-2 flex-1 rounded-full ${step <= currentStep ? 'bg-nh-primary' : 'bg-nh-border'}`} />
+            ))}
           </div>
-        </NHCard>
+        </div>
 
         {/* Auto-save indicator */}
         {autoSaveStatus !== 'idle' && (

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { getMyOrders } from '../../services/orders';
 import type { OrderListItem, OrderStatus } from '../../services/orders';
 import { bookingTime } from '../../lib/bookingTime';
-import { orderStatusLabel } from '../../lib/orderStatus';
+import { ACTIVE_STATUSES, PAST_STATUSES, orderStatusLabel } from '../../lib/orderStatus';
 import { useTabVisibility } from '../../hooks/useVisibilityAwarePolling.js';
 
 // ─── Status Badge Config ─────────────────────────────────────────────────────
@@ -13,17 +13,15 @@ const STATUS_COLORS: Record<OrderStatus, { bg: string; text: string }> = {
   submitted: { bg: 'bg-nh-primary/20', text: 'text-nh-primary' },
   matching: { bg: 'bg-nh-warning/20', text: 'text-nh-warning' },
   matched: { bg: 'bg-nh-success/20', text: 'text-nh-success' },
-  contracted: { bg: 'bg-nh-purple/20', text: 'text-nh-purple' },
+  contracted: { bg: 'bg-nh-primary/15', text: 'text-nh-primary' },
   paid: { bg: 'bg-nh-primary/20', text: 'text-nh-primary' },
-  in_progress: { bg: 'bg-cyan-500/20', text: 'text-cyan-300' },
+  in_progress: { bg: 'bg-nh-primary/20', text: 'text-nh-primary' },
   completed: { bg: 'bg-nh-success/20', text: 'text-nh-success' },
-  cancelled: { bg: 'bg-nh-danger/20', text: 'text-nh-danger' },
+  cancelled: { bg: 'bg-nh-surface-elevated', text: 'text-nh-text-secondary' },
   closed: { bg: 'bg-nh-surface-elevated', text: 'text-nh-text-muted' },
   disputed: { bg: 'bg-nh-warning/20', text: 'text-nh-warning' },
   expired: { bg: 'bg-nh-surface-elevated', text: 'text-nh-text-muted' },
 };
-
-const TERMINAL_STATUSES: OrderStatus[] = ['completed', 'cancelled', 'closed', 'expired'];
 
 // ─── Payment Status Badge Config ─────────────────────────────────────────────
 
@@ -42,10 +40,14 @@ export default function CustomerDashboard() {
   const [error, setError] = useState<string | null>(null);
   const isTabVisible = useTabVisibility();
 
+  // Asked for apart, so that many past orders never push an active one off the page.
   const fetchOrders = useCallback(async () => {
     try {
-      const response = await getMyOrders();
-      setOrders(response.items);
+      const [active, past] = await Promise.all([
+        getMyOrders({ status: ACTIVE_STATUSES, pageSize: 100 }),
+        getMyOrders({ status: PAST_STATUSES }),
+      ]);
+      setOrders([...new Map([...active.items, ...past.items].map((order) => [order.id, order])).values()]);
       setError(null);
     } catch (err) {
       setError('Failed to load orders');
@@ -54,13 +56,13 @@ export default function CustomerDashboard() {
     }
   }, []);
 
-  // Initial fetch + visibility-aware polling every 10 seconds
+  // Initial fetch + visibility-aware polling every 20 seconds
   useEffect(() => {
     fetchOrders();
 
     if (!isTabVisible) return;
 
-    const interval = setInterval(fetchOrders, 10000);
+    const interval = setInterval(fetchOrders, 20000);
     return () => clearInterval(interval);
   }, [fetchOrders, isTabVisible]);
 
@@ -87,20 +89,20 @@ export default function CustomerDashboard() {
     );
   }
 
-  const activeOrders = orders.filter((o) => !TERMINAL_STATUSES.includes(o.status));
-  const pastOrders = orders.filter((o) => TERMINAL_STATUSES.includes(o.status));
+  const activeOrders = orders.filter((o) => !PAST_STATUSES.includes(o.status));
+  const pastOrders = orders.filter((o) => PAST_STATUSES.includes(o.status));
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6">
-      <h1 className="text-2xl font-bold text-nh-text mb-6">My Orders</h1>
+    <div className="mx-auto max-w-4xl px-5 py-6">
+      <h1 className="mb-6 text-[36px] font-extrabold leading-tight text-nh-text">My orders</h1>
 
       {/* Active Orders */}
       {activeOrders.length > 0 && (
         <section className="mb-8">
-          <h2 className="text-lg font-semibold text-nh-text-secondary mb-3">
+          <h2 className="mb-1 text-xl font-bold text-nh-text">
             Active ({activeOrders.length})
           </h2>
-          <div className="space-y-3">
+          <div>
             {activeOrders.map((order) => (
               <OrderCard key={order.id} order={order} />
             ))}
@@ -111,10 +113,10 @@ export default function CustomerDashboard() {
       {/* Past Orders */}
       {pastOrders.length > 0 && (
         <section>
-          <h2 className="text-lg font-semibold text-nh-text-secondary mb-3">
+          <h2 className="mb-1 text-xl font-bold text-nh-text">
             Past ({pastOrders.length})
           </h2>
-          <div className="space-y-2">
+          <div>
             {pastOrders.map((order) => (
               <OrderCard key={order.id} order={order} compact />
             ))}
@@ -125,14 +127,13 @@ export default function CustomerDashboard() {
       {/* Empty State */}
       {orders.length === 0 && (
         <div className="text-center py-16">
-          <div className="text-6xl mb-4">📋</div>
-          <h2 className="text-xl font-semibold text-nh-text mb-2">No orders yet</h2>
-          <p className="text-nh-text-secondary mb-6">Browse services and create your first order</p>
+          <h2 className="mb-2 text-xl font-bold text-nh-text">No orders yet</h2>
+          <p className="text-nh-text-secondary mb-6">Pick a service and send your first request.</p>
           <Link
-            to="/explore"
-            className="inline-block bg-nh-primary text-white px-6 py-2 rounded-lg hover:bg-nh-primary-hover transition"
+            to="/"
+            className="inline-block bg-nh-primary text-white rounded-nh-btn px-6 py-3.5 text-base font-bold no-underline hover:bg-nh-primary-hover"
           >
-            Explore Services
+            See services
           </Link>
         </div>
       )}
@@ -149,37 +150,31 @@ function OrderCard({ order, compact = false }: { order: OrderListItem; compact?:
   };
   const statusLabel = orderStatusLabel(order.status);
 
-  const isActive = !TERMINAL_STATUSES.includes(order.status);
-
   return (
     <Link
       to={`/orders/${order.id}`}
-      className={`block bg-nh-surface rounded-lg border border-nh-border hover:border-nh-primary-hover transition-all duration-300 ${
-        compact ? 'p-3' : 'p-4'
-      } ${isActive ? 'animate-slide-in' : ''}`}
+      className={"block border-b border-nh-border py-4 no-underline"}
     >
       <div className="flex items-start justify-between">
         <div className="flex-1 min-w-0">
           <h3
-            className={`font-medium text-nh-text truncate ${
-              compact ? 'text-sm' : 'text-base'
-            }`}
+            className={`font-bold leading-snug text-nh-text ${compact ? 'text-base' : 'text-xl'}`}
           >
             {order.serviceCatalog?.name || 'Service Order'}
           </h3>
           {order.matchedSummary?.workspace?.name && (
-            <p className="text-sm text-nh-text-secondary">
+            <p className="mt-1 text-base text-nh-text-secondary">
               {order.matchedSummary.workspace.name}
             </p>
           )}
           {compact ? (
-            <p className="text-xs text-nh-text-muted mt-1">
+            <p className="mt-0.5 text-sm text-nh-text-secondary">
               {new Date(order.createdAt).toLocaleDateString('en-US', { dateStyle: 'medium' })}
             </p>
           ) : (
-            <p className="text-sm text-nh-text-secondary mt-1">
+            <p className="text-base text-nh-text-secondary">
               {bookingTime(order.scheduledAt, order.scheduleFlexibility)}
-              {order.matchedSummary && ` · ${order.matchedSummary.package.currency} ${order.matchedSummary.package.finalPrice.toFixed(2)}`}
+              {order.matchedSummary && `, ${order.matchedSummary.package.currency} ${order.matchedSummary.package.finalPrice.toFixed(2)}`}
             </p>
           )}
           {order.status === 'matched' && (
@@ -188,7 +183,7 @@ function OrderCard({ order, compact = false }: { order: OrderListItem; compact?:
         </div>
         <div className="ml-3 flex flex-col items-end gap-1">
           <span
-            className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors.bg} ${statusColors.text}`}
+            className={`rounded-md px-2.5 py-1 text-sm font-bold ${statusColors.bg} ${statusColors.text}`}
           >
             {statusLabel}
           </span>

@@ -45,7 +45,6 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
     : undefined;
 
   const kept = keptAnswers(draft);
-  const hasPreselection = !!(draft.serviceId || draft.packageId);
 
   useEffect(() => {
     if (!draft.serviceCatalogId && !draft.serviceId) return;
@@ -160,47 +159,20 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-nh-text mb-1">Service Details</h2>
-        <p className="text-sm text-nh-text-secondary">
+        <h2 className="mb-1 text-2xl font-extrabold text-nh-text">Service Details</h2>
+        <p className="text-base text-nh-text-secondary">
           Describe your service need and attach relevant photos
         </p>
       </div>
 
-      {/* Service/package info card when preselected */}
-      {hasPreselection && (
-        <NHCard>
-          <div className="p-4 flex items-start gap-3">
-            <span className="text-xl mt-0.5">{draft.packageId ? '📦' : '📋'}</span>
-            <div className="flex-1 min-w-0">
-              <div className="text-xs text-nh-text-muted uppercase tracking-wide">
-                {draft.packageId ? 'Selected Package' : 'Selected Service'}
-              </div>
-              <div className="text-sm font-semibold text-nh-text">
-                {draft.packageName ?? draft.serviceName ?? '—'}
-              </div>
-              {draft.packageId && draft.serviceName && (
-                <div className="text-xs text-nh-text-secondary mt-0.5">
-                  Category: {draft.serviceName}
-                </div>
-              )}
-              {draft.categoryName && (
-                <div className="text-xs text-nh-text-secondary mt-0.5">
-                  {draft.categoryName}
-                </div>
-              )}
-            </div>
-          </div>
-        </NHCard>
-      )}
-
       {/* Description */}
       <div>
-        <label htmlFor="order-desc" className="block text-sm font-medium text-nh-text-secondary mb-1.5">
+        <label htmlFor="order-desc" className="block text-base font-medium text-nh-text-secondary mb-1.5">
           Description <span className="text-nh-danger">*</span>
         </label>
         <textarea
           id="order-desc"
-          className="w-full rounded-nh-input bg-nh-surface px-4 py-3 text-sm text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary min-h-[100px] resize-y"
+          className="w-full rounded-nh-input bg-nh-surface px-4 py-3 text-base text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary min-h-[100px] resize-y"
           placeholder={draft.serviceName
             ? `Describe your specific needs for "${draft.serviceName}" (e.g., size, scope, timeline)`
             : "Describe the service you need in detail (e.g., 'Need a living room painted, walls only, approx 250 sq ft')"
@@ -211,26 +183,26 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
         />
         <div className="flex justify-between mt-1">
           {descError ? (
-            <p className="text-xs text-nh-danger">{descError}</p>
+            <p className="text-sm text-nh-danger">{descError}</p>
           ) : (
             <span />
           )}
-          <span className={`text-xs ${descLength >= MIN_DESC_LENGTH ? 'text-nh-success' : 'text-nh-text-muted'}`}>
+          <span className={`text-sm ${descLength >= MIN_DESC_LENGTH ? 'text-nh-success' : 'text-nh-text-muted'}`}>
             {descLength}/{MIN_DESC_LENGTH} min
           </span>
         </div>
         {formErrors.description && (
-          <p className="text-xs text-nh-danger mt-1">{formErrors.description}</p>
+          <p className="text-sm text-nh-danger mt-1">{formErrors.description}</p>
         )}
       </div>
 
       {/* Photo Upload */}
       <div>
-        <p className="text-sm font-medium text-nh-text-secondary mb-2">
-          Photos <span className="text-nh-text-muted text-xs">(up to {MAX_PHOTOS})</span>
+        <p className="text-base font-medium text-nh-text-secondary mb-2">
+          Photos <span className="text-nh-text-muted text-sm">(up to {MAX_PHOTOS})</span>
         </p>
         {uploadError && (
-          <p className="text-xs text-nh-danger mb-2" role="alert">{uploadError}</p>
+          <p className="text-sm text-nh-danger mb-2" role="alert">{uploadError}</p>
         )}
         {photos.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-3">
@@ -286,13 +258,13 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
       {questionnaire.length > 0 && (
         <NHCard>
           <div className="p-4 space-y-3">
-            <p className="text-sm font-medium text-nh-text-secondary">Additional Details</p>
+            <p className="text-base font-medium text-nh-text-secondary">Additional Details</p>
             {questionnaire.map((field) => {
               const err = formErrors[field.id];
               const currentValue = draft[field.id as keyof OrderDraft];
               if (field.id in kept) {
                 return (
-                  <p key={field.id} className="text-sm text-nh-text">
+                  <p key={field.id} className="text-base text-nh-text">
                     {field.label}: {answerText(kept[field.id], field.options)}{' '}
                     <span className="text-nh-text-muted">(as in your earlier order)</span>
                   </p>
@@ -301,12 +273,12 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
               if (field.type === 'select') {
                 return (
                   <div key={field.id}>
-                    <label htmlFor={`q-${field.id}`} className="block text-sm font-medium text-nh-text-secondary mb-1.5">
+                    <label htmlFor={`q-${field.id}`} className="block text-base font-medium text-nh-text-secondary mb-1.5">
                       {field.label}{field.required && <span className="text-nh-danger"> *</span>}
                     </label>
                     <select
                       id={`q-${field.id}`}
-                      className="w-full rounded-nh-input bg-nh-surface px-4 py-3 text-sm text-nh-text border border-nh-border transition-colors focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary"
+                      className="w-full rounded-nh-input bg-nh-surface px-4 py-3 text-base text-nh-text border border-nh-border transition-colors focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary"
                       value={typeof currentValue === 'string' ? currentValue : ''}
                       onChange={(e) => onUpdate({ [field.id]: e.target.value } as Partial<OrderDraft>)}
                     >
@@ -315,13 +287,13 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
                         <option key={o.value} value={o.value}>{o.label}</option>
                       ))}
                     </select>
-                    {err && <p className="text-xs text-nh-danger mt-1">{err}</p>}
+                    {err && <p className="text-sm text-nh-danger mt-1">{err}</p>}
                   </div>
                 );
               }
               if (field.type === 'boolean') {
                 return (
-                  <label key={field.id} className="flex items-center gap-2 text-sm text-nh-text">
+                  <label key={field.id} className="flex items-center gap-2 text-base text-nh-text">
                     <input
                       type="checkbox"
                       checked={String(currentValue) === 'true'}
@@ -334,34 +306,34 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
               if (field.type === 'date') {
                 return (
                   <div key={field.id}>
-                    <label htmlFor={`q-${field.id}`} className="block text-sm font-medium text-nh-text-secondary mb-1.5">
+                    <label htmlFor={`q-${field.id}`} className="block text-base font-medium text-nh-text-secondary mb-1.5">
                       {field.label}{field.required && <span className="text-nh-danger"> *</span>}
                     </label>
                     <input
                       id={`q-${field.id}`}
                       type="date"
-                      className="w-full rounded-nh-input bg-nh-surface px-4 py-3 text-sm text-nh-text border border-nh-border"
+                      className="w-full rounded-nh-input bg-nh-surface px-4 py-3 text-base text-nh-text border border-nh-border"
                       value={typeof currentValue === 'string' ? currentValue : ''}
                       onChange={(e) => onUpdate({ [field.id]: e.target.value } as Partial<OrderDraft>)}
                     />
-                    {err && <p className="text-xs text-nh-danger mt-1">{err}</p>}
+                    {err && <p className="text-sm text-nh-danger mt-1">{err}</p>}
                   </div>
                 );
               }
               if (field.type === 'textarea') {
                 return (
                   <div key={field.id}>
-                    <label htmlFor={`q-${field.id}`} className="block text-sm font-medium text-nh-text-secondary mb-1.5">
+                    <label htmlFor={`q-${field.id}`} className="block text-base font-medium text-nh-text-secondary mb-1.5">
                       {field.label}{field.required && <span className="text-nh-danger"> *</span>}
                     </label>
                     <textarea
                       id={`q-${field.id}`}
                       rows={3}
-                      className="w-full rounded-nh-input bg-nh-surface px-4 py-3 text-sm text-nh-text border border-nh-border"
+                      className="w-full rounded-nh-input bg-nh-surface px-4 py-3 text-base text-nh-text border border-nh-border"
                       value={typeof currentValue === 'string' ? currentValue : ''}
                       onChange={(e) => onUpdate({ [field.id]: e.target.value } as Partial<OrderDraft>)}
                     />
-                    {err && <p className="text-xs text-nh-danger mt-1">{err}</p>}
+                    {err && <p className="text-sm text-nh-danger mt-1">{err}</p>}
                   </div>
                 );
               }

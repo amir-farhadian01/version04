@@ -17,7 +17,7 @@ test.describe('Order Wizard — Multi-Step Flow', () => {
     await page.goto(`${CLIENT_URL}/order/new`, { waitUntil: 'networkidle' })
 
     // Verify the page renders content (heading or auth redirect)
-    const heading = page.getByText('New Service Order')
+    const heading = page.getByText(/step \d of 4/i)
     const loginPage = page.getByText(/login|sign in|email/i)
 
     const hasHeading = await heading.isVisible().catch(() => false)
