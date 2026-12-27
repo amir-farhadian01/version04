@@ -1,5 +1,6 @@
 import { OrderStatus } from '@prisma/client';
 import prisma from './db.js';
+import { customerNameForBusiness, customerPickedBusiness } from './customerContact.js';
 
 function customerLabel(c: {
   displayName: string | null;
@@ -102,6 +103,7 @@ export async function buildProviderWorkspaceFinance(
         customer: {
           select: { displayName: true, firstName: true, lastName: true, email: true },
         },
+        jobRecord: { select: { id: true } },
         matchedPackage: { select: { finalPrice: true, currency: true } },
         orderContract: {
           include: {
@@ -192,7 +194,7 @@ export async function buildProviderWorkspaceFinance(
     const { amount, currency } = resolveOrderAmount(o);
     return {
       orderId: o.id,
-      customerLabel: customerLabel(o.customer),
+      customerLabel: customerPickedBusiness(o) ? customerLabel(o.customer) : customerNameForBusiness(o.customer, false),
       serviceName: o.serviceCatalog.name?.trim() || '—',
       amount,
       currency,

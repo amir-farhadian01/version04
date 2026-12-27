@@ -37,7 +37,7 @@ import {
 import {
   assertWorkspaceCrmAccess,
   assertWorkspaceMember,
-  listMyWorkspaces,
+  listMyBusinessWorkspaces,
   WorkspaceAccessError,
 } from '../lib/workspaceAccess.js';
 import {
@@ -89,6 +89,7 @@ import {
   RebookingRefusedError,
   requireRebookableOrder,
 } from '../lib/rebooking.js';
+import { customerForBusiness, customerPickedBusiness, hideContactInOrder } from '../lib/customerContact.js';
 import { MatchChangedError, recordNobodyFound, refuseMatch, searchAgain } from '../lib/matchRefusal.js';
 import { generateInvoicePdf, getInvoiceFilename } from '../lib/invoiceGenerator.js';
 import { z } from 'zod';
@@ -143,7 +144,7 @@ async function canViewOrderAsMatchedParty(
   if (order.matchedProviderId && order.matchedProviderId === userId) return true;
   if (!order.matchedWorkspaceId) return false;
   try {
-    await assertWorkspaceMember(userId, order.matchedWorkspaceId);
+    await assertWorkspaceCrmAccess(userId, order.matchedWorkspaceId);
     return true;
   } catch (e) {
     if (e instanceof WorkspaceAccessError) return false;
@@ -1679,7 +1680,7 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
     const page = parseIntDefault(pickQueryStr(req.query, 'page'), 1, 1, 1_000_000);
     const pageSize = parseIntDefault(pickQueryStr(req.query, 'pageSize'), 20, 1, 100);
 
-    const workspaces = await listMyWorkspaces(userId);
+    const workspaces = await listMyBusinessWorkspaces(userId);
     const workspaceIds = workspaces.map((w) => w.id);
 
     const attemptScope: Prisma.OrderWhereInput =
@@ -1728,6 +1729,15 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
           assignedStaff: {
             select: { id: true, displayName: true, firstName: true, lastName: true, avatarUrl: true },
           },
+          customer: { select: { displayName: true, firstName: true, lastName: true, avatarUrl: true } },
+          jobRecord: { select: { id: true } },
+          matchAttempts: {
+            where: {
+              workspaceId: { in: workspaceIds },
+              status: { in: [MatchAttemptStatus.invited, MatchAttemptStatus.accepted] },
+            },
+            select: { status: true, providerId: true },
+          },
         },
         orderBy: { updatedAt: 'desc' },
         skip,
@@ -1750,11 +1760,23 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
     const timeProposals = await newestTimeProposals(rows);
     const items = await Promise.all(
       rows.map(async (r) => {
+        const isMine =
+          r.matchedProviderId === userId ||
+          (r.matchedWorkspaceId !== null && workspaceIds.includes(r.matchedWorkspaceId));
+        const picked = isMine && customerPickedBusiness(r);
         const base = await orderToCustomerJson(r);
         const cid = r.serviceCatalog.categoryId;
         const breadcrumb = cid ? crumbCache.get(cid) ?? [] : [];
+        const attempts = r.matchAttempts ?? [];
         return {
-          ...base,
+          ...(picked ? base : hideContactInOrder(base)),
+          customer: r.customer ? customerForBusiness(r.customer, picked) : null,
+          // An invitation that this user can still answer, or one that waits for the customer.
+          invitationStatus: attempts.some((a) => a.status === MatchAttemptStatus.invited && a.providerId === userId)
+            ? 'invited'
+            : attempts.some((a) => a.status === MatchAttemptStatus.accepted)
+              ? 'accepted'
+              : null,
           cancelledBy: cancelledBy.get(r.id) ?? null,
           timeProposal: timeProposals.get(r.id) ?? null,
           serviceCatalog: {
@@ -2332,7 +2354,9 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
     }
     const resolved = await resolveWizardSchema(order);
     const payment = await getOrderPaymentSummary(order.id);
-    const base = await orderToCustomerJson(order);
+    const everything = order.customerId === userId || canViewOrderAsStaff(role) || customerPickedBusiness(order);
+    const full = await orderToCustomerJson(order);
+    const base = everything ? full : hideContactInOrder(full);
     const cancelledBy = order.status === OrderStatus.cancelled
       ? (await cancelledByOf([order.id])).get(order.id) ?? null
       : null;

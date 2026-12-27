@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
+import { customerForBusiness, customerPickedBusiness, hideContactInOrder } from '../lib/customerContact.js';
 import prisma from '../lib/db.js';
 import { authenticate } from '../lib/auth.middleware.js';
 
@@ -175,7 +176,8 @@ router.get(
           include: {
             order: {
               select: {
-                id: true, status: true, description: true, scheduledAt: true, address: true,
+                id: true, status: true, orderKind: true, description: true, scheduledAt: true, address: true,
+                jobRecord: { select: { id: true } },
                 serviceCatalog: { select: { name: true, category: true } },
                 customer: { select: { id: true, firstName: true, avatarUrl: true } },
               },
@@ -187,7 +189,16 @@ router.get(
         prisma.subcontractorAssignment.count({ where }),
       ]);
 
-      res.json({ data: items, total, page: Number(page), pageSize: Number(pageSize) });
+      // A subcontractor receives the address and the name after it accepted, not with the question.
+      const data = items.map((item) => {
+        const picked = customerPickedBusiness(item.order) && !['pending', 'rejected'].includes(item.status);
+        const { jobRecord: _job, customer, ...order } = item.order;
+        return {
+          ...item,
+          order: { ...(picked ? order : hideContactInOrder(order)), customer: customerForBusiness(customer, picked) },
+        };
+      });
+      res.json({ data, total, page: Number(page), pageSize: Number(pageSize) });
     } catch (error) {
       next(error);
     }
@@ -219,7 +230,8 @@ router.get(
           include: {
             order: {
               select: {
-                id: true, status: true, description: true, scheduledAt: true, address: true,
+                id: true, status: true, orderKind: true, description: true, scheduledAt: true, address: true,
+                jobRecord: { select: { id: true } },
                 serviceCatalog: { select: { name: true, category: true } },
               },
             },
@@ -230,7 +242,11 @@ router.get(
         prisma.subcontractorAssignment.count({ where }),
       ]);
 
-      res.json({ data: items, total, page: Number(page), pageSize: Number(pageSize) });
+      const data = items.map((item) => {
+        const { jobRecord: _job, ...order } = item.order;
+        return { ...item, order: customerPickedBusiness(item.order) ? order : hideContactInOrder(order) };
+      });
+      res.json({ data, total, page: Number(page), pageSize: Number(pageSize) });
     } catch (error) {
       next(error);
     }

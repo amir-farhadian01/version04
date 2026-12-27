@@ -66,12 +66,12 @@ export function assertMayCancel(
 /** One at a time per order: looking for another business, or cancelling. */
 export const orderSearchLockKey = (orderId: string): string => JSON.stringify(['order-search', orderId]);
 
-/** Nobody can approve or rely on what the business sent. */
+/** Nobody can approve or rely on what the business wrote; the next business starts with its own draft. */
 export async function closeContracts(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
   await tx.contractVersion.updateMany({
     where: {
       contract: { orderId },
-      status: { in: [ContractVersionStatus.sent, ContractVersionStatus.approved] },
+      status: { in: [ContractVersionStatus.draft, ContractVersionStatus.sent, ContractVersionStatus.approved] },
     },
     data: { status: ContractVersionStatus.superseded },
   });

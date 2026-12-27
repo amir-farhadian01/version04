@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { BaseOrderStatus, OrderKind, OrderStatus, Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
+import { customerPickedBusiness, hideContactInOrder } from '../lib/customerContact.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { JobStartRefusedError, closeTimeProposal, finishJob, hasWorkStarted, startJob } from '../lib/orderJob.js';
 import { assertWorkspaceCrmAccess, assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
@@ -619,7 +620,10 @@ customBundleOrdersRoutes.patch(
         return updated;
       });
 
-      res.json({ status: 'success', data: updatedOrder });
+      res.json({
+        status: 'success',
+        data: customerPickedBusiness(updatedOrder) ? updatedOrder : hideContactInOrder(updatedOrder),
+      });
     } catch (err) {
       handleRouteError(res, err);
     }
@@ -648,7 +652,7 @@ customBundleOrdersRoutes.get(
           res.status(403).json({ status: 'error', error: 'Forbidden' });
           return;
         }
-        await assertWorkspaceMember(req.user!.userId, order.matchedWorkspaceId);
+        await assertWorkspaceCrmAccess(req.user!.userId, order.matchedWorkspaceId);
       }
 
       res.json({

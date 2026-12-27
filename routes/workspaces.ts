@@ -36,6 +36,15 @@ import { autoMatchOffer } from '../lib/matching/orchestrator.js';
 import { refusedPackageIds } from '../lib/matchRefusal.js';
 import { expireStaleAttempts, replaceAttempt } from '../lib/matching/roundRobin.js';
 import { computePackageMargin } from '../lib/packageMargin.js';
+import { closeContracts } from '../lib/orderCancellation.js';
+import { MATCH_DECLINED_ACTION } from '../lib/orderJob.js';
+import {
+  customerForBusiness,
+  customerNameForBusiness,
+  customerPickedBusiness,
+  hideContactInOrder,
+  pickedWorkspaceWhere,
+} from '../lib/customerContact.js';
 import {
   assertBookingModeAllowedForCatalog,
   assertWorkspaceMember,
@@ -368,6 +377,9 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
         select: {
           id: true,
           status: true,
+          orderKind: true,
+          address: true,
+          jobRecord: { select: { id: true } },
           description: true,
           createdAt: true,
           updatedAt: true,
@@ -412,8 +424,6 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
       o.orderContract?.currentVersion?.amount ?? o.matchedPackage?.finalPrice ?? 0;
     const currencyOf = (o: OrderRow): string =>
       o.orderContract?.currentVersion?.currency ?? o.matchedPackage?.currency ?? 'CAD';
-    const customerNameOf = (c: { displayName: string | null; firstName: string | null; lastName: string | null }): string =>
-      (c.displayName ?? `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim()) || 'Unknown';
 
     // Pipeline: per-status count + volume (canonical status order first)
     const canonicalStatuses: string[] = [
@@ -439,7 +449,9 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
     const recentOrders = orderRows.slice(0, 8).map((o) => ({
       id: o.id,
       title: o.serviceCatalog.name,
-      description: o.description,
+      description: customerPickedBusiness(o)
+        ? o.description
+        : hideContactInOrder({ description: o.description, address: o.address }).description,
       total: amountOf(o),
       status: o.status,
       createdAt: o.createdAt.toISOString(),
@@ -448,7 +460,7 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
     const upcomingAppointments = upcomingRows.map((a) => ({
       id: a.id,
       title: a.serviceCatalog.name,
-      customerName: customerNameOf(a.customer),
+      customerName: customerNameForBusiness(a.customer, true),
       scheduledAt: a.scheduledAt?.toISOString() ?? '',
       status: a.status,
     }));
@@ -465,7 +477,7 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
 
     const customerMap = new Map<string, { userId: string; displayName: string | null; totalSpent: number; orderCount: number }>();
     for (const o of orderRows) {
-      if (!o.customer?.id) continue;
+      if (!o.customer?.id || !customerPickedBusiness(o)) continue;
       const entry = customerMap.get(o.customer.id) ?? {
         userId: o.customer.id,
         displayName: o.customer.displayName,
@@ -527,6 +539,20 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
 
 // --- Inbox (offer match attempts) ---
 
+function pickedThisWorkspace(
+  offer: Parameters<typeof customerPickedBusiness>[0] & { matchedWorkspaceId: string | null },
+  workspaceId: string,
+): boolean {
+  return offer.matchedWorkspaceId === workspaceId && customerPickedBusiness(offer);
+}
+
+/** The schema tells which answers are contact details; the list itself does not send it. */
+function orderForInbox<T extends object>(picked: boolean, order: T, schemaSnapshot: unknown): T {
+  if (picked) return order;
+  const { schemaSnapshot: _schema, ...shown } = hideContactInOrder({ ...order, schemaSnapshot });
+  return ('schemaSnapshot' in order ? { ...shown, schemaSnapshot } : shown) as T;
+}
+
 async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
   try {
     await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
@@ -587,6 +613,7 @@ async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
                   currentVersion: { select: { status: true } },
                 },
               },
+              jobRecord: { select: { id: true } },
             },
           },
         },
@@ -596,7 +623,9 @@ async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
       total,
       page,
       pageSize,
-      items: rows.map((a) => ({
+      items: rows.map((a) => {
+        const picked = pickedThisWorkspace(a.offer, req.params.id);
+        return {
         id: a.id,
         providerId: a.providerId,
         workspaceId: a.workspaceId,
@@ -613,7 +642,7 @@ async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
         lostFeedback: a.lostFeedback ?? null,
         metadata: a.metadata,
         package: a.package,
-        order: {
+        order: orderForInbox(picked, {
           id: a.offer.id,
           customerId: a.offer.customerId,
           serviceCatalogId: a.offer.serviceCatalogId,
@@ -634,10 +663,11 @@ async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
           contractSummary: a.offer.orderContract?.currentVersion
             ? { currentVersionStatus: a.offer.orderContract.currentVersion.status }
             : null,
-        },
-        customer: a.offer.customer,
+        }, a.offer.schemaSnapshot),
+        customer: customerForBusiness(a.offer.customer, picked),
         serviceCatalog: a.offer.serviceCatalog,
-      })),
+        };
+      }),
     });
   } catch (err: unknown) {
     if (isWorkspaceAccessError(err)) {
@@ -701,6 +731,7 @@ router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
                 currentVersion: { select: { status: true } },
               },
             },
+            jobRecord: { select: { id: true } },
           },
         },
       },
@@ -708,6 +739,7 @@ router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
     if (!row) {
       return res.status(404).json({ error: 'Attempt not found' });
     }
+    const picked = pickedThisWorkspace(row.offer, req.params.id);
     res.json({
       id: row.id,
       providerId: row.providerId,
@@ -725,7 +757,7 @@ router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
       lostFeedback: row.lostFeedback ?? null,
       metadata: row.metadata,
       package: row.package,
-      order: {
+      order: orderForInbox(picked, {
         id: row.offer.id,
         customerId: row.offer.customerId,
         serviceCatalogId: row.offer.serviceCatalogId,
@@ -751,8 +783,8 @@ router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
         contractSummary: row.offer.orderContract?.currentVersion
           ? { currentVersionStatus: row.offer.orderContract.currentVersion.status }
           : null,
-      },
-      customer: row.offer.customer,
+      }, row.offer.schemaSnapshot),
+      customer: customerForBusiness(row.offer.customer, picked),
       serviceCatalog: row.offer.serviceCatalog,
     });
   } catch (err: unknown) {
@@ -964,11 +996,12 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
           data,
         });
         if (reply.count !== 1) throw new MatchedInboxReplyConflict();
+        await closeContracts(tx, currentAttempt.offerId);
       }
       await tx.auditLog.create({
         data: {
           actorId: req.user!.userId,
-          action: 'ORDER_PROVIDER_DECLINED',
+          action: MATCH_DECLINED_ACTION,
           resourceType: 'order',
           resourceId: currentAttempt.offerId,
           metadata: { attemptId: currentAttempt.id, reason } as Prisma.InputJsonValue,
@@ -2199,9 +2232,7 @@ router.get('/:id/crm/clients', async (req: AuthRequest, res: Response) => {
 
     // Get distinct customers who have orders in this workspace
     const orders = await prisma.order.findMany({
-      where: {
-        matchedWorkspaceId: req.params.id,
-      },
+      where: pickedWorkspaceWhere(req.params.id),
       select: { customerId: true },
       distinct: ['customerId'],
     });
@@ -2232,7 +2263,7 @@ router.get('/:id/crm/clients', async (req: AuthRequest, res: Response) => {
       customers.map(async (c) => {
         const [orderCount, spentAgg] = await Promise.all([
           prisma.order.count({
-            where: { matchedWorkspaceId: req.params.id, customerId: c.id },
+            where: { ...pickedWorkspaceWhere(req.params.id), customerId: c.id },
           }),
           prisma.invoice.aggregate({
             where: { workspaceId: req.params.id, customerId: c.id, status: 'PAID', archivedAt: null },
@@ -2272,7 +2303,7 @@ router.get('/:id/crm/clients/:customerId', async (req: AuthRequest, res: Respons
     }
 
     const orders = await prisma.order.findMany({
-      where: { matchedWorkspaceId: req.params.id, customerId: req.params.customerId },
+      where: { ...pickedWorkspaceWhere(req.params.id), customerId: req.params.customerId },
       include: {
         serviceCatalog: { select: { id: true, name: true } },
         invoice: { select: { id: true, status: true, total: true, createdAt: true, workspaceId: true } },

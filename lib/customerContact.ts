@@ -1,0 +1,153 @@
+import { OrderKind, OrderStatus, type Prisma } from '@prisma/client';
+
+/**
+ * A business receives the contact details of a customer only after the customer picked it.
+ * Before that it sees the first name, the area and what the job needs.
+ * Every answer to a business that holds data of a customer goes through this file.
+ */
+
+const PICKED_STATUSES: readonly OrderStatus[] = [
+  OrderStatus.contracted,
+  OrderStatus.paid,
+  OrderStatus.in_progress,
+  OrderStatus.completed,
+  OrderStatus.disputed,
+  OrderStatus.closed,
+];
+
+type PickableOrder = {
+  status: OrderStatus;
+  orderKind?: OrderKind | null;
+  jobRecord?: object | null;
+};
+
+/**
+ * True when the customer picked the business this order is matched to; the caller checks that
+ * it is the business that asks. A match (`matched`) still waits for the customer. A custom
+ * bundle names its business from the start. A cancelled order was a booking when it has a job.
+ */
+export function customerPickedBusiness(order: PickableOrder): boolean {
+  if (order.status === OrderStatus.cancelled) return Boolean(order.jobRecord);
+  return order.orderKind === OrderKind.custom_bundle || PICKED_STATUSES.includes(order.status);
+}
+
+/** The same rule as a filter: orders whose customer picked this workspace. */
+export function pickedWorkspaceWhere(workspaceId: string): Prisma.OrderWhereInput {
+  return {
+    matchedWorkspaceId: workspaceId,
+    OR: [
+      { status: { in: [...PICKED_STATUSES] } },
+      { status: OrderStatus.cancelled, jobRecord: { isNot: null } },
+      { orderKind: OrderKind.custom_bundle, status: { not: OrderStatus.cancelled } },
+    ],
+  };
+}
+
+const COUNTRY = /^(canada|ca)$/i;
+const POSTAL_CODE = /\b[a-z]\d[a-z][\s-]?\d[a-z]\d\b/gi;
+const STREET_NAME =
+  /(^(rue|avenue|av|boulevard|boul|chemin|ch|route|place|allée|montée|rang)\.?\s)|(\s(street|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|way|court|ct|crescent|cres|place|pl|circle|cir|highway|hwy|parkway|pkwy|terrace|trail|square|sq)\.?(\s(n|s|e|w|ne|nw|se|sw|north|south|east|west))?$)/i;
+
+/** City and province of an address written by hand. Empty when they cannot be told from the street. */
+export function areaOfAddress(address: string | null | undefined): string {
+  const parts = (address ?? '')
+    .split(/[,\n]/)
+    .slice(1) // The first part is the street, also when it has no number.
+    .map((part) => part.replace(POSTAL_CODE, '').trim())
+    .filter((part) => part && !/\d/.test(part) && !STREET_NAME.test(part) && !COUNTRY.test(part));
+  return parts.slice(-2).join(', ');
+}
+
+const EMAIL = /[\w.%+-]+@[\w-]+(\.[\w-]+)+/g;
+const PHONE = /(?<![\w/.-])(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?![\w-])/g;
+const HIDDEN = '•••';
+
+/** Free text of the customer, without an email, a phone number or the address of the order. */
+function hideInText(text: string, address: string | null | undefined): string {
+  let shown = text.replace(EMAIL, HIDDEN).replace(PHONE, HIDDEN).replace(POSTAL_CODE, HIDDEN);
+  const street = (address ?? '').split(/[,\n]/)[0]!.trim();
+  for (const known of [address?.trim() ?? '', street]) {
+    if (known.length < 5) continue;
+    const literal = known.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    shown = shown.replace(new RegExp(literal, 'gi'), HIDDEN);
+  }
+  return shown;
+}
+
+const CONTACT_FIELD = /phone|mobile|e-?mail|courriel|téléphone|address|adresse|postal|street|surname|last.?name|full.?name/i;
+
+/** Questions of the form that ask for contact details, by their type or their label. */
+function contactFieldIds(schema: unknown): Set<string> {
+  const fields = (schema as { fields?: unknown } | null)?.fields;
+  if (!Array.isArray(fields)) return new Set();
+  return new Set(
+    (fields as Array<{ id?: unknown; type?: unknown; label?: unknown }>)
+      .filter((field) => field?.type === 'address' || CONTACT_FIELD.test(String(field?.label ?? '')))
+      .map((field) => String(field.id)),
+  );
+}
+
+function hideInAnswers(value: unknown, address: string | null | undefined, hiddenIds: Set<string>): unknown {
+  if (typeof value === 'string') return hideInText(value, address);
+  if (Array.isArray(value)) return value.map((item) => hideInAnswers(item, address, hiddenIds));
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !hiddenIds.has(key) && !CONTACT_FIELD.test(key))
+      .map(([key, item]) => [key, hideInAnswers(item, address, hiddenIds)]),
+  );
+}
+
+type OrderWithPlace = {
+  address?: string | null;
+  description?: string | null;
+  answers?: unknown;
+  schemaSnapshot?: unknown;
+};
+
+/** What a business may see of an order before the customer picked it. Other fields stay as they are. */
+export function hideContactInOrder<T extends OrderWithPlace>(order: T): T {
+  const { address } = order;
+  const has = (key: string) => key in order;
+  return {
+    ...order,
+    ...(has('address') ? { address: areaOfAddress(address) } : {}),
+    ...(has('locationLat') ? { locationLat: null } : {}),
+    ...(has('locationLng') ? { locationLng: null } : {}),
+    // With the id the profile and the reviews of the customer could be opened.
+    ...(has('customerId') ? { customerId: null } : {}),
+    ...(typeof order.description === 'string' ? { description: hideInText(order.description, address) } : {}),
+    ...(typeof (order as { cancelReason?: unknown }).cancelReason === 'string'
+      ? { cancelReason: hideInText((order as { cancelReason?: string }).cancelReason!, address) }
+      : {}),
+    ...(has('answers')
+      ? { answers: hideInAnswers(order.answers, address, contactFieldIds(order.schemaSnapshot)) }
+      : {}),
+  };
+}
+
+type CustomerName = {
+  displayName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+};
+
+function firstNameOf(customer: CustomerName): string {
+  const first = (customer.firstName?.trim() || customer.displayName?.trim() || '').split(/\s+/)[0]!;
+  return !first || /[@\d]/.test(first) ? 'Customer' : first;
+}
+
+/** The customer as a business may see it: everything after the choice, the first name before it. */
+export function customerForBusiness<T extends CustomerName>(customer: T, picked: boolean): T {
+  if (picked) return customer;
+  const first = firstNameOf(customer);
+  const hidden = Object.fromEntries(Object.keys(customer).map((key) => [key, null]));
+  return { ...hidden, displayName: first, firstName: first } as unknown as T;
+}
+
+/** The name in lists and totals of a business. */
+export function customerNameForBusiness(customer: CustomerName, picked: boolean): string {
+  if (!picked) return firstNameOf(customer);
+  const full = `${customer.firstName ?? ''} ${customer.lastName ?? ''}`.trim();
+  return customer.displayName?.trim() || full || 'Unknown';
+}

@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { customerNameForBusiness, customerPickedBusiness } from '../lib/customerContact.js';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
@@ -100,6 +101,8 @@ router.get('/:workspaceId/dashboard', authenticate, async (req: AuthRequest, res
         select: {
           id: true,
           status: true,
+          orderKind: true,
+          jobRecord: { select: { id: true } },
           createdAt: true,
           updatedAt: true,
           customer: { select: { id: true, displayName: true, firstName: true, lastName: true, avatarUrl: true } },
@@ -201,7 +204,7 @@ router.get('/:workspaceId/dashboard', authenticate, async (req: AuthRequest, res
         status: o.status,
         amount: o.orderContract?.currentVersion?.amount ?? o.matchedPackage?.finalPrice ?? 0,
         currency: o.orderContract?.currentVersion?.currency ?? o.matchedPackage?.currency ?? 'CAD',
-        customerName: (o.customer.displayName ?? `${o.customer.firstName ?? ''} ${o.customer.lastName ?? ''}`.trim()) || 'Unknown',
+        customerName: customerNameForBusiness(o.customer, customerPickedBusiness(o)),
         createdAt: o.createdAt.toISOString(),
         updatedAt: o.updatedAt.toISOString(),
       })),
@@ -260,7 +263,7 @@ router.get('/:workspaceId/dashboard', authenticate, async (req: AuthRequest, res
         packageName: o.matchedPackage?.name ?? null,
         amount: o.orderContract?.currentVersion?.amount ?? o.matchedPackage?.finalPrice ?? 0,
         currency: o.orderContract?.currentVersion?.currency ?? o.matchedPackage?.currency ?? 'CAD',
-        customerName: (o.customer.displayName ?? `${o.customer.firstName ?? ''} ${o.customer.lastName ?? ''}`.trim()) || 'Unknown',
+        customerName: customerNameForBusiness(o.customer, customerPickedBusiness(o)),
         createdAt: o.createdAt.toISOString(),
         updatedAt: o.updatedAt.toISOString(),
       })),

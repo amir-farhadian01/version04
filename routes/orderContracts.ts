@@ -9,7 +9,8 @@ import prisma from '../lib/db.js';
 import { publish } from '../lib/bus.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { phaseFromStatus } from '../lib/orderPhase.js';
-import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { customerForBusiness, customerPickedBusiness, hideContactInOrder } from '../lib/customerContact.js';
+import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import { userHasActiveInboxAttemptForOrder } from '../lib/orderNegotiationAccess.js';
 import { generateContractDraft } from '../lib/contractDraft.js';
 import { analyzeMismatch } from '../lib/contractMismatchGuard.js';
@@ -96,7 +97,7 @@ async function sentByMatchedBusiness(
   if (sentById === order.matchedProviderId) return true;
   if (!order.matchedWorkspaceId) return false;
   try {
-    await assertWorkspaceMember(sentById, order.matchedWorkspaceId);
+    await assertWorkspaceCrmAccess(sentById, order.matchedWorkspaceId);
     return true;
   } catch (e) {
     if (e instanceof WorkspaceAccessError) return false;
@@ -121,20 +122,26 @@ async function resolveParticipantRole(
   if (order.matchedProviderId && uid === order.matchedProviderId) return 'provider';
   if (order.matchedWorkspaceId) {
     try {
-      await assertWorkspaceMember(uid, order.matchedWorkspaceId);
+      // The business side only: a member with the `client` role is a customer of the workspace.
+      await assertWorkspaceCrmAccess(uid, order.matchedWorkspaceId);
       return 'provider';
     } catch (e) {
-      if (e instanceof WorkspaceAccessError && e.statusCode === 404) {
-        // fall through — user may still be an invited workspace on another attempt
-      } else {
-        throw e;
-      }
+      if (!(e instanceof WorkspaceAccessError)) throw e;
     }
   }
-  if (!order.matchedProviderId && (await userHasActiveInboxAttemptForOrder(uid, order.id))) {
+  if (!order.matchedProviderId && (await userHasActiveInboxAttemptForOrder(uid, order.id, { businessSideOnly: true }))) {
     return 'invited_provider';
   }
   return 'forbidden';
+}
+
+type OrderForContracts = NonNullable<Awaited<ReturnType<typeof loadOrderForContracts>>>;
+
+/** The order as a business may read it and write it into a contract. */
+function orderForBusiness(order: OrderForContracts): OrderForContracts {
+  if (customerPickedBusiness(order)) return order;
+  const customer = { ...customerForBusiness(order.customer, false), id: order.customer.id, email: '' };
+  return { ...hideContactInOrder(order), customerId: order.customerId, customer };
 }
 
 function contractsGate(order: { matchedProviderId: string | null; status: OrderStatus }): {
@@ -184,9 +191,10 @@ router.get('/context', async (req: AuthRequest, res: Response) => {
   try {
     const orderId = req.params.orderId;
     if (!orderId) return res.status(400).json({ error: 'orderId is required' });
-    const order = await loadOrderForContracts(orderId);
-    if (!order) return res.status(404).json({ error: 'Order not found' });
-    const role = await resolveParticipantRole(order, req);
+    const loaded = await loadOrderForContracts(orderId);
+    if (!loaded) return res.status(404).json({ error: 'Order not found' });
+    const role = await resolveParticipantRole(loaded, req);
+    const order = role === 'customer' || role === 'admin' ? loaded : orderForBusiness(loaded);
     if (role === 'forbidden') return res.status(403).json({ error: 'Forbidden' });
     if (role === 'invited_provider') {
       const orderSummary = [
@@ -316,9 +324,10 @@ router.post('/draft-from-ai', async (req: AuthRequest, res: Response) => {
   try {
     const orderId = req.params.orderId;
     if (!orderId) return res.status(400).json({ error: 'orderId is required' });
-    const order = await loadOrderForContracts(orderId);
-    if (!order) return res.status(404).json({ error: 'Order not found' });
-    const role = await resolveParticipantRole(order, req);
+    const loaded = await loadOrderForContracts(orderId);
+    if (!loaded) return res.status(404).json({ error: 'Order not found' });
+    const role = await resolveParticipantRole(loaded, req);
+    const order = orderForBusiness(loaded);
     if (role === 'invited_provider') {
       return res.status(403).json({
         error: 'AI draft is available after your workspace is the matched provider.',
@@ -551,9 +560,10 @@ router.post('/draft-from-template', async (req: AuthRequest, res: Response) => {
   try {
     const orderId = req.params.orderId;
     if (!orderId) return res.status(400).json({ error: 'orderId is required' });
-    const order = await loadOrderForContracts(orderId);
-    if (!order) return res.status(404).json({ error: 'Order not found' });
-    const role = await resolveParticipantRole(order, req);
+    const loaded = await loadOrderForContracts(orderId);
+    if (!loaded) return res.status(404).json({ error: 'Order not found' });
+    const role = await resolveParticipantRole(loaded, req);
+    const order = orderForBusiness(loaded);
     if (role === 'invited_provider') {
       return res.status(403).json({
         error: 'Template drafts are available after your workspace is the matched provider.',

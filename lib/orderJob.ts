@@ -38,20 +38,23 @@ export class JobStartRefusedError extends Error {
 /** Audit entry of a customer who did not want the business that was found (`lib/matchRefusal.ts`). */
 export const MATCH_REFUSED_ACTION = 'ORDER_CUSTOMER_REFUSED_MATCH';
 
+/** Audit entry of a business that declined an invitation or a match. */
+export const MATCH_DECLINED_ACTION = 'ORDER_PROVIDER_DECLINED';
+
 /** A contract is optional, but one that was sent needs the customer's approval. */
 async function assertContractAllowsStart(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
   const all = await tx.contractVersion.findMany({
     where: { contract: { orderId } },
     select: { status: true, sentAt: true },
   });
-  // What a refused business sent does not bind the next one.
-  const refusal = all.length === 0 ? null : await tx.auditLog.findFirst({
-    where: { resourceType: 'order', resourceId: orderId, action: MATCH_REFUSED_ACTION },
+  // What an earlier business sent does not bind the next one, whoever ended that match.
+  const ending = all.length === 0 ? null : await tx.auditLog.findFirst({
+    where: { resourceType: 'order', resourceId: orderId, action: { in: [MATCH_REFUSED_ACTION, MATCH_DECLINED_ACTION] } },
     orderBy: { timestamp: 'desc' },
     select: { timestamp: true },
   });
-  const versions = refusal
-    ? all.filter(({ sentAt }) => sentAt === null || sentAt > refusal.timestamp)
+  const versions = ending
+    ? all.filter(({ sentAt }) => sentAt === null || sentAt > ending.timestamp)
     : all;
   const has = (status: ContractVersionStatus) => versions.some((version) => version.status === status);
   if (has(ContractVersionStatus.sent)) {

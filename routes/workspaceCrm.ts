@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { Router, Response } from 'express';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { pickedWorkspaceWhere } from '../lib/customerContact.js';
 import { assertWorkspaceCrmAccess, workspaceCrmCustomerScope, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 
 const router = Router();
@@ -58,7 +59,7 @@ router.get('/:workspaceId/crm/customers', authenticate, async (req: AuthRequest,
           avatarUrl: true,
           phone: true,
           ordersAsCustomer: {
-            where: { matchedWorkspaceId: workspaceId },
+            where: pickedWorkspaceWhere(workspaceId),
             select: {
               id: true,
               status: true,
@@ -152,7 +153,7 @@ router.get('/:workspaceId/crm/customers/:customerId', authenticate, async (req: 
 
     const [orders, notes] = await Promise.all([
       prisma.order.findMany({
-        where: { customerId, matchedWorkspaceId: workspaceId },
+        where: { customerId, ...pickedWorkspaceWhere(workspaceId) },
         include: {
           serviceCatalog: { select: { name: true } },
           matchedPackage: { select: { name: true, finalPrice: true, currency: true } },

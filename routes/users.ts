@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import bcrypt from 'bcrypt';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { isAdminRole } from '../lib/profileVisibility.js';
 import { setUserLocation } from '../lib/locationCache.js';
 import {
   normalizeUsername,
@@ -248,7 +249,10 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
       },
     });
     if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json(user);
+    // The email is a contact detail: the user and the administrators see it, nobody else.
+    const { email, ...profile } = user;
+    const seesEmail = user.id === req.user!.userId || isAdminRole(req.user!.role);
+    res.json(seesEmail ? { ...profile, email } : profile);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

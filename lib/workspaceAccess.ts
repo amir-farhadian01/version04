@@ -1,9 +1,10 @@
 import { BookingMode, type Prisma } from '@prisma/client';
 import prisma from './db.js';
+import { pickedWorkspaceWhere } from './customerContact.js';
 
-// CRM customer relationship matches the workspace's existing customer-list rule.
+/** Customers of a workspace: who picked it. A match that waits for the customer does not count. */
 export function workspaceCrmCustomerScope(workspaceId: string): Prisma.UserWhereInput {
-  return { ordersAsCustomer: { some: { matchedWorkspaceId: workspaceId } } };
+  return { ordersAsCustomer: { some: pickedWorkspaceWhere(workspaceId) } };
 }
 
 export type WorkspaceMemberRole = 'owner' | 'admin' | 'member' | 'staff' | 'client';
@@ -87,7 +88,7 @@ export async function assertInvoiceTargetsInWorkspace(
   }
   if (orderId) {
     const order = await prisma.order.findFirst({
-      where: { id: orderId, matchedWorkspaceId: workspaceId, ...(customerId ? { customerId } : {}) },
+      where: { id: orderId, ...pickedWorkspaceWhere(workspaceId), ...(customerId ? { customerId } : {}) },
       select: { id: true },
     });
     if (!order) throw new WorkspaceAccessError(404, 'Order not found in this workspace');
@@ -160,6 +161,11 @@ export async function listMyWorkspaces(userId: string): Promise<
   }
 
   return Array.from(byId.values());
+}
+
+/** Workspaces where the user is on the business side: not the ones where the user is a client. */
+export async function listMyBusinessWorkspaces(userId: string) {
+  return (await listMyWorkspaces(userId)).filter((workspace) => CRM_ROLES.has(normalizeMemberRole(workspace.role)));
 }
 
 const LOCKED_MODES = new Set<string>(['booking', 'direct_booking', 'hybrid', 'quote_first', 'walk_in']);
