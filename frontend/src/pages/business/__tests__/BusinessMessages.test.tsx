@@ -121,6 +121,7 @@ describe('actions of the business', () => {
     openMessages()
     expect(await screen.findByText('Accepted, waiting for the customer to choose')).toBeInTheDocument()
     expect(screen.getByText('Area: Toronto, ON')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Open Chat/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Accept|Decline/ })).not.toBeInTheDocument()
   })
 

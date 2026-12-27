@@ -349,7 +349,7 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
             )}
 
             {/* Action Buttons */}
-            {!isExpired && !confirmedLabel && offer.invitationStatus === 'invited' && (
+            {!isExpired && !confirmedLabel && (
               <>
                 {reasonOrderId === offer.id ? (
                   <ReasonForm
@@ -364,42 +364,46 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
                   />
                 ) : (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                    <button
-                      onClick={() => handleAccept(offer.id)}
-                      disabled={acting === 'accepting'}
-                      style={{
-                        flex: '1 1 calc(50% - 3px)',
-                        minWidth: 90,
-                        padding: '9px 0',
-                        borderRadius: 10,
-                        border: 'none',
-                        background: 'var(--primary)',
-                        color: '#fff',
-                        fontSize: 12,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        opacity: acting === 'accepting' ? 0.6 : 1,
-                      }}
-                    >
-                      {acting === 'accepting' ? 'Accepting...' : '✅ Accept'}
-                    </button>
-                    <button
-                      onClick={() => openReasonForm(offer.id)}
-                      style={{
-                        flex: '1 1 calc(50% - 3px)',
-                        minWidth: 90,
-                        padding: '9px 0',
-                        borderRadius: 10,
-                        border: '1px solid var(--border)',
-                        background: 'transparent',
-                        color: 'var(--text2)',
-                        fontSize: 12,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      ❌ Decline
-                    </button>
+                    {offer.invitationStatus === 'invited' && (
+                      <>
+                        <button
+                          onClick={() => handleAccept(offer.id)}
+                          disabled={acting === 'accepting'}
+                          style={{
+                            flex: '1 1 calc(50% - 3px)',
+                            minWidth: 90,
+                            padding: '9px 0',
+                            borderRadius: 10,
+                            border: 'none',
+                            background: 'var(--primary)',
+                            color: '#fff',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            opacity: acting === 'accepting' ? 0.6 : 1,
+                          }}
+                        >
+                          {acting === 'accepting' ? 'Accepting...' : '✅ Accept'}
+                        </button>
+                        <button
+                          onClick={() => openReasonForm(offer.id)}
+                          style={{
+                            flex: '1 1 calc(50% - 3px)',
+                            minWidth: 90,
+                            padding: '9px 0',
+                            borderRadius: 10,
+                            border: '1px solid var(--border)',
+                            background: 'transparent',
+                            color: 'var(--text2)',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ❌ Decline
+                        </button>
+                      </>
+                    )}
                     <button
                       onClick={() => {
                         window.open(`/orders/${offer.id}`, '_blank')
