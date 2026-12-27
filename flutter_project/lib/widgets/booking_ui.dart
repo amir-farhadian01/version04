@@ -42,9 +42,11 @@ String formatMoney(Object? amount, Object? currency) =>
 /// Date and time; the year is there when it is not this year.
 String formatDateTime(BuildContext context, DateTime time) {
   final material = MaterialLocalizations.of(context);
-  final date = time.year == DateTime.now().year
-      ? material.formatMediumDate(time)
-      : material.formatShortDate(time);
+  var date = material.formatMediumDate(time);
+  if (time.year != DateTime.now().year) {
+    final french = Localizations.localeOf(context).languageCode == 'fr';
+    date += '${french ? ' ' : ', '}${material.formatYear(time)}';
+  }
   return '$date, '
       '${material.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
 }

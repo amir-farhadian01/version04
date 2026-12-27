@@ -38,7 +38,8 @@ describePostgres('Contact details of the customer and contracts of the business 
   const [customer, owner, client, nextOwner] = [0, 1, 2, 3].map(() => crypto.randomUUID()) as [string, string, string, string];
   const email = (id: string) => `${id}@example.invalid`;
   const street = '12 Hidden Lane';
-  const secrets = [street, 'M5V 2T6', '416-555-0199', 'Lastname', '43.7123', email(customer), customer];
+  const phone = `416-555-${crypto.randomInt(1000, 9999)}`;
+  const secrets = [street, 'M5V 2T6', phone, 'Lastname', '43.7123', email(customer), customer];
   let catalog = '';
   let workspace = '';
   let nextWorkspace = '';
@@ -55,8 +56,8 @@ describePostgres('Contact details of the customer and contracts of the business 
       customerId: customer, serviceCatalogId: catalog, photos: [], scheduleFlexibility: 'asap', status,
       phase: status === OrderStatus.contracted ? 'job' : 'order',
       schemaSnapshot: { fields: [{ id: 'q1', type: 'text', label: 'Your phone' }, { id: 'q2', type: 'text', label: 'Car' }] },
-      answers: { q1: '416-555-0199', q2: 'Blue car' },
-      description: `Please call 416-555-0199 or come to ${street}.`,
+      answers: { q1: phone, q2: 'Blue car' },
+      description: `Please call ${phone} or come to ${street}.`,
       address: `${street}, Toronto, ON M5V 2T6`, locationLat: 43.7123, locationLng: -79.4123,
       ...(matched ? { matchedProviderId: owner, matchedWorkspaceId: workspace, matchedPackageId: packages[workspace]! } : {}),
       ...(status === OrderStatus.contracted ? { jobRecord: { create: { status: 'scheduled' } } } : {}),
@@ -81,7 +82,7 @@ describePostgres('Contact details of the customer and contracts of the business 
       await prisma.user.create({ data: {
         id, email: email(id), normalizedEmail: email(id), password: 'synthetic', role: 'customer', isVerified: true, status: 'active',
         onboardingInterests: [], displayName: 'Business person',
-        ...(id === customer ? { firstName: 'Firstname', lastName: 'Lastname', displayName: 'Firstname Lastname', phone: '416-555-0199' } : {}),
+        ...(id === customer ? { firstName: 'Firstname', lastName: 'Lastname', displayName: 'Firstname Lastname', phone: phone } : {}),
       } });
     }
     catalog = (await prisma.serviceCatalog.create({ data: { name: suffix, category: 'test', slug: suffix } })).id;
@@ -142,7 +143,7 @@ describePostgres('Contact details of the customer and contracts of the business 
     const full = `${street}, Toronto, ON M5V 2T6`;
     expect(await exact()).toEqual([full, 'Firstname Lastname', full]);
     expect((await get(`workspaces/${workspace}/inbox/${attemptId}`)).body).toMatchObject({ order: { address: full } });
-    expect(JSON.stringify((await get(`workspaces/${workspace}/crm/customers`)).body)).toContain('416-555-0199');
+    expect(JSON.stringify((await get(`workspaces/${workspace}/crm/customers`)).body)).toContain(phone);
     expect((await post(`orders/${id}/cancel`, customer, { reason: 'Changed my plans' })).status).toBe(200);
     expect((await get(`orders/${id}`)).body.address).toBe(full);
   });

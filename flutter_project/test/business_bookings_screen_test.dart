@@ -202,6 +202,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
     final year = DateTime.now().year;
     expect(
       formatDateTime(context, DateTime(year + 1, 1, 5, 10)),

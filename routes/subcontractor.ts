@@ -192,7 +192,7 @@ router.get(
       // A subcontractor receives the address and the name after it accepted, not with the question.
       const data = items.map((item) => {
         const picked = customerPickedBusiness(item.order) && !['pending', 'rejected'].includes(item.status);
-        const { jobRecord: _job, customer, ...order } = item.order;
+        const { customer, ...order } = { ...item.order, jobRecord: undefined };
         return {
           ...item,
           order: { ...(picked ? order : hideContactInOrder(order)), customer: customerForBusiness(customer, picked) },
@@ -243,7 +243,7 @@ router.get(
       ]);
 
       const data = items.map((item) => {
-        const { jobRecord: _job, ...order } = item.order;
+        const order = { ...item.order, jobRecord: undefined };
         return { ...item, order: customerPickedBusiness(item.order) ? order : hideContactInOrder(order) };
       });
       res.json({ data, total, page: Number(page), pageSize: Number(pageSize) });
