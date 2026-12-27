@@ -4,6 +4,7 @@ import '../widgets/status_bar.dart';
 import '../services/auth_service.dart';
 import '../services/api_service.dart';
 import '../services/social_sign_in.dart';
+import '../widgets/account_dialogs.dart';
 
 /// Auth screen with Instagram-style design:
 /// - Top: Logo + welcome text
@@ -48,9 +49,7 @@ class _AuthScreenState extends State<AuthScreen>
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       if (_tabController.indexIsChanging) {
-        setState(() {
-          _errorMessage = null;
-        });
+        setState(() => _errorMessage = null);
       }
     });
   }
@@ -257,7 +256,7 @@ class _AuthScreenState extends State<AuthScreen>
                 ),
                 const SizedBox(height: 24),
                 const Text(
-                  'Welcome to\nNeighborHub',
+                  'Welcome to\nNeighborly',
                   style: TextStyle(
                     fontFamily: 'Space Grotesk',
                     fontSize: 26,
@@ -439,29 +438,27 @@ class _AuthScreenState extends State<AuthScreen>
                 ),
                 const SizedBox(height: 24),
 
-                // ── Tab content ──
-                SizedBox(
-                  height: 420,
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [_buildLoginForm(), _buildSignUpForm()],
-                  ),
-                ),
-
-                // ── Error message ──
+                // ── Error message, above the form so that it is seen ──
                 if (_errorMessage != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      _errorMessage!,
-                      style: const TextStyle(
-                        color: Colors.redAccent,
-                        fontSize: 13,
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _errorMessage!,
+                        style: const TextStyle(
+                          color: AppColors.red,
+                          fontSize: 15,
+                        ),
                       ),
-                      textAlign: TextAlign.center,
                     ),
                   ),
 
+                // ── Tab content ──
+                if (_tabController.index == 0)
+                  _buildLoginForm()
+                else
+                  _buildSignUpForm(),
                 const SizedBox(height: 16),
                 const Center(
                   child: Text(
@@ -535,7 +532,25 @@ class _AuthScreenState extends State<AuthScreen>
           onChanged: (_) => setState(() {}),
           onSubmitted: canSubmit ? (_) => _handleLogin() : null,
         ),
-        const SizedBox(height: 24),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) =>
+                  ForgotPasswordDialog(email: _loginController.text.trim()),
+            ),
+            child: const Text(
+              'Forgot password?',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(
@@ -729,6 +744,7 @@ class _AuthScreenState extends State<AuthScreen>
               controller: controller,
               obscureText: obscureText,
               keyboardType: keyboardType,
+              autocorrect: false,
               style: const TextStyle(color: AppColors.text, fontSize: 15),
               decoration: InputDecoration.collapsed(
                 hintText: hintText,

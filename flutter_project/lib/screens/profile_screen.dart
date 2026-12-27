@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +13,7 @@ import '../services/api_service.dart';
 import 'addresses_screen.dart';
 import 'cars_screen.dart';
 import 'information_page_screen.dart';
+import '../widgets/account_dialogs.dart';
 import '../widgets/profile_support_menu.dart';
 
 /// Profile Screen — aligned with React Profile.tsx.
@@ -40,18 +40,6 @@ class _ProfileScreenState extends State<ProfileScreen>
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
-  // ─── Edit Profile controllers ──────────────────────────────────────────
-  final _displayNameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _usernameController = TextEditingController();
-
-  Timer? _usernameDebounce;
-
-  // ─── Username validation state ─────────────────────────────────────────
-  bool _usernameChecking = false;
-  bool? _usernameAvailable;
-  String? _usernameSuggestion;
-
   @override
   void initState() {
     super.initState();
@@ -70,10 +58,6 @@ class _ProfileScreenState extends State<ProfileScreen>
   @override
   void dispose() {
     _pulseController.dispose();
-    _displayNameController.dispose();
-    _emailController.dispose();
-    _usernameController.dispose();
-    _usernameDebounce?.cancel();
     super.dispose();
   }
 
@@ -83,20 +67,15 @@ class _ProfileScreenState extends State<ProfileScreen>
         (role.toLowerCase() == 'provider' ||
             role.toLowerCase() == 'owner' ||
             role.toLowerCase() == 'platform_admin')) {
-      setState(() => _showBizTab = true);
+      if (mounted) setState(() => _showBizTab = true);
     }
   }
 
   Future<void> _loadProfile() async {
     setState(() => _loading = true);
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_access_token');
-    final api = ApiService();
-    if (token != null) {
-      api.setToken(token);
-    }
     try {
-      final fresh = await api.get('/auth/me');
+      final fresh = await ApiService().get('/auth/me');
       if (!mounted) return;
       setState(() {
         _userData = fresh;
@@ -124,7 +103,11 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   String _getEmail() => _userData?['email'] as String? ?? '';
-  String? _getAvatarUrl() => _userData?['avatarUrl'] as String?;
+  String? _getAvatarUrl() {
+    final url = _userData?['avatarUrl'] as String?;
+    return url == null ? null : ApiService.mediaUrl(url);
+  }
+
   String _getUserId() => _userData?['id'] as String? ?? '';
   String _getUsername() => _userData?['username'] as String? ?? _getUserId();
 
@@ -151,217 +134,39 @@ class _ProfileScreenState extends State<ProfileScreen>
         setState(() => _userData!['avatarUrl'] = url);
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('auth_user_data', jsonEncode(_userData));
-        _showSnack('Avatar updated');
+        _showSnack('Photo updated');
       }
     } catch (e) {
-      _showSnack('Failed to upload avatar');
+      _showSnack(
+        e is ApiException
+            ? e.message
+            : 'Your photo was not saved. Please try again.',
+      );
     }
   }
 
-  // ─── Edit Profile Dialog ──────────────────────────────────────────────
+  // ─── Edit Profile and password ────────────────────────────────────────
   Future<void> _editProfile() async {
-    _displayNameController.text = _getDisplayName();
-    _emailController.text = _getEmail();
-    _usernameController.text = _getUsername();
-    _usernameAvailable = null;
-    _usernameSuggestion = null;
-    _usernameChecking = false;
-
-    final result = await showDialog<Map<String, String>>(
+    final user = _userData;
+    if (user == null) return;
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: AppColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: const Text(
-            'Edit Profile',
-            style: TextStyle(
-              fontFamily: 'Space Grotesk',
-              color: AppColors.text,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _dialogField(
-                  controller: _displayNameController,
-                  hint: 'Display Name',
-                  icon: Icons.person_outline,
-                ),
-                const SizedBox(height: 12),
-                _dialogField(
-                  controller: _emailController,
-                  hint: 'Email',
-                  icon: Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                const SizedBox(height: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Username',
-                      style: TextStyle(fontSize: 12, color: AppColors.text3),
-                    ),
-                    const SizedBox(height: 4),
-                    _dialogField(
-                      controller: _usernameController,
-                      hint: 'your-username',
-                      icon: Icons.alternate_email,
-                      onChanged: (val) {
-                        _usernameDebounce?.cancel();
-                        if (val.length < 3) {
-                          setDialogState(() {
-                            _usernameAvailable = null;
-                            _usernameSuggestion = null;
-                          });
-                          return;
-                        }
-                        setDialogState(() => _usernameChecking = true);
-                        _usernameDebounce = Timer(
-                          const Duration(milliseconds: 500),
-                          () async {
-                            try {
-                              final check = await ApiService().validateUsername(
-                                val,
-                              );
-                              if (ctx.mounted) {
-                                setDialogState(() {
-                                  _usernameChecking = false;
-                                  _usernameAvailable =
-                                      check['available'] as bool? ?? false;
-                                  _usernameSuggestion =
-                                      check['suggestion'] as String?;
-                                });
-                              }
-                            } catch (_) {
-                              if (ctx.mounted) {
-                                setDialogState(() {
-                                  _usernameChecking = false;
-                                  _usernameAvailable = null;
-                                });
-                              }
-                            }
-                          },
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        if (_usernameChecking)
-                          const Text(
-                            'Checking...',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.text3,
-                            ),
-                          )
-                        else if (_usernameAvailable == true)
-                          const Text(
-                            '✓ Available',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.secondary,
-                            ),
-                          )
-                        else if (_usernameAvailable == false) ...[
-                          const Text(
-                            '✗ Taken',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.red,
-                            ),
-                          ),
-                          if (_usernameSuggestion != null) ...[
-                            const SizedBox(width: 8),
-                            Text(
-                              'Try: $_usernameSuggestion',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.warn,
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          ],
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text(
-                'Cancel',
-                style: TextStyle(color: AppColors.text3),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx, {
-                  'displayName': _displayNameController.text.trim(),
-                  'email': _emailController.text.trim(),
-                  'username': _usernameController.text.trim(),
-                });
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: const Text('Save', style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-      ),
+      barrierDismissible: false,
+      builder: (_) =>
+          EditProfileDialog(user: user, displayName: _getDisplayName()),
     );
+    if (saved != true || !mounted) return;
+    await _loadProfile();
+    _showSnack('Your profile is saved');
+  }
 
-    if (result == null) return;
-    final displayName = result['displayName'] ?? '';
-    final email = result['email'] ?? '';
-    final newUsername = result['username'] ?? '';
-
-    if (displayName.length >= 2) {
-      try {
-        final api = ApiService();
-        await api.put('/auth/me', body: {'displayName': displayName});
-        setState(() => _userData!['displayName'] = displayName);
-        _showSnack('Display name updated');
-      } catch (e) {
-        _showSnack('Failed to update display name');
-      }
-    }
-    if (email.isNotEmpty && email.contains('@')) {
-      try {
-        final api = ApiService();
-        final resp = await api.put('/auth/me/email', body: {'email': email});
-        setState(() => _userData!['email'] = resp['email']);
-        _showSnack('Email updated');
-      } catch (e) {
-        _showSnack(e is ApiException ? e.message : 'Failed to update email');
-      }
-    }
-    if (newUsername.isNotEmpty &&
-        newUsername != _getUsername() &&
-        _usernameAvailable == true) {
-      try {
-        final api = ApiService();
-        final resp = await api.updateUsername(newUsername);
-        setState(() => _userData!['username'] = resp['newUsername']);
-        _showSnack('Username updated');
-      } catch (e) {
-        _showSnack(e is ApiException ? e.message : 'Failed to update username');
-      }
-    }
+  Future<void> _changePassword() async {
+    final changed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const ChangePasswordDialog(),
+    );
+    if (changed == true) _showSnack('Your password is changed');
   }
 
   // ─── Clear Cache ─────────────────────────────────────────────────────
@@ -460,37 +265,6 @@ class _ProfileScreenState extends State<ProfileScreen>
         backgroundColor: AppColors.card,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
-  }
-
-  Widget _dialogField({
-    required TextEditingController controller,
-    required String hint,
-    IconData? icon,
-    TextInputType? keyboardType,
-    ValueChanged<String>? onChanged,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.bg,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: TextField(
-        controller: controller,
-        keyboardType: keyboardType,
-        onChanged: onChanged,
-        style: const TextStyle(color: AppColors.text, fontSize: 14),
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText: hint,
-          hintStyle: const TextStyle(color: AppColors.text3),
-          prefixIcon: icon != null
-              ? Icon(icon, size: 18, color: AppColors.text3)
-              : null,
-        ),
       ),
     );
   }
@@ -763,9 +537,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   void _openInformationPage(String slug) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => InformationPageScreen(slug: slug),
-      ),
+      MaterialPageRoute(builder: (_) => InformationPageScreen(slug: slug)),
     );
   }
 
@@ -926,6 +698,13 @@ class _ProfileScreenState extends State<ProfileScreen>
               onTap: () => _openInformationPage('contact'),
             ),
             ProfileSupportMenu(onOpenPage: _openInformationPage),
+            if (_userData?['hasPassword'] == true)
+              _menuItem(
+                icon: Icons.lock_outline,
+                title: 'Change password',
+                color: AppColors.primary,
+                onTap: _changePassword,
+              ),
             _menuItem(
               icon: Icons.delete_outline,
               title: 'Clear Cache',

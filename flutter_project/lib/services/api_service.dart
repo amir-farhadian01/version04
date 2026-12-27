@@ -1,5 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'session_client.dart';
+import 'session_store.dart';
 
 abstract interface class KycVerificationApi {
   Future<Map<String, dynamic>> getKycLevel1();
@@ -152,6 +156,10 @@ class ApiService
 
   static Uri uriFor(String path) => Uri.parse('$baseUrl$path');
 
+  /// Uploaded pictures come back as a path on the server, such as `/uploads/a.png`.
+  static String mediaUrl(String url) =>
+      url.startsWith('/') ? Uri.parse(baseUrl).resolve(url).toString() : url;
+
   static String draftSubmitPath(String orderId) =>
       '/orders/draft/$orderId/submit';
 
@@ -239,7 +247,10 @@ class ApiService
   /// this method reads the raw list and maps failures to [ApiException].
   Future<List<dynamic>> getNotifications() async {
     final uri = uriFor('/notifications');
-    final response = await http.get(uri, headers: _headers);
+    final response = await _send(
+      '/notifications',
+      (client) => client.get(uri, headers: _headers),
+    );
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final body = response.body.isNotEmpty ? jsonDecode(response.body) : null;
       if (body is List<dynamic>) return body;
@@ -275,8 +286,144 @@ class ApiService
 
   String? _accessToken;
 
+  // ─── Session ─────────────────────────────────────────────────────────────
+  // An access token lives for 15 minutes. After that the refresh token, which
+  // the server sends as a cookie, brings a new one without asking to sign in.
+
+  static const SessionStore _sessionStore = SessionStore();
+  static final RegExp _refreshCookie = RegExp(
+    r'(?:^|[,;]\s*)refreshToken=([^;,]*)',
+  );
+
+  /// A wrong password or an ended session: renewing would not help here.
+  static const Set<String> _noRenewal = <String>{
+    '/auth/login',
+    '/auth/register',
+    '/auth/google',
+    '/auth/apple',
+    '/auth/refresh',
+    '/auth/logout',
+    '/auth/forgot-password',
+    '/auth/reset-password',
+  };
+
+  Future<bool>? _renewal;
+
   void setToken(String? token) {
     _accessToken = token;
+  }
+
+  /// Forgets the session on this device.
+  Future<void> clearSession() async {
+    _accessToken = null;
+    await _sessionStore.write(null);
+  }
+
+  Future<void> _keepRefreshCookie(http.Response response) async {
+    final cookie = response.headers['set-cookie'];
+    if (cookie == null) return;
+    final token = _refreshCookie.firstMatch(cookie)?.group(1);
+    if (token != null) await _sessionStore.write(token.isEmpty ? null : token);
+  }
+
+  /// Runs [call], and once more with a new token when the old one has expired.
+  Future<http.Response> _send(
+    String path,
+    Future<http.Response> Function(http.Client client) call,
+  ) async {
+    final client = createSessionClient();
+    try {
+      final used = _accessToken;
+      var response = await call(client);
+      if (response.statusCode == 401 &&
+          used != null &&
+          !_noRenewal.contains(path) &&
+          await _renew(used)) {
+        response = await call(client);
+      }
+      await _keepRefreshCookie(response);
+      return response;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// A sent file can not be sent again, so [file] makes a new one for each try.
+  Future<http.Response> _sendFile(
+    String path,
+    Future<http.MultipartFile> Function() file,
+  ) {
+    return _send(path, (client) async {
+      final request = http.MultipartRequest('POST', uriFor(path));
+      if (_accessToken != null) {
+        request.headers['Authorization'] = 'Bearer $_accessToken';
+      }
+      request.files.add(await file());
+      return http.Response.fromStream(await client.send(request));
+    });
+  }
+
+  /// Calls that run into the expired token together wait for one renewal,
+  /// because the server accepts each refresh token only once.
+  Future<bool> _renew(String expired) {
+    if (_accessToken != expired) {
+      return Future<bool>.value(_accessToken != null);
+    }
+    return _renewal ??= _requestNewToken(
+      expired,
+    ).whenComplete(() => _renewal = null);
+  }
+
+  Future<bool> _requestNewToken(String expired) async {
+    final refreshToken = await _sessionStore.read();
+    if (!kIsWeb && refreshToken == null) return false;
+    final client = createSessionClient();
+    try {
+      final response = await client
+          .post(
+            uriFor('/auth/refresh'),
+            headers: <String, String>{
+              'Content-Type': 'application/json',
+              if (refreshToken != null) 'Cookie': 'refreshToken=$refreshToken',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      // Signed out, or somebody else signed in, while this was on its way.
+      if (_accessToken != expired) return false;
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        await _sessionStore.write(null);
+        return false;
+      }
+      if (response.statusCode != 200) return false;
+      final body = jsonDecode(response.body);
+      final token = body is Map<String, dynamic> ? body['accessToken'] : null;
+      if (token is! String || token.isEmpty) return false;
+      _accessToken = token;
+      await _keepRefreshCookie(response);
+      return true;
+    } catch (_) {
+      // No connection: the session may still be good, so nothing is forgotten.
+      return false;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Ends the session on the server, also when the access token has expired.
+  Future<void> endSession() async {
+    final refreshToken = await _sessionStore.read();
+    await _send(
+      '/auth/logout',
+      (client) => client
+          .post(
+            uriFor('/auth/logout'),
+            headers: <String, String>{
+              ..._headers,
+              if (refreshToken != null) 'Cookie': 'refreshToken=$refreshToken',
+            },
+          )
+          .timeout(const Duration(seconds: 10)),
+    );
   }
 
   String? getToken() => _accessToken;
@@ -291,7 +438,10 @@ class ApiService
 
   Future<Map<String, dynamic>> get(String path) async {
     final uri = uriFor(path);
-    final response = await http.get(uri, headers: _headers);
+    final response = await _send(
+      path,
+      (client) => client.get(uri, headers: _headers),
+    );
     return _handleResponse(response);
   }
 
@@ -300,10 +450,13 @@ class ApiService
     Map<String, dynamic>? body,
   }) async {
     final uri = uriFor(path);
-    final response = await http.post(
-      uri,
-      headers: _headers,
-      body: body != null ? jsonEncode(body) : null,
+    final response = await _send(
+      path,
+      (client) => client.post(
+        uri,
+        headers: _headers,
+        body: body != null ? jsonEncode(body) : null,
+      ),
     );
     return _handleResponse(response);
   }
@@ -313,10 +466,13 @@ class ApiService
     Map<String, dynamic>? body,
   }) async {
     final uri = uriFor(path);
-    final response = await http.put(
-      uri,
-      headers: _headers,
-      body: body != null ? jsonEncode(body) : null,
+    final response = await _send(
+      path,
+      (client) => client.put(
+        uri,
+        headers: _headers,
+        body: body != null ? jsonEncode(body) : null,
+      ),
     );
     return _handleResponse(response);
   }
@@ -359,14 +515,10 @@ class ApiService
   /// Upload a file (image) to the server via multipart POST.
   /// Returns the URL of the uploaded file.
   Future<String> uploadFile(String filePath) async {
-    final uri = uriFor('/upload');
-    final request = http.MultipartRequest('POST', uri);
-    if (_accessToken != null) {
-      request.headers['Authorization'] = 'Bearer $_accessToken';
-    }
-    request.files.add(await http.MultipartFile.fromPath('file', filePath));
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
+    final response = await _sendFile(
+      '/upload',
+      () => http.MultipartFile.fromPath('file', filePath),
+    );
     final body = response.body.isNotEmpty
         ? jsonDecode(response.body) as Map<String, dynamic>
         : <String, dynamic>{};
@@ -381,13 +533,10 @@ class ApiService
 
   /// Uploads a sensitive KYC document to private storage and returns an opaque reference.
   Future<String> uploadKycDocument(String filePath) async {
-    final uri = uriFor('/kyc/v2/documents');
-    final request = http.MultipartRequest('POST', uri);
-    if (_accessToken != null) {
-      request.headers['Authorization'] = 'Bearer $_accessToken';
-    }
-    request.files.add(await http.MultipartFile.fromPath('file', filePath));
-    final response = await http.Response.fromStream(await request.send());
+    final response = await _sendFile(
+      '/kyc/v2/documents',
+      () => http.MultipartFile.fromPath('file', filePath),
+    );
     final body = response.body.isNotEmpty
         ? jsonDecode(response.body) as Map<String, dynamic>
         : <String, dynamic>{};
@@ -405,20 +554,15 @@ class ApiService
     String fileName,
     List<int> bytes,
   ) async {
-    final uri = uriFor('/kyc/v2/documents');
-    final request = http.MultipartRequest('POST', uri);
-    if (_accessToken != null) {
-      request.headers['Authorization'] = 'Bearer $_accessToken';
-    }
-    request.files.add(
-      http.MultipartFile.fromBytes(
+    final response = await _sendFile(
+      '/kyc/v2/documents',
+      () async => http.MultipartFile.fromBytes(
         'file',
         bytes,
         filename: fileName,
         contentType: kycDocumentContentTypeForFileName(fileName),
       ),
     );
-    final response = await http.Response.fromStream(await request.send());
     final body = response.body.isNotEmpty
         ? jsonDecode(response.body) as Map<String, dynamic>
         : <String, dynamic>{};
@@ -1019,9 +1163,12 @@ class ApiService
 
   @override
   Future<List<Map<String, dynamic>>> getCategories({bool tree = false}) async {
-    final response = await http.get(
-      uriFor(tree ? '/categories/tree' : '/categories'),
-      headers: _headers,
+    final response = await _send(
+      '/categories',
+      (client) => client.get(
+        uriFor(tree ? '/categories/tree' : '/categories'),
+        headers: _headers,
+      ),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       _handleResponse(response); // preserve existing API error/status handling
@@ -1053,7 +1200,10 @@ class ApiService
 
   Future<Map<String, dynamic>> _delete(String path) async {
     final uri = uriFor(path);
-    final response = await http.delete(uri, headers: _headers);
+    final response = await _send(
+      path,
+      (client) => client.delete(uri, headers: _headers),
+    );
     return _handleResponse(response);
   }
 
@@ -1062,10 +1212,13 @@ class ApiService
     Map<String, dynamic>? body,
   }) async {
     final uri = uriFor(path);
-    final response = await http.patch(
-      uri,
-      headers: _headers,
-      body: body != null ? jsonEncode(body) : null,
+    final response = await _send(
+      path,
+      (client) => client.patch(
+        uri,
+        headers: _headers,
+        body: body != null ? jsonEncode(body) : null,
+      ),
     );
     return _handleResponse(response);
   }
@@ -1087,16 +1240,11 @@ class ApiService
   /// Upload image bytes directly.
   @override
   Future<String> uploadImageBytes(String fileName, List<int> bytes) async {
-    final uri = uriFor('/upload');
-    final request = http.MultipartRequest('POST', uri);
-    if (_accessToken != null) {
-      request.headers['Authorization'] = 'Bearer $_accessToken';
-    }
-    request.files.add(
-      http.MultipartFile.fromBytes('file', bytes, filename: fileName),
+    final response = await _sendFile(
+      '/upload',
+      () async =>
+          http.MultipartFile.fromBytes('file', bytes, filename: fileName),
     );
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
     final body = response.body.isNotEmpty
         ? jsonDecode(response.body) as Map<String, dynamic>
         : <String, dynamic>{};
@@ -1121,7 +1269,10 @@ class ApiService
   /// map-based `get` handler.
   Future<List<Map<String, dynamic>>> getMyWorkspacesForBusiness() async {
     final uri = uriFor('/workspaces/me');
-    final response = await http.get(uri, headers: _headers);
+    final response = await _send(
+      '/workspaces/me',
+      (client) => client.get(uri, headers: _headers),
+    );
     final decoded = response.body.isNotEmpty ? jsonDecode(response.body) : null;
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return parseBusinessWorkspaces(decoded);

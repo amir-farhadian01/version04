@@ -125,6 +125,23 @@ class AuthService {
     return response;
   }
 
+  /// Asks for an email with a link to choose a new password.
+  Future<void> forgotPassword(String email) =>
+      _api.post('/auth/forgot-password', body: {'email': email});
+
+  /// Every other device is signed out; this one goes on with a new session.
+  Future<void> changePassword(String current, String next) async {
+    final response = await _api.put(
+      '/auth/me/password',
+      body: {'currentPassword': current, 'newPassword': next},
+    );
+    final token = response['accessToken'];
+    if (token is String) {
+      _api.setToken(token);
+      await _persistAuth(token, null);
+    }
+  }
+
   /// Try to restore a saved session.
   Future<bool> tryRestoreSession() async {
     try {
@@ -136,7 +153,8 @@ class AuthService {
           .get('/auth/me')
           .timeout(const Duration(seconds: 10));
       // Keep the same small cached identity shape; validation stays on the server.
-      await _persistAuth(token, <String, dynamic>{
+      // The first call may have brought a new token.
+      await _persistAuth(_api.getToken() ?? token, <String, dynamic>{
         for (final key in <String>[
           'id',
           'email',
@@ -151,7 +169,19 @@ class AuthService {
         'onboardingCompleted': profile['onboardingCompletedAt'] != null,
       });
       return true;
-    } catch (_) {
+    } catch (error) {
+      // Only an answer of the server ends the session. Without a connection the
+      // person stays signed in with what this device knows.
+      final refused =
+          error is ApiException &&
+          (error.statusCode == 401 ||
+              error.statusCode == 403 ||
+              error.statusCode == 404);
+      try {
+        if (!refused && await getUserData() != null) return true;
+      } catch (_) {
+        // Unavailable local storage: go to the sign-in screen.
+      }
       _api.setToken(null);
       try {
         await _clearAuth();
@@ -198,12 +228,12 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     await prefs.remove(_userKey);
-    _api.setToken(null);
+    await _api.clearSession();
   }
 
   Future<void> logout() async {
     try {
-      await _api.post('/auth/logout');
+      await _api.endSession();
     } catch (_) {
       // Best-effort server-side logout
     }
