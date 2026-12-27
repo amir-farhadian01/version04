@@ -67,13 +67,14 @@ export function BookingContract(props: Props) {
     }
     void run(send ? 'sending' : 'saving', async () => {
       const draft = await save();
+      const earlier = (versions ?? []).filter(({ id }) => id !== draft.id);
+      setVersions([draft, ...earlier]);
       if (!send) {
         setSaved(true);
         return;
       }
       await sendContract(orderId, draft.id);
-      const { versions: all } = await fetchContractBundle(orderId);
-      show([...all].sort((a, b) => b.versionNumber - a.versionNumber));
+      show([{ ...draft, status: 'sent' }, ...earlier]);
     }, send ? 'Could not send the contract. Try again.' : 'Could not save the contract. Try again.');
   };
 
@@ -87,7 +88,8 @@ export function BookingContract(props: Props) {
     );
   }
 
-  // Versions of an earlier try stay in the list; only the newest one that was sent counts.
+  const draft = versions[0]?.status === 'draft' ? versions[0] : undefined;
+  // Only the newest version that was sent counts.
   const current = versions.find(({ status }) => status === 'sent' || status === 'approved' || status === 'rejected');
   return (
     <section aria-label="Contract" className="space-y-2 text-sm text-nh-text">
@@ -105,14 +107,19 @@ export function BookingContract(props: Props) {
       )}
       {text === null && problem}
       {text === null ? (
-        current?.status !== 'approved' && (
+        <>
+          {(draft || current?.status !== 'approved') && (
           <>
             {!current && <p>A contract is optional. Once you send one, the work can start only after the customer approves it.</p>}
-            <NHButton type="button" size="sm" variant="secondary" onClick={() => { setText(current?.termsMarkdown ?? startingText(props)); setError(null); }}>
-              {current ? 'Write a new version' : 'Write a contract'}
+            <NHButton type="button" size="sm" variant="secondary" onClick={() => { setText((draft ?? current)?.termsMarkdown ?? startingText(props)); setError(null); }}>
+              {draft ? 'Continue the draft' : current ? 'Write a new version' : 'Write a contract'}
             </NHButton>
           </>
-        )
+          )}
+          {current?.status === 'sent' && (
+            <NHButton type="button" size="sm" variant="ghost" loading={busy === 'loading'} onClick={() => void load()}>Check for an answer</NHButton>
+          )}
+        </>
       ) : (
         <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); write(true); }}>
           <label className="block">

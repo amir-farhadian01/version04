@@ -47,6 +47,32 @@ it('starts from the booking, saves a draft and sends it with the price of the pa
   expect(post).toHaveBeenLastCalledWith('/orders/order-1/contracts/v1/send')
 })
 
+it('opens the saved draft again after closing it, and needs no answer after sending', async () => {
+  versions = [{ id: 'v0', versionNumber: 1, status: 'approved', termsMarkdown: 'Agreed text' }, { id: 'v1', versionNumber: 2, status: 'draft', termsMarkdown: 'Change' }]
+  show()
+  await click('Contract (optional)')
+  fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'Second text' } })
+  await click('Save for later')
+  await screen.findByRole('status')
+  await click('Close')
+  await click('Continue the draft')
+  expect(screen.getByRole('textbox')).toHaveValue('Second text')
+  get.mockRejectedValue(new Error('offline'))
+  await click('Send to the customer')
+  expect(await screen.findByText('Sent. The work can start after the customer approves it.')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+it('shows the answer of the customer when the business checks for it', async () => {
+  versions = [{ id: 'v1', versionNumber: 1, status: 'sent', termsMarkdown: 'Text' }]
+  show()
+  await click('Contract (optional)')
+  await screen.findByRole('button', { name: 'Check for an answer' })
+  versions[0]!.status = 'approved'
+  await click('Check for an answer')
+  expect(await screen.findByText('The customer approved the contract.')).toBeInTheDocument()
+})
+
 it('keeps the text when it could not be sent', async () => {
   versions = [{ id: 'v1', versionNumber: 1, status: 'draft', termsMarkdown: 'Saved text' }]
   post.mockRejectedValue({ response: { data: { error: 'The order changed in the meantime' } } })

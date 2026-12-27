@@ -211,7 +211,7 @@ class OrderLocalizations {
   String get contractOptional =>
       _isFrench ? 'Contrat (facultatif)' : 'Contract (optional)';
   String get contractStopsStart => _isFrench
-      ? 'Une fois envoyé, le travail ne peut commencer qu’après l’approbation du client.'
+      ? 'Une fois le contrat envoyé, le travail ne peut commencer qu’après l’approbation du client.'
       : 'Once you send it, the work can start only after the customer approves it.';
   String get contractWaits => _isFrench
       ? 'Envoyé. Le travail peut commencer après l’approbation du client.'
@@ -226,10 +226,12 @@ class OrderLocalizations {
       _isFrench ? 'Rédiger un contrat' : 'Write a contract';
   String get writeNewVersion =>
       _isFrench ? 'Rédiger une nouvelle version' : 'Write a new version';
+  String get continueDraft =>
+      _isFrench ? 'Continuer le brouillon' : 'Continue the draft';
   String get whatYouAgreeOn =>
-      _isFrench ? 'Ce que vous convenez' : 'What you agree on';
+      _isFrench ? 'Ce dont vous convenez' : 'What you agree on';
   String get writeWhatYouAgreeOn =>
-      _isFrench ? 'Écrivez ce que vous convenez.' : 'Write what you agree on.';
+      _isFrench ? 'Écrivez ce dont vous convenez.' : 'Write what you agree on.';
   String get sendToCustomer =>
       _isFrench ? 'Envoyer au client' : 'Send to the customer';
   String get saveForLater =>

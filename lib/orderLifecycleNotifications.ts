@@ -187,7 +187,7 @@ export async function notifyContract(orderId: string, event: ContractEventName):
   const message = {
     sent: `${business} sent a contract for ${service}. The work starts after you approve it.`,
     approved: `The customer approved the contract for ${service}. You can start the work at the agreed time.`,
-    rejected: `The customer declined the contract for ${service}. Open the order to see why and send a new version.`,
+    rejected: `The customer declined the contract for ${service}. Open the booking in your business to see why and send a new version.`,
   }[event];
   const to = event === 'sent' ? [order.customerId] : businessUserIds(order).filter((userId) => userId !== order.customerId);
   await prisma.notification.createMany({

@@ -218,18 +218,19 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
                   onRefresh: _load,
                   child: ListView(
                     padding: const EdgeInsets.all(14),
-                    children: _loadError != null
-                        ? [
-                            BookingError(
-                              bookingErrorText(
-                                _loadError!,
-                                strings,
-                                strings.couldNotLoadBookings,
-                              ),
-                              onRetry: _load,
-                            ),
-                          ]
-                        : _sections(strings),
+                    children: [
+                      if (_loadError != null)
+                        BookingError(
+                          bookingErrorText(
+                            _loadError!,
+                            strings,
+                            strings.couldNotLoadBookings,
+                          ),
+                          onRetry: _load,
+                        ),
+                      // What was loaded before stays, with any text in it.
+                      if (_loadError == null || !empty) ..._sections(strings),
+                    ],
                   ),
                 ),
         ),
@@ -423,6 +424,8 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
         status == 'paid' || (payment is Map && payment['status'] == 'paid');
     final working = status == 'in_progress';
     return BookingCard(
+      // Keeps what is being written when the card moves in the list.
+      key: ValueKey('booking $orderId'),
       children: [
         ..._orderRows(order, strings),
         if (!paidOnline) BookingText(strings.offlinePaymentNoticeForBusiness),

@@ -25,6 +25,10 @@ class _FakeApi implements BusinessBookingsApi {
 
   /// A second package of the same business for the same order.
   bool twoPackages = false;
+
+  /// An invitation for the order of another customer.
+  bool otherInvitation = false;
+  bool offline = false;
   Completer<void>? holdInbox;
 
   Future<void> _act(String call, void Function() change) async {
@@ -64,6 +68,14 @@ class _FakeApi implements BusinessBookingsApi {
         'package': {'name': 'Premium', 'finalPrice': 140, 'currency': 'CAD'},
       });
     }
+    if (otherInvitation && statuses.contains('invited')) {
+      items.add({
+        'id': 'attempt-9',
+        'status': 'invited',
+        'order': {'id': 'order-9', 'status': 'matching'},
+      });
+    }
+    if (offline) throw ApiException(statusCode: 0, message: 'Offline');
     final hold = holdInbox;
     holdInbox = null;
     await hold?.future;
@@ -364,6 +376,9 @@ void main() {
       find.text('Saved. The customer does not see it yet.'),
       findsOneWidget,
     );
+    await tap(tester, 'Close');
+    await tap(tester, 'Continue the draft');
+    expect(find.text('Oil and filter'), findsOneWidget);
     api.failure = ApiException(statusCode: 409, message: 'It changed');
     await tap(tester, 'Send to the customer');
     expect(find.text('It changed'), findsOneWidget);
@@ -379,12 +394,25 @@ void main() {
     api.versions.last
       ..['status'] = 'rejected'
       ..['reviewNote'] = 'Add the filter price';
-    await tester.pumpWidget(const SizedBox());
-    await open(tester, api);
-    await tap(tester, 'Contract (optional)');
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
     expect(find.text('Reason: Add the filter price'), findsOneWidget);
     await tap(tester, 'Write a new version');
     expect(tester.widget<TextField>(field).controller!.text, 'Oil and filter');
+
+    // A new invitation moves the card; the text stays.
+    await tester.enterText(field, 'Not saved yet');
+    api.otherInvitation = true;
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(find.text('Not saved yet', skipOffstage: false), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, 5000));
+    await tester.pumpAndSettle();
+    expect(find.text('Accept'), findsOneWidget);
+    api.offline = true;
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(find.text('Not saved yet', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('starts and finishes a confirmed booking', (tester) async {

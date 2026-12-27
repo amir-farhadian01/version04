@@ -16,7 +16,8 @@ class BookingContract extends StatefulWidget {
   State<BookingContract> createState() => _BookingContractState();
 }
 
-class _BookingContractState extends State<BookingContract> {
+class _BookingContractState extends State<BookingContract>
+    with AutomaticKeepAliveClientMixin {
   final _text = TextEditingController();
 
   /// Newest first. Null until the business opens the contract.
@@ -33,6 +34,22 @@ class _BookingContractState extends State<BookingContract> {
     final summary = widget.order['matchedSummary'];
     final package = summary is Map ? summary['package'] : null;
     return package is Map ? package : null;
+  }
+
+  /// A text that is being written stays when the card scrolls away.
+  @override
+  bool get wantKeepAlive => _writing;
+
+  /// The list was loaded again: the customer can have answered.
+  @override
+  void didUpdateWidget(BookingContract oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.order, widget.order) &&
+        _versions != null &&
+        !_writing &&
+        !_busy) {
+      _run(_load);
+    }
   }
 
   @override
@@ -54,7 +71,9 @@ class _BookingContractState extends State<BookingContract> {
     } catch (error) {
       _error = error;
     }
-    if (mounted) setState(() => _busy = false);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    updateKeepAlive();
   }
 
   Future<void> _load() async {
@@ -89,6 +108,12 @@ class _BookingContractState extends State<BookingContract> {
           description: filled(order['description']),
         );
     setState(() => _writing = true);
+    updateKeepAlive();
+  }
+
+  void _close() {
+    setState(() => _writing = false);
+    updateKeepAlive();
   }
 
   String get _service =>
@@ -108,9 +133,23 @@ class _BookingContractState extends State<BookingContract> {
         amount: _package?['finalPrice'] as num?,
         currency: _package?['currency'] as String? ?? 'CAD',
       );
+      final draft = {
+        'id': id,
+        'status': 'draft',
+        'termsMarkdown': _text.text.trim(),
+      };
+      final earlier = [
+        for (final version in _versions!)
+          if (version['id'] != id) version,
+      ];
+      _versions = [draft, ...earlier];
       if (send) {
         await widget.api.sendContract(_orderId, id);
-        await _load();
+        _versions = [
+          {...draft, 'status': 'sent'},
+          ...earlier,
+        ];
+        _writing = false;
       } else {
         _saved = true;
       }
@@ -119,6 +158,7 @@ class _BookingContractState extends State<BookingContract> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final strings = OrderLocalizations.of(context);
     final versions = _versions;
     return Column(
@@ -151,11 +191,15 @@ class _BookingContractState extends State<BookingContract> {
           ].contains(version['status']),
         )
         .firstOrNull;
+    final draft = versions.isNotEmpty && versions.first['status'] == 'draft'
+        ? versions.first
+        : null;
     final status = current?['status'];
     final note = current?['reviewNote'];
     return [
       BookingTitle(strings.contract),
-      if (status == 'sent') BookingText(strings.contractWaits),
+      if (status == 'sent')
+        Semantics(liveRegion: true, child: BookingText(strings.contractWaits)),
       if (status == 'approved')
         BookingText(strings.contractApprovedForBusiness),
       if (status == 'rejected') ...[
@@ -168,14 +212,19 @@ class _BookingContractState extends State<BookingContract> {
           BookingText(current['termsMarkdown'] as String)
         else
           BookingText(strings.contractStopsStart),
-        if (status != 'approved')
+        if (draft != null || status != 'approved')
           BookingOutlinedButton(
-            label: current == null
+            label: draft != null
+                ? strings.continueDraft
+                : current == null
                 ? strings.writeContract
                 : strings.writeNewVersion,
             onPressed: _busy
                 ? null
-                : () => _write(strings, current?['termsMarkdown'] as String?),
+                : () => _write(
+                    strings,
+                    (draft ?? current)?['termsMarkdown'] as String?,
+                  ),
           ),
       ],
     ];
@@ -199,7 +248,8 @@ class _BookingContractState extends State<BookingContract> {
     ),
     BookingText(strings.contractStopsStart),
     ..._problem(strings),
-    if (_saved) BookingText(strings.contractSaved),
+    if (_saved)
+      Semantics(liveRegion: true, child: BookingText(strings.contractSaved)),
     BookingButton(
       label: strings.sendToCustomer,
       onPressed: _busy ? null : () => _save(strings, send: true),
@@ -209,9 +259,6 @@ class _BookingContractState extends State<BookingContract> {
       label: strings.saveForLater,
       onPressed: _busy ? null : () => _save(strings, send: false),
     ),
-    TextButton(
-      onPressed: _busy ? null : () => setState(() => _writing = false),
-      child: Text(strings.close),
-    ),
+    TextButton(onPressed: _busy ? null : _close, child: Text(strings.close)),
   ];
 }

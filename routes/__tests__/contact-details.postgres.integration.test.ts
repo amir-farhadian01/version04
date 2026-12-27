@@ -266,7 +266,8 @@ describePostgres('Contact details of the customer and contracts of the business 
 
   it('shows a contract to the customer once it was sent, and tells the other side about each step', async () => {
     const { id } = await order(OrderStatus.contracted, MatchAttemptStatus.matched);
-    const draft = await post(`orders/${id}/contracts/draft`, owner, { title: 'Agreement', termsMarkdown: 'Only a draft', amount: 79 });
+    const draft = await post(`orders/${id}/contracts/draft`, owner, { title: 'Agreement', termsMarkdown: 'Only a draft', amount: 5000 });
+    expect(draft.body.version.amount).toBe(79);
     const versionId = draft.body.version.id as string;
     expect((await get(`orders/${id}/contracts`, customer)).body.versions).toEqual([]);
     expect((await get(`orders/${id}/contracts/${versionId}`, customer)).status).toBe(404);
@@ -301,6 +302,14 @@ describePostgres('Contact details of the customer and contracts of the business 
         expect(status).toBe('superseded');
       }
     }
+  });
+
+  it('never shows the customer a draft that was replaced before it was sent', async () => {
+    const { id } = await order(OrderStatus.contracted, MatchAttemptStatus.matched);
+    const { body } = await post(`orders/${id}/contracts/draft`, owner, { title: 'Agreement', termsMarkdown: 'Only a draft' });
+    expect((await post(`orders/${id}/contracts/${body.version.id}/supersede`, owner)).status).toBe(200);
+    expect((await get(`orders/${id}/contracts`, customer)).body).toMatchObject({ versions: [], events: [] });
+    expect((await get(`orders/${id}/contracts/${body.version.id}`, customer)).status).toBe(404);
   });
 
   it('refuses a text without an end', async () => {

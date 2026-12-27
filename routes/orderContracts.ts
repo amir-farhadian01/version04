@@ -187,7 +187,14 @@ async function contractsForBusiness(order: OrderForContracts): Promise<OrderForC
 /** The customer sees a contract once it was sent; a draft is only for the business. */
 function contractsForCustomer(order: OrderForContracts): OrderForContracts['orderContract'] {
   const shell = order.orderContract;
-  return shell && { ...shell, versions: shell.versions.filter(({ sentAt, status }) => sentAt !== null || status !== ContractVersionStatus.draft) };
+  if (!shell) return null;
+  // A contract made from a quote has no time of sending.
+  const versions = shell.versions.filter(
+    ({ sentAt, status }) => sentAt !== null || status === ContractVersionStatus.sent || status === ContractVersionStatus.approved,
+  );
+  const seen = new Set(versions.map(({ id }) => id));
+  const events = shell.events.filter(({ versionId }) => versionId === null || seen.has(versionId));
+  return { ...shell, versions, events };
 }
 
 /** What this reader may see of the contracts. */
@@ -512,8 +519,10 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
     }
     const startDate = parseDate(body.startDate);
     const endDate = parseDate(body.endDate);
-    const amount = typeof body.amount === 'number' && Number.isFinite(body.amount) ? body.amount : undefined;
-    const currency = pickStr(body.currency) ?? 'CAD';
+    // The price is the one of the package; only an order without a package names its own.
+    const pkg = order.matchedPackage;
+    const amount = pkg?.finalPrice ?? (typeof body.amount === 'number' && Number.isFinite(body.amount) ? body.amount : undefined);
+    const currency = pkg?.currency ?? pickStr(body.currency) ?? 'CAD';
 
     const thread = await prisma.orderChatThread.findUnique({
       where: { orderId },
@@ -545,8 +554,9 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
         orderBy: { versionNumber: 'desc' },
       });
       if (latest?.status === ContractVersionStatus.draft) {
-        const updated = await tx.contractVersion.update({
-          where: { id: latest.id },
+        // A colleague can send it at the same moment; what was sent never changes.
+        const updated = await tx.contractVersion.updateMany({
+          where: { id: latest.id, status: ContractVersionStatus.draft },
           data: {
             title,
             termsMarkdown,
@@ -562,7 +572,8 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
             mismatchWarnings: mismatchWarningsJson,
           },
         });
-        return { shell, version: updated, created: false };
+        if (updated.count !== 1) throw new OrderChangedError();
+        return { shell, version: await tx.contractVersion.findUniqueOrThrow({ where: { id: latest.id } }), created: false };
       }
       const agg = await tx.contractVersion.aggregate({
         where: { contractId: shell.id },
@@ -591,6 +602,9 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
 
     return res.status(result.created ? 201 : 200).json(result);
   } catch (err: unknown) {
+    if (err instanceof OrderChangedError) {
+      return res.status(409).json({ code: 'ORDER_CHANGED', error: 'This contract was sent in the meantime. Reload it and write a new version.' });
+    }
     console.error(err);
     return res.status(500).json({ error: 'Internal server error' });
   }
