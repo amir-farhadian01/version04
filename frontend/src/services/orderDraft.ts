@@ -1,5 +1,6 @@
 import api from '../lib/api.js';
 import { useAuthStore } from '../store/authStore.js';
+import type { Rebooking } from './rebooking.js';
 
 export interface OrderDraft {
   categoryId?: string;
@@ -18,6 +19,8 @@ export interface OrderDraft {
   budgetCents?: number;
   /** Server-side draft order id once the draft has been persisted via POST /orders/draft */
   orderId?: string;
+  /** Set for a request that starts from an earlier order. */
+  rebooking?: Rebooking;
   step: number;
   updatedAt: string;
 }
@@ -76,16 +79,23 @@ const RESERVED_ANSWER_KEYS = new Set([
   'urgency',
   'budgetCents',
   'orderId',
+  'rebooking',
   'step',
   'updatedAt',
 ]);
+
+/** Answers of an earlier order that the wizard cannot edit, such as a list; they are sent as they were. */
+export function keptAnswers(draft: OrderDraft): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(draft.rebooking?.answers ?? {})
+    .filter(([id, value]) => RESERVED_ANSWER_KEYS.has(id) || (typeof value === 'object' && value !== null)));
+}
 
 /**
  * DetailsStep stores questionnaire answers under their schema field ids as
  * top-level draft keys; extract them for the backend `answers` record.
  */
-export function extractAnswers(draft: OrderDraft): Record<string, string> {
-  const out: Record<string, string> = {};
+export function extractAnswers(draft: OrderDraft): Record<string, unknown> {
+  const out: Record<string, unknown> = keptAnswers(draft);
   for (const [key, value] of Object.entries(draft)) {
     if (RESERVED_ANSWER_KEYS.has(key)) continue;
     if (value === null || value === undefined) continue;
@@ -157,6 +167,12 @@ export async function saveDraftToApi(draft: OrderDraft): Promise<string | null> 
 
   const serviceCatalogId = draft.serviceCatalogId ?? draft.serviceId;
   if (!serviceCatalogId) return null; // backend draft endpoints require a concrete service type
+
+  // The server keeps the link to the earlier order; everything else is sent with the submit.
+  if (draft.rebooking) {
+    const res = await api.post<{ data: { id: string } }>(`/orders/${draft.rebooking.originalOrderId}/reorder`, {});
+    return res.data.data.id;
+  }
 
   try {
     const fields: Record<string, unknown> = {

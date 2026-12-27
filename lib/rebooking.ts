@@ -111,6 +111,16 @@ export async function earlierBusiness(order: Order) {
   };
 }
 
+/** The lowest price of today for a service, like the public catalog shows it. */
+export async function lowestPrice(serviceCatalogId: string): Promise<{ price: number; currency: string } | null> {
+  const pkg = await prisma.providerServicePackage.findFirst({
+    where: { serviceCatalogId, isActive: true, archivedAt: null },
+    orderBy: { finalPrice: 'asc' },
+    select: { finalPrice: true, currency: true },
+  });
+  return pkg && { price: pkg.finalPrice, currency: pkg.currency };
+}
+
 /** The package of the old order that the search tries first, if this request is a rebooking. */
 export async function packageToAskFirst(order: { originalOrderId: string | null; customerId: string }): Promise<string | null> {
   if (!order.originalOrderId) return null;

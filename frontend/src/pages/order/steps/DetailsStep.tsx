@@ -3,7 +3,7 @@ import api from '../../../lib/api.js';
 import { NHCard } from '../../../components/ui/NHCard.js';
 import { NHButton } from '../../../components/ui/NHButton.js';
 import { NHInput } from '../../../components/ui/NHInput.js';
-import type { OrderDraft } from '../../../services/orderDraft.js';
+import { keptAnswers, type OrderDraft } from '../../../services/orderDraft.js';
 
 interface QuestionnaireField {
   id: string;
@@ -23,6 +23,12 @@ interface DetailsStepProps {
 const MIN_DESC_LENGTH = 20;
 const MAX_PHOTOS = 5;
 
+/** An answer of an earlier order in words. */
+function answerText(value: unknown, options: QuestionnaireField['options']): string {
+  const parts = Array.isArray(value) ? value : typeof value === 'object' && value !== null ? Object.values(value) : [value];
+  return parts.map((part) => options?.find((option) => option.value === part)?.label ?? String(part)).join(', ');
+}
+
 export default function DetailsStep({ draft, onUpdate, onNext, onBack }: DetailsStepProps) {
   const [description, setDescription] = useState(draft.description ?? '');
   const [photos, setPhotos] = useState<string[]>(draft.photoUrls ?? []);
@@ -38,6 +44,7 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
     ? `Description must be at least ${MIN_DESC_LENGTH} characters (${descLength}/${MIN_DESC_LENGTH})`
     : undefined;
 
+  const kept = keptAnswers(draft);
   const hasPreselection = !!(draft.serviceId || draft.packageId);
 
   useEffect(() => {
@@ -133,7 +140,7 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
     }
     for (const field of questionnaire) {
       if (field.required) {
-        const val = draft[field.id as keyof OrderDraft];
+        const val = kept[field.id] ?? draft[field.id as keyof OrderDraft];
         if (!val || (typeof val === 'string' && val.trim().length === 0)) {
           errors[field.id] = `${field.label} is required`;
         }
@@ -283,6 +290,14 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
             {questionnaire.map((field) => {
               const err = formErrors[field.id];
               const currentValue = draft[field.id as keyof OrderDraft];
+              if (field.id in kept) {
+                return (
+                  <p key={field.id} className="text-sm text-nh-text">
+                    {field.label}: {answerText(kept[field.id], field.options)}{' '}
+                    <span className="text-nh-text-muted">(as in your earlier order)</span>
+                  </p>
+                );
+              }
               if (field.type === 'select') {
                 return (
                   <div key={field.id}>
@@ -357,6 +372,7 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
                   error={err}
                   placeholder={`Enter ${field.label.toLowerCase()}`}
                   type={field.type === 'number' ? 'number' : 'text'}
+                  value={typeof currentValue === 'string' ? currentValue : ''}
                   onChange={(e) => onUpdate({ [field.id]: e.target.value } as Partial<OrderDraft>)}
                 />
               );

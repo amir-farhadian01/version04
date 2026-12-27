@@ -34,6 +34,11 @@ export type OrderDetailData = {
   cancelReason: string | null;
   cancelledAt: string | null;
   cancelledBy?: CancelledBy | null;
+  /** The side of the booking that the viewer acts for; null for everybody else. */
+  viewerSide?: BookingSide | null;
+  timeProposal?: TimeProposal | null;
+  /** The business of the earlier order, when this request books it again. */
+  rebookedFrom?: { businessName: string; asked: boolean } | null;
   lastSubmitMatchOutcome?: 'no_eligible_providers' | 'match_error' | 'capacity_exceeded' | null;
   submittedAt: string | null;
   createdAt: string;
@@ -86,6 +91,15 @@ export type OrderStatus =
   | 'cancelled'
 
 export type CancelledBy = 'customer' | 'business' | 'support'
+
+export type BookingSide = 'customer' | 'business'
+
+export type TimeProposal = {
+  id: string
+  status: 'open' | 'accepted' | 'declined' | 'withdrawn' | 'closed'
+  proposedBy: BookingSide
+  startAt: string
+}
 
 export type OrderPhase = 'offer' | 'order' | 'job'
 
@@ -164,4 +178,12 @@ export async function cancelOrder(orderId: string, reason: string): Promise<void
 
 export async function refuseMatch(orderId: string, packageId: string): Promise<void> {
   await api.post(`/orders/${orderId}/refuse-match`, { packageId })
+}
+
+export async function proposeTime(orderId: string, startAt: string): Promise<void> {
+  await api.post(`/orders/${orderId}/time-proposals`, { startAt })
+}
+
+export async function answerTimeProposal(orderId: string, proposalId: string, answer: 'accept' | 'decline' | 'withdraw'): Promise<void> {
+  await api.post(`/orders/${orderId}/time-proposals/${proposalId}/${answer}`)
 }

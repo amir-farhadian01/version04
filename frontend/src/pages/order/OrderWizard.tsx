@@ -1,8 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { NHCard } from '../../components/ui/NHCard.js';
 import type { OrderDraft } from '../../services/orderDraft.js';
 import { loadDraft, saveDraftLocally, startAutoSave } from '../../services/orderDraft.js';
+import { apiErrorMessage } from '../../lib/apiError.js';
+import { getRebooking, rebookingDraft, rebookingText, type Rebooking } from '../../services/rebooking.js';
 import CategoryStep from './steps/CategoryStep.js';
 import DetailsStep from './steps/DetailsStep.js';
 import LocationStep from './steps/LocationStep.js';
@@ -30,6 +33,41 @@ interface PreselectedInfo {
 }
 
 export default function OrderWizard() {
+  const rebookId = useSearchParams()[0].get('rebook');
+  return rebookId ? <RebookWizard key={rebookId} orderId={rebookId} /> : <Wizard />;
+}
+
+/** A new request that starts from a finished or cancelled order. */
+function RebookWizard({ orderId }: { orderId: string }) {
+  const { data, error } = useQuery({
+    queryKey: ['rebooking', orderId], queryFn: () => getRebooking(orderId), retry: false, gcTime: 0, staleTime: Infinity,
+  });
+  if (data) return <Wizard rebooking={data} />;
+  return (
+    <div className="min-h-screen bg-nh-bg p-6 text-center text-sm text-nh-text">
+      {error ? (
+        <div role="alert" className="space-y-3">
+          <p>{apiErrorMessage(error, 'Could not load your earlier order. Try again.')}</p>
+          <Link to="/explore" className="text-nh-primary underline">Choose a service</Link>
+        </div>
+      ) : <p role="status">Loading your earlier order…</p>}
+    </div>
+  );
+}
+
+function RebookingCard({ rebooking }: { rebooking: Rebooking }) {
+  const { price, text } = rebookingText(rebooking);
+  return (
+    <div className="mb-4 bg-nh-primary/10 border border-nh-primary/30 rounded-lg p-3 space-y-1 text-sm text-nh-text">
+      <p className="font-semibold">{rebooking.serviceName}</p>
+      {price && <p className="font-medium text-nh-primary">Price today: {price}</p>}
+      <p>{text}</p>
+      <p className="text-nh-text-secondary">Check your earlier answers and choose a new time.</p>
+    </div>
+  );
+}
+
+function Wizard({ rebooking }: { rebooking?: Rebooking }) {
   const [searchParams] = useSearchParams();
   const preselectedServiceId = searchParams.get('serviceId') ?? undefined;
   const preselectedPackageId = searchParams.get('packageId') ?? undefined;
@@ -40,6 +78,7 @@ export default function OrderWizard() {
     !!(preselectedServiceId || preselectedPackageId),
   );
   const [draft, setDraft] = useState<OrderDraft>(() => {
+    if (rebooking) return rebookingDraft(rebooking);
     const saved = loadDraft();
     const base = saved ?? { step: 1, updatedAt: new Date().toISOString() };
     if (preselectedServiceId) base.serviceId = preselectedServiceId;
@@ -59,7 +98,8 @@ export default function OrderWizard() {
   const updateDraft = useCallback((patch: Partial<OrderDraft>) => {
     setDraft((prev) => {
       const next = { ...prev, ...patch, updatedAt: new Date().toISOString() };
-      saveDraftLocally(next);
+      // Kept out of the saved draft, which belongs to a new request.
+      if (!next.rebooking) saveDraftLocally(next);
       return next;
     });
   }, []);
@@ -171,6 +211,7 @@ export default function OrderWizard() {
 
   // Auto-save timer
   useEffect(() => {
+    if (rebooking) return;
     const cleanup = startAutoSave(
       () => ({ ...draftRef.current, step: currentStep }),
       () => {
@@ -179,7 +220,7 @@ export default function OrderWizard() {
       },
     );
     return cleanup;
-  }, [currentStep]);
+  }, [currentStep, rebooking]);
 
   const goToStep = (step: number) => {
     const nextStep = Math.max(1, Math.min(TOTAL_STEPS, step));
@@ -202,11 +243,13 @@ export default function OrderWizard() {
       <div className="max-w-lg mx-auto px-4 py-6">
         {/* Header */}
         <div className="mb-6">
-          <h1 className="text-xl font-bold text-nh-text">New Service Order</h1>
+          <h1 className="text-xl font-bold text-nh-text">{rebooking ? 'Book Again' : 'New Service Order'}</h1>
           <p className="text-sm text-nh-text-secondary mt-1">
             Tell us what you need and we'll find the right provider
           </p>
         </div>
+
+        {rebooking && <RebookingCard rebooking={rebooking} />}
 
         {/* Loading state for preselected fetch */}
         {preselectedLoading && (

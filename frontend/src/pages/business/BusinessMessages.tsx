@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
-import type { CancelledBy } from '../../services/orders'
+import type { CancelledBy, TimeProposal } from '../../services/orders'
 import { StatusBar } from '../../components/ui/phone/StatusBar'
 import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav'
 import ActiveOffersTab from './tabs/ActiveOffersTab'
@@ -39,6 +39,7 @@ interface ProviderOrder {
   cancelledBy: CancelledBy | null
   declinedAt: string | null
   matchedAt: string | null
+  timeProposal: TimeProposal | null
 }
 
 interface CompletedOrder {
@@ -80,6 +81,7 @@ interface ApiOrderItem {
   scheduleFlexibility?: string
   cancelReason?: string | null
   cancelledBy?: CancelledBy | null
+  timeProposal?: TimeProposal | null
   /** Set once the customer has picked the business. */
   matchedSummary?: {
     workspace?: { id?: string; name?: string }
@@ -162,6 +164,7 @@ function mapApiOrder(item: ApiOrderItem, fallbackWorkspaceId: string): ProviderO
     cancelledBy: item.cancelledBy ?? null,
     declinedAt: null,
     matchedAt: null,
+    timeProposal: item.timeProposal ?? null,
   }
 }
 

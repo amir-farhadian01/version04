@@ -1,0 +1,110 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { loadDraft, saveDraftLocally } from '../../../services/orderDraft.js'
+import { useAuthStore } from '../../../store/authStore.js'
+import OrderWizard from '../OrderWizard.js'
+
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+vi.mock('../../../lib/api.js', () => ({ default: { get, post } }))
+
+const schema = { fields: [
+  { id: 'size', label: 'Size', type: 'select', options: [{ value: 's', label: 'Small' }, { value: 'l', label: 'Large' }], required: true },
+  { id: 'rooms', label: 'Rooms', type: 'number', required: true },
+  { id: 'extras', label: 'Extras', type: 'multiselect', options: [{ value: 'w', label: 'Windows' }], required: true },
+  { id: 'front', label: 'Front', type: 'photo' },
+  { id: 'back', label: 'Back', type: 'photo' },
+] }
+const photo = { url: '/uploads/back.png', fileName: 'back.png', mimeType: 'image/png', sizeBytes: 5, fieldId: 'back' }
+const rebooking = {
+  originalOrderId: 'order-1', serviceCatalogId: 'service-1', serviceName: 'Cleaning', description: 'Clean the whole apartment again.',
+  address: '1 Sample St, Toronto', answers: { size: 'l', rooms: 3, extras: ['w'] }, photos: [photo],
+  business: { name: 'Quick Fix', askedFirst: true, package: { name: 'Fast', price: 95, currency: 'CAD' } },
+  lowestPrice: { price: 80, currency: 'CAD' },
+}
+
+function open(data: unknown = rebooking) {
+  get.mockImplementation(async (url: string) => {
+    if (url === '/orders/order-1/rebooking') { if (data instanceof Error) throw data; return { data } }
+    return { data: { schema } }
+  })
+  post.mockImplementation(async (url: string) => ({ data: url.endsWith('/reorder') ? { data: { id: 'order-2' } } : { id: 'order-2', status: 'matched' } }))
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/order/new?rebook=order-1']}>
+        <Routes>
+          <Route path="/order/new" element={<OrderWizard />} />
+          <Route path="/app/orders/:id" element={<div>ORDER_PAGE</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+const click = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }))
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  localStorage.clear()
+  useAuthStore.setState({ token: 'test-token' } as never)
+})
+
+it('starts from the earlier order, asks for a new time and sends the request with the price of today', async () => {
+  saveDraftLocally({ step: 3, serviceId: 'other-service', description: 'Another request', updatedAt: new Date().toISOString() })
+  open()
+  expect(await screen.findByLabelText(/Size/)).toHaveValue('l')
+  expect(screen.getByLabelText(/Rooms/)).toHaveValue(3)
+  expect(screen.getByText(/Extras: Windows/)).toBeInTheDocument()
+  expect(screen.getByLabelText(/^Description/)).toHaveValue(rebooking.description)
+  await click('Continue')
+  expect(screen.getByLabelText(/Service Address/)).toHaveValue(rebooking.address)
+  await click('Continue')
+  expect(screen.getByText('Please select a preferred date and time')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText(/Preferred Date/), { target: { value: '2036-01-08T12:00' } })
+  await click('Continue')
+  expect(screen.getByText('Price today: Fast: CAD 95.00')).toBeInTheDocument()
+  expect(screen.getByText(/Quick Fix is asked first/)).toBeInTheDocument()
+  expect(screen.getByLabelText(/Budget/)).toHaveValue(null)
+  expect(post).not.toHaveBeenCalled()
+
+  await click('Submit Order')
+  expect(await screen.findByText('ORDER_PAGE', undefined, { timeout: 3000 })).toBeInTheDocument()
+  expect(post.mock.calls).toEqual([
+    ['/orders/order-1/reorder', {}],
+    ['/orders/draft/order-2/submit', {
+      description: rebooking.description, address: rebooking.address, urgency: 'standard',
+      scheduleFlexibility: 'specific', scheduledAt: new Date('2036-01-08T12:00').toISOString(),
+      answers: { size: 'l', rooms: '3', extras: ['w'] }, photos: [photo],
+    }],
+  ])
+  // The unfinished request for another service is still there.
+  expect(loadDraft()).toMatchObject({ serviceId: 'other-service', description: 'Another request' })
+})
+
+it('drops the earlier place on the map with another address', async () => {
+  open()
+  await screen.findByLabelText(/Size/)
+  await click('Continue')
+  fireEvent.change(screen.getByLabelText(/Service Address/), { target: { value: '2 Other St, Toronto' } })
+  fireEvent.change(screen.getByLabelText(/Preferred Date/), { target: { value: '2036-01-08T12:00' } })
+  await click('Continue')
+  await click('Submit Order')
+  await waitFor(() => expect(post).toHaveBeenLastCalledWith('/orders/draft/order-2/submit',
+    expect.objectContaining({ address: '2 Other St, Toronto', locationLat: null, locationLng: null })))
+})
+
+it.each([
+  [{ business: { name: 'Quick Fix', askedFirst: false, package: null } }, 'Price today: From CAD 80.00', /Quick Fix can no longer be booked/],
+  [{ business: { ...rebooking.business, askedFirst: false } }, 'Price today: Fast: CAD 95.00', /Quick Fix can be one of them/],
+  [{ business: null }, 'Price today: From CAD 80.00', /goes to the businesses that offer this service/],
+])('says who gets the request and what it costs: %#', async (over, price, text) => {
+  open({ ...rebooking, ...over })
+  expect(await screen.findByText(price)).toBeInTheDocument()
+  expect(screen.getByText(text)).toBeInTheDocument()
+})
+
+it('says why an order cannot be booked again', async () => {
+  open(Object.assign(new Error('409'), { response: { data: { error: 'This service is no longer offered. Choose another service.' } } }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('This service is no longer offered.')
+  expect(screen.getByRole('link', { name: 'Choose a service' })).toBeInTheDocument()
+})

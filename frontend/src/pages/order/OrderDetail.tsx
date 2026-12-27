@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import api from '../../lib/api.js';
 import { NHCard } from '../../components/ui/NHCard.js';
 import { NHButton } from '../../components/ui/NHButton.js';
+import { BookingTimeChange } from '../../components/orders/BookingTimeChange.js';
 import { CancelOrder } from '../../components/orders/CancelOrder.js';
 import { OfflinePaymentNotice } from '../../components/orders/OfflinePaymentNotice.js';
 import { apiErrorCode, apiErrorMessage } from '../../lib/apiError.js';
@@ -61,6 +62,8 @@ const STATUS_COLORS: Record<string, string> = {
 
 /** Until the work starts; after that nobody can cancel. */
 const CANCELLABLE = new Set(['draft', 'submitted', 'matching', 'matched', 'contracted', 'paid']);
+
+const FINISHED = new Set(['completed', 'closed', 'cancelled']);
 
 function cancelledText(by: OrderDetailData['cancelledBy'], isCustomer: boolean): string {
   if (by === 'support') return 'This order was cancelled by support.';
@@ -187,6 +190,21 @@ export default function OrderDetail() {
         </NHCard>
       )}
 
+      {isCustomer && FINISHED.has(order.status) && (
+        <NHCard className="p-4 space-y-2">
+          <p className="text-sm text-nh-muted">Need this again? Start from the same service, answers and address, and choose a new time.</p>
+          <NHButton onClick={() => navigate(`/order/new?rebook=${order.id}`)}>Book again</NHButton>
+        </NHCard>
+      )}
+
+      {isCustomer && order.rebookedFrom?.asked === false && ['submitted', 'matching', 'matched'].includes(order.status) && (
+        <NHCard className="p-4">
+          <p className="text-sm text-nh-text">
+            {order.rebookedFrom.businessName} could not take this request, so other businesses were searched.
+          </p>
+        </NHCard>
+      )}
+
       {isCustomer && order.status === 'submitted' && !order.matchedWorkspaceId && (
         <NHCard className="p-4">
           <p role="status" className="text-sm text-nh-text">
@@ -266,6 +284,16 @@ export default function OrderDetail() {
           <p className="text-sm text-nh-muted">
             Time: <span className="text-nh-text">{bookingTime(order.scheduledAt, order.scheduleFlexibility)}</span>
           </p>
+          {order.viewerSide && (order.status === 'contracted' || order.status === 'paid') && (
+            <BookingTimeChange
+              orderId={order.id}
+              side={order.viewerSide}
+              scheduledAt={order.scheduledAt}
+              scheduleFlexibility={order.scheduleFlexibility}
+              proposal={order.timeProposal}
+              onChanged={() => void refetch()}
+            />
+          )}
           {order.status === 'matched' && isCustomer && (
             <div className="space-y-2">
               <p className="text-sm text-nh-text">This business was found for you. The booking is confirmed only after you accept it.</p>

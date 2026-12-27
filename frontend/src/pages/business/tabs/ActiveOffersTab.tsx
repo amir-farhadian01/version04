@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import api from '../../../lib/api'
 import { AsyncState } from '../../../components/ui/AsyncState'
+import { BookingTimeChange } from '../../../components/orders/BookingTimeChange'
 import { OfflinePaymentNotice } from '../../../components/orders/OfflinePaymentNotice'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { bookingTime } from '../../../lib/bookingTime'
-import { cancelOrder } from '../../../services/orders'
+import { cancelOrder, type TimeProposal } from '../../../services/orders'
 
 interface ActiveOffer {
   id: string
@@ -25,6 +26,7 @@ interface ActiveOffer {
   packageCurrency: string | null
   workspaceName: string | null
   scheduleFlexibility: string | null
+  timeProposal: TimeProposal | null
 }
 
 type OfferAction = 'accepting' | 'declining' | 'starting' | 'finishing' | 'cancelling'
@@ -317,6 +319,16 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
                 <div>{[offer.workspaceName, offer.packageName].filter(Boolean).join(' · ')}</div>
                 {offer.packagePrice != null && <div>Price: {offer.packageCurrency ?? 'CAD'} {offer.packagePrice.toFixed(2)}</div>}
                 <div>Time: {bookingTime(offer.scheduledAt, offer.scheduleFlexibility)}</div>
+                {(offer.status === 'contracted' || offer.status === 'paid') && (
+                  <BookingTimeChange
+                    orderId={offer.id}
+                    side="business"
+                    scheduledAt={offer.scheduledAt}
+                    scheduleFlexibility={offer.scheduleFlexibility}
+                    proposal={offer.timeProposal}
+                    onChanged={onRefresh}
+                  />
+                )}
                 {offer.status !== 'paid' && <OfflinePaymentNotice viewer="business" />}
               </div>
             )}

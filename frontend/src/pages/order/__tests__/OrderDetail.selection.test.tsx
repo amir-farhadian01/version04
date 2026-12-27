@@ -219,3 +219,59 @@ it('does not say that nobody was found for a custom order that waits for its bus
   await screen.findByText('Oil change')
   expect(screen.queryByText(/no business/)).not.toBeInTheDocument()
 })
+
+const proposal = (over: object = {}) => ({ id: 'proposal-1', status: 'open', proposedBy: 'business', startAt: '2027-01-08T17:00:00.000Z', ...over })
+const booking = (over: object = {}) => ({ ...confirmedOrder, viewerSide: 'customer', timeProposal: null, ...over })
+
+it('proposes another time and shows that it waits, with the current time', async () => {
+  let order: object = booking()
+  mocks.get.mockImplementation(async () => ({ data: order }))
+  mocks.post.mockImplementation(async () => { order = booking({ timeProposal: proposal({ proposedBy: 'customer' }) }); return { data: {} } })
+  renderDetail()
+  await click('Propose another time')
+  await click('Send proposal')
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose a date and time in the future.')
+  fireEvent.change(screen.getByLabelText(/New date and time/), { target: { value: '2036-01-08T12:00' } })
+  await click('Send proposal')
+  expect(await screen.findByText(/You proposed a new time: Jan 8, 2027.*Waiting for the business.*current time stays: Jan 5, 2027/)).toBeInTheDocument()
+  expect(mocks.post).toHaveBeenCalledWith('/orders/order-1/time-proposals', { startAt: new Date('2036-01-08T12:00').toISOString() })
+  await click('Withdraw proposal')
+  await waitFor(() => expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/time-proposals/proposal-1/withdraw'))
+})
+
+it.each([['customer', 'This business is full'], ['business', 'Your business is already full']])(
+  'lets the %s answer a proposal, and says when the time is full', async (viewerSide, full) => {
+    const proposedBy = viewerSide === 'customer' ? 'business' : 'customer'
+    mocks.get.mockResolvedValue({ data: booking({ viewerSide, timeProposal: proposal({ proposedBy }) }) })
+    mocks.post.mockRejectedValueOnce(refusal('CAPACITY_EXCEEDED')).mockResolvedValue({ data: {} })
+    renderDetail()
+    expect(await screen.findByText(new RegExp(`The ${proposedBy} proposes a new time: Jan 8, 2027`))).toBeInTheDocument()
+    await click('Accept new time')
+    expect(await screen.findByRole('alert')).toHaveTextContent(full)
+    await click('Decline new time')
+    await waitFor(() => expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/time-proposals/proposal-1/decline'))
+  })
+
+it.each([
+  ['matched', 'customer'], ['in_progress', 'customer'], ['completed', 'business'], ['contracted', null],
+])('offers no change of time for a %s order to the side %s', async (status, viewerSide) => {
+  mocks.get.mockResolvedValue({ data: booking({ status, viewerSide, timeProposal: proposal() }) })
+  renderDetail()
+  await screen.findByText('Oil change')
+  expect(screen.queryByRole('button', { name: /new time|another time/ })).not.toBeInTheDocument()
+})
+
+it.each([
+  ['completed', true], ['closed', true], ['cancelled', true], ['contracted', false], ['matching', false],
+])('offers to book again after a %s order: %s', async (status, offered) => {
+  mocks.get.mockResolvedValue({ data: { ...confirmedOrder, status } })
+  renderDetail()
+  await screen.findByText('Oil change')
+  expect(screen.queryAllByRole('button', { name: 'Book again' })).toHaveLength(offered ? 1 : 0)
+})
+
+it('says that the earlier business could not take the new request', async () => {
+  mocks.get.mockResolvedValue({ data: { ...matchedOrder, rebookedFrom: { businessName: 'Quick Fix', asked: false } } })
+  renderDetail()
+  expect(await screen.findByText(/Quick Fix could not take this request/)).toBeInTheDocument()
+})

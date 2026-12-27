@@ -83,6 +83,7 @@ import {
 import {
   contentToRebook,
   earlierBusiness,
+  lowestPrice,
   packageToAskFirst,
   rebookedFrom,
   RebookingRefusedError,
@@ -2347,6 +2348,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
       ? (await cancelledByOf([order.id])).get(order.id) ?? null
       : null;
     const timeProposal = (await newestTimeProposals([order])).get(order.id) ?? null;
+    const viewerSide = order.customerId === userId ? 'customer' : (await canRunJob(userId, order)) ? 'business' : null;
     const contractVersions = order.orderContract?.versions ?? [];
     const shownContractVersion =
       contractVersions.find((version) => version.status === ContractVersionStatus.sent) ??
@@ -2356,6 +2358,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
       ...withOrderTraceIds(base, order),
       cancelledBy,
       timeProposal,
+      viewerSide,
       ...(order.customerId === userId
         ? { lastSubmitMatchOutcome: customerLastSubmitMatchOutcome(order), rebookedFrom: await rebookedFrom(order) }
         : {}),
@@ -3221,12 +3224,13 @@ function replyRebookingError(res: Response, err: unknown): void {
 router.get('/:id/rebooking', async (req: AuthRequest, res: Response) => {
   try {
     const original = await requireRebookableOrder(req.params.id, req.user!.userId);
-    const [content, business, service] = await Promise.all([
+    const [content, business, price, service] = await Promise.all([
       contentToRebook(original),
       earlierBusiness(original),
+      lowestPrice(original.serviceCatalogId),
       prisma.serviceCatalog.findUniqueOrThrow({ where: { id: original.serviceCatalogId }, select: { name: true } }),
     ]);
-    res.json({ originalOrderId: original.id, serviceName: service.name, ...content, business });
+    res.json({ originalOrderId: original.id, serviceName: service.name, ...content, business, lowestPrice: price });
   } catch (err: unknown) {
     replyRebookingError(res, err);
   }

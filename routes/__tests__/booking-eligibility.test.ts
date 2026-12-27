@@ -349,6 +349,9 @@ describe('booking again', () => {
     db.order.create.mockImplementation(async ({ data }: { data: object }) => ({ ...baseOrder, ...data, id: 'order-2' }));
     db.company.findUniqueOrThrow.mockResolvedValue({ name: 'Sample Business' });
     db.serviceCatalog.findUniqueOrThrow.mockResolvedValue({ name: 'Cleaning' });
+    const bookable = db.providerServicePackage.findFirst.getMockImplementation()!;
+    db.providerServicePackage.findFirst.mockImplementation(async (query: { orderBy?: object }) =>
+      (query.orderBy ? { finalPrice: 80, currency: 'CAD' } : bookable(query)));
     db.providerServicePackage.findUniqueOrThrow.mockImplementation(async () => (
       { ...row, name: 'Fast', finalPrice: 95, currency: 'CAD', serviceCatalog: { lockedBookingMode: null } }));
   });
@@ -373,7 +376,7 @@ describe('booking again', () => {
     row.bookingMode = mode;
     expect((await prefill()).body).toMatchObject({
       serviceName: 'Cleaning', description: baseOrder.description, answers: { size: 'Small' },
-      business: { askedFirst, package: { name: 'Fast', price: 95, currency: 'CAD' } },
+      business: { askedFirst, package: { name: 'Fast', price: 95, currency: 'CAD' } }, lowestPrice: { price: 80, currency: 'CAD' },
     });
     expect(db.order.create).not.toHaveBeenCalled();
   });

@@ -173,6 +173,17 @@ describe('actions of the business', () => {
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
   })
 
+  it('answers a new time that the customer proposes', async () => {
+    const timeProposal = { id: 'proposal-1', status: 'open', proposedBy: 'customer', startAt: '2027-01-08T17:00:00.000Z' }
+    get.mockResolvedValueOnce(order({ ...confirmed, timeProposal })).mockResolvedValue(order({ ...confirmed, scheduledAt: timeProposal.startAt }))
+    post.mockResolvedValue({ data: {} })
+    openMessages()
+    expect(await screen.findByText(/The customer proposes a new time: Jan 8, 2027/)).toBeInTheDocument()
+    await click('Accept new time')
+    expect(await screen.findByText(/Time: Jan 8, 2027/)).toBeInTheDocument()
+    expect(post).toHaveBeenCalledWith('/orders/order-1/time-proposals/proposal-1/accept')
+  })
+
   it('shows who cancelled an order and why', async () => {
     get.mockResolvedValue(order({ ...confirmed, status: 'cancelled', cancelReason: 'Changed my plans', cancelledBy: 'customer' }))
     openMessages()

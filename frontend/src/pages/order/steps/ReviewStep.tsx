@@ -73,7 +73,9 @@ export default function ReviewStep({ draft, onUpdate: _onUpdate, onBack }: Revie
           const schemaRes = await api.get<{ schema?: { fields?: { id?: string; type?: string }[] } | null }>(
             `/service-catalog/${submitCatalogId}/schema`,
           );
-          photos = applyPhotoFieldMapping(photos, resolvePhotoFieldId(schemaRes.data?.schema?.fields));
+          const earlier = new Map(draft.rebooking?.photos.map((photo) => [photo.url, photo]));
+          photos = applyPhotoFieldMapping(photos, resolvePhotoFieldId(schemaRes.data?.schema?.fields))
+            .map((photo) => ({ ...photo, ...earlier.get(photo.url) }));
         } catch {
           // Unusable questionnaire (e.g. server-side fallback) has no photo
           // fields — drop photos rather than failing the whole submit.
@@ -91,6 +93,10 @@ export default function ReviewStep({ draft, onUpdate: _onUpdate, onBack }: Revie
         urgency: draft.urgency === 'high' ? 'urgent' : 'standard',
       };
       if (budgetCents && budgetCents > 0) submitPayload.budget = budgetCents;
+      // The place on the map belongs to the earlier address.
+      if (draft.rebooking && draft.address !== draft.rebooking.address) {
+        Object.assign(submitPayload, { locationLat: null, locationLng: null });
+      }
 
       let submitted: unknown = null;
       try {
@@ -108,10 +114,10 @@ export default function ReviewStep({ draft, onUpdate: _onUpdate, onBack }: Revie
       }
 
       if (submitted) {
-        clearDraft();
+        if (!draft.rebooking) clearDraft();
         setSuccess(true);
         setTimeout(() => {
-          navigate('/app/home');
+          navigate(draft.rebooking ? `/app/orders/${draftId}` : '/app/home');
         }, 1500);
       } else {
         setError('Failed to submit order. Please try again.');
