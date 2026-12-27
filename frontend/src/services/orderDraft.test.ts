@@ -202,6 +202,8 @@ describe('who a saved draft belongs to', () => {
     saveDraftLocally(makeDraft());
     signIn('a');
     expect(loadDraft()).toMatchObject({ step: 4 });
+    signIn('b');
+    expect(loadDraft()).toBeNull();
   });
 });
 

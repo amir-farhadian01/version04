@@ -25,9 +25,9 @@ function open(news: unknown[]) {
 
 const Place = () => <p>at {useLocation().pathname}</p>
 
-function show() {
+function show(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <MemoryRouter><Routes><Route path="/" element={<HomePage />} /><Route path="*" element={<Place />} /></Routes></MemoryRouter>
     </QueryClientProvider>,
   )
@@ -66,6 +66,16 @@ it('says when the services did not load and tries again', async () => {
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
   expect(await screen.findByText('Service 9')).toBeInTheDocument()
+})
+
+it('keeps a list it already has when a refresh fails', async () => {
+  vi.mocked(api.get).mockRejectedValue(new Error('429'))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(['service-catalog'], [{ id: 's1', name: 'Service 1', category: null }], { updatedAt: 1 })
+  show(client)
+  await vi.waitFor(() => expect(client.getQueryState(['service-catalog'])?.status).toBe('error'))
+  expect(screen.getByText('Service 1')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
 })
 
 it('opens a business that was found', async () => {

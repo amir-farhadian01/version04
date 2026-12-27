@@ -47,6 +47,8 @@ export function loadDraft(): OrderDraft | null {
       clearDraft();
       return null;
     }
+    // A guest's draft belongs to the person who signs in, from the moment it is opened.
+    if (!savedBy && ownerId) saveDraftLocally(draft);
     return draft;
   } catch {
     clearDraft();

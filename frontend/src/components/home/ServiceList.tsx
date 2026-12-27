@@ -20,7 +20,7 @@ export default function ServiceList() {
     staleTime: 5 * 60 * 1000,
   })
   if (isLoading) return <div role="status" aria-label="Loading services" className="h-60 animate-pulse rounded-2xl bg-nh-surface" />
-  if (isError) {
+  if (isError && services.length === 0) {
     return (
       <div className="rounded-2xl border border-nh-border bg-nh-surface px-4 py-4 text-sm text-nh-text-secondary">
         We could not load the services.{' '}

@@ -112,6 +112,7 @@ Seen but not done: the general request limit is 60 a minute for each address, wh
 ## 21. ساده‌تر کردن ظاهر برای مشتری — IN REVIEW
 Who: `web`, then `tester` and `reviewer`. Amir asked on 2026-12-27 for a more user-friendly look. Home starts with the search and a list of services; empty cards, filters that did nothing and "Coming soon" rows are gone; the customer reaches the orders from Home and Profile; an order shows its service, time and price in place of an id and an invented progress bar; sign-in returns to the page the person came from.
 Done when: these pages are right on screen at phone size, with tests. The business pages and the mobile app come after Amir has seen this.
+Later: keep the signed-in person the same across open browser tabs; `pages/services/OrdersTab.tsx` (no link leads to it) still has its own status words.
 
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.
