@@ -206,6 +206,21 @@ describePostgres('Contact details of the customer and contracts of the business 
     }
   });
 
+  it('does not show it after an administrator gave the order to another business either', async () => {
+    const { id } = await order(OrderStatus.matched, MatchAttemptStatus.matched);
+    await sendContract(id, owner);
+    await prisma.quote.create({ data: {
+      orderId: id, workspaceId: workspace, createdById: owner, title: 'Quote', lineItems: [], subtotal: 100, tax: 0, total: 100, status: 'SENT',
+    } });
+    await prisma.auditLog.create({ data: { action: 'ORDER_MATCH_OVERRIDE', resourceType: 'order', resourceId: id } });
+    await prisma.order.update({ where: { id }, data: {
+      status: OrderStatus.contracted, matchedProviderId: nextOwner, matchedWorkspaceId: nextWorkspace, matchedPackageId: packages[nextWorkspace]!,
+    } });
+    expect((await get(`orders/${id}/contracts`, nextOwner)).body).toMatchObject({ versions: [], events: [] });
+    expect((await get(`quotes/order/${id}`, nextOwner)).body).toEqual({ data: [] });
+    expect((await post(`orders/${id}/start-job`, nextOwner)).status).toBe(200);
+  });
+
   it('does not show the next business what the earlier one wrote', async () => {
     const { id, attemptId } = await order(OrderStatus.matched, MatchAttemptStatus.matched);
     const earlier = await sendContract(id, owner);

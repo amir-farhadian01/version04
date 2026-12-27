@@ -6,6 +6,7 @@ import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 import { resolveEffectiveBookingMode } from '../lib/matching/eligibility.js';
 import { publish } from '../lib/bus.js';
+import { hideInText } from '../lib/customerContact.js';
 import { scheduleJob } from '../lib/orderJob.js';
 import {
   assertBookingPartyEligible,
@@ -70,6 +71,11 @@ function quoteParty(
     providerId: order.matchedProviderId,
     workspaceId: order.matchedWorkspaceId === quoteWorkspaceId ? quoteWorkspaceId : null,
   };
+}
+
+/** The answer of the customer, without contact details in the text. */
+function quoteForBusiness<T extends { rejectionReason: string | null }>(quote: T): T {
+  return quote.rejectionReason ? { ...quote, rejectionReason: hideInText(quote.rejectionReason, null) } : quote;
 }
 
 class QuoteAcceptConflict extends Error {}
@@ -208,14 +214,15 @@ router.get('/order/:orderId', authenticate, async (req: AuthRequest, res: Respon
     }
 
     const quotes = await prisma.quote.findMany({
-      where: { orderId },
+      // What an earlier business offered is not for the next one.
+      where: isCustomer ? { orderId } : { orderId, workspaceId: order.matchedWorkspaceId! },
       orderBy: { createdAt: 'desc' },
       include: {
         createdBy: { select: { id: true, displayName: true, avatarUrl: true } },
       },
     });
 
-    res.json({ data: quotes });
+    res.json({ data: isCustomer ? quotes : quotes.map(quoteForBusiness) });
   } catch (err) {
     next(err);
   }
@@ -327,9 +334,9 @@ router.get('/:quoteId', authenticate, async (req: AuthRequest, res: Response, ne
     // Authorization: customer or workspace member
     const isCustomer = quote.order.customerId === userId;
     let isMember = false;
-    if (quote.order.matchedWorkspaceId) {
+    if (quote.order.matchedWorkspaceId === quote.workspaceId) {
       try {
-        await assertWorkspaceCrmAccess(userId, quote.order.matchedWorkspaceId);
+        await assertWorkspaceCrmAccess(userId, quote.workspaceId);
         isMember = true;
       } catch (e) {
         if (!(e instanceof WorkspaceAccessError)) throw e;
@@ -341,7 +348,7 @@ router.get('/:quoteId', authenticate, async (req: AuthRequest, res: Response, ne
 
     // A quote waits for the customer, so the business does not receive the id of the customer with it.
     const { customerId, ...order } = quote.order;
-    res.json({ data: { ...quote, order: isCustomer ? { ...order, customerId } : order } });
+    res.json({ data: isCustomer ? { ...quote, order: { ...order, customerId } } : { ...quoteForBusiness(quote), order } });
   } catch (err) {
     next(err);
   }

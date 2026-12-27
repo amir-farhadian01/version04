@@ -58,16 +58,18 @@ export function areaOfAddress(address: string | null | undefined): string {
   return parts.slice(-2).join(', ');
 }
 
-const EMAIL = /[\w.%+-]+@[\w-]+(\.[\w-]+)+/g;
+// The first part is not tried again inside a long word: a text of a customer can be very long.
+const EMAIL = /(?<![\w.%+-])[\w.%+-]+@[\w-]+(\.[\w-]+)+/g;
 const PHONE = /(?<![\w/.-])(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?![\w-])/g;
-/** Other ways to write a number: with a country code, or in small groups. A date is not one. */
-const LONG_NUMBER = /(?<![\w-])(?!\d{4}-\d{2}-\d{2})\+?\(?\d(?:[\s().-]{0,2}\d){9,13}(?!\w)/g;
+/** Other ways to write a number: another country, wider separators or smaller groups. Dates and lists of prices stay. */
+const OTHER_PHONE =
+  /(?<![\w/-])(?:\+\d(?:[\s().-]{0,3}\d){8,14}|\(?\d{3}\)?[\s./-]{1,3}\d{3}[\s./-]{1,3}(?:\d{4}|\d{2}[\s./-]{1,3}\d{2}))(?!\w)/g;
 const UNIT = /^(apt|apartment|unit|suite|floor|appartement|bureau|app)\b/i;
 const HIDDEN = '•••';
 
 /** Free text of the customer, without an email, a phone number or the address of the order. */
 export function hideInText(text: string, address: string | null | undefined): string {
-  let shown = text.replace(EMAIL, HIDDEN).replace(PHONE, HIDDEN).replace(LONG_NUMBER, HIDDEN).replace(POSTAL_CODE, HIDDEN);
+  let shown = text.replace(EMAIL, HIDDEN).replace(PHONE, HIDDEN).replace(OTHER_PHONE, HIDDEN).replace(POSTAL_CODE, HIDDEN);
   const parts = (address ?? '').split(/[,\n]/).map((part) => part.trim());
   const streets = parts.filter((part, index) => index === 0 || /\d/.test(part) || STREET_NAME.test(part));
   for (const known of [address?.trim() ?? '', ...streets]) {
@@ -78,7 +80,7 @@ export function hideInText(text: string, address: string | null | undefined): st
   return shown;
 }
 
-const CONTACT_FIELD = /^(your |the |customer |client )?name$|contact|\bcell|\btel\b|^(lat|lng|lon|latitude|longitude)$|phone|mobile|e-?mail|courriel|téléphone|address|adresse|postal|street|surname|last.?name|full.?name/i;
+const CONTACT_FIELD = /^(your |the |customer |client )?name$|\bcontact\b|^contact_|\bcell(ular|phone)?\b|\btel\b|^(lat|lng|lon|latitude|longitude)$|phone|mobile|e-?mail|courriel|téléphone|address|adresse|postal|street|surname|last.?name|full.?name/i;
 
 /** Questions of the form that ask for contact details, by their type or their label. */
 function contactFieldIds(schema: unknown): Set<string> {

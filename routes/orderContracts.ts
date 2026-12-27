@@ -915,6 +915,7 @@ router.post('/:versionId/reject', async (req: AuthRequest, res: Response) => {
 
     const body = req.body as { note?: unknown; requestEdit?: unknown };
     const note = typeof body.note === 'string' ? body.note : '';
+    if (note.length > 2000) return res.status(400).json({ error: 'note must be at most 2000 characters' });
     const requestEdit = Boolean(body.requestEdit);
 
     const uid = req.user!.userId;

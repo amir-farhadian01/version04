@@ -43,16 +43,26 @@ it('hides contact details in the text and the answers of an order, and keeps the
 it.each([
   ['Unit 5, 12 Main St, Toronto', 'Come to 12 Main St', 'Come to •••'],
   ['', '+44 20 7946 0958 or 416 555 12 34', '••• or •••'],
-  ['', 'On 2027-01-05 10:30, budget 1500', 'On 2027-01-05 10:30, budget 1500'],
+  ['', '416 - 555 - 0199 or 416/555/0199', '••• or •••'],
+  ...['On 2027-01-05 10:30 or 05.01.2027 10.30', 'budget 1500 2000 2500', 'rooms 10 12 14 16 18', '/uploads/1735300000000-x.jpg']
+    .map((text) => ['', text, text]),
 ])('hides other ways to write a contact detail (%s)', (address, description, shown) => {
   expect(hideContactInOrder({ address, description }).description).toBe(shown);
 });
 
+it('stays fast for a very long text', () => {
+  const started = performance.now();
+  for (const description of ['a'.repeat(1_000_000), `a@${'a-'.repeat(500_000)}`, '4'.repeat(1_000_000), '4 '.repeat(500_000)]) {
+    hideContactInOrder({ address: '12 King St, Toronto', description });
+  }
+  expect(performance.now() - started).toBeLessThan(2000);
+});
+
 it('hides answers that are a name, a number to call or a place on the map', () => {
   expect(hideContactInOrder({
-    answers: { q1: 'Sample Person', q2: 4165550199, q3: { lat: 43.7, lng: -79.4 }, contact_name: 'Sample Person', q4: 4165550199, brand_name: 'Acme' },
-    schemaSnapshot: { fields: [{ id: 'q1', label: 'Contact name' }, { id: 'q2', label: 'Cell' }] },
-  }).answers).toEqual({ q3: {}, q4: '•••', brand_name: 'Acme' });
+    answers: { q1: 'Sample Person', q2: 4165550199, q3: { lat: 43.7, lng: -79.4 }, contact_name: 'Sample Person', q4: 4165550199, brand_name: 'Acme', q5: 'large' },
+    schemaSnapshot: { fields: [{ id: 'q1', label: 'Contact name' }, { id: 'q2', label: 'Cell' }, { id: 'q5', label: 'Cellar size' }] },
+  }).answers).toEqual({ q3: {}, q4: '•••', brand_name: 'Acme', q5: 'large' });
 });
 
 it('shows the first name before the choice and everything after it', () => {
