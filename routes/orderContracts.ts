@@ -15,6 +15,13 @@ import { generateContractDraft } from '../lib/contractDraft.js';
 import { analyzeMismatch } from '../lib/contractMismatchGuard.js';
 import { createContractEvent } from '../lib/contractEvents.js';
 import {
+  assertProviderHasRoom,
+  CAPACITY_EXCEEDED_RESPONSE,
+  lockProviderCalendar,
+  ProviderCapacityExceededError,
+} from '../lib/bookingCapacity.js';
+import { notifyBusinessBookingConfirmed } from '../lib/orderLifecycleNotifications.js';
+import {
   assertBookingPartyEligible,
   PROVIDER_NOT_ELIGIBLE_RESPONSE,
   ProviderNotEligibleError,
@@ -766,7 +773,9 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
       matchedWorkspaceId: order.matchedWorkspaceId,
     };
 
-    const { version: vOut, order: oOut } = await prisma.$transaction(async (tx) => {
+    const { version: vOut, order: oOut, confirmedNow } = await prisma.$transaction(async (tx) => {
+      const confirms = UNCONFIRMED_STATUSES.includes(order.status);
+      if (confirms && order.matchedProviderId) await lockProviderCalendar(tx, order, order.matchedProviderId);
       // An approval confirms a booking; it never moves paid or started work back.
       const confirmed = await tx.order.updateMany({
         where: { id: orderId, status: { in: UNCONFIRMED_STATUSES }, ...match },
@@ -774,11 +783,12 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
       });
       const o = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
       if (confirmed.count === 1) {
-        await assertBookingPartyEligible(tx, {
+        const pkg = await assertBookingPartyEligible(tx, {
           packageId: match.matchedPackageId,
           providerId: match.matchedProviderId,
           workspaceId: match.matchedWorkspaceId,
         });
+        await assertProviderHasRoom(tx, order, match.matchedProviderId!, pkg?.maxDailyBookings);
       } else if (
         UNCONFIRMED_STATUSES.includes(order.status) ||
         o.status === OrderStatus.cancelled ||
@@ -795,14 +805,17 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
         },
         data: { status: ContractVersionStatus.superseded },
       });
-      const v = await tx.contractVersion.update({
-        where: { id: version.id },
+      // A cancellation or a new version in the meantime closes this one.
+      const approved = await tx.contractVersion.updateMany({
+        where: { id: version.id, status: ContractVersionStatus.sent },
         data: {
           status: ContractVersionStatus.approved,
           reviewedById: uid,
           reviewedAt: new Date(),
         },
       });
+      if (approved.count !== 1) throw new OrderChangedError();
+      const v = await tx.contractVersion.findUniqueOrThrow({ where: { id: version.id } });
       await tx.orderContract.update({
         where: { id: shell.id },
         data: { currentVersionId: v.id },
@@ -814,7 +827,7 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
         actorRole: urole,
         actionType: ContractActionType.customer_approved,
       });
-      return { version: v, order: o };
+      return { version: v, order: o, confirmedNow: confirmed.count === 1 };
     });
 
     await publish('contracts.approved', {
@@ -822,9 +835,15 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
       contractId: shell.id,
       versionId: vOut.id,
     });
+    if (confirmedNow) {
+      await notifyBusinessBookingConfirmed(orderId).catch((err: unknown) => {
+        console.error('Failed to notify the business of a confirmed booking:', err);
+      });
+    }
     return res.json({ version: vOut, order: oOut });
   } catch (err: unknown) {
     if (err instanceof ProviderNotEligibleError) return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+    if (err instanceof ProviderCapacityExceededError) return res.status(409).json(CAPACITY_EXCEEDED_RESPONSE);
     if (err instanceof OrderChangedError) {
       return res.status(409).json({ code: 'ORDER_CHANGED', error: 'The order changed in the meantime. Reload it and try again.' });
     }

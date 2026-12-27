@@ -52,17 +52,18 @@ export async function requireBookablePackage(
 /**
  * Same check for an order that already names its business. A custom bundle has
  * no single package, so only the business and the provider are checked there.
+ * Returns the package, if there is one.
  */
 export async function assertBookingPartyEligible(
   tx: Prisma.TransactionClient,
   { packageId, providerId, workspaceId }: BookingParty,
-): Promise<void> {
+): Promise<{ maxDailyBookings: number } | null> {
   if (!providerId || !workspaceId) throw new ProviderNotEligibleError();
   if (packageId) {
-    await requireBookablePackage(tx, { packageId, providerId, workspaceId });
-    return;
+    return requireBookablePackage(tx, { packageId, providerId, workspaceId });
   }
   const workspaces = await tx.company.count({ where: { id: workspaceId, ...ELIGIBLE_WORKSPACE } });
   const providers = await tx.user.count({ where: { id: providerId, ...ELIGIBLE_PROVIDER } });
   if (workspaces === 0 || providers === 0) throw new ProviderNotEligibleError();
+  return null;
 }

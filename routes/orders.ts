@@ -46,10 +46,11 @@ import {
   refundEscrowPayment,
 } from '../lib/orderPayments.js';
 import {
+  notifyBusinessBookingConfirmed,
   notifyEscrowReleased,
+  notifyOrderCancelled,
   notifyPaymentRefunded,
 } from '../lib/orderLifecycleNotifications.js';
-import { restoreBomInventory } from '../lib/orderBom.js';
 import { finishJob, JobStartRefusedError, STARTABLE_STATUSES, startJob } from '../lib/orderJob.js';
 import {
   checkPackageCapacity,
@@ -57,6 +58,20 @@ import {
   releaseProviderSlot,
 } from '../lib/orderCapacity.js';
 
+import {
+  assertProviderHasRoom,
+  CAPACITY_EXCEEDED_RESPONSE,
+  lockProviderCalendar,
+  ProviderCapacityExceededError,
+} from '../lib/bookingCapacity.js';
+import {
+  assertMayCancel,
+  CancellationRefusedError,
+  cancelledByOf,
+  cancelOrder,
+  OrderCancellationConflict,
+} from '../lib/orderCancellation.js';
+import { MatchChangedError, recordNobodyFound, refuseMatch, searchAgain } from '../lib/matchRefusal.js';
 import { generateInvoicePdf, getInvoiceFilename } from '../lib/invoiceGenerator.js';
 import { z } from 'zod';
 
@@ -1722,6 +1737,9 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
       }),
     );
 
+    const cancelledBy = await cancelledByOf(
+      rows.filter((r) => r.status === OrderStatus.cancelled).map((r) => r.id),
+    );
     const items = await Promise.all(
       rows.map(async (r) => {
         const base = await orderToCustomerJson(r);
@@ -1729,6 +1747,7 @@ router.get('/provider/me', async (req: AuthRequest, res: Response) => {
         const breadcrumb = cid ? crumbCache.get(cid) ?? [] : [];
         return {
           ...base,
+          cancelledBy: cancelledBy.get(r.id) ?? null,
           serviceCatalog: {
             id: r.serviceCatalog.id,
             name: r.serviceCatalog.name,
@@ -2305,6 +2324,9 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
     const resolved = await resolveWizardSchema(order);
     const payment = await getOrderPaymentSummary(order.id);
     const base = await orderToCustomerJson(order);
+    const cancelledBy = order.status === OrderStatus.cancelled
+      ? (await cancelledByOf([order.id])).get(order.id) ?? null
+      : null;
     const contractVersions = order.orderContract?.versions ?? [];
     const shownContractVersion =
       contractVersions.find((version) => version.status === ContractVersionStatus.sent) ??
@@ -2312,6 +2334,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
       contractVersions[0];
     res.json({
       ...withOrderTraceIds(base, order),
+      cancelledBy,
       ...(order.customerId === userId
         ? { lastSubmitMatchOutcome: customerLastSubmitMatchOutcome(order) }
         : {}),
@@ -2442,7 +2465,15 @@ router.get('/:id/candidates', async (req: AuthRequest, res: Response) => {
 });
 
 class ProviderSelectionConflict extends Error {}
-class ProviderSelectionCapacityExceeded extends Error {}
+
+/** The booking is saved already; a notification that fails must not turn it into an error. */
+async function tellBusinessAboutBooking(orderId: string): Promise<void> {
+  try {
+    await notifyBusinessBookingConfirmed(orderId);
+  } catch (err) {
+    console.error('Failed to notify the business of a confirmed booking:', err);
+  }
+}
 
 /** A confirmed booking has a job that waits for its start. */
 async function scheduleJob(tx: Prisma.TransactionClient, order: { id: string; scheduledAt: Date | null }) {
@@ -2477,37 +2508,10 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
 
     const now = new Date();
     const supersededAttemptIds = await prisma.$transaction(async (tx) => {
-      if (order.scheduleFlexibility === 'specific' && order.scheduledAt) {
-        // Share the durable provider guard with direct bookings and walk-ins.
-        const lockKey = JSON.stringify(['direct-booking', chosen.providerId]);
-        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
-      }
+      await lockProviderCalendar(tx, order, chosen.providerId);
       // Checked for every order: the business may have lost eligibility since it was invited.
       const currentPackage = await requireBookablePackage(tx, chosen);
-
-      if (order.scheduleFlexibility === 'specific' && order.scheduledAt) {
-        const dayStart = new Date(order.scheduledAt);
-        dayStart.setHours(0, 0, 0, 0);
-        const dayEnd = new Date(dayStart);
-        dayEnd.setDate(dayEnd.getDate() + 1);
-        const slotStart = new Date(Math.floor(order.scheduledAt.getTime() / 60_000) * 60_000);
-        const slotEnd = new Date(slotStart.getTime() + 60_000);
-        const confirmed = {
-          matchedProviderId: chosen.providerId,
-          id: { not: id },
-          status: { in: [
-            OrderStatus.matched, OrderStatus.contracted, OrderStatus.paid,
-            OrderStatus.in_progress, OrderStatus.completed, OrderStatus.disputed, OrderStatus.closed,
-          ] },
-        };
-        const dailyCount = await tx.order.count({
-          where: { ...confirmed, scheduledAt: { gte: dayStart, lt: dayEnd } },
-        });
-        if (dailyCount >= currentPackage.maxDailyBookings || await tx.order.findFirst({
-          where: { ...confirmed, scheduledAt: { gte: slotStart, lt: slotEnd } },
-          select: { id: true },
-        })) throw new ProviderSelectionCapacityExceeded();
-      }
+      await assertProviderHasRoom(tx, order, chosen.providerId, currentPackage.maxDailyBookings);
 
       const claimed = await tx.order.updateMany({
         where: {
@@ -2583,6 +2587,7 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
       attemptId: chosen.id,
       supersededAttemptIds,
     });
+    await tellBusinessAboutBooking(id);
     const updatedOrder = await prisma.order.findUnique({ where: { id } });
     if (!updatedOrder) {
       return res.status(500).json({ error: 'Order not found after selection' });
@@ -2592,12 +2597,7 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
       supersededCount: supersededAttemptIds.length,
     });
   } catch (err: unknown) {
-    if (err instanceof ProviderSelectionCapacityExceeded) {
-      return res.status(409).json({
-        code: 'CAPACITY_EXCEEDED',
-        message: 'This provider has no booking capacity for the requested time or date.',
-      });
-    }
+    if (err instanceof ProviderCapacityExceededError) return res.status(409).json(CAPACITY_EXCEEDED_RESPONSE);
     if (err instanceof ProviderNotEligibleError) {
       return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
     }
@@ -2623,7 +2623,7 @@ router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
     const order = await prisma.order.findUnique({
       where: { id },
       select: {
-        id: true, customerId: true, status: true, scheduledAt: true,
+        id: true, customerId: true, status: true, scheduledAt: true, scheduleFlexibility: true,
         matchedPackageId: true, matchedProviderId: true, matchedWorkspaceId: true,
       },
     });
@@ -2639,9 +2639,10 @@ router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
       matchedWorkspaceId: order.matchedWorkspaceId,
     };
     await prisma.$transaction(async (tx) => {
+      if (order.matchedProviderId) await lockProviderCalendar(tx, order, order.matchedProviderId);
       // Claimed first: a match that changed is reported as changed, not as unavailable.
       const claimed = await tx.order.updateMany({
-        where: { id, customerId: userId, status: OrderStatus.matched, ...match },
+        where: { id, customerId: userId, status: OrderStatus.matched, scheduledAt: order.scheduledAt, ...match },
         data: {
           status: OrderStatus.contracted,
           phase: phaseFromStatus(OrderStatus.contracted),
@@ -2649,9 +2650,10 @@ router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
         },
       });
       if (claimed.count !== 1) throw new ProviderSelectionConflict();
-      await assertBookingPartyEligible(tx, {
+      const pkg = await assertBookingPartyEligible(tx, {
         packageId, providerId: order.matchedProviderId, workspaceId: order.matchedWorkspaceId,
       });
+      await assertProviderHasRoom(tx, order, order.matchedProviderId!, pkg?.maxDailyBookings);
       await scheduleJob(tx, order);
       await tx.auditLog.create({
         data: {
@@ -2668,12 +2670,64 @@ router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
     } catch {
       /* NATS optional */
     }
+    await tellBusinessAboutBooking(id);
     const updated = await prisma.order.findUnique({ where: { id } });
     if (!updated) return res.status(500).json({ error: 'Order not found after confirmation' });
     res.json({ order: await orderToCustomerJson(updated) });
   } catch (err: unknown) {
     if (err instanceof ProviderNotEligibleError) return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+    if (err instanceof ProviderCapacityExceededError) return res.status(409).json(CAPACITY_EXCEEDED_RESPONSE);
     if (err instanceof ProviderSelectionConflict) {
+      return res.status(409).json({ code: 'ORDER_CHANGED', error: 'The order changed in the meantime. Reload it and try again.' });
+    }
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+/**
+ * The customer does not want the business that was found, and another one is searched.
+ * To stop instead, the customer cancels. `packageId` is the package the customer saw.
+ */
+router.post('/:id/refuse-match', async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.userId;
+    const { id } = req.params;
+    const packageId = pickStr((req.body as Record<string, unknown>)?.packageId);
+    if (!packageId) return res.status(400).json({ error: 'packageId is required' });
+
+    const order = await prisma.order.findUnique({
+      where: { id },
+      select: {
+        id: true, customerId: true, status: true, scheduledAt: true,
+        matchedProviderId: true, matchedWorkspaceId: true,
+      },
+    });
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (order.customerId !== userId) return res.status(403).json({ error: 'Forbidden' });
+    if (order.status !== OrderStatus.matched) {
+      return res.status(400).json({ error: 'Order is not waiting for your confirmation' });
+    }
+
+    await prisma.$transaction((tx) => refuseMatch(tx, order, {
+      matchedPackageId: packageId,
+      matchedProviderId: order.matchedProviderId,
+      matchedWorkspaceId: order.matchedWorkspaceId,
+    }, new Date()));
+    if (order.matchedProviderId) await freeReservedSlot(order.matchedProviderId, order.scheduledAt);
+    try {
+      await searchAgain(id);
+    } catch (searchErr) {
+      // The refusal is saved. The request stays open and says that the search failed.
+      console.error('Search after a refused match failed:', searchErr);
+      await recordNobodyFound(id, 'match_error');
+    }
+
+    const updated = await prisma.order.findUnique({ where: { id } });
+    if (!updated) return res.status(500).json({ error: 'Order not found after the refusal' });
+    res.json({ order: await orderToCustomerJson(updated) });
+  } catch (err: unknown) {
+    if (err instanceof MatchChangedError) {
       return res.status(409).json({ code: 'ORDER_CHANGED', error: 'The order changed in the meantime. Reload it and try again.' });
     }
     console.error(err);
@@ -2870,18 +2924,26 @@ router.post('/:id/dispute', async (req: AuthRequest, res: Response) => {
   }
 });
 
-class OrderCancellationConflict extends Error {}
+/** Best effort: the reservation also ends by itself. */
+async function freeReservedSlot(providerId: string, scheduledAt: Date | null): Promise<void> {
+  try {
+    await releaseProviderSlot(providerId, scheduledAt);
+  } catch {
+    /* non-fatal */
+  }
+}
 
+/** The customer or the business cancels before the work starts, with a reason. */
 router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.userId;
     const { id } = req.params;
     const reason = pickStr((req.body as Record<string, unknown>)?.reason);
-    if (!reason || reason.length < 5) {
-      return res.status(400).json({ error: 'reason must be at least 5 characters' });
+    if (!reason || reason.length < 5 || reason.length > 500) {
+      return res.status(400).json({ error: 'reason must be 5 to 500 characters' });
     }
-    const order = await prisma.order.findFirst({
-      where: { id, customerId: userId },
+    const order = await prisma.order.findUnique({
+      where: { id },
       include: {
         matchedPackage: { select: { finalPrice: true, currency: true } },
         orderContract: {
@@ -2891,21 +2953,16 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
         },
       },
     });
-    if (!order) {
+    const by = order?.customerId === userId ? 'customer' : 'business';
+    if (!order || (by === 'business' && !(await canRunJob(userId, order)))) {
       return res.status(404).json({ error: 'Order not found' });
     }
-    if (
-      order.status !== OrderStatus.draft &&
-      order.status !== OrderStatus.submitted &&
-      order.status !== OrderStatus.matching &&
-      order.status !== OrderStatus.matched &&
-      order.status !== OrderStatus.contracted &&
-      order.status !== OrderStatus.paid
-    ) {
-      return res.status(400).json({ error: 'Order cannot be cancelled in its current state' });
-    }
+    assertMayCancel(by, order);
     const now = new Date();
-    const updated = await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
+      // Claimed first: a refund must not follow a cancellation that lost against the start.
+      await cancelOrder(tx, order, { actorId: userId, by, reason, now });
+
       // --- paid: create a refund transaction ---
       if (order.status === OrderStatus.paid) {
         const contractVersion = order.orderContract?.currentVersion;
@@ -2913,7 +2970,7 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
         const refundCurrency = contractVersion?.currency ?? 'CAD';
         await tx.transaction.create({
           data: {
-            customerId: userId,
+            customerId: order.customerId,
             type: 'outcome',
             amount: refundAmount,
             category: 'order_payment_refund',
@@ -2938,107 +2995,30 @@ router.post('/:id/cancel', async (req: AuthRequest, res: Response) => {
           // non-fatal
         }
       }
-
-      // --- contracted: void the contract by superseding current version ---
-      if (order.status === OrderStatus.contracted && order.orderContract?.currentVersion) {
-        const shell = order.orderContract;
-        const currentVersion = shell.currentVersion!;
-        await tx.contractVersion.update({
-          where: { id: currentVersion.id },
-          data: { status: ContractVersionStatus.superseded },
-        });
-        await tx.orderContract.update({
-          where: { id: shell.id },
-          data: { currentVersionId: null },
-        });
-      }
-
-      // --- matched: clear matched references ---
-      let clearMatchedFields: Record<string, null> = {};
-      if (order.status === OrderStatus.matched) {
-        clearMatchedFields = {
-          matchedPackageId: null,
-          matchedProviderId: null,
-          matchedWorkspaceId: null,
-        };
-      }
-
-      const o = await tx.order.update({
-        // A stale unpaid request must not overwrite a newer state. Paid
-        // cancellation/refund handling is unchanged and reviewed separately.
-        where: order.status === OrderStatus.paid
-          ? { id }
-          : { id, customerId: userId, status: order.status },
-        data: {
-          status: OrderStatus.cancelled,
-          phase: phaseFromStatus(OrderStatus.cancelled, order.phase),
-          cancelReason: reason,
-          cancelledAt: now,
-          ...clearMatchedFields,
-        },
-      }).catch((error: unknown) => {
-        if (
-          order.status !== OrderStatus.paid &&
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2025'
-        ) {
-          // Throw so any prior contract writes roll back with the lost claim.
-          throw new OrderCancellationConflict();
-        }
-        throw error;
-      });
-      await tx.auditLog.create({
-        data: {
-          actorId: userId,
-          action: 'ORDER_CANCELLED',
-          resourceType: 'order',
-          resourceId: id,
-          metadata: { reason, previousStatus: order.status } as Prisma.InputJsonValue,
-        },
-      });
-      return o;
     });
 
-    // G8: Restore BOM inventory after cancellation (best-effort, non-fatal)
     try {
-      await restoreBomInventory(id);
-    } catch (bomErr) {
-      console.error('[OrderBom] Failed to restore inventory on cancel:', bomErr);
-    }
-
-    // Emit NATS event
-    await publish('order.cancelled', { orderId: id, previousStatus: order.status, reason });
-
-    // Release the reserved slot if the order had a matched provider (G1/G15)
-    if (
-      order.matchedProviderId &&
-      order.scheduledAt &&
-      (order.status === OrderStatus.matched ||
-        order.status === OrderStatus.contracted ||
-        order.status === OrderStatus.paid)
-    ) {
-      try {
-        await releaseProviderSlot(order.matchedProviderId, order.scheduledAt);
-      } catch {
-        // non-fatal — slot release is best-effort
-      }
-    }
-
-    // Notify via lifecycle notifications
-    try {
-      const { notifyCustomerOrderCancelled } = await import('../lib/orderLifecycleNotifications.js');
-      await notifyCustomerOrderCancelled({ orderId: id, reason });
+      await publish('order.cancelled', { orderId: id, previousStatus: order.status, reason, cancelledBy: by });
     } catch {
-      // non-fatal
+      /* NATS optional */
+    }
+    if (order.matchedProviderId) await freeReservedSlot(order.matchedProviderId, order.scheduledAt);
+    try {
+      await notifyOrderCancelled({ orderId: id, reason, cancelledBy: by });
+    } catch (notifyErr) {
+      console.error('Failed to notify of a cancelled order:', notifyErr);
     }
 
-    res.json(await orderToCustomerJson(updated));
+    const updated = await prisma.order.findUnique({ where: { id } });
+    if (!updated) return res.status(500).json({ error: 'Order not found after cancellation' });
+    res.json({ ...(await orderToCustomerJson(updated)), cancelledBy: by });
   } catch (err: unknown) {
+    if (err instanceof CancellationRefusedError) return res.status(err.status).json(err.body);
     if (err instanceof OrderCancellationConflict) {
-      return res.status(409).json({ error: 'The order changed before cancellation' });
+      return res.status(409).json({ code: 'ORDER_CHANGED', error: 'The order changed in the meantime. Reload it and try again.' });
     }
     console.error(err);
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Internal error' });
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 

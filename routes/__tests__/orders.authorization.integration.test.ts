@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import express from 'express';
-import { OrderStatus, MatchAttemptStatus, Prisma } from '@prisma/client';
+import { OrderStatus, MatchAttemptStatus } from '@prisma/client';
 
 // This is intentionally a router + real authenticate middleware test. The
 // persistence and message-bus edges are synthetic so it remains disposable.
@@ -210,19 +210,15 @@ describe('order authorization regressions (real router and authenticate middlewa
 
 describe('unpaid cancellation transition (mock persistence)', () => {
   it('returns a conflict without audit or publication when the expected state changes', async () => {
-    db.order.findFirst.mockResolvedValueOnce(order);
-    db.order.update.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError(
-      'Expected order state did not match',
-      { code: 'P2025', clientVersion: '5' },
-    ));
+    db.order.updateMany.mockResolvedValueOnce({ count: 0 });
 
     const response = await request(app)
       .post(`/api/orders/${order.id}/cancel`)
       .set('Authorization', `Bearer ${tokenFor('customer-a', 'customer')}`)
       .send({ reason: 'Synthetic cancellation' });
 
-    expect(db.order.update).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: order.id, customerId: order.customerId, status: OrderStatus.matching },
+    expect(db.order.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: order.id, status: OrderStatus.matching }),
     }));
     expect(response.status).toBe(409);
     expect(db.auditLog.create).not.toHaveBeenCalled();

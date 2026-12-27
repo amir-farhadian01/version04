@@ -124,7 +124,9 @@ describePostgres('Booking doors (PostgreSQL, opt-in disposable target only)', ()
     expect(accepted.status).toBe(200);
     expect(accepted.body.data).toMatchObject({ status: OrderStatus.contracted, currentStage: { baseStatus: BaseOrderStatus.Accepted } });
 
-    expect((await move(created.body.data.id, BaseOrderStatus.Cancelled)).status).toBe(200);
+    expect((await move(created.body.data.id, BaseOrderStatus.Cancelled)).body.code).toBe('CANCEL_WITH_REASON');
+    expect((await request(app).post(`/api/orders/${created.body.data.id}/cancel`)
+      .set('Authorization', tokenFor(ids.provider, 'provider')).send({ reason: 'No staff that day' })).status).toBe(200);
     expect((await move(created.body.data.id, BaseOrderStatus.Submitted)).status).toBe(409);
     expect((await accept(created.body.data.id)).status).toBe(409);
 

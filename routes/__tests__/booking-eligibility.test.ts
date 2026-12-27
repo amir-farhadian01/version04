@@ -14,6 +14,7 @@ const db = vi.hoisted(() => ({
   serviceCatalog: { findUnique: vi.fn() },
   offerMatchAttempt: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   jobRecord: { upsert: vi.fn() },
+  notification: { createMany: vi.fn() },
   auditLog: { create: vi.fn() },
   quote: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   orderContract: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
@@ -264,6 +265,74 @@ describe('POST /api/orders/:id/confirm-booking', () => {
       expect(status).toBe(other);
       nothingSaved();
     });
+});
+
+describe('room at a fixed time', () => {
+  const at = new Date('2030-06-10T15:00:30Z');
+  const team = {
+    name: 'Workspace', ownerId: 'owner-a',
+    members: [{ userId: 'staff-a', role: 'staff' }, { userId: 'provider-a', role: 'admin' }, { userId: 'client-a', role: 'client' }],
+  };
+  const doors = [
+    ['select-provider', OrderStatus.matching, { attemptId: 'attempt-1' }],
+    ['confirm-booking', OrderStatus.matched, { packageId: 'package-1' }],
+  ] as const;
+
+  describe.each(doors)('%s', (path, status, body) => {
+    const book = () => request(app).post(`/api/orders/order-1/${path}`).set('Authorization', asCustomer).send(body);
+    let schedule: { scheduleFlexibility: string; scheduledAt: Date | null };
+
+    beforeEach(() => {
+      schedule = { scheduleFlexibility: 'specific', scheduledAt: at };
+      db.order.findUnique.mockImplementation(async () => ({ ...baseOrder, ...matchedParty, ...schedule, status, matchedWorkspace: team }));
+      db.order.updateMany.mockResolvedValue({ count: 1 });
+      db.order.count.mockResolvedValue(0);
+      db.order.findFirst.mockResolvedValue(null);
+      db.offerMatchAttempt.findUnique.mockResolvedValue({
+        id: 'attempt-1', offerId: 'order-1', packageId: 'package-1', providerId: 'provider-a',
+        workspaceId: 'workspace-1', status: MatchAttemptStatus.accepted,
+      });
+      db.offerMatchAttempt.findMany.mockResolvedValue([]);
+      db.offerMatchAttempt.updateMany.mockResolvedValue({ count: 1 });
+    });
+
+    it.each([
+      ['the day is full', () => db.order.count.mockResolvedValue(5)],
+      ['the same minute is taken', () => db.order.findFirst.mockResolvedValue({ id: 'order-2' })],
+    ])('refuses when %s', async (_name, fill) => {
+      fill();
+      const response = await book();
+      expect([response.status, response.body.code]).toEqual([409, 'CAPACITY_EXCEEDED']);
+      expect(db.auditLog.create).not.toHaveBeenCalled();
+      expect(db.notification.createMany).not.toHaveBeenCalled();
+      expect(publish).not.toHaveBeenCalled();
+    });
+
+    it('books under the lock, does not count the order itself and tells the business, not its clients', async () => {
+      db.order.count.mockResolvedValue(4);
+      expect((await book()).status).toBe(200);
+      expect(db.$queryRaw.mock.calls[0][1]).toBe(JSON.stringify(['direct-booking', 'provider-a']));
+      expect(db.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(db.order.updateMany.mock.invocationCallOrder[0]);
+      for (const query of [db.order.count, db.order.findFirst]) {
+        expect(query.mock.calls[0][0].where).toMatchObject({ id: { not: 'order-1' }, matchedProviderId: 'provider-a' });
+      }
+      const told = db.notification.createMany.mock.calls[0][0].data as Array<{ userId: string; type: string }>;
+      expect(told.map(({ userId }) => userId).sort()).toEqual(['owner-a', 'provider-a', 'staff-a']);
+      expect(told[0].type).toBe('booking_confirmed');
+    });
+
+    it('needs no room without a fixed time', async () => {
+      schedule = { scheduleFlexibility: 'asap', scheduledAt: null };
+      db.order.count.mockResolvedValue(5);
+      expect((await book()).status).toBe(200);
+      expect(db.$queryRaw).not.toHaveBeenCalled();
+    });
+
+    it('stays booked when the notification fails', async () => {
+      db.notification.createMany.mockRejectedValue(new Error('no notifications'));
+      expect((await book()).status).toBe(200);
+    });
+  });
 });
 
 describe('POST /api/orders/:id/reorder', () => {

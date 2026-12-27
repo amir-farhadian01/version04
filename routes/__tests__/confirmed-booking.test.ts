@@ -9,19 +9,24 @@ const db = vi.hoisted(() => ({
   company: { findUnique: vi.fn() },
   companyUser: { findUnique: vi.fn() },
   serviceCatalog: { findUnique: vi.fn() },
-  order: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
-  orderContract: { update: vi.fn() },
-  contractVersion: { findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  order: {
+    findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), findFirst: vi.fn(), count: vi.fn(), update: vi.fn(), updateMany: vi.fn(),
+  },
+  orderContract: { update: vi.fn(), updateMany: vi.fn() },
+  contractVersion: { findMany: vi.fn(), findUniqueOrThrow: vi.fn(), updateMany: vi.fn() },
   contractEvent: { create: vi.fn() },
-  jobRecord: { findUnique: vi.fn(), upsert: vi.fn() },
+  jobRecord: { findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn() },
+  staffSlotBlock: { deleteMany: vi.fn() },
+  orderSession: { updateMany: vi.fn() },
   product: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   payment: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
   transaction: { findMany: vi.fn(), create: vi.fn() },
   providerServicePackage: { findFirst: vi.fn() },
   offerMatchAttempt: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
-  notification: { create: vi.fn() },
+  notification: { create: vi.fn(), createMany: vi.fn() },
   workspacePipelineStage: { findUnique: vi.fn() },
-  auditLog: { create: vi.fn() },
+  auditLog: { create: vi.fn(), findMany: vi.fn() },
+  $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
 vi.hoisted(() => {
@@ -55,6 +60,8 @@ type State = {
   versions: Version[];
   approvedVersionId: string | null;
   payment: { status: PaymentStatus; amount: number } | null;
+  cancelReason?: string;
+  scheduledAt?: Date;
 };
 let state: State;
 const members: Record<string, string> = { 'staff-1': 'staff', 'client-1': 'client' };
@@ -66,7 +73,8 @@ const contract = (...statuses: ContractVersionStatus[]) => {
 };
 const orderRow = () => ({
   id: 'order-1', customerId: 'customer-1', serviceCatalogId: 'catalog-1', schemaSnapshot: null, answers: {}, photos: [],
-  description: 'Synthetic', scheduleFlexibility: 'asap', address: 'Synthetic', entryPoint: 'direct', phase: 'job',
+  description: 'Synthetic', scheduleFlexibility: state.scheduledAt ? 'specific' : 'asap', scheduledAt: state.scheduledAt ?? null,
+  cancelReason: state.cancelReason ?? null, address: 'Synthetic', entryPoint: 'direct', phase: 'job',
   status: state.status, orderKind: state.orderKind, cancelledAt: null, currentStageId: null, createdAt: new Date(), updatedAt: new Date(),
   matchedPackageId: 'package-1', matchedProviderId: 'provider-1', matchedWorkspaceId: 'workspace-1',
   matchedPackage: {
@@ -74,7 +82,10 @@ const orderRow = () => ({
     bom: [{ productId: 'product-1', quantity: 2, product: { id: 'product-1', name: 'Oil', stockQuantity: state.stock } }],
   },
   matchedProvider: { id: 'provider-1', displayName: 'Provider' },
-  matchedWorkspace: { id: 'workspace-1', name: 'Workspace' },
+  matchedWorkspace: {
+    id: 'workspace-1', name: 'Workspace', ownerId: 'owner-1',
+    members: Object.entries(members).map(([userId, role]) => ({ userId, role })),
+  },
   orderContract: state.versions.length
     ? {
         id: 'contract-1',
@@ -112,7 +123,10 @@ beforeEach(() => {
   db.serviceCatalog.findUnique.mockResolvedValue(null);
   db.order.findUnique.mockImplementation(async () => orderRow());
   db.order.findUniqueOrThrow.mockImplementation(async () => orderRow());
-  const save = (data: { status?: OrderStatus }) => { if (data.status) state.status = data.status; };
+  const save = (data: { status?: OrderStatus; cancelReason?: string }) => {
+    if (data.status) state.status = data.status;
+    if (data.cancelReason) state.cancelReason = data.cancelReason;
+  };
   db.order.update.mockImplementation(async ({ data }: { data: object }) => { save(data); return orderRow(); });
   db.order.updateMany.mockImplementation(async ({ where, data }: { where: { status?: unknown }; data: object }) => {
     if (!matches(where.status, state.status)) return { count: 0 };
@@ -120,8 +134,20 @@ beforeEach(() => {
     return { count: 1 };
   });
   db.contractVersion.findMany.mockImplementation(async () => state.versions);
-  db.contractVersion.update.mockImplementation(async ({ where, data }: { where: { id: string }; data: object }) =>
-    Object.assign(state.versions.find((version) => version.id === where.id)!, data));
+  db.contractVersion.updateMany.mockImplementation(async ({ where, data }: {
+    where: { id?: string | { not: string }; status?: unknown }; data: object;
+  }) => {
+    const found = state.versions.filter((version) => matches(where.status, version.status) &&
+      (typeof where.id === 'object' ? version.id !== where.id.not : matches(where.id, version.id)));
+    found.forEach((version) => Object.assign(version, data));
+    return { count: found.length };
+  });
+  db.contractVersion.findUniqueOrThrow.mockImplementation(async ({ where }: { where: { id: string } }) =>
+    state.versions.find((version) => version.id === where.id));
+  db.jobRecord.updateMany.mockImplementation(async ({ data }: { data: object }) => { state.job = { ...state.job, ...data }; });
+  db.auditLog.findMany.mockResolvedValue([]);
+  db.order.count.mockResolvedValue(0);
+  db.order.findFirst.mockResolvedValue(null);
   db.jobRecord.findUnique.mockImplementation(async () => state.job);
   db.jobRecord.upsert.mockImplementation(async ({ update }: { update: object }) => { state.job = { ...state.job, ...update }; });
   db.product.findUnique.mockImplementation(async () => ({ id: 'product-1', name: 'Oil', stockQuantity: state.stock }));
@@ -278,6 +304,28 @@ describe('contract of a confirmed booking', () => {
     contract(ContractVersionStatus.sent);
     state.status = OrderStatus.matched;
     expect((await post('contracts/version-1/approve', 'customer-1')).body.order.status).toBe(OrderStatus.contracted);
+    expect(db.notification.createMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('an approval does not confirm a match when the time is full', async () => {
+    contract(ContractVersionStatus.sent);
+    state.status = OrderStatus.matched;
+    state.scheduledAt = new Date('2030-06-10T15:00:00Z');
+    db.order.count.mockResolvedValue(5);
+    const response = await post('contracts/version-1/approve', 'customer-1');
+    expect([response.status, response.body.code]).toEqual([409, 'CAPACITY_EXCEEDED']);
+    expect([state.status, state.versions[0].status]).toEqual([OrderStatus.matched, ContractVersionStatus.sent]);
+  });
+
+  it('an approval does not reopen a version that was closed in the meantime', async () => {
+    contract(ContractVersionStatus.sent);
+    db.order.findUniqueOrThrow.mockImplementationOnce(async () => {
+      const seen = orderRow();
+      state.versions[0].status = ContractVersionStatus.superseded;
+      return seen;
+    });
+    const response = await post('contracts/version-1/approve', 'customer-1');
+    expect([response.status, response.body.code]).toEqual([409, 'ORDER_CHANGED']);
   });
 
   it('an approval does not confirm a business that can no longer be booked', async () => {
@@ -356,9 +404,153 @@ describe('CRM stages', () => {
     expect(state.stock).toBe(3);
   });
 
+  const back = [BaseOrderStatus.Submitted, BaseOrderStatus.InReview, BaseOrderStatus.Accepted];
+  it.each([OrderKind.service_request, OrderKind.custom_bundle].flatMap((kind) =>
+    [OrderStatus.in_progress, OrderStatus.completed, OrderStatus.closed].flatMap((status) => back.map((stage) => [kind, status, stage] as const))))(
+    'a started %s (%s) keeps its status in the stage %s, so it cannot be cancelled there', async (orderKind, status, stage) => {
+      Object.assign(state, { orderKind, status });
+      expect((await move(stage)).status).toBe(200);
+      expect(state.status).toBe(status);
+      expect((await move(BaseOrderStatus.Cancelled)).status).toBe(400);
+      expect((await post('cancel', 'customer-1', { reason: 'Changed my mind' })).body.code).toBe('WORK_STARTED');
+      expect(state.status).toBe(status);
+    });
+
+  it('the stage Cancelled does not replace a cancellation with a reason', async () => {
+    const response = await move(BaseOrderStatus.Cancelled);
+    expect([response.status, response.body.code]).toEqual([409, 'CANCEL_WITH_REASON']);
+    expect(state.status).toBe(OrderStatus.contracted);
+    state.status = OrderStatus.cancelled;
+    expect((await move(BaseOrderStatus.Cancelled)).status).toBe(200);
+  });
+
   it('are not for a client of the business', async () => {
     expect((await move(BaseOrderStatus.InProgress, 'client-1')).status).toBe(403);
     expect(state.status).toBe(OrderStatus.contracted);
+  });
+});
+
+describe('cancelling before the work starts', () => {
+  const reason = 'The date does not work';
+  const cancel = (userId: string, body: object = { reason }) => post('cancel', userId, body);
+  const told = () => (db.notification.createMany.mock.calls.flatMap(([call]) => call.data) as Array<{ userId: string; message: string }>);
+
+  it.each([['customer-1', 'customer'], ['owner-1', 'business'], ['provider-1', 'business'], ['staff-1', 'business']])(
+    '%s cancels a confirmed booking as the %s', async (userId, by) => {
+      contract(ContractVersionStatus.approved, ContractVersionStatus.sent);
+      const response = await cancel(userId);
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ status: OrderStatus.cancelled, cancelReason: reason, cancelledBy: by });
+      expect(state).toMatchObject({ stock: 5, job: { status: 'cancelled' } });
+      expect(state.versions.map(({ status }) => status)).toEqual(['superseded', 'superseded']);
+      expect(db.orderContract.updateMany.mock.calls[0][0].data).toEqual({ currentVersionId: null });
+      expect(db.offerMatchAttempt.updateMany.mock.calls[0][0]).toMatchObject({
+        where: { offerId: 'order-1', status: { in: ['invited', 'accepted', 'matched'] } }, data: { status: 'superseded' },
+      });
+      expect(db.staffSlotBlock.deleteMany).toHaveBeenCalledTimes(1);
+      expect(db.orderSession.updateMany.mock.calls[0][0]).toMatchObject({ where: { orderId: 'order-1', status: 'scheduled' }, data: { status: 'cancelled' } });
+      expect(db.auditLog.create.mock.calls[0][0].data).toMatchObject({
+        actorId: userId, action: 'ORDER_CANCELLED', metadata: { reason, cancelledBy: by, previousStatus: 'contracted' },
+      });
+      // No payment was made, so none is recorded or returned.
+      for (const write of [db.transaction.create, db.payment.create, db.payment.update, db.product.update]) expect(write).not.toHaveBeenCalled();
+    });
+
+  it('tells the business who cancelled and why, but not its clients', async () => {
+    await cancel('customer-1');
+    expect(told().map(({ userId }) => userId).sort()).toEqual(['customer-1', 'owner-1', 'provider-1', 'staff-1']);
+    for (const { userId, message } of told()) {
+      expect(message).toContain(userId === 'customer-1' ? 'cancelled by you' : 'cancelled by the customer');
+      expect(message).toContain(reason);
+    }
+  });
+
+  it('tells the customer which business cancelled and why', async () => {
+    await cancel('owner-1');
+    expect(told()).toEqual([expect.objectContaining({ userId: 'customer-1', message: expect.stringContaining(`cancelled by Workspace. Reason: ${reason}`) })]);
+  });
+
+  it('shows both sides who cancelled', async () => {
+    state.status = OrderStatus.cancelled;
+    for (const [entry, by] of [
+      [{ action: 'ORDER_CANCELLED', metadata: { cancelledBy: 'business' } }, 'business'],
+      [{ action: 'ORDER_CANCELLED', metadata: { reason } }, 'customer'],
+      [{ action: 'ADMIN_CANCELLED_ORDER', metadata: { reason } }, 'support'],
+    ] as const) {
+      db.auditLog.findMany.mockResolvedValue([{ resourceId: 'order-1', ...entry }]);
+      for (const userId of ['customer-1', 'owner-1']) expect((await view(userId)).body.cancelledBy).toBe(by);
+    }
+    db.auditLog.findMany.mockResolvedValue([]);
+    expect((await view('customer-1')).body.cancelledBy).toBeNull();
+  });
+
+  it.each(['client-1', 'stranger-1'])('is not for %s', async (userId) => {
+    expect((await cancel(userId)).status).toBe(404);
+    expect(state.status).toBe(OrderStatus.contracted);
+  });
+
+  it.each([{}, { reason: ' no  ' }, { reason: 'x'.repeat(501) }])('needs a reason %#', async (body) => {
+    expect((await cancel('customer-1', body)).status).toBe(400);
+    expect(state.status).toBe(OrderStatus.contracted);
+  });
+
+  it.each([OrderStatus.draft, OrderStatus.submitted, OrderStatus.matching, OrderStatus.matched])(
+    'only the customer cancels a %s request; a business declines instead', async (status) => {
+      state.status = status;
+      expect((await cancel('owner-1')).status).toBeGreaterThanOrEqual(400);
+      expect(state.status).toBe(status);
+      expect((await cancel('customer-1')).status).toBe(200);
+    });
+
+  it('the business of a custom order may cancel it before it accepts', async () => {
+    Object.assign(state, { status: OrderStatus.submitted, orderKind: OrderKind.custom_bundle });
+    expect((await cancel('owner-1')).status).toBe(200);
+  });
+
+  it.each([OrderStatus.in_progress, OrderStatus.completed, OrderStatus.disputed, OrderStatus.closed])(
+    'nobody cancels a %s order', async (status) => {
+      state.status = status;
+      for (const userId of ['customer-1', 'owner-1']) {
+        const response = await cancel(userId);
+        expect([response.status, response.body.code]).toEqual([409, 'WORK_STARTED']);
+      }
+      expect(state.status).toBe(status);
+    });
+
+  it('nobody cancels started work that stands in an earlier status', async () => {
+    state.job = { status: 'in_progress', actualStartAt: new Date() };
+    expect((await cancel('customer-1')).body.code).toBe('WORK_STARTED');
+    expect(state).toMatchObject({ status: OrderStatus.contracted, job: { status: 'in_progress' } });
+    expect(told()).toEqual([]);
+  });
+
+  it.each([['start-job', 'cancel'], ['cancel', 'start-job']])('of %s and %s at the same time only the first is saved', async (first, second) => {
+    db.order.findUnique.mockResolvedValue(orderRow()); // both requests read the order before one of them saves
+    const send = (path: string) => post(path, 'owner-1', { reason });
+    expect([(await send(first)).status, (await send(second)).status]).toEqual([200, 409]);
+    expect(state.status).toBe(first === 'cancel' ? OrderStatus.cancelled : OrderStatus.in_progress);
+    expect(state.stock).toBe(first === 'cancel' ? 5 : 3);
+  });
+
+  it.each(['customer-1', 'owner-1'])('returns a payment made online to the customer, once (%s)', async (userId) => {
+    state.status = OrderStatus.paid;
+    state.payment = { status: PaymentStatus.captured, amount: 7900 };
+    db.order.findUnique.mockResolvedValue(orderRow());
+    db.payment.update.mockImplementation(async ({ data }: { data: object }) => Object.assign(state.payment!, data));
+    expect([(await cancel(userId)).status, (await cancel(userId)).status]).toEqual([200, 409]);
+    expect(db.transaction.create).toHaveBeenCalledTimes(1);
+    expect(db.transaction.create.mock.calls[0][0].data).toMatchObject({ customerId: 'customer-1', amount: 79, category: 'order_payment_refund' });
+    expect(state.payment.status).toBe(PaymentStatus.refunded);
+  });
+
+  it('returns no money when the start of paid work won', async () => {
+    state.status = OrderStatus.paid;
+    state.payment = { status: PaymentStatus.captured, amount: 7900 };
+    db.order.findUnique.mockResolvedValue(orderRow());
+    expect((await post('start-job')).status).toBe(200);
+    expect((await cancel('customer-1')).status).toBe(409);
+    expect(db.transaction.create).not.toHaveBeenCalled();
+    expect(db.payment.update).not.toHaveBeenCalled();
   });
 });
 

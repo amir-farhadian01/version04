@@ -514,13 +514,19 @@ customBundleOrdersRoutes.patch(
         return;
       }
 
-      if (
-        order.status === OrderStatus.in_progress &&
-        stage.baseStatus === BaseOrderStatus.Cancelled
-      ) {
-        res.status(400).json({
+      if (stage.baseStatus === BaseOrderStatus.Cancelled && order.status !== OrderStatus.cancelled) {
+        if (hasWorkStarted(order.status)) {
+          res.status(400).json({
+            status: 'error',
+            error: 'Direct cancellation is not permitted after job has started; use dispute flow',
+          });
+          return;
+        }
+        // A stage has no reason for the customer, so it cannot replace the cancellation.
+        res.status(409).json({
           status: 'error',
-          error: 'Direct cancellation is not permitted after job has started; use dispute flow',
+          code: 'CANCEL_WITH_REASON',
+          error: 'Cancel the order with a reason. After that it can be moved to this stage.',
         });
         return;
       }
@@ -562,9 +568,10 @@ customBundleOrdersRoutes.patch(
       const keepsSelection =
         chosen &&
         order.orderKind !== OrderKind.custom_bundle &&
-        stageStatus !== OrderStatus.cancelled &&
         !COMMITTED_STATUSES.has(stageStatus);
-      const nextOrderStatus = keepsSelection ? order.status : stageStatus;
+      // Nor does it undo the start of the work, after which nobody can cancel.
+      const keepsStart = hasWorkStarted(order.status) && !hasWorkStarted(stageStatus);
+      const nextOrderStatus = keepsSelection || keepsStart ? order.status : stageStatus;
 
       const updatedOrder = await prisma.$transaction(async (tx) => {
         const moved = await tx.order.updateMany({

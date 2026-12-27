@@ -99,30 +99,78 @@ export async function notifyCustomerContractApprovedFromEvent(data: unknown): Pr
   });
 }
 
-/**
- * Called directly (not via NATS) when an order is cancelled by the customer.
- * Creates a notification for the customer confirming the cancellation.
- */
-export async function notifyCustomerOrderCancelled(data: { orderId: string; reason: string }): Promise<void> {
-  const { orderId, reason } = data;
-  if (!orderId) return;
+const orderPartiesSelect = {
+  id: true,
+  customerId: true,
+  serviceCatalog: { select: { name: true } },
+  matchedProviderId: true,
+  matchedWorkspace: {
+    select: { name: true, ownerId: true, members: { select: { userId: true, role: true } } },
+  },
+} as const;
 
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
-    select: { id: true, customerId: true, serviceCatalog: { select: { name: true } } },
-  });
+/** The provider, the owner and the team of the chosen business; not its clients. */
+function businessUserIds(order: {
+  matchedProviderId: string | null;
+  matchedWorkspace: { ownerId: string; members: Array<{ userId: string; role: string }> } | null;
+}): string[] {
+  const team = (order.matchedWorkspace?.members ?? []).filter((member) => member.role !== 'client');
+  return [...new Set([
+    order.matchedProviderId,
+    order.matchedWorkspace?.ownerId,
+    ...team.map((member) => member.userId),
+  ])].filter((id): id is string => Boolean(id));
+}
+
+/**
+ * Called directly (not via NATS) when the customer or the business cancels an order.
+ * The other side learns who cancelled and why; the customer always gets a confirmation.
+ */
+export async function notifyOrderCancelled(data: {
+  orderId: string;
+  reason: string;
+  cancelledBy: 'customer' | 'business';
+}): Promise<void> {
+  const { orderId, reason, cancelledBy } = data;
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: orderPartiesSelect });
   if (!order) return;
 
   const service = order.serviceCatalog?.name?.trim() ?? 'your order';
+  const business = order.matchedWorkspace?.name?.trim() || 'the business';
+  const notice = { title: 'Order cancelled', type: 'order_cancelled', link: `/orders/${order.id}` };
+  const forBusiness = cancelledBy === 'customer' ? businessUserIds(order) : [];
+  await prisma.notification.createMany({
+    data: [
+      {
+        ...notice,
+        userId: order.customerId,
+        message: `Your order for ${service} was cancelled by ${cancelledBy === 'business' ? business : 'you'}. Reason: ${reason}`,
+      },
+      ...forBusiness
+        .filter((userId) => userId !== order.customerId)
+        .map((userId) => ({
+          ...notice,
+          userId,
+          message: `The order for ${service} was cancelled by the customer. Reason: ${reason}`,
+        })),
+    ],
+  });
+}
 
-  await prisma.notification.create({
-    data: {
-      userId: order.customerId,
-      title: 'Order cancelled',
-      message: `Your order for ${service} has been cancelled. Reason: ${reason}`,
-      type: 'order_cancelled',
+/** Called directly (not via NATS) when the customer picks or confirms the business. */
+export async function notifyBusinessBookingConfirmed(orderId: string): Promise<void> {
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: orderPartiesSelect });
+  if (!order) return;
+
+  const service = order.serviceCatalog?.name?.trim() ?? 'your service';
+  await prisma.notification.createMany({
+    data: businessUserIds(order).map((userId) => ({
+      userId,
+      title: 'Booking confirmed',
+      message: `The customer confirmed the booking for ${service}. You can start the work at the agreed time.`,
+      type: 'booking_confirmed',
       link: `/orders/${order.id}`,
-    },
+    })),
   });
 }
 

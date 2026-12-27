@@ -1,7 +1,7 @@
 /**
  * lib/orderBom.test.ts — Tests for G8 Inventory-Linked Service BOM
  *
- * Tests deductBomInventory and restoreBomInventory using mocked Prisma.
+ * Tests deductBomInventory using mocked Prisma.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -118,75 +118,5 @@ describe('deductBomInventory', () => {
     const result = await deduct(makeOrderWithBom([line('labour', 1, null), line('prod-1', 2, 10)]));
     expect(result).toEqual({ processed: 1, errors: [] });
     expect(updateMany.mock.calls.map(([query]) => query.where.id)).toEqual(['prod-1']);
-  });
-});
-
-// ─── Tests: restoreBomInventory ─────────────────────────────────────────────
-
-describe('restoreBomInventory', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('skips restoration when order has no matched package', async () => {
-    mockFindUnique.mockResolvedValue(makeOrderWithoutPackage());
-
-    const { restoreBomInventory } = await import('./orderBom.js');
-    const result = await restoreBomInventory('order-2');
-
-    expect(result.processed).toBe(0);
-    expect(result.errors).toHaveLength(0);
-    expect(mockUpdate).not.toHaveBeenCalled();
-  });
-
-  it('restores inventory for each BOM item', async () => {
-    const bomItems = [
-      {
-        productId: 'prod-1',
-        quantity: 2,
-        product: { id: 'prod-1', name: 'Paint Bucket', stockQuantity: 8 },
-      },
-      {
-        productId: 'prod-2',
-        quantity: 1,
-        product: { id: 'prod-2', name: 'Brush Set', stockQuantity: 4 },
-      },
-    ];
-    mockFindUnique.mockResolvedValue(makeOrderWithBom(bomItems));
-    mockUpdate.mockResolvedValue({});
-
-    const { restoreBomInventory } = await import('./orderBom.js');
-    const result = await restoreBomInventory('order-1');
-
-    expect(result.processed).toBe(2);
-    expect(result.errors).toHaveLength(0);
-    expect(mockUpdate).toHaveBeenCalledTimes(2);
-    expect(mockUpdate).toHaveBeenCalledWith({
-      where: { id: 'prod-1' },
-      data: { stockQuantity: { increment: 2 } },
-    });
-    expect(mockUpdate).toHaveBeenCalledWith({
-      where: { id: 'prod-2' },
-      data: { stockQuantity: { increment: 1 } },
-    });
-  });
-
-  it('handles update failure gracefully', async () => {
-    const bomItems = [
-      {
-        productId: 'prod-1',
-        quantity: 2,
-        product: { id: 'prod-1', name: 'Paint Bucket', stockQuantity: 8 },
-      },
-    ];
-    mockFindUnique.mockResolvedValue(makeOrderWithBom(bomItems));
-    mockUpdate.mockRejectedValue(new Error('Update failed'));
-
-    const { restoreBomInventory } = await import('./orderBom.js');
-    const result = await restoreBomInventory('order-1');
-
-    expect(result.processed).toBe(0);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0].error).toContain('Update failed');
   });
 });

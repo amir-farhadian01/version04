@@ -33,6 +33,7 @@ import { publish } from '../lib/bus.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { phaseFromStatus } from '../lib/orderPhase.js';
 import { autoMatchOffer } from '../lib/matching/orchestrator.js';
+import { refusedPackageIds } from '../lib/matchRefusal.js';
 import { expireStaleAttempts, replaceAttempt } from '../lib/matching/roundRobin.js';
 import { computePackageMargin } from '../lib/packageMargin.js';
 import {
@@ -985,7 +986,10 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
         where: { offerId: currentAttempt.offerId, status: MatchAttemptStatus.declined },
         select: { packageId: true },
       });
-      const excludePackageIds = [...new Set(declinedRows.map((d) => d.packageId))];
+      const excludePackageIds = [...new Set([
+        ...declinedRows.map((d) => d.packageId),
+        ...(await refusedPackageIds(currentAttempt.offerId)),
+      ])];
       try {
         rematch = await autoMatchOffer(currentAttempt.offerId, { excludePackageIds, depth: nextDepth });
       } catch (reErr: unknown) {

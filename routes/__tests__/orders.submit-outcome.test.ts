@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   db: {
     order: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     serviceCatalog: { findUnique: vi.fn() }, providerServicePackage: { count: vi.fn() },
-    auditLog: { create: vi.fn() }, $transaction: vi.fn(),
+    auditLog: { create: vi.fn(), findMany: vi.fn().mockResolvedValue([]) }, $transaction: vi.fn(),
   },
   viewer: { userId: 'customer', role: 'customer' },
   eligible: vi.fn(), auto: vi.fn(), invite: vi.fn(), capacity: vi.fn(),

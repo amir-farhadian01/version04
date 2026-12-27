@@ -1,0 +1,201 @@
+// @vitest-environment node
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import crypto from 'crypto';
+import express from 'express';
+import request from 'supertest';
+import { BookingMode, ContractVersionStatus, MatchAttemptStatus, OrderStatus } from '@prisma/client';
+import prisma from '../../lib/db.js';
+import ordersRoutes from '../orders.js';
+import workspacesRoutes from '../workspaces.js';
+import { signAccessToken } from '../../lib/jwt.js';
+
+// Opt-in, like orders.persistence: a disposable loopback database named cycle* only.
+const isolatedTarget = (() => {
+  try {
+    const target = new URL(process.env.DATABASE_URL ?? '');
+    return target.hostname === '127.0.0.1' && target.pathname.slice(1).startsWith('cycle');
+  } catch {
+    return false;
+  }
+})();
+const describePostgres = process.env.RUN_POSTGRES_ORDER_SELECTION === '1' && isolatedTarget ? describe : describe.skip;
+
+const suffix = `cancel-${Date.now()}`;
+const app = express();
+app.use(express.json());
+app.use('/api/orders', ordersRoutes);
+app.use('/api/workspaces', workspacesRoutes);
+
+describePostgres('Cancelling and refusing (PostgreSQL, opt-in disposable target only)', () => {
+  const customer = crypto.randomUUID();
+  type Id = ReturnType<typeof crypto.randomUUID>;
+  type Business = { owner: Id; workspace: string; pkg: string };
+  type Catalog = { id: string; businesses: Business[] };
+  let product = '';
+
+  const call = (path: string, userId: string, body: object = {}) => request(app).post(`/api/${path}`)
+    .set('Authorization', `Bearer ${signAccessToken({ userId, role: userId === customer ? 'customer' : 'provider', email: `${userId}@example.invalid` })}`)
+    .send(body);
+  const read = (id: string) => prisma.order.findUniqueOrThrow({ where: { id }, include: { jobRecord: true, matchAttempts: true } });
+  const user = (id: string, role: 'customer' | 'provider') => prisma.user.create({ data: {
+    id, email: `${id}@example.invalid`, normalizedEmail: `${id}@example.invalid`, password: 'synthetic', role,
+    isVerified: true, status: 'active', onboardingInterests: [],
+  } });
+  const addPackage = (catalogId: string, { owner, workspace }: { owner: Id; workspace: string }, bookingMode: BookingMode, maxDailyBookings = 5) =>
+    prisma.providerServicePackage.create({ data: {
+      providerId: owner, workspaceId: workspace, serviceCatalogId: catalogId, name: `Package ${crypto.randomUUID()}`, finalPrice: 79, bookingMode, maxDailyBookings,
+    } });
+
+  /** A service of its own for each test, so that a search finds only the businesses of that test. */
+  const catalog = async (modes: BookingMode[], maxDailyBookings = 5): Promise<Catalog> => {
+    const name = `${suffix}-${crypto.randomUUID()}`;
+    const { id } = await prisma.serviceCatalog.create({ data: { name, category: 'test', slug: name } });
+    const businesses: Business[] = [];
+    for (const [index, mode] of modes.entries()) {
+      const owner = crypto.randomUUID();
+      await user(owner, 'provider');
+      const workspace = (await prisma.company.create({ data: {
+        ownerId: owner, name: `Business ${index}`, slug: `${name}-${index}`, kycStatus: 'verified', location: { lat: 43.7, lng: -79.4 },
+      } })).id;
+      businesses.push({ owner, workspace, pkg: (await addPackage(id, { owner, workspace }, mode, maxDailyBookings)).id });
+    }
+    return { id, businesses };
+  };
+  const order = (catalogId: string, status: OrderStatus, business?: Business, more: object = {}) => prisma.order.create({ data: {
+    customerId: customer, serviceCatalogId: catalogId, schemaSnapshot: {}, answers: {}, photos: [], description: 'A synthetic request.',
+    scheduleFlexibility: 'asap', address: 'Synthetic address', locationLat: 43.7, locationLng: -79.4, status,
+    phase: status === OrderStatus.contracted ? 'job' : 'order',
+    ...(business ? { matchedProviderId: business.owner, matchedWorkspaceId: business.workspace, matchedPackageId: business.pkg } : {}),
+    ...(status === OrderStatus.contracted ? { jobRecord: { create: { status: 'scheduled' } } } : {}),
+    ...more,
+  } });
+  const attempt = (orderId: string, business: Business, status: MatchAttemptStatus) => prisma.offerMatchAttempt.create({ data: {
+    offerId: orderId, packageId: business.pkg, providerId: business.owner, workspaceId: business.workspace, status, score: 1,
+    invitedAt: new Date(), expiresAt: new Date(Date.now() + 3_600_000),
+  } });
+  const reason = { reason: 'The date does not work' };
+
+  beforeAll(async () => { await user(customer, 'customer'); });
+  afterAll(async () => { await prisma.$disconnect(); });
+
+  it('closes everything of a cancelled booking and keeps the stock', async () => {
+    const { id: catalogId, businesses: [business, other] } = await catalog([BookingMode.quote_first, BookingMode.quote_first]);
+    product = (await prisma.product.create({ data: { workspaceId: business!.workspace, name: 'Oil', unit: 'each', unitPrice: 1, stockQuantity: 5 } })).id;
+    await prisma.productInPackage.create({ data: {
+      packageId: business!.pkg, productId: product, quantity: 2, snapshotUnitPrice: 1, snapshotCurrency: 'CAD', snapshotProductName: 'Oil', snapshotUnit: 'each',
+    } });
+    const { id } = await order(catalogId, OrderStatus.contracted, business);
+    await attempt(id, business!, MatchAttemptStatus.matched);
+    await attempt(id, other!, MatchAttemptStatus.invited);
+    const contract = await prisma.orderContract.create({ data: { orderId: id } });
+    const version = await prisma.contractVersion.create({ data: {
+      contractId: contract.id, versionNumber: 1, status: ContractVersionStatus.sent, title: 'Contract',
+      sentById: business!.owner, sentAt: new Date(), termsMarkdown: 'Terms', policiesMarkdown: '',
+    } });
+    await prisma.staffSlotBlock.create({ data: {
+      staffId: business!.owner, workspaceId: business!.workspace, orderId: id, startAt: new Date(), endAt: new Date(Date.now() + 3_600_000),
+    } });
+
+    expect((await call(`orders/${id}/cancel`, business!.owner, reason)).status).toBe(200);
+    const after = await read(id);
+    expect(after).toMatchObject({ status: OrderStatus.cancelled, cancelReason: reason.reason, jobRecord: { status: 'cancelled' } });
+    expect(after.matchAttempts.map(({ status }) => status)).toEqual(['superseded', 'superseded']);
+    expect((await prisma.contractVersion.findUniqueOrThrow({ where: { id: version.id } })).status).toBe(ContractVersionStatus.superseded);
+    expect(await prisma.staffSlotBlock.count({ where: { orderId: id } })).toBe(0);
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: product } })).stockQuantity).toBe(5);
+    expect(await prisma.notification.count({ where: { userId: customer, link: `/orders/${id}`, message: { contains: 'Business 0. Reason: The date' } } })).toBe(1);
+    const seen = await request(app).get('/api/orders/provider/me').set('Authorization',
+      `Bearer ${signAccessToken({ userId: business!.owner, role: 'provider', email: 'x@example.invalid' })}`);
+    expect(seen.body.items).toEqual([expect.objectContaining({ id, status: 'cancelled', cancelledBy: 'business', cancelReason: reason.reason })]);
+  });
+
+  it('lets exactly one of a cancellation and a start or a confirmation win', async () => {
+    const { id: catalogId, businesses: [business] } = await catalog([BookingMode.quote_first]);
+    for (let round = 0; round < 4; round++) {
+      const booked = await order(catalogId, OrderStatus.contracted, business);
+      const started = await Promise.all([
+        call(`orders/${booked.id}/start-job`, business!.owner), call(`orders/${booked.id}/cancel`, customer, reason),
+      ]);
+      expect(started.filter(({ status }) => status === 200)).toHaveLength(1);
+      expect((await read(booked.id)).status).toBe(started[0]!.status === 200 ? OrderStatus.in_progress : OrderStatus.cancelled);
+
+      const both = await order(catalogId, OrderStatus.contracted, business);
+      const cancelled = await Promise.all([customer, business!.owner].map((who) => call(`orders/${both.id}/cancel`, who, reason)));
+      expect(cancelled.filter(({ status }) => status === 200)).toHaveLength(1);
+
+      // The customer confirms in one window and refuses or cancels in another one.
+      for (const [path, body] of [['refuse-match', { packageId: business!.pkg }], ['cancel', reason]] as const) {
+        const matched = await order(catalogId, OrderStatus.matched, business);
+        await attempt(matched.id, business!, MatchAttemptStatus.matched);
+        const answers = await Promise.all([
+          call(`orders/${matched.id}/confirm-booking`, customer, { packageId: business!.pkg }), call(`orders/${matched.id}/${path}`, customer, body),
+        ]);
+        const after = await read(matched.id);
+        // A cancellation that comes after the confirmation is one of a confirmed booking.
+        if (path === 'refuse-match') expect(answers.filter(({ status }) => status === 200)).toHaveLength(1);
+        if (answers[1]!.status === 200) expect(after.status).not.toBe(OrderStatus.contracted);
+        else expect(after.status).toBe(OrderStatus.contracted);
+      }
+    }
+  });
+
+  it('confirms a full time for only one of two orders, and frees it after a cancellation', async () => {
+    const { id: catalogId, businesses: [business] } = await catalog([BookingMode.quote_first], 1);
+    const time = { scheduleFlexibility: 'specific', scheduledAt: new Date('2031-05-05T15:00:00Z') };
+    const first = await order(catalogId, OrderStatus.matching, undefined, time);
+    const second = await order(catalogId, OrderStatus.matched, business, time);
+    const offer = await attempt(first.id, business!, MatchAttemptStatus.accepted);
+    const choose = () => call(`orders/${first.id}/select-provider`, customer, { attemptId: offer.id });
+    const confirm = () => call(`orders/${second.id}/confirm-booking`, customer, { packageId: business!.pkg });
+
+    expect((await choose()).body.code).toBe('CAPACITY_EXCEEDED');
+    const open = await read(first.id);
+    expect([open.status, open.matchAttempts[0]!.status]).toEqual([OrderStatus.matching, MatchAttemptStatus.accepted]);
+    expect((await confirm()).status).toBe(200);
+    expect((await choose()).body.code).toBe('CAPACITY_EXCEEDED');
+    expect((await call(`orders/${second.id}/cancel`, customer, reason)).status).toBe(200);
+    expect((await choose()).status).toBe(200);
+
+    const late = await order(catalogId, OrderStatus.matched, business, time);
+    expect((await call(`orders/${late.id}/confirm-booking`, customer, { packageId: business!.pkg })).body.code).toBe('CAPACITY_EXCEEDED');
+    expect((await read(late.id)).status).toBe(OrderStatus.matched);
+  });
+
+  it('searches again without any package of a refused business', async () => {
+    const found = await catalog([BookingMode.direct_booking, BookingMode.direct_booking]);
+    const [first, second] = found.businesses as [Business, Business];
+    await addPackage(found.id, { owner: first.owner, workspace: first.workspace }, BookingMode.direct_booking);
+    const { id } = await order(found.id, OrderStatus.matched, first);
+    await attempt(id, first, MatchAttemptStatus.matched);
+    const refuse = (packageId: string, who: string = customer) => call(`orders/${id}/refuse-match`, who, { packageId });
+
+    expect((await refuse(first.pkg, first.owner)).status).toBe(403);
+    expect((await refuse(second.pkg)).body.code).toBe('ORDER_CHANGED');
+    expect((await refuse(first.pkg)).body.order).toMatchObject({ status: 'matched', matchedWorkspaceId: second.workspace });
+
+    // The second business declines: the first one, already refused, does not come back.
+    const current = await prisma.offerMatchAttempt.findFirstOrThrow({ where: { offerId: id, status: MatchAttemptStatus.matched } });
+    expect((await call(`workspaces/${second.workspace}/inbox/${current.id}/decline`, second.owner, { reason: 'No staff today' })).status).toBe(200);
+    expect(await read(id)).toMatchObject({ status: OrderStatus.submitted, matchedProviderId: null });
+  });
+
+  it('invites other businesses, or says that nobody was found, and the request can be cancelled', async () => {
+    const mixed = await catalog([BookingMode.direct_booking, BookingMode.quote_first]);
+    const [first, second] = mixed.businesses as [Business, Business];
+    const invited = await order(mixed.id, OrderStatus.matched, first);
+    await attempt(invited.id, first, MatchAttemptStatus.matched);
+    expect((await call(`orders/${invited.id}/refuse-match`, customer, { packageId: first.pkg })).body.order.status).toBe('matching');
+    expect((await read(invited.id)).matchAttempts.map(({ workspaceId, status }) => [workspaceId, status]).sort())
+      .toEqual([[first.workspace, 'superseded'], [second.workspace, 'invited']].sort());
+
+    const alone = await catalog([BookingMode.direct_booking]);
+    // An invitation would bring this package of the refused business back.
+    await addPackage(alone.id, alone.businesses[0]!, BookingMode.quote_first);
+    const { id } = await order(alone.id, OrderStatus.matched, alone.businesses[0]);
+    await attempt(id, alone.businesses[0]!, MatchAttemptStatus.matched);
+    expect((await call(`orders/${id}/refuse-match`, customer, { packageId: alone.businesses[0]!.pkg })).status).toBe(200);
+    expect(await read(id)).toMatchObject({ status: OrderStatus.submitted, matchedWorkspaceId: null, lastSubmitMatchOutcome: 'no_eligible_providers' });
+    expect((await read(id)).matchAttempts).toHaveLength(1);
+    expect((await call(`orders/${id}/cancel`, customer, reason)).status).toBe(200);
+  });
+});
