@@ -244,6 +244,38 @@ class BookingError extends StatelessWidget {
   );
 }
 
+/// One of several options; the chosen one is filled.
+class BookingChoice extends StatelessWidget {
+  const BookingChoice({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final ValueChanged<bool> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = BookingColors.of(context);
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: onSelected,
+      labelStyle: TextStyle(
+        fontSize: 13,
+        color: selected ? Colors.white : colors.text,
+      ),
+      checkmarkColor: Colors.white,
+      backgroundColor: colors.card,
+      selectedColor: AppColors.primary,
+      side: BorderSide(color: selected ? AppColors.primary : colors.border),
+    );
+  }
+}
+
 class BookingButton extends StatelessWidget {
   const BookingButton({
     super.key,

@@ -225,7 +225,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? AppColors.bg : AppColorsLight.bg;
     final text = isDark ? AppColors.text : AppColorsLight.text;
-    final text3 = isDark ? AppColors.text3 : AppColorsLight.text3;
+    final text3 = isDark ? AppColors.text2 : AppColorsLight.text2;
     final border = isDark ? AppColors.border : AppColorsLight.border;
 
     return Container(
@@ -423,14 +423,15 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
             const SizedBox(height: 16),
           ],
           // Contact
-          const Text(
-            'Contact Provider',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.text2,
+          if (o['providerPhone'] != null || o['providerEmail'] != null)
+            const Text(
+              'Contact Provider',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text2,
+              ),
             ),
-          ),
           const SizedBox(height: 8),
           if (o['providerPhone'] != null)
             _contactTile(Icons.phone, o['providerPhone'].toString(), 'Call'),
@@ -796,7 +797,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen>
             width: 80,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12, color: AppColors.text3),
+              style: const TextStyle(fontSize: 12, color: AppColors.text2),
             ),
           ),
           Expanded(

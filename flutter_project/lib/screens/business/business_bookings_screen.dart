@@ -274,6 +274,9 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
           TextField(
             controller: _reason,
             maxLines: 2,
+            onChanged: (_) {
+              if (_reasonTooShort) setState(() => _reasonTooShort = false);
+            },
             decoration: bookingInput(
               context,
               label: strings.declineReason,
@@ -312,6 +315,7 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
                         },
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
+                    visualDensity: VisualDensity.standard,
                     foregroundColor: BookingColors.of(context).text,
                     side: BorderSide(color: BookingColors.of(context).border),
                     shape: RoundedRectangleBorder(

@@ -112,6 +112,7 @@ describePostgres('Confirmed booking (PostgreSQL, opt-in disposable target only)'
     const confirm = (who: 'customer' | 'provider') => call('post', `${id}/confirm-booking`, who, { packageId: ids.pkg });
     expect((await call('post', `${id}/start-job`, 'provider')).status).toBe(400);
     expect((await confirm('provider')).status).toBe(403);
+    expect((await call('get', id, 'customer')).body).toMatchObject({ status: 'matched', serviceCatalog: { id: ids.catalog } });
     const answers = await Promise.all([1, 2, 3].map(() => confirm('customer')));
     expect(answers.filter(({ status }) => status === 200)).toHaveLength(1);
     expect(await prisma.order.findUniqueOrThrow({ where: { id }, include: { jobRecord: true } }))

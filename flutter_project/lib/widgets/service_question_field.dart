@@ -118,8 +118,8 @@ class ServiceQuestionField extends StatelessWidget {
           spacing: 8,
           children: [
             for (final value in const [true, false])
-              ChoiceChip(
-                label: Text(_booleanLabel(question, value, strings)),
+              BookingChoice(
+                label: _booleanLabel(question, value, strings),
                 selected: answer == value,
                 onSelected: (selected) => onChanged(selected ? value : null),
               ),
@@ -251,11 +251,11 @@ class ServiceQuestionField extends StatelessWidget {
     required void Function(Object? value, bool selected) changed,
   }) => Wrap(
     spacing: 8,
-    runSpacing: 4,
+    runSpacing: 8,
     children: [
       for (final option in question['options'] as List<dynamic>? ?? const [])
-        ChoiceChip(
-          label: Text('${(option as Map)['label']}'),
+        BookingChoice(
+          label: '${(option as Map)['label']}',
           selected: selected(option['value']),
           onSelected: (value) => changed(option['value'], value),
         ),

@@ -460,11 +460,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     ],
     Wrap(
       spacing: 8,
-      runSpacing: 4,
+      runSpacing: 8,
       children: [
         for (final category in _categories)
-          ChoiceChip(
-            label: Text(category['name'] as String? ?? ''),
+          BookingChoice(
+            label: category['name'] as String? ?? '',
             selected: category['id'] == _categoryId,
             onSelected: (_) => _chooseCategory(category['id'] as String),
           ),
@@ -595,14 +595,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     BookingTitle(strings.selectedTime),
     Wrap(
       spacing: 8,
+      runSpacing: 8,
       children: [
         for (final option in const ['asap', 'this_week', 'specific'])
-          ChoiceChip(
-            label: Text(
-              option == 'specific'
-                  ? strings.specificTime
-                  : strings.flexibleTimeLabel(option),
-            ),
+          BookingChoice(
+            label: option == 'specific'
+                ? strings.specificTime
+                : strings.flexibleTimeLabel(option),
             selected: _flexibility == option,
             onSelected: (_) => setState(() {
               _flexibility = option;

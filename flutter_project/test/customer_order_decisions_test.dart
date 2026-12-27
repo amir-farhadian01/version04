@@ -190,6 +190,7 @@ void main() {
       },
     );
     expect(find.text('This request has not been sent yet.'), findsOneWidget);
+    expect(find.text('Oil change'), findsWidgets);
     await tap(tester, 'Continue the request');
     expect((arguments as Map)['serviceCatalogId'], 'service-1');
   });

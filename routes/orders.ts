@@ -2266,6 +2266,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
     const order = await prisma.order.findUnique({
       where: { id },
       include: {
+        serviceCatalog: { select: { id: true, name: true } },
         jobRecord: true,
         matchedProvider: {
           select: { id: true, displayName: true, firstName: true, lastName: true, avatarUrl: true },
@@ -2314,6 +2315,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
       ...(order.customerId === userId
         ? { lastSubmitMatchOutcome: customerLastSubmitMatchOutcome(order) }
         : {}),
+      serviceCatalog: order.serviceCatalog,
       schema: resolved.schema,
       staleSnapshot: resolved.staleSnapshot,
       payment,
