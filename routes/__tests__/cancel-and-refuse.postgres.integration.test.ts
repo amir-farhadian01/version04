@@ -7,6 +7,9 @@ import { BookingMode, ContractVersionStatus, MatchAttemptStatus, OrderStatus } f
 import prisma from '../../lib/db.js';
 import ordersRoutes from '../orders.js';
 import workspacesRoutes from '../workspaces.js';
+import staffRoutes from '../staff.js';
+import staffScheduleRoutes from '../staffSchedule.js';
+import orderContractsRoutes from '../orderContracts.js';
 import { DeliveryService } from '../../lib/delivery/service.js';
 import { signAccessToken } from '../../lib/jwt.js';
 
@@ -34,7 +37,10 @@ const describePostgres = process.env.RUN_POSTGRES_ORDER_SELECTION === '1' && iso
 const suffix = `cancel-${Date.now()}`;
 const app = express();
 app.use(express.json());
+app.use('/api/orders/:orderId/contracts', orderContractsRoutes);
 app.use('/api/orders', ordersRoutes);
+app.use('/api/staff', staffRoutes);
+app.use('/api/staff', staffScheduleRoutes);
 app.use('/api/workspaces', workspacesRoutes);
 
 describePostgres('Cancelling and refusing (PostgreSQL, opt-in disposable target only)', () => {
@@ -193,6 +199,12 @@ describePostgres('Cancelling and refusing (PostgreSQL, opt-in disposable target 
       }
       if (made.status === 'rejected') expect(made.reason).toMatchObject({ status: 404 });
     }
+    // A delivery alone does not start the time estimate of the order again.
+    const { id, updatedAt } = await order(catalogId, OrderStatus.in_progress, business);
+    await new DeliveryService(prisma).createFulfillment(business!.owner, business!.workspace, {
+      orderId: id, providerKey: 'internal', pickupAddress: address, dropoffAddress: address,
+    });
+    expect((await read(id)).updatedAt).toEqual(updatedAt);
   });
 
   it('no longer lets a provider act for a business they left, or an account that was suspended', async () => {
@@ -221,11 +233,13 @@ describePostgres('Cancelling and refusing (PostgreSQL, opt-in disposable target 
     await prisma.deliveryAssignment.create({ data: {
       fulfillmentId: fulfillment.id, businessDriverId: driver.id, compensationTermId: term.id, offeredById: business!.owner,
     } });
-    const deliveries = async () => (await new DeliveryService(prisma).listAssignmentsForSelf(provider)).length;
-    expect(await deliveries()).toBe(1);
+    const service = new DeliveryService(prisma);
+    const deliveries = async () => [await service.listAssignmentsForSelf(provider), await service.listRelationships(provider)].map(({ length }) => length);
+    expect(await deliveries()).toEqual([1, 1]);
     await prisma.companyUser.delete({ where: { companyId_userId: membership } });
     expect(await list()).toEqual([200, 0]);
-    expect(await deliveries()).toBe(0);
+    expect(await deliveries()).toEqual([0, 0]);
+    await expect(service.respondRelationship(provider, driver.id, { action: 'accept', expectedVersion: driver.version })).rejects.toMatchObject({ status: 404 });
     for (const action of ['start-job', 'cancel']) {
       expect([403, 404]).toContain((await call(`orders/${id}/${action}`, provider, reason)).status);
     }
@@ -236,6 +250,62 @@ describePostgres('Cancelling and refusing (PostgreSQL, opt-in disposable target 
 
     await prisma.user.update({ where: { id: provider }, data: { status: 'suspended' } });
     expect(await list()).toEqual([401, undefined]);
+  });
+
+  it('keeps staff changes inside the business', async () => {
+    const { id: catalogId, businesses: [business, other] } = await catalog([BookingMode.quote_first, BookingMode.quote_first]);
+    const { owner, workspace } = business!;
+    const as = (method: 'get' | 'put' | 'delete', path: string, userId: string, body?: object) => request(app)[method](`/api/${path}`)
+      .set('Authorization', `Bearer ${signAccessToken({ userId, role: 'provider', email: `${userId}@example.invalid` })}`).send(body);
+    const [client, staff] = [crypto.randomUUID(), crypto.randomUUID()];
+    for (const [id, role] of [[client, 'client'], [staff, 'staff']] as const) {
+      await user(id, 'provider');
+      await prisma.companyUser.create({ data: { companyId: workspace, userId: id, role } });
+    }
+    await prisma.user.update({ where: { id: staff }, data: { avatarUrl: '/uploads/sample.png' } });
+    const { id } = await order(catalogId, OrderStatus.contracted, business);
+    const { id: foreign } = await order(catalogId, OrderStatus.contracted, other);
+
+    expect((await as('put', `orders/${id}/assign-staff`, client, { staffId: staff })).status).toBe(403);
+    expect((await as('put', `orders/${id}/assign-staff`, owner, { staffId: staff })).status).toBe(200);
+
+    const time = { startAt: new Date(Date.now() + 86_400_000).toISOString(), endAt: new Date(Date.now() + 90_000_000).toISOString() };
+    const block = (orderId: string) => call(`staff/workspaces/${workspace}/staff/${staff}/block-slot`, owner, { ...time, orderId });
+    expect((await block(foreign)).body.code).toBe('ORDER_NOT_FOUND');
+    expect((await block(id)).status).toBe(201);
+
+    const driver = await prisma.businessDriver.create({ data: { companyId: workspace, userId: staff, engagementType: 'hourly' } });
+    const term = await prisma.driverCompensationTermVersion.create({ data: {
+      businessDriverId: driver.id, versionNumber: 1, currency: 'CAD', components: [], proposedById: owner,
+    } });
+    const fulfillment = await prisma.fulfillment.create({ data: {
+      orderId: id, workspaceId: workspace, status: 'accepted', pickupAddressSnapshot: {}, dropoffAddressSnapshot: {}, createdById: owner,
+    } });
+    await prisma.deliveryAssignment.create({ data: {
+      fulfillmentId: fulfillment.id, businessDriverId: driver.id, compensationTermId: term.id, offeredById: owner, status: 'accepted',
+    } });
+    const remove = () => as('delete', `staff/${workspace}/${staff}`, owner);
+    expect((await remove()).body.code).toBe('LIVE_DRIVER_WORK');
+    await prisma.fulfillment.update({ where: { id: fulfillment.id }, data: { status: 'delivered' } });
+    expect((await remove()).status).toBe(200);
+
+    // An order without a business still belongs to the provider who was matched, and to nobody else.
+    const { id: alone } = await order(catalogId, OrderStatus.contracted, undefined, { matchedProviderId: staff });
+    expect((await as('get', `orders/${alone}/contracts`, staff)).status).toBe(200);
+    expect((await as('get', `orders/${alone}/contracts`, owner)).status).toBe(403);
+  });
+
+  it('answers the invitation of the business the provider still works for, not an older one', async () => {
+    const { id: catalogId, businesses: [left, current] } = await catalog([BookingMode.quote_first, BookingMode.quote_first]);
+    const provider = crypto.randomUUID();
+    await user(provider, 'provider');
+    await prisma.companyUser.create({ data: { companyId: current!.workspace, userId: provider, role: 'staff' } });
+    const { id } = await order(catalogId, OrderStatus.matching);
+    const old = await attempt(id, { ...left!, owner: provider }, MatchAttemptStatus.invited);
+    const valid = await attempt(id, { ...current!, owner: provider }, MatchAttemptStatus.invited);
+    expect((await call(`orders/${id}/accept-invite`, provider, { accepted: true })).status).toBe(200);
+    const status = async (attemptId: string) => (await prisma.offerMatchAttempt.findUniqueOrThrow({ where: { id: attemptId } })).status;
+    expect([await status(old.id), await status(valid.id)]).toEqual(['invited', 'accepted']);
   });
 
   it('lets exactly one of a cancellation and a start or a confirmation win', async () => {

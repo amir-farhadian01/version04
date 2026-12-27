@@ -116,7 +116,7 @@ describe('notifyEscrowReleased', () => {
     // Check one of the calls
     expect(prisma.notification.create).toHaveBeenCalledWith({
       data: {
-        userId: 'provider-1',
+        userId: 'owner-1',
         title: 'Escrow released',
         message: 'Escrow funds of $500.00 for a completed order have been released to your account.',
         type: 'escrow_released',

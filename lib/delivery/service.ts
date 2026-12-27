@@ -11,6 +11,7 @@ import {
   assertActivePrincipal,
   assertDeliveryEnabled,
   assertDriverSelf,
+  ownDriver,
   assertWorkspaceManager,
 } from './authorization.js';
 import { DeliveryError, notFound, versionConflict } from './errors.js';
@@ -42,13 +43,6 @@ const nonterminalStatuses: FulfillmentStatus[] = [
 function transactionView(prisma: PrismaClient): Tx {
   return prisma as unknown as Tx;
 }
-
-/** A driver profile counts only while its user still belongs to the business. */
-const ownDriver = (userId: string) => ({
-  userId,
-  archivedAt: null,
-  company: { OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
-}) satisfies Prisma.BusinessDriverWhereInput;
 
 async function writeAudit(
   tx: Tx,
@@ -278,7 +272,7 @@ export class DeliveryService {
   async listRelationships(userId: string) {
     const db = transactionView(this.prisma);
     const rows = await db.businessDriver.findMany({
-      where: { userId, archivedAt: null, company: { deliveryOperationsEnabled: true } },
+      where: { ...ownDriver(userId), company: { deliveryOperationsEnabled: true, ...ownDriver(userId).company } },
       include: { company: { select: { id: true, name: true, logoUrl: true } }, currentAcceptedTerm: true, terms: { orderBy: { versionNumber: 'desc' } } },
       orderBy: { createdAt: 'desc' },
     });
@@ -463,13 +457,13 @@ export class DeliveryService {
     const result = await withSerializableRetry(this.prisma, async (tx) => {
       const workspace = await assertWorkspaceManager(tx, userId, workspaceId);
       assertDeliveryEnabled(workspace);
-      const order = { id: rawInput.orderId };
+      const eligible = { id: rawInput.orderId, matchedWorkspaceId: workspaceId, status: { in: ['paid', 'in_progress'] } } satisfies Prisma.OrderWhereInput;
+      const order = await tx.order.findFirst({ where: eligible, select: { id: true, updatedAt: true } });
+      if (!order) throw notFound('Eligible order not found');
       // Writing the order makes a cancellation at the same moment wait, so that it ends this delivery too.
-      const eligible = await tx.order.updateMany({
-        where: { id: order.id, matchedWorkspaceId: workspaceId, status: { in: ['paid', 'in_progress'] } },
-        data: { updatedAt: now },
-      });
-      if (eligible.count !== 1) throw notFound('Eligible order not found');
+      // The time stays the same, because the time estimate counts from it.
+      const claimed = await tx.order.updateMany({ where: eligible, data: { updatedAt: order.updatedAt } });
+      if (claimed.count !== 1) throw notFound('Eligible order not found');
       const fulfillment = await tx.fulfillment.create({
         data: {
           orderId: order.id,

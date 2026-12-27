@@ -132,7 +132,7 @@ function createFakeDb() {
     notification: { create: vi.fn(async ({ data }: any) => ({ id: 'notification-1', ...data })) },
     auditLog: { create: vi.fn(async ({ data }: any) => ({ id: 'audit-1', ...data })) },
     // Only locks the order for the delivery; `update` would change it.
-    order: { update: orderUpdate, updateMany: vi.fn(async () => ({ count: 1 })) },
+    order: { update: orderUpdate, findFirst: vi.fn(async () => ({ id: 'order-1', updatedAt: now })), updateMany: vi.fn(async () => ({ count: 1 })) },
     jobRecord: { update: jobUpdate },
     payment: { update: paymentUpdate },
   };

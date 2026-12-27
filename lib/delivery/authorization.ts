@@ -29,13 +29,20 @@ export function assertDeliveryEnabled(workspace: { deliveryOperationsEnabled: bo
   }
 }
 
+/** A driver profile counts only while its user still belongs to the business. */
+export const ownDriver = (userId: string) => ({
+  userId,
+  archivedAt: null,
+  company: { OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
+}) satisfies Prisma.BusinessDriverWhereInput;
+
 export async function assertDriverSelf(
   db: Prisma.TransactionClient,
   userId: string,
   businessDriverId: string,
 ) {
   const relationship = await db.businessDriver.findFirst({
-    where: { id: businessDriverId, userId, archivedAt: null },
+    where: { id: businessDriverId, ...ownDriver(userId) },
     include: { company: { select: { id: true, name: true, logoUrl: true, deliveryOperationsEnabled: true } }, currentAcceptedTerm: true },
   });
   if (!relationship) throw notFound();
