@@ -24,6 +24,7 @@ import {
   generateUsername,
   suggestUsername,
 } from '../lib/username.js';
+import { normalizeEmail } from '../lib/accountEmail.js';
 
 const router = Router();
 
@@ -35,16 +36,6 @@ function getRequestIp(req: Request): string | undefined {
 }
 
 /** Short label from User-Agent (no new dependencies). */
-function normalizeEmail(email: string): string {
-  const [local, domain] = email.toLowerCase().trim().split('@');
-  if (!domain) return email.toLowerCase().trim();
-  // Gmail: strip dots and +alias
-  if (domain === 'gmail.com' || domain === 'googlemail.com') {
-    return local.replace(/\./g, '').split('+')[0] + '@' + domain;
-  }
-  return local + '@' + domain;
-}
-
 function userAgentToShortLabel(ua: string | undefined): string | null {
 
   if (!ua?.trim()) return null;

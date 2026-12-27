@@ -1,368 +1,218 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { z } from 'zod';
+import crypto from 'crypto';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import express from 'express';
+import request from 'supertest';
+import { Prisma } from '@prisma/client';
 
-// ── Mock prisma ──────────────────────────────────────────────────────────────
-vi.mock('../lib/db.js', () => ({
-  default: {
-    user: {
-      findUnique: vi.fn(),
-      create: vi.fn(),
-    },
-    providerServicePackage: {
-      findUnique: vi.fn(),
-    },
-    order: {
-      create: vi.fn(),
-      findMany: vi.fn(),
-    },
-  },
+// The real router with mocked persistence.
+const db = vi.hoisted(() => ({
+  user: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn() },
+  providerServicePackage: { findUnique: vi.fn(), findFirst: vi.fn() },
+  order: { create: vi.fn(), findMany: vi.fn() },
+  $transaction: vi.fn(),
 }));
+vi.hoisted(() => { process.env.JWT_SECRET = 'guest-checkout-test-secret-only'; });
+vi.mock('../lib/db.js', () => ({ default: db, prisma: db }));
 
-import prisma from '../lib/db.js';
-import { createGuestTrackingToken, verifyGuestTrackingToken } from './guestCheckout.js';
+import guestRoutes, { createGuestTrackingToken, verifyGuestTrackingToken } from './guestCheckout.js';
+import {
+  eligiblePackageRow,
+  lostBusinessEligibility,
+  matchesWhere,
+  type PackageRow,
+} from '../tests/fixtures/eligibleBusinessFixture.js';
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-const mockFindUnique = prisma.user.findUnique as unknown as {
-  mockResolvedValue: (v: unknown) => void;
-  mockRejectedValueOnce: (v: unknown) => void;
-};
-const mockUserCreate = prisma.user.create as unknown as {
-  mockResolvedValue: (v: unknown) => void;
-};
-const mockPkgFindUnique = prisma.providerServicePackage.findUnique as unknown as {
-  mockResolvedValue: (v: unknown) => void;
-};
-const mockOrderCreate = prisma.order.create as unknown as {
-  mockResolvedValue: (v: unknown) => void;
-};
-const mockOrderFindMany = prisma.order.findMany as unknown as {
-  mockResolvedValue: (v: unknown) => void;
-};
+const app = express();
+app.use(express.json());
+app.use('/api/guest', guestRoutes);
 
-// ── Zod schema (mirrors the one in guestCheckout.ts) ─────────────────────────
-const guestCheckoutSchema = z.object({
-  servicePackageId: z.string().uuid(),
-  description: z.string().min(10).max(2000),
-  scheduledAt: z.string().datetime().optional(),
-  contactName: z.string().min(2).max(100),
-  contactPhone: z.string().min(10).max(20),
-  contactEmail: z.string().email(),
-  address: z.string().min(5).max(500),
-  urgency: z.enum(['standard', 'urgent', 'emergency']).optional().default('standard'),
+const input = {
+  servicePackageId: eligiblePackageRow().id,
+  description: 'I need help fixing my kitchen sink faucet',
+  contactName: 'Synthetic Guest',
+  contactPhone: '+10000000000',
+  contactEmail: 'guest@example.test',
+  address: '1 Example Street',
+};
+type Account = {
+  id: string; email: string; normalizedEmail: string | null; isGuest: boolean;
+  password: string | null; googleId: string | null; appleId: string | null;
+};
+const account = (over: Partial<Account> = {}): Account => ({
+  id: 'account-1', email: 'guest@example.test', normalizedEmail: 'guest@example.test',
+  isGuest: false, password: 'hash', googleId: null, appleId: null, ...over,
+});
+const guestAccount = (over: Partial<Account> = {}) => account({ id: 'guest-1', isGuest: true, password: null, ...over });
+
+let row: PackageRow;
+let accounts: Account[];
+const checkout = (over: object = {}) => request(app).post('/api/guest/checkout').send({ ...input, ...over });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  row = eligiblePackageRow();
+  accounts = [];
+  db.$transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => callback(db));
+  db.user.findUnique.mockImplementation(async ({ where }: { where: Record<string, unknown> }) =>
+    accounts.find((candidate) => matchesWhere(candidate, where)) ?? null);
+  db.user.findFirst.mockImplementation(async ({ where }: { where: { email: { equals: string } } }) =>
+    accounts.find((candidate) => candidate.email.toLowerCase() === where.email.equals.toLowerCase()) ?? null);
+  db.user.findMany.mockImplementation(async ({ where }: { where: { OR: [{ normalizedEmail: string }, { email: { equals: string } }] } }) =>
+    accounts.filter((candidate) => candidate.normalizedEmail === where.OR[0].normalizedEmail
+      || candidate.email.toLowerCase() === where.OR[1].email.equals));
+  db.user.create.mockResolvedValue({ id: 'new-guest' });
+  db.providerServicePackage.findUnique.mockImplementation(async ({ where }: { where: Record<string, unknown> }) =>
+    (matchesWhere(row, where) ? row : null));
+  db.providerServicePackage.findFirst.mockImplementation(async ({ where }: { where: Record<string, unknown> }) =>
+    (matchesWhere(row, where) ? row : null));
+  db.order.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+    id: 'order-1', createdAt: new Date('2026-12-01T12:00:00Z'), ...data,
+  }));
 });
 
-// ── Simulated endpoint logic ─────────────────────────────────────────────────
-
-interface GuestCheckoutInput {
-  servicePackageId: string;
-  description: string;
-  scheduledAt?: string;
-  contactName: string;
-  contactPhone: string;
-  contactEmail: string;
-  address: string;
-  urgency?: 'standard' | 'urgent' | 'emergency';
+function expectNothingCreated() {
+  expect(db.user.create).not.toHaveBeenCalled();
+  expect(db.order.create).not.toHaveBeenCalled();
 }
 
-async function simulateGuestCheckout(input: GuestCheckoutInput) {
-  // 1. Validate
-  const parsed = guestCheckoutSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      status: 400,
-      body: { error: 'Validation failed', details: parsed.error.flatten() },
-    };
-  }
+describe('POST /api/guest/checkout', () => {
+  it('creates a guest account and its order', async () => {
+    const response = await checkout({ contactEmail: 'Guest@Example.test' });
 
-  const {
-    servicePackageId,
-    description,
-    scheduledAt,
-    contactName,
-    contactPhone,
-    contactEmail,
-    address,
-    urgency,
-  } = parsed.data;
-
-  // 2. Find or create guest user
-  let user = await prisma.user.findUnique({ where: { email: contactEmail } });
-
-  if (!user) {
-    const nameParts = contactName.trim().split(/\s+/);
-    const firstName = nameParts[0] || contactName;
-    const lastName = nameParts.slice(1).join(' ') || 'Guest';
-
-    user = await prisma.user.create({
-      data: {
-        email: contactEmail,
-        firstName,
-        lastName,
-        phone: contactPhone,
-        role: 'customer',
-        isGuest: true,
-      },
+    expect(response.status).toBe(201);
+    expect(response.body.data.order).toMatchObject({ id: 'order-1', status: 'submitted' });
+    expect(db.user.create.mock.calls[0][0].data).toMatchObject({
+      email: 'guest@example.test', normalizedEmail: 'guest@example.test', isGuest: true, role: 'customer',
     });
-  }
-
-  // 3. Verify package
-  const pkg = await prisma.providerServicePackage.findUnique({
-    where: { id: servicePackageId },
-    include: { serviceCatalog: true },
+    expect(db.order.create.mock.calls[0][0].data).toMatchObject({ customerId: 'new-guest', entryPoint: 'guest' });
+    expect(verifyGuestTrackingToken(response.body.data.guestToken)).toBe('order-1');
   });
 
-  if (!pkg || !pkg.isActive) {
-    return { status: 404, body: { error: 'Service package not found or inactive' } };
-  }
+  it('adds the order to an existing guest account, with a token for the new order only', async () => {
+    accounts = [guestAccount()];
+    const response = await checkout();
 
-  // 4. Create order
-  const order = await prisma.order.create({
-    data: {
-      customerId: user.id,
-      serviceCatalogId: pkg.serviceCatalogId,
-      schemaSnapshot: (pkg as any).serviceCatalog?.dynamicFieldsSchema ?? {},
-      answers: {},
-      photos: [],
-      description,
-      scheduleFlexibility: 'asap',
-      address,
-      entryPoint: 'guest',
-      urgency: urgency as any,
-      status: 'submitted',
-      phase: 'order',
-      scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
-    },
+    expect(response.status).toBe(201);
+    expect(db.user.create).not.toHaveBeenCalled();
+    expect(db.order.create.mock.calls[0][0].data.customerId).toBe('guest-1');
+    expect(verifyGuestTrackingToken(response.body.data.guestToken)).toBe('order-1');
   });
 
-  const guestToken = Buffer.from(`${user.id}:${Date.now()}`).toString('base64');
+  it.each<[string, Account, string]>([
+    ['the same email', account(), 'guest@example.test'],
+    ['another letter case', account(), 'GUEST@Example.test'],
+    ['an older account without a normalised email', account({ email: 'Guest@Example.test', normalizedEmail: null }), 'guest@example.test'],
+    ['another spelling of a Gmail address', account({ email: 'some.one@gmail.com', normalizedEmail: 'someone@gmail.com' }), 'someone+x@gmail.com'],
+    ['a social sign-in account', account({ password: null, googleId: 'google-1' }), 'guest@example.test'],
+    ['a guest account that has a password now', guestAccount({ password: 'hash' }), 'guest@example.test'],
+  ])('refuses the email of a real account: %s', async (_name, existing, contactEmail) => {
+    accounts = [existing];
+    const response = await checkout({ contactEmail });
 
-  return {
-    status: 201,
-    body: {
-      data: {
-        order: {
-          id: order.id,
-          status: order.status,
-          description: order.description,
-          createdAt: order.createdAt,
-        },
-        guestToken,
-        message: 'Order created. Sign up to track your order.',
-      },
-    },
-  };
-}
-
-async function simulateGetGuestOrders(token: string) {
-  let decoded: string;
-  try {
-    decoded = Buffer.from(token, 'base64').toString('utf-8');
-  } catch {
-    return { status: 400, body: { error: 'Invalid token format' } };
-  }
-
-  const colonIdx = decoded.indexOf(':');
-  if (colonIdx === -1) {
-    return { status: 400, body: { error: 'Invalid token' } };
-  }
-
-  const userId = decoded.slice(0, colonIdx);
-  if (!userId) {
-    return { status: 400, body: { error: 'Invalid token' } };
-  }
-
-  const orders = await prisma.order.findMany({
-    where: { customerId: userId },
-    include: {
-      matchedPackage: {
-        select: { name: true },
-      },
-    },
-    orderBy: { createdAt: 'desc' },
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('SIGN_IN_REQUIRED');
+    expect(response.body.error).toMatch(/sign in/i);
+    expect(response.body).not.toHaveProperty('data');
+    expectNothingCreated();
   });
 
-  return { status: 200, body: { data: orders } };
-}
-
-// ── Tests ────────────────────────────────────────────────────────────────────
-
-describe('Guest Checkout', () => {
-  const validInput: GuestCheckoutInput = {
-    servicePackageId: 'a1b2c3d4-e5f6-4789-abcd-ef0123456789',
-    description: 'I need help fixing my kitchen sink faucet',
-    contactName: 'John Doe',
-    contactPhone: '+14165551234',
-    contactEmail: 'john.doe@example.com',
-    address: '123 Main Street, Toronto, ON M5V 2T6',
-    urgency: 'standard',
-  };
-
-  const mockPackage = {
-    id: 'a1b2c3d4-e5f6-4789-abcd-ef0123456789',
-    serviceCatalogId: 'cat-1',
-    isActive: true,
-    bookingMode: 'booking',
-    serviceCatalog: {
-      dynamicFieldsSchema: { type: 'object', properties: {} },
-    },
-  };
-
-  const mockUser = {
-    id: 'user-guest-1',
-    email: 'john.doe@example.com',
-    firstName: 'John',
-    lastName: 'Doe',
-    phone: '+14165551234',
-    role: 'customer',
-    isGuest: true,
-  };
-
-  const mockOrder = {
-    id: 'order-1',
-    customerId: 'user-guest-1',
-    status: 'submitted',
-    description: 'I need help fixing my kitchen sink faucet',
-    createdAt: new Date('2026-05-26T00:00:00Z'),
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  // ── Test 1: Create order for new guest user ────────────────────────────
-  it('should create order for new guest user', async () => {
-    mockFindUnique.mockResolvedValue(null); // user not found → will create
-    mockUserCreate.mockResolvedValue(mockUser);
-    mockPkgFindUnique.mockResolvedValue(mockPackage);
-    mockOrderCreate.mockResolvedValue(mockOrder);
-
-    const result = await simulateGuestCheckout(validInput);
-
-    expect(result.status).toBe(201);
-    expect(result.body).toHaveProperty('data');
-    expect(result.body.data).toHaveProperty('order');
-    expect(result.body.data.order.id).toBe('order-1');
-    expect(result.body.data.order.status).toBe('submitted');
-    expect(result.body.data).toHaveProperty('guestToken');
-    expect(result.body.data.message).toBe('Order created. Sign up to track your order.');
-
-    // Verify user was created with isGuest = true
-    expect(prisma.user.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          email: 'john.doe@example.com',
-          isGuest: true,
-          role: 'customer',
-        }),
-      }),
-    );
-  });
-
-  // ── Test 2: Use existing user if email already exists ──────────────────
-  it('should use existing user if email already exists', async () => {
-    mockFindUnique.mockResolvedValue(mockUser); // user found
-    mockPkgFindUnique.mockResolvedValue(mockPackage);
-    mockOrderCreate.mockResolvedValue(mockOrder);
-
-    const result = await simulateGuestCheckout(validInput);
-
-    expect(result.status).toBe(201);
-    expect(prisma.user.create).not.toHaveBeenCalled(); // should not create new user
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({
-      where: { email: 'john.doe@example.com' },
-    });
-  });
-
-  // ── Test 3: Reject invalid input ───────────────────────────────────────
-  it('should reject invalid input', async () => {
-    const invalidInput = {
-      ...validInput,
-      contactEmail: 'not-an-email',
-      contactPhone: '123', // too short
-    };
-
-    const result = await simulateGuestCheckout(invalidInput);
-
-    expect(result.status).toBe(400);
-    expect(result.body).toHaveProperty('error', 'Validation failed');
-    expect(result.body).toHaveProperty('details');
-  });
-
-  // ── Test 4: Reject inactive service packages ───────────────────────────
-  it('should reject inactive service packages', async () => {
-    mockFindUnique.mockResolvedValue(null); // user not found
-    mockUserCreate.mockResolvedValue(mockUser);
-    mockPkgFindUnique.mockResolvedValue({ ...mockPackage, isActive: false });
-
-    const result = await simulateGuestCheckout(validInput);
-
-    expect(result.status).toBe(404);
-    expect(result.body).toHaveProperty('error', 'Service package not found or inactive');
-  });
-
-  // ── Test 5: Track orders via guest token ───────────────────────────────
-  it('should track orders via guest token', async () => {
-    const mockOrders = [
-      {
-        id: 'order-1',
-        customerId: 'user-guest-1',
-        status: 'submitted',
-        description: 'I need help fixing my kitchen sink faucet',
-        createdAt: new Date('2026-05-26T00:00:00Z'),
-        matchedPackage: { name: 'Plumbing Fix' },
-      },
+  it('finds an older real account behind a guest account with the same normalised address', async () => {
+    accounts = [
+      guestAccount({ email: 'someone@gmail.com', normalizedEmail: 'someone@gmail.com' }),
+      account({ email: 'some.one@gmail.com', normalizedEmail: null }),
     ];
-
-    mockOrderFindMany.mockResolvedValue(mockOrders);
-
-    const token = Buffer.from('user-guest-1:1717000000000').toString('base64');
-    const result = await simulateGetGuestOrders(token);
-
-    expect(result.status).toBe(200);
-    expect(result.body).toHaveProperty('data');
-    expect(result.body.data).toHaveLength(1);
-    expect(result.body.data[0].id).toBe('order-1');
-    expect(result.body.data[0].matchedPackage.name).toBe('Plumbing Fix');
+    expect((await checkout({ contactEmail: 'some.one@gmail.com' })).status).toBe(409);
+    expectNothingCreated();
   });
 
-  // ── Test 6: Reject invalid token ───────────────────────────────────────
-  it('should reject invalid token', async () => {
-    // Buffer.from handles base64 gracefully, so use a truly malformed input
-    // that will cause the colon-split to fail
-    const result = await simulateGetGuestOrders('');
-
-    expect(result.status).toBe(400);
-    expect(result.body).toHaveProperty('error', 'Invalid token');
+  it('gives both of two simultaneous first requests their order', async () => {
+    db.user.create.mockImplementationOnce(async () => {
+      accounts = [guestAccount()];
+      throw new Prisma.PrismaClientKnownRequestError('unique', { code: 'P2002', clientVersion: 'test' });
+    });
+    expect((await checkout()).status).toBe(201);
+    expect(db.order.create).toHaveBeenCalledTimes(1);
+    expect(db.order.create.mock.calls[0][0].data.customerId).toBe('guest-1');
   });
 
-  // ── Test 7: Reject token without userId ────────────────────────────────
-  it('should reject token without userId', async () => {
-    const token = Buffer.from(':1717000000000').toString('base64');
-    const result = await simulateGetGuestOrders(token);
+  it('gives the same answer when the phone number belongs to another account', async () => {
+    db.user.create.mockRejectedValue(new Prisma.PrismaClientKnownRequestError('unique', { code: 'P2002', clientVersion: 'test' }));
+    const response = await checkout();
 
-    expect(result.status).toBe(400);
-    expect(result.body).toHaveProperty('error', 'Invalid token');
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('SIGN_IN_REQUIRED');
+    expect(db.order.create).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, (target: PackageRow) => void]>([
+    ['switched off', (target) => { target.isActive = false; }],
+    ['archived', (target) => { target.archivedAt = new Date(); }],
+  ])('does not offer a package that is %s', async (_name, change) => {
+    change(row);
+    expect((await checkout()).status).toBe(404);
+    expectNothingCreated();
+  });
+
+  it.each(lostBusinessEligibility)('refuses when %s', async (_name, change) => {
+    change(row);
+    const response = await checkout();
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('PROVIDER_NOT_ELIGIBLE');
+    expectNothingCreated();
+  });
+
+  it('rejects invalid input', async () => {
+    const response = await checkout({ contactEmail: 'not-an-email', contactPhone: '123' });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe('Validation failed');
+  });
+});
+
+describe('GET /api/guest/orders/:token', () => {
+  it('asks for the one guest order of the token and only for the fields to follow it', async () => {
+    db.order.findMany.mockResolvedValue([{ id: 'order-1', status: 'submitted' }]);
+    const response = await request(app).get(`/api/guest/orders/${createGuestTrackingToken('order-1')}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([{ id: 'order-1', status: 'submitted' }]);
+    const query = db.order.findMany.mock.calls[0][0];
+    expect(query.where).toEqual({ id: 'order-1', entryPoint: 'guest' });
+    expect(query).not.toHaveProperty('include');
+    expect(Object.keys(query.select).sort()).toEqual(
+      ['createdAt', 'description', 'id', 'matchedPackage', 'scheduledAt', 'status']);
+  });
+
+  it('no longer accepts a token issued for a whole account', async () => {
+    const payload = Buffer.from(`guest-1:${Date.now() + 60_000}`).toString('base64url');
+    const signature = crypto.createHmac('sha256', process.env.JWT_SECRET!).update(payload).digest('base64url');
+    const response = await request(app).get(`/api/guest/orders/${payload}.${signature}`);
+
+    expect(response.status).toBe(400);
+    expect(db.order.findMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects a token without a signature', async () => {
+    expect((await request(app).get('/api/guest/orders/abc')).status).toBe(400);
   });
 });
 
 describe('Guest tracking token security', () => {
   it('round-trips a valid signed token', () => {
     const now = Date.parse('2026-08-26T00:00:00Z');
-    const token = createGuestTrackingToken('user-guest-1', now);
-    expect(verifyGuestTrackingToken(token, now)).toBe('user-guest-1');
+    expect(verifyGuestTrackingToken(createGuestTrackingToken('order-1', now), now)).toBe('order-1');
   });
 
   it('rejects a tampered token', () => {
-    const token = createGuestTrackingToken('user-guest-1');
-    const [payload, signature] = token.split('.');
-    const forgedPayload = Buffer.from('victim-user:9999999999999').toString('base64url');
+    const [payload, signature] = createGuestTrackingToken('order-1').split('.');
+    const forgedPayload = Buffer.from('order:order-2:9999999999999').toString('base64url');
     expect(verifyGuestTrackingToken(`${forgedPayload}.${signature}`)).toBeNull();
     expect(payload).not.toBe(forgedPayload);
   });
 
   it('rejects an expired token', () => {
     const issuedAt = Date.parse('2026-08-01T00:00:00Z');
-    const token = createGuestTrackingToken('user-guest-1', issuedAt);
+    const token = createGuestTrackingToken('order-1', issuedAt);
     expect(verifyGuestTrackingToken(token, issuedAt + 8 * 24 * 60 * 60 * 1000)).toBeNull();
   });
 });

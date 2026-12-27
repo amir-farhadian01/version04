@@ -1,7 +1,15 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import crypto from 'crypto';
+import { Prisma, type User } from '@prisma/client';
 import prisma from '../lib/db.js';
+import { normalizeEmail } from '../lib/accountEmail.js';
+import { authLimiter } from '../lib/rateLimiter.js';
+import {
+  PROVIDER_NOT_ELIGIBLE_RESPONSE,
+  ProviderNotEligibleError,
+  requireBookablePackage,
+} from '../lib/providerEligibility.js';
 
 const router = Router();
 const GUEST_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -11,12 +19,16 @@ function guestTokenSecret(): string {
   return process.env.JWT_SECRET || ephemeralGuestTokenSecret;
 }
 
-export function createGuestTrackingToken(userId: string, now = Date.now()): string {
-  const payload = Buffer.from(`${userId}:${now + GUEST_TOKEN_TTL_MS}`).toString('base64url');
+// Marks a token that covers one order. Tokens without it are no longer accepted.
+const GUEST_ORDER_TOKEN_PREFIX = 'order:';
+
+export function createGuestTrackingToken(orderId: string, now = Date.now()): string {
+  const payload = Buffer.from(`${GUEST_ORDER_TOKEN_PREFIX}${orderId}:${now + GUEST_TOKEN_TTL_MS}`).toString('base64url');
   const signature = crypto.createHmac('sha256', guestTokenSecret()).update(payload).digest('base64url');
   return `${payload}.${signature}`;
 }
 
+/** Returns the id of the one order this token covers, or null. */
 export function verifyGuestTrackingToken(token: string, now = Date.now()): string | null {
   const [payload, suppliedSignature, extra] = token.split('.');
   if (!payload || !suppliedSignature || extra) return null;
@@ -30,12 +42,41 @@ export function verifyGuestTrackingToken(token: string, now = Date.now()): strin
 
   const decoded = Buffer.from(payload, 'base64url').toString('utf8');
   const separator = decoded.lastIndexOf(':');
-  if (separator < 1) return null;
-  const userId = decoded.slice(0, separator);
+  if (!decoded.startsWith(GUEST_ORDER_TOKEN_PREFIX) || separator <= GUEST_ORDER_TOKEN_PREFIX.length) return null;
+  const orderId = decoded.slice(GUEST_ORDER_TOKEN_PREFIX.length, separator);
   const expiresAt = Number(decoded.slice(separator + 1));
   if (!Number.isSafeInteger(expiresAt) || expiresAt <= now) return null;
-  return userId;
+  return orderId;
 }
+
+class GuestContactInUseError extends Error {}
+
+function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
+/** The guest account of this address, if any. Throws when a real account uses the address. */
+async function findGuestAccount(tx: Prisma.TransactionClient, rawEmail: string): Promise<User | null> {
+  const email = rawEmail.trim().toLowerCase();
+  const normalizedEmail = normalizeEmail(email);
+  // Older accounts may have no normalised address, so every match counts.
+  const candidates = await tx.user.findMany({
+    where: { OR: [{ normalizedEmail }, { email: { equals: email, mode: 'insensitive' } }] },
+  });
+  const accounts = candidates.filter(
+    (user) => user.normalizedEmail === normalizedEmail || user.email.toLowerCase() === email,
+  );
+  if (accounts.some((user) => !user.isGuest || user.password || user.googleId || user.appleId)) {
+    throw new GuestContactInUseError();
+  }
+  return accounts[0] ?? null;
+}
+
+/** One answer for a used email and a used phone number, without saying which. */
+const GUEST_CONTACT_IN_USE_RESPONSE = {
+  code: 'SIGN_IN_REQUIRED',
+  error: 'These contact details are already in use. Sign in if you have an account, or use a different email or phone number.',
+} as const;
 
 // In-memory store for guest wizard prefill (TTL-based, not for production)
 // In production, use Redis with TTL
@@ -81,12 +122,12 @@ const guestCheckoutSchema = z.object({
  *
  * Flow:
  * 1. Validate guest input
- * 2. Find or create a guest user account (isGuest = true)
- * 3. Resolve the service catalog from the package
+ * 2. Resolve the package; its business must be eligible for a booking
+ * 3. Find or create a guest user account (isGuest = true); an email of a real account is refused
  * 4. Create the order with entryPoint = 'guest'
- * 5. Return the order with a guest token for tracking
+ * 5. Return the order with a guest token that covers this order only
  */
-router.post('/checkout', async (req: Request, res: Response, next: NextFunction) => {
+router.post('/checkout', authLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = guestCheckoutSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -108,59 +149,69 @@ router.post('/checkout', async (req: Request, res: Response, next: NextFunction)
       urgency,
     } = parsed.data;
 
-    // ── Find or create guest user ──────────────────────────────────────────
-    let user = await prisma.user.findUnique({ where: { email: contactEmail } });
-
-    if (!user) {
-      const nameParts = contactName.trim().split(/\s+/);
-      const firstName = nameParts[0] || contactName;
-      const lastName = nameParts.slice(1).join(' ') || 'Guest';
-
-      user = await prisma.user.create({
-        data: {
-          email: contactEmail,
-          firstName,
-          lastName,
-          phone: contactPhone,
-          role: 'customer',
-          isGuest: true,
-        },
-      });
-    }
-
     // ── Verify the service package exists and is active ────────────────────
     const pkg = await prisma.providerServicePackage.findUnique({
       where: { id: servicePackageId },
       include: { serviceCatalog: true },
     });
 
-    if (!pkg || !pkg.isActive) {
+    if (!pkg || !pkg.isActive || pkg.archivedAt) {
       res.status(404).json({ error: 'Service package not found or inactive' });
       return;
     }
 
-    // ── Create the order ───────────────────────────────────────────────────
-    // Order model requires: serviceCatalogId, schemaSnapshot, answers, photos,
-    // description, scheduleFlexibility, address
-    const order = await prisma.order.create({
-      data: {
-        customerId: user.id,
-        serviceCatalogId: pkg.serviceCatalogId,
-        schemaSnapshot: pkg.serviceCatalog.dynamicFieldsSchema ?? {},
-        answers: {},
-        photos: [],
-        description,
-        scheduleFlexibility: 'asap',
-        address,
-        entryPoint: 'guest',
-        urgency: urgency as any,
-        status: 'submitted',
-        phase: 'order',
-        scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
-      },
+    // ── Guest account and order are saved together, or not at all ──────────
+    const saveOrder = () => prisma.$transaction(async (tx) => {
+      await requireBookablePackage(tx, {
+        packageId: pkg.id,
+        providerId: pkg.providerId,
+        workspaceId: pkg.workspaceId,
+      });
+
+      let user = await findGuestAccount(tx, contactEmail);
+      if (!user) {
+        const nameParts = contactName.trim().split(/\s+/);
+        user = await tx.user.create({
+          data: {
+            email: contactEmail.trim().toLowerCase(),
+            normalizedEmail: normalizeEmail(contactEmail),
+            firstName: nameParts[0] || contactName,
+            lastName: nameParts.slice(1).join(' ') || 'Guest',
+            phone: contactPhone,
+            role: 'customer',
+            isGuest: true,
+          },
+        });
+      }
+
+      // Order model requires: serviceCatalogId, schemaSnapshot, answers, photos,
+      // description, scheduleFlexibility, address
+      return tx.order.create({
+        data: {
+          customerId: user.id,
+          serviceCatalogId: pkg.serviceCatalogId,
+          schemaSnapshot: pkg.serviceCatalog.dynamicFieldsSchema ?? {},
+          answers: {},
+          photos: [],
+          description,
+          scheduleFlexibility: 'asap',
+          address,
+          entryPoint: 'guest',
+          urgency,
+          status: 'submitted',
+          phase: 'order',
+          scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
+        },
+      });
     });
 
-    const guestToken = createGuestTrackingToken(user.id);
+    // Two first requests of one guest may arrive together: the second finds the account on a retry.
+    const order = await saveOrder().catch((error: unknown) => {
+      if (isUniqueViolation(error)) return saveOrder();
+      throw error;
+    });
+
+    const guestToken = createGuestTrackingToken(order.id);
 
     res.status(201).json({
       data: {
@@ -175,6 +226,14 @@ router.post('/checkout', async (req: Request, res: Response, next: NextFunction)
       },
     });
   } catch (err) {
+    if (err instanceof ProviderNotEligibleError) {
+      res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
+      return;
+    }
+    if (err instanceof GuestContactInUseError || isUniqueViolation(err)) {
+      res.status(409).json(GUEST_CONTACT_IN_USE_RESPONSE);
+      return;
+    }
     next(err);
   }
 });
@@ -183,26 +242,29 @@ router.post('/checkout', async (req: Request, res: Response, next: NextFunction)
  * GET /api/guest/orders/:token
  * Track a guest order using the guest token.
  *
- * The token is signed and expires after seven days.
+ * The token is signed, expires after seven days and covers one order.
+ * The answer is a list with that order, without address or contact details.
  */
 router.get('/orders/:token', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { token } = req.params;
 
-    const userId = verifyGuestTrackingToken(token);
-    if (!userId) {
+    const orderId = verifyGuestTrackingToken(token);
+    if (!orderId) {
       res.status(400).json({ error: 'Invalid token' });
       return;
     }
 
     const orders = await prisma.order.findMany({
-      where: { customerId: userId },
-      include: {
-        matchedPackage: {
-          select: { name: true },
-        },
+      where: { id: orderId, entryPoint: 'guest' },
+      select: {
+        id: true,
+        status: true,
+        description: true,
+        scheduledAt: true,
+        createdAt: true,
+        matchedPackage: { select: { name: true } },
       },
-      orderBy: { createdAt: 'desc' },
     });
 
     res.json({ data: orders });
