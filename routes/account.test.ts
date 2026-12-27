@@ -7,6 +7,7 @@ const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   usernameHistory: { findUnique: vi.fn(), create: vi.fn(), upsert: vi.fn() },
   passwordResetToken: { updateMany: vi.fn() },
+  webAuthnCredential: { deleteMany: vi.fn(), findMany: vi.fn() },
   $transaction: vi.fn(),
 }));
 const notice = vi.hoisted(() => vi.fn());
@@ -101,7 +102,8 @@ describe('the account of a signed-in person', () => {
     expect(res.body.accessToken).toBe('new-access');
     expect(db.user.update.mock.calls[0][0].data).toEqual({ password: 'new-hash' });
     expect(sessions.endAllSessions).toHaveBeenCalledWith('me', db);
-    // A reset link that was still open ends too.
+    // A passkey that somebody else added is gone, and a reset link that was still open ends too.
+    expect(db.webAuthnCredential.deleteMany).toHaveBeenCalledWith({ where: { userId: 'me' } });
     expect(db.passwordResetToken.updateMany.mock.calls[0][0].where).toMatchObject({ userId: 'me', usedAt: null });
     expect(sessions.startSession).toHaveBeenCalledTimes(1);
   });
@@ -130,6 +132,14 @@ describe('the account of a signed-in person', () => {
     expect(db.user.update.mock.calls[0][0].data).toEqual({ bio: 'Hi' });
     await call('post', '/api/users/me/change-password').send({}).expect(404);
   });
+});
+
+it('asks for the password before a passkey is added', async () => {
+  compare.mockResolvedValue(false);
+  for (const body of [{}, { currentPassword: 'wrong' }]) {
+    expect((await call('post', '/api/auth/register-options').send(body).expect(400)).body.code).toBe('WRONG_PASSWORD');
+  }
+  expect(db.webAuthnCredential.findMany).not.toHaveBeenCalled();
 });
 
 describe('sign-out', () => {

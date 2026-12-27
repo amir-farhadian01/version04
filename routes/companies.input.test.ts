@@ -3,13 +3,19 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const db = vi.hoisted(() => ({
-  company: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+  company: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
   user: { update: vi.fn() },
+  order: { count: vi.fn() },
   businessPortfolio: { upsert: vi.fn() },
 }));
 const setLocation = vi.hoisted(() => vi.fn());
 vi.mock('../lib/db.js', () => ({ default: db }));
+const viewer = vi.hoisted(() => ({ current: undefined as { userId: string; role: string } | undefined }));
 vi.mock('../lib/auth.middleware.js', () => ({
+  optionalAuthenticate: (req: Request & { user?: unknown }, _res: Response, next: NextFunction) => {
+    req.user = viewer.current;
+    next();
+  },
   authenticate: (req: Request & { user?: unknown }, _res: Response, next: NextFunction) => {
     req.user = { userId: 'owner-1', role: 'customer' };
     next();
@@ -69,5 +75,55 @@ describe('what the owner may save about a business', () => {
     await request(app).post('/api/companies').send({ about: 'x' }).expect(400);
     await request(app).post('/api/companies').send({ name: 'Clean Co', kycStatus: 'verified' }).expect(201);
     expect(db.company.create).toHaveBeenCalledWith({ data: { name: 'Clean Co', ownerId: 'owner-1' } });
+  });
+});
+
+describe('what other people see of a business', () => {
+  const stored = {
+    id: 'ws-1', name: 'Clean Co', ownerId: 'owner-1', phone: '416 555 0100', address: '1 Main St', website: null, socialLinks: null,
+    location: { lat: 43.651234, lng: -79.471234 }, owner: { id: 'owner-1', displayName: 'Sam' }, members: [{ userId: 'staff-1', role: 'staff' }],
+  };
+  const see = async (userId?: string, role = 'customer') => {
+    viewer.current = userId ? { userId, role } : undefined;
+    return (await request(app).get('/api/companies/ws-1').expect(200)).body;
+  };
+  beforeEach(() => {
+    vi.resetAllMocks();
+    db.company.findUnique.mockResolvedValue(stored);
+    db.order.count.mockResolvedValue(0);
+  });
+
+  it('never reads emails or payment details from the database', async () => {
+    db.company.findMany.mockResolvedValue([stored]);
+    await see();
+    await request(app).get('/api/companies').expect(200);
+    for (const [query] of [...db.company.findUnique.mock.calls, ...db.company.findMany.mock.calls]) {
+      expect(query.include).toBeUndefined();
+      expect(JSON.stringify(query.select)).not.toMatch(/email|stripe|paypal|interac|square|license/i);
+    }
+  });
+
+  it('shows contact details and the exact place only to those who need them', async () => {
+    for (const body of [await see(), await see('stranger')]) {
+      expect(body).toMatchObject({ phone: null, address: null, contactHidden: true, location: { lat: 43.65, lng: -79.47 } });
+    }
+    for (const body of [await see('owner-1'), await see('staff-1'), await see('x', 'support')]) {
+      expect(body).toMatchObject({ phone: '416 555 0100', location: { lat: 43.651234 } });
+    }
+    db.order.count.mockResolvedValue(1);
+    expect((await see('booked')).phone).toBe('416 555 0100');
+  });
+
+  it('keeps the name that was verified', async () => {
+    db.company.findUnique.mockResolvedValue({ ...stored, type: 'solo', kycStatus: 'verified' });
+    expect((await save({ name: 'Somebody Else' }).expect(409)).body.code).toBe('VERIFIED_NAME');
+    db.company.update.mockResolvedValue(stored);
+    await save({ name: 'Clean Co', about: 'New text' }).expect(200);
+  });
+
+  it('tells nothing about the database when something fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    db.company.findUnique.mockRejectedValue(new Error('column secret_table'));
+    expect((await request(app).get('/api/companies/ws-1').expect(500)).text).not.toContain('secret_table');
   });
 });

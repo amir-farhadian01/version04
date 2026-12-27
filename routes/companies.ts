@@ -1,23 +1,24 @@
 import { Router, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
-import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { authenticate, optionalAuthenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { parseCompanyInput, toCompanyData } from '../lib/companyInput.js';
 import { setWorkspaceLocation } from '../lib/locationCache.js';
 import {
   hasContractedOrderWithWorkspace,
   isAdminRole,
   CONTACT_FIELDS,
+  PUBLIC_COMPANY_FIELDS,
 } from '../lib/profileVisibility.js';
 
 const router = Router();
 
-/** Two businesses cannot have the same web address. */
-function sendSaveError(res: Response, err: unknown) {
+/** Two businesses cannot have the same web address. Anything else is told to the log only. */
+function sendError(res: Response, err: unknown) {
   if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
     return res.status(409).json({ error: 'Another business already has this', code: 'ALREADY_TAKEN' });
   }
-  console.error('[companies] save failed', err);
+  console.error('[companies] request failed', err);
   return res.status(500).json({ error: 'Something went wrong. Please try again.' });
 }
 
@@ -32,42 +33,36 @@ async function canManageMembers(companyId: string, userId: string): Promise<bool
   return membership?.role === 'owner' || membership?.role === 'admin';
 }
 
-/**
- * Masks contact fields on a company object if the viewer has no contracted order.
- * Mutates the company object in place.
- */
-async function maskContactFieldsIfNeeded(
-  company: Record<string, unknown>,
-  viewerId: string | undefined,
-  viewerRole: string | undefined,
-): Promise<void> {
-  // Admins always see full info
-  if (viewerId && isAdminRole(viewerRole)) {
-    return;
-  }
+const PUBLIC_PERSON = { id: true, displayName: true, avatarUrl: true } as const;
+const publicCompany = {
+  ...(Object.fromEntries([...PUBLIC_COMPANY_FIELDS, ...CONTACT_FIELDS].map((field) => [field, true])) as Record<
+    (typeof PUBLIC_COMPANY_FIELDS)[number] | (typeof CONTACT_FIELDS)[number], true>),
+  ownerId: true,
+  owner: { select: PUBLIC_PERSON },
+  members: { select: { userId: true, role: true, user: { select: PUBLIC_PERSON } } },
+} satisfies Prisma.CompanySelect;
+type PublicCompany = Prisma.CompanyGetPayload<{ select: typeof publicCompany }>;
 
-  // Unauthenticated users never see contact info
-  if (!viewerId) {
-    for (const field of CONTACT_FIELDS) {
-      company[field] = null;
-    }
-    company.contactHidden = true;
-    return;
-  }
+/** About one kilometre: enough for "near me", and not the front door of somebody who works from home. */
+const roughly = (value: unknown) => (typeof value === 'number' ? Math.round(value * 100) / 100 : null);
 
-  // Check if viewer has a contracted order with this workspace
-  const hasContract = await hasContractedOrderWithWorkspace(viewerId, company.id as string);
-
-  if (!hasContract) {
-    for (const field of CONTACT_FIELDS) {
-      company[field] = null;
-    }
-    company.contactHidden = true;
-  }
+/** Contact details and the exact place are for the business itself, admins and customers with a confirmed booking. */
+async function forViewer(company: PublicCompany, viewer: AuthRequest['user']) {
+  const { userId, role } = viewer ?? {};
+  const inside = !!userId && (isAdminRole(role) || company.ownerId === userId
+    || company.members.some((member) => member.userId === userId && member.role !== 'client'));
+  if (inside || (userId && await hasContractedOrderWithWorkspace(userId, company.id))) return company;
+  const place = company.location as { lat?: unknown; lng?: unknown } | null;
+  return {
+    ...company,
+    ...Object.fromEntries(CONTACT_FIELDS.map((field) => [field, null])),
+    location: place && { lat: roughly(place.lat), lng: roughly(place.lng) },
+    contactHidden: true,
+  };
 }
 
 // GET /api/companies
-router.get('/', async (req: AuthRequest, res: Response) => {
+router.get('/', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
   const { kycStatus, search } = req.query as any;
   try {
     const where: any = {};
@@ -76,69 +71,43 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
     const companies = await prisma.company.findMany({
       where,
-      include: {
-        owner: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
-        members: { include: { user: { select: { id: true, displayName: true, email: true, avatarUrl: true } } } },
-      },
+      select: publicCompany,
       orderBy: { createdAt: 'desc' },
     });
 
-    // Mask contact info for each company
-    const viewerId = (req as any).user?.userId;
-    const viewerRole = (req as any).user?.role;
-    for (const company of companies) {
-      await maskContactFieldsIfNeeded(company as unknown as Record<string, unknown>, viewerId, viewerRole);
-    }
-
-    res.json(companies);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.json(await Promise.all(companies.map((company) => forViewer(company, req.user))));
+  } catch (err) {
+    sendError(res, err);
   }
 });
 
 // GET /api/companies/:id
-router.get('/:id', async (req, res: Response) => {
+router.get('/:id', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
   try {
     const company = await prisma.company.findUnique({
       where: { id: req.params.id },
-      include: {
-        owner: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
-        members: { include: { user: { select: { id: true, displayName: true, email: true, avatarUrl: true, role: true } } } },
-      },
+      select: publicCompany,
     });
     if (!company) return res.status(404).json({ error: 'Not found' });
 
-    // Mask contact info based on viewer's relationship
-    const viewerId = (req as any).user?.userId;
-    const viewerRole = (req as any).user?.role;
-    await maskContactFieldsIfNeeded(company as unknown as Record<string, unknown>, viewerId, viewerRole);
-
-    res.json(company);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.json(await forViewer(company, req.user));
+  } catch (err) {
+    sendError(res, err);
   }
 });
 
 // GET /api/companies/by-slug/:slug
-router.get('/by-slug/:slug', async (req, res: Response) => {
+router.get('/by-slug/:slug', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
   try {
     const company = await prisma.company.findUnique({
       where: { slug: req.params.slug },
-      include: {
-        owner: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
-        members: { include: { user: { select: { id: true, displayName: true, email: true, avatarUrl: true } } } },
-      },
+      select: publicCompany,
     });
     if (!company) return res.status(404).json({ error: 'Not found' });
 
-    // Mask contact info based on viewer's relationship
-    const viewerId = (req as any).user?.userId;
-    const viewerRole = (req as any).user?.role;
-    await maskContactFieldsIfNeeded(company as unknown as Record<string, unknown>, viewerId, viewerRole);
-
-    res.json(company);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.json(await forViewer(company, req.user));
+  } catch (err) {
+    sendError(res, err);
   }
 });
 
@@ -162,7 +131,7 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
 
     res.status(201).json(company);
   } catch (err) {
-    sendSaveError(res, err);
+    sendError(res, err);
   }
 });
 
@@ -178,6 +147,11 @@ router.put('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 
     const input = parseCompanyInput(req.body);
     if ('error' in input) return res.status(400).json(input);
+    // What was verified is this name; under another one it would vouch for a business nobody looked at.
+    const renamed = (['name', 'type'] as const).some((field) => input.data[field] !== undefined && input.data[field] !== company[field]);
+    if (renamed && company.kycStatus === 'verified' && !isAdmin) {
+      return res.status(409).json({ error: 'Your business is verified under this name. Contact us to change it.', code: 'VERIFIED_NAME' });
+    }
     const updated = await prisma.company.update({ where: { id: req.params.id }, data: toCompanyData(input.data) });
 
     // If location was updated, sync to Redis cache and GEO index
@@ -186,7 +160,7 @@ router.put('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 
     res.json(updated);
   } catch (err) {
-    sendSaveError(res, err);
+    sendError(res, err);
   }
 });
 
@@ -202,8 +176,8 @@ router.post('/:id/members', authenticate, async (req: AuthRequest, res: Response
     await prisma.companyUser.create({ data: { companyId: req.params.id, userId } });
     await prisma.user.update({ where: { id: userId }, data: { companyId: req.params.id } });
     res.status(201).json({ success: true });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch (err) {
+    sendError(res, err);
   }
 });
 
@@ -231,8 +205,8 @@ router.delete('/:id/members/:userId', authenticate, async (req: AuthRequest, res
       where: { companyId_userId: { companyId: req.params.id, userId: req.params.userId } },
     });
     res.json({ success: true });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch (err) {
+    sendError(res, err);
   }
 });
 
@@ -266,8 +240,8 @@ router.get('/:id/staff', authenticate, async (req: AuthRequest, res: Response) =
         kycLevel0Complete: !!m.user.kycLevel0Profile,
       })),
     );
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch (err) {
+    sendError(res, err);
   }
 });
 
@@ -316,8 +290,8 @@ router.put('/:id/portfolio', authenticate, async (req: AuthRequest, res: Respons
     }
 
     res.json({ success: true });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch (err) {
+    sendError(res, err);
   }
 });
 

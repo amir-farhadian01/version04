@@ -24,7 +24,6 @@ const transactionsQuerySchema = z.object({
 
 const paymentSettingsSchema = z.object({
   stripeEnabled: z.boolean().optional(),
-  stripeAccountId: z.string().optional(),
   paypalEnabled: z.boolean().optional(),
   paypalEmail: z.string().email().optional(),
   interacEnabled: z.boolean().optional(),
@@ -330,13 +329,16 @@ router.put('/:workspaceId/finance/settings/payment', authenticate, async (req: A
       throw e;
     }
 
+    // Where the money goes is the choice of the owner, not of everybody who works there.
+    const owned = await prisma.company.count({ where: { id: workspaceId, ownerId: userId } });
+    if (!owned) return res.status(403).json({ code: 'OWNER_ONLY', message: 'Only the owner of the business can change how it is paid' });
+
     const input = paymentSettingsSchema.parse(req.body);
 
     const updated = await prisma.company.update({
       where: { id: workspaceId },
       data: {
         ...(input.stripeEnabled !== undefined && { stripeEnabled: input.stripeEnabled }),
-        ...(input.stripeAccountId !== undefined && { stripeAccountId: input.stripeAccountId }),
         ...(input.paypalEnabled !== undefined && { paypalEnabled: input.paypalEnabled }),
         ...(input.paypalEmail !== undefined && { paypalEmail: input.paypalEmail }),
         ...(input.interacEnabled !== undefined && { interacEnabled: input.interacEnabled }),

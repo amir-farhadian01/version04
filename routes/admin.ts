@@ -1,6 +1,9 @@
 import { Router, Response } from 'express';
 import bcrypt from 'bcrypt';
+import { UserRole } from '@prisma/client';
 import prisma from '../lib/db.js';
+import { normalizeEmail } from '../lib/accountEmail.js';
+import { canManageAccount, isManager } from '../lib/adminRights.js';
 import { EmailError } from '../lib/emailSender.js';
 import { endPasswordResetTokens } from '../lib/passwordReset.js';
 import { sendPasswordResetEmail } from '../lib/passwordResetEmail.js';
@@ -22,17 +25,21 @@ const router = Router();
 router.use(authenticate, isAdmin);
 
 // POST /api/admin/change-password — legacy body shape supported; uses Bearer session (no Firebase token)
-router.post('/change-password', async (req: AuthRequest, res: Response) => {
+router.post('/change-password', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   const { userId, newPassword } = req.body;
   if (!userId || !newPassword) {
     return res.status(400).json({ success: false, error: 'Missing required fields' });
   }
   try {
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+    if (!target) return res.status(404).json({ success: false, error: 'User not found' });
+    if (!canManageAccount(req.user!.role, target.role)) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
     const hashed = await bcrypt.hash(newPassword, 12);
     // Open reset links and the running sessions end with the old password.
     await prisma.$transaction(async (tx) => {
       await endPasswordResetTokens(userId, tx);
       await tx.user.update({ where: { id: userId }, data: { password: hashed } });
+      await tx.webAuthnCredential.deleteMany({ where: { userId } });
       await endAllSessions(userId, tx);
     });
     await prisma.auditLog.create({
@@ -192,6 +199,18 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
   }
 
   try {
+    const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, role: true, email: true } });
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    const actor = req.user!;
+    const self = target.id === actor.userId;
+    if (!self && !canManageAccount(actor.role, target.role)) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
+    // The form sends every field back, so only a real change counts.
+    if (role && role !== target.role) {
+      if (!Object.values(UserRole).includes(role)) return res.status(400).json({ error: 'Unknown role' });
+      if (self || !isManager(actor.role) || !canManageAccount(actor.role, role)) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
+    }
+    if (email !== undefined && email !== target.email && !isManager(actor.role)) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
+
     // Check for duplicate email (if email is being changed)
     if (email !== undefined) {
       const existingEmail = await prisma.user.findUnique({ where: { email } });
@@ -220,14 +239,17 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
       data.displayName = displayName;
       data.normalizedDisplayName = displayName.toLowerCase();
     }
-    if (email !== undefined) data.email = email;
+    if (typeof email === 'string' && email !== target.email) {
+      data.email = email.trim();
+      data.normalizedEmail = normalizeEmail(email);
+    }
     if (phone !== undefined) data.phone = typeof phone === 'string' ? normalizePhone(phone) ?? (phone.trim() || null) : phone;
     if (gender !== undefined) data.gender = gender;
     if (address !== undefined) data.address = address;
     if (bio !== undefined) data.bio = bio;
 
     const updated = await prisma.user.update({
-      where: { id: req.params.id },
+      where: { id: target.id },
       data,
       // Never expose password hash, refresh token, or other sensitive fields.
       select: {
@@ -268,7 +290,7 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
       if (target?.includes('normalizedDisplayName')) {
         return res.status(409).json({ error: 'Username already in use by another user' });
       }
-      if (target?.includes('email')) {
+      if (target?.includes('email') || target?.includes('normalizedEmail')) {
         return res.status(409).json({ error: 'Email already in use by another user' });
       }
     }
@@ -309,6 +331,9 @@ router.post('/users/:id/reset-password-email', async (req: AuthRequest, res: Res
 // DELETE /api/admin/users/:id
 router.delete('/users/:id', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
+    const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { role: true } });
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    if (!canManageAccount(req.user!.role, target.role)) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
     await prisma.user.delete({ where: { id: req.params.id } });
     res.json({ success: true });
   } catch (err: any) {

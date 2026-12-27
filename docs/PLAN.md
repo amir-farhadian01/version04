@@ -156,5 +156,11 @@ Sign-up asks people to agree to texts that are not published; `/services/:id` sh
 ## 30. جایی که اپ در اینترنت اجرا شود — WAITING FOR AMIR
 A server, a domain and an email service cost money. Nothing is bought or deployed without Amir's yes.
 
+## 31. دسترسی‌ها پیش از شروع محکم شوند — IN REVIEW
+Who: `backend`, then `tester`, `reviewer` and `security`. Found by the security review of task 24.
+Who may change which account in the admin panel (`lib/adminRights.ts`), who may change how a business is paid (its owner), what visitors see of a business (`GET /api/companies`), the password before a new way to sign in is added, and a verified business keeps its name.
+Done when: tests show each rule.
+Not done: other routes still answer with the text of an internal error; tell the person when a way to sign in is added.
+
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.

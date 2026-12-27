@@ -9,13 +9,16 @@ const mocks = vi.hoisted(() => ({
   endTokens: vi.fn(),
   endAllSessions: vi.fn(),
   userUpdate: vi.fn(),
+  userDelete: vi.fn(),
+  actor: { userId: 'admin-user', role: 'platform_admin' },
   isEmailConfigured: vi.fn(),
   sendEmail: vi.fn(),
 }));
 
 vi.mock('../lib/db.js', () => {
   const db = {
-    user: { findUnique: mocks.userFindUnique, update: mocks.userUpdate },
+    user: { findUnique: mocks.userFindUnique, update: mocks.userUpdate, delete: mocks.userDelete },
+    webAuthnCredential: { deleteMany: vi.fn() },
     auditLog: { create: mocks.auditCreate },
     $transaction: (work: (tx: unknown) => unknown) => work(db),
   };
@@ -30,11 +33,14 @@ vi.mock('../lib/emailSender.js', async (importOriginal) => ({
 vi.mock('../lib/userSessions.js', () => ({ endAllSessions: mocks.endAllSessions }));
 vi.mock('../lib/auth.middleware.js', () => ({
   authenticate: (req: Request & { user?: unknown }, _res: Response, next: NextFunction) => {
-    req.user = { userId: 'admin-user', role: 'platform_admin' };
+    req.user = mocks.actor;
     next();
   },
   isAdmin: (_req: Request, _res: Response, next: NextFunction) => next(),
-  requireRole: () => (_req: Request, _res: Response, next: NextFunction) => next(),
+  requireRole: (...roles: string[]) => (_req: Request, res: Response, next: NextFunction) => {
+    if (roles.includes(mocks.actor.role)) next();
+    else res.status(403).json({ error: 'Forbidden' });
+  },
 }));
 vi.mock('../lib/dependencyCatalog.js', () => ({
   buildDefaultDependencyCatalog: vi.fn(), catalogToText: vi.fn(), isDependencyCatalogV1: vi.fn(),
@@ -48,7 +54,8 @@ import adminRouter from './admin.js';
 describe('admin password-reset logging', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.userFindUnique.mockResolvedValue({ id: 'target-user', email: 'private-user@example.test', displayName: 'Private User' });
+    mocks.userFindUnique.mockResolvedValue({ id: 'target-user', email: 'private-user@example.test', displayName: 'Private User', role: 'customer' });
+    mocks.actor = { userId: 'admin-user', role: 'platform_admin' };
     mocks.createPasswordResetToken.mockResolvedValue('sensitive-reset-token');
     mocks.auditCreate.mockResolvedValue({ id: 'audit-1' });
     mocks.isEmailConfigured.mockReturnValue(true);
@@ -98,5 +105,52 @@ describe('admin password-reset logging', () => {
     await post('/change-password', { userId: 'target-user', newPassword: 'long-enough-1' }).expect(200);
     expect(mocks.endTokens).toHaveBeenCalledWith('target-user', expect.anything());
     expect(mocks.endAllSessions).toHaveBeenCalledWith('target-user', expect.anything());
+  });
+
+  const send = async (method: 'put' | 'post' | 'delete', path: string, body: object = {}) => {
+    const app = express();
+    app.use(express.json());
+    app.use('/api/admin', adminRouter);
+    return (await request(app)[method](`/api/admin${path}`).send(body)).status;
+  };
+  const as = (role: string, target: string, userId = 'admin-user') => {
+    mocks.actor = { userId, role };
+    mocks.userFindUnique.mockImplementation(async ({ where }: { where: { id?: string } }) =>
+      (where.id ? { id: where.id, role: target, email: 'old@example.test' } : null));
+    mocks.userUpdate.mockResolvedValue({ id: 'target-user' });
+  };
+
+  it('lets support help customers, and nothing that leads to another account', async () => {
+    as('support', 'customer');
+    // The form of the admin panel sends the unchanged role and email along.
+    expect(await send('put', '/users/target-user', { firstName: 'Sam', role: 'customer', email: 'old@example.test' })).toBe(200);
+    expect(mocks.userUpdate.mock.calls[0][0].data).not.toHaveProperty('email');
+    expect(await send('put', '/users/target-user', { role: 'support' })).toBe(403);
+    expect(await send('put', '/users/target-user', { email: 'mine@example.test' })).toBe(403);
+    expect(await send('post', '/change-password', { userId: 'target-user', newPassword: 'long-enough-1' })).toBe(403);
+    as('support', 'platform_admin');
+    expect(await send('put', '/users/target-user', { status: 'suspended' })).toBe(403);
+    expect(mocks.userUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets nobody raise their own role, or touch the owner', async () => {
+    as('finance', 'finance');
+    expect(await send('put', '/users/admin-user', { role: 'owner' })).toBe(403);
+    as('platform_admin', 'platform_admin');
+    expect(await send('put', '/users/admin-user', { role: 'owner' })).toBe(403);
+    as('platform_admin', 'customer');
+    expect(await send('put', '/users/target-user', { role: 'owner' })).toBe(403);
+    expect(await send('put', '/users/target-user', { role: 'king' })).toBe(400);
+    as('platform_admin', 'owner');
+    expect(await send('post', '/change-password', { userId: 'target-user', newPassword: 'long-enough-1' })).toBe(403);
+    expect(await send('delete', '/users/target-user')).toBe(403);
+    expect(mocks.userUpdate).not.toHaveBeenCalled();
+    expect(mocks.userDelete).not.toHaveBeenCalled();
+  });
+
+  it('lets a platform admin give a role and correct the sign-in email', async () => {
+    as('platform_admin', 'customer');
+    expect(await send('put', '/users/target-user', { role: 'support', email: 'New@Example.test' })).toBe(200);
+    expect(mocks.userUpdate.mock.calls[0][0].data).toEqual({ role: 'support', email: 'New@Example.test', normalizedEmail: 'new@example.test' });
   });
 });

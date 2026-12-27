@@ -3,6 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/auth.middleware.js', () => ({
+  optionalAuthenticate: (_req: Request, _res: Response, next: NextFunction) => next(),
   authenticate: (req: Request & { user?: unknown }, _res: Response, next: NextFunction) => {
     req.user = { userId: 'owner-1', role: 'customer' };
     next();
@@ -13,6 +14,7 @@ vi.mock('../lib/profileVisibility.js', () => ({
   hasContractedOrderWithWorkspace: vi.fn().mockResolvedValue(false),
   isAdminRole: vi.fn().mockReturnValue(false),
   CONTACT_FIELDS: [],
+  PUBLIC_COMPANY_FIELDS: [],
 }));
 vi.mock('../lib/db.js', () => ({
   default: {

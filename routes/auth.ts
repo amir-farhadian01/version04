@@ -221,6 +221,19 @@ async function issueSession(req: Request, res: Response, user: User, status = 20
   });
 }
 
+/**
+ * A new way to sign in needs the password first: an open session alone must not become a lasting key.
+ * Answers and returns false when it is missing or wrong. An account without a password has none to ask for.
+ */
+async function confirmPassword(req: AuthRequest, res: Response): Promise<boolean> {
+  const { currentPassword } = (req.body ?? {}) as { currentPassword?: unknown };
+  const user = await prisma.user.findUnique({ where: { id: req.user!.userId }, select: { password: true } });
+  if (!user?.password) return true;
+  if (typeof currentPassword === 'string' && await bcrypt.compare(currentPassword, user.password)) return true;
+  res.status(400).json({ error: 'Enter your current password', code: 'WRONG_PASSWORD' });
+  return false;
+}
+
 class SocialSignInError extends Error {
   constructor(public readonly status: number, public readonly code: string, message: string) {
     super(message);
@@ -515,6 +528,8 @@ router.post('/reset-password', authLimiter, async (req: Request, res: Response) 
     const { userId } = result;
     await prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { password: hashed } });
+      // Somebody who got in may have left a passkey behind.
+      await tx.webAuthnCredential.deleteMany({ where: { userId } });
       await endAllSessions(userId, tx);
     });
 
@@ -733,7 +748,7 @@ router.post('/google', authLimiter, async (req: Request, res: Response) => {
 });
 
 // POST /api/auth/google/link — link Google to the logged-in account (id_token from GSI / OAuth)
-router.post('/google/link', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/google/link', authLimiter, authenticate, async (req: AuthRequest, res: Response) => {
   const { idToken } = req.body as { idToken?: string };
   if (!idToken) return res.status(400).json({ error: 'idToken is required' });
   const audiences = googleAudiences();
@@ -741,6 +756,7 @@ router.post('/google/link', authenticate, async (req: AuthRequest, res: Response
     return res.status(503).json({ error: 'Google sign-in is not configured yet', code: 'GOOGLE_AUTH_NOT_CONFIGURED' });
   }
   try {
+    if (!(await confirmPassword(req, res))) return;
     const ticket = await googleClient.verifyIdToken({
       idToken,
       audience: audiences,
@@ -1002,6 +1018,7 @@ router.put('/me/password', authLimiter, authenticate, async (req: AuthRequest, r
     const hashed = await bcrypt.hash(newPassword as string, 12);
     const updated = await prisma.$transaction(async (tx) => {
       await endPasswordResetTokens(user.id, tx);
+      await tx.webAuthnCredential.deleteMany({ where: { userId: user.id } });
       await endAllSessions(user.id, tx);
       return tx.user.update({ where: { id: user.id }, data: { password: hashed } });
     });
@@ -1031,10 +1048,11 @@ router.put('/me/mfa', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // ─── WebAuthn Registration Options ───────────────────────────────────────────
-router.post('/register-options', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/register-options', authLimiter, authenticate, async (req: AuthRequest, res: Response) => {
   const rpID = (req as any).rpID;
 
   try {
+    if (!(await confirmPassword(req, res))) return;
     const user = await prisma.user.findUnique({
       where: { id: req.user!.userId },
       select: { id: true, email: true },

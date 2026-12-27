@@ -29,7 +29,6 @@ const companyFields = z.object({
   location: z.object({
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180),
-    address: z.string().trim().max(300).optional(),
   }).nullable(),
 }).partial();
 
