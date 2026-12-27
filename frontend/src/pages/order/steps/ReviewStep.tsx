@@ -119,7 +119,7 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
         if (!draft.rebooking) clearDraft();
         setSuccess(true);
         setTimeout(() => {
-          navigate(draft.rebooking ? `/app/orders/${draftId}` : '/app/home');
+          navigate(`/app/orders/${draftId}`);
         }, 1500);
       } else {
         setError('Failed to submit order. Please try again.');

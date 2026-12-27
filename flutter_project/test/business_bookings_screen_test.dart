@@ -52,7 +52,7 @@ class _FakeApi implements BusinessBookingsApi {
             'id': 'order-1',
             'status': order,
             'description': 'Please change the oil.',
-            'address': '1 Sample St',
+            'address': 'Toronto, ON',
             'scheduleFlexibility': 'asap',
           },
         },
@@ -174,7 +174,13 @@ void main() {
   testWidgets('shows an invitation and accepts it', (tester) async {
     final api = _FakeApi(attempt: 'invited');
     await open(tester, api);
-    for (final text in ['Oil change', 'Sample Customer', 'CAD 79.00']) {
+    for (final text in [
+      'Oil change',
+      'Sample Customer',
+      'CAD 79.00',
+      'Area',
+      'Toronto, ON',
+    ]) {
       expect(find.text(text), findsOneWidget);
     }
     await tap(tester, 'Accept');
@@ -182,6 +188,29 @@ void main() {
     expect(find.text('Waiting for the customer to choose'), findsOneWidget);
     expect(find.text('Accept'), findsNothing);
     expect(find.text('Start work'), findsNothing);
+  });
+
+  testWidgets('names the year of a time in another year only', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      app(
+        Builder(
+          builder: (inner) {
+            context = inner;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final year = DateTime.now().year;
+    expect(
+      formatDateTime(context, DateTime(year + 1, 1, 5, 10)),
+      contains('Jan 5, ${year + 1}'),
+    );
+    expect(
+      formatDateTime(context, DateTime(year, 1, 5, 10)),
+      isNot(contains('$year')),
+    );
   });
 
   testWidgets('a decline needs a reason of at least five characters', (
@@ -270,6 +299,7 @@ void main() {
     tester,
   ) async {
     await open(tester, _FakeApi(order: 'closed'));
+    await tap(tester, 'Finished work');
     expect(find.text('Order closed'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await open(tester, _FakeApi(order: 'disputed'));
@@ -293,7 +323,7 @@ void main() {
     expect(find.text('Work in progress'), findsOneWidget);
     await tap(tester, 'Finish work');
     expect(api.calls, ['start order-1', 'finish order-1']);
-    expect(find.text('Finished work'), findsOneWidget);
+    await tap(tester, 'Finished work');
     expect(find.text('Work finished'), findsOneWidget);
     expect(find.text('Finish work'), findsNothing);
   });
@@ -316,7 +346,8 @@ void main() {
     api.failure = null;
     await tap(tester, 'Confirm cancellation');
     expect(api.calls.last, 'cancel order-1 No staff that day');
-    await tester.ensureVisible(find.text('Cancellations'));
+    expect(find.text('Reason: No staff that day'), findsNothing);
+    await tap(tester, 'Cancellations');
     expect(find.text('Your business cancelled this order.'), findsOneWidget);
     expect(find.text('Reason: No staff that day'), findsOneWidget);
     expect(find.text('Start work'), findsNothing);
@@ -329,6 +360,7 @@ void main() {
         ..cancelledBy = 'customer'
         ..cancelReason = 'Changed my plans',
     );
+    await tap(tester, 'Cancellations');
     expect(
       find.text('This order was cancelled by the customer.'),
       findsOneWidget,

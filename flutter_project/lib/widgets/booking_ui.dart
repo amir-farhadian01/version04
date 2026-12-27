@@ -39,9 +39,13 @@ bool isFullTime(Object? error) =>
 String formatMoney(Object? amount, Object? currency) =>
     amount is num ? '${currency ?? 'CAD'} ${amount.toStringAsFixed(2)}' : '—';
 
+/// Date and time; the year is there when it is not this year.
 String formatDateTime(BuildContext context, DateTime time) {
   final material = MaterialLocalizations.of(context);
-  return '${material.formatMediumDate(time)}, '
+  final date = time.year == DateTime.now().year
+      ? material.formatMediumDate(time)
+      : material.formatShortDate(time);
+  return '$date, '
       '${material.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
 }
 

@@ -7,12 +7,17 @@ const pageNames = {
 type Slug = keyof typeof pageNames
 interface PageRecord { id: string; title: string; slug: string; content: string; status: string }
 interface FormState { title: string; content: string; status: 'draft' | 'published' }
-const blank = (slug: Slug): FormState => ({ title: pageNames[slug], content: '', status: 'draft' })
+function formFor(slug: Slug, pages: PageRecord[]): FormState {
+  const row = pages.find((p) => p.slug === slug)
+  return row
+    ? { title: row.title, content: row.content, status: row.status === 'published' ? 'published' : 'draft' }
+    : { title: pageNames[slug], content: '', status: 'draft' }
+}
 
 export default function PublicPages() {
   const [pages, setPages] = useState<PageRecord[]>([])
   const [slug, setSlug] = useState<Slug>('about')
-  const [form, setForm] = useState<FormState>(blank('about'))
+  const [form, setForm] = useState<FormState>(formFor('about', []))
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -24,17 +29,23 @@ export default function PublicPages() {
     setLoading(true)
     api.get<PageRecord[]>('/admin/pages')
       .then((res) => {
-        if (active) { setPages(res.data); setError('') }
+        if (!active) return
+        setPages(res.data)
+        // Together with the pages and not in an effect after them, which could replace early typing.
+        setForm(formFor(slug, res.data))
+        setError('')
       })
       .catch(() => { if (active) setError('Could not load pages. Please try again.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [reload])
+  }, [reload]) // eslint-disable-line react-hooks/exhaustive-deps -- the page cannot change while it loads
 
-  useEffect(() => {
-    const row = pages.find((p) => p.slug === slug)
-    setForm(row ? { title: row.title, content: row.content, status: row.status === 'published' ? 'published' : 'draft' } : blank(slug))
-  }, [slug, pages])
+  function showPage(next: Slug) {
+    setNotice('')
+    setError('')
+    setSlug(next)
+    setForm(formFor(next, pages))
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -56,6 +67,7 @@ export default function PublicPages() {
         ? await api.put<PageRecord>('/admin/pages/' + existing.id, body)
         : await api.post<PageRecord>('/admin/pages', body)
       setPages((old) => [...old.filter((p) => p.slug !== slug), result.data])
+      setForm(formFor(slug, [result.data]))
       setNotice(form.status === 'published' ? 'Published page saved.' : 'Draft saved. It is not publicly visible.')
     } catch {
       setError('Could not save this page. Your changes are still here; please try again.')
@@ -82,7 +94,7 @@ export default function PublicPages() {
       {loading ? <p role="status">Loading pages…</p> : <form onSubmit={save} className="space-y-4">
         <label className="block">Page
           <select className="mt-1 block w-full rounded border border-nh-admin-border bg-nh-admin-surface p-3" value={slug} disabled={saving}
-            onChange={(e) => { setNotice(''); setError(''); setSlug(e.target.value as Slug) }}>
+            onChange={(e) => showPage(e.target.value as Slug)}>
             {Object.entries(pageNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select>
         </label>

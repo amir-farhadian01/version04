@@ -5,6 +5,7 @@ import { NHCard } from '../../components/ui/NHCard.js';
 import type { OrderDraft } from '../../services/orderDraft.js';
 import { loadDraft, saveDraftLocally, startAutoSave } from '../../services/orderDraft.js';
 import { apiErrorMessage } from '../../lib/apiError.js';
+import { useAuthStore } from '../../store/authStore.js';
 import { getRebooking, rebookingDraft, rebookingText, type Rebooking } from '../../services/rebooking.js';
 import CategoryStep from './steps/CategoryStep.js';
 import DetailsStep from './steps/DetailsStep.js';
@@ -117,7 +118,12 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
         if (res.ok) {
           const json = await res.json() as { id: string; name: string; price?: number; description?: string };
           if (json?.id) {
-            const categoryRes = await fetch(`/api/service-catalog/${preselectedServiceId}/schema`);
+            // Not through `api`: it would send a guest, who may fill in this form, to the sign-in page.
+            const token = useAuthStore.getState().token;
+            const categoryRes = await fetch(
+              `/api/service-catalog/${preselectedServiceId}/schema`,
+              token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+            );
             let categoryId: string | undefined;
             let categoryName: string | undefined;
             if (categoryRes.ok) {

@@ -1,4 +1,4 @@
-import { BookingTimeProposalStatus, ContractVersionStatus, OrderStatus, type Prisma } from '@prisma/client';
+import { BookingTimeProposalStatus, ContractVersionStatus, JobStatus, OrderStatus, type Prisma } from '@prisma/client';
 import { deductBomInventory, type BomDeductionResult } from './orderBom.js';
 
 /**
@@ -88,6 +88,16 @@ export async function closeTimeProposal(tx: Prisma.TransactionClient, orderId: s
     where: { orderId, status: BookingTimeProposalStatus.open },
     data: { status: BookingTimeProposalStatus.closed, endedAt: new Date() },
   });
+}
+
+/** A confirmed booking has a job that waits for its start. */
+export async function scheduleJob(
+  tx: Prisma.TransactionClient,
+  order: { id: string; scheduledAt: Date | null },
+): Promise<void> {
+  const job = { status: JobStatus.scheduled, scheduledStartAt: order.scheduledAt };
+  await tx.jobRecord.upsert({ where: { orderId: order.id }, create: { orderId: order.id, ...job }, update: job });
+  await closeTimeProposal(tx, order.id);
 }
 
 /**

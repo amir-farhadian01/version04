@@ -224,6 +224,8 @@ class OrderLocalizations {
   String get bookings => _isFrench ? 'Réservations' : 'Bookings';
   String get noBookings =>
       _isFrench ? 'Aucune réservation pour le moment.' : 'No bookings yet.';
+  String get openBookings => _isFrench ? 'En cours' : 'Open';
+  String get area => _isFrench ? 'Secteur' : 'Area';
   String get finishedWork => _isFrench ? 'Travaux terminés' : 'Finished work';
   String get couldNotLoadBookings => _isFrench
       ? 'Impossible de charger les invitations et réservations.'

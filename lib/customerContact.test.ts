@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { areaOfAddress, customerForBusiness, customerNameForBusiness, customerPickedBusiness, hideContactInOrder } from './customerContact.js';
+
+describe('customerPickedBusiness', () => {
+  it.each([
+    ['matching', null, false], ['matched', null, false], ['contracted', null, true], ['in_progress', null, true],
+    ['cancelled', null, false], ['cancelled', {}, true],
+  ] as const)('%s with job %j: %s', (status, jobRecord, picked) => {
+    expect(customerPickedBusiness({ status, jobRecord })).toBe(picked);
+  });
+  it('counts a custom bundle, which names its business, until it is cancelled', () => {
+    expect(customerPickedBusiness({ status: 'submitted', orderKind: 'custom_bundle' })).toBe(true);
+    expect(customerPickedBusiness({ status: 'cancelled', orderKind: 'custom_bundle' })).toBe(false);
+  });
+});
+
+describe('areaOfAddress', () => {
+  it.each([
+    ['12 King St W, Toronto, ON M5V 2T6, Canada', 'Toronto, ON'],
+    ['Unit 4, 12 King St W, Toronto, ON', 'Toronto, ON'],
+    ['King Street, Queen Avenue, Toronto', 'Toronto'],
+    ['12 rue Principale, Montréal, QC H2X 1Y4', 'Montréal, QC'],
+    ['12 King St W', ''], ['', ''], [null, ''],
+  ])('%s: %s', (address, area) => expect(areaOfAddress(address)).toBe(area));
+});
+
+it('hides contact details in the text and the answers of an order, and keeps the rest', () => {
+  expect(hideContactInOrder({
+    id: 'order-1', customerId: 'customer-1', address: '12 King St W, Toronto, ON', locationLat: 43.7, locationLng: -79.4,
+    description: 'At 12 king st w. Call (416) 555-0199 or a.b@example.com. Oil 5W-30, 2 cars, 2019.',
+    answers: { q1: 'Sample Person', q2: ['+1 416 555 0199', 'blue'], email: 'x', nested: { note: 'M5V 2T6' }, count: 2 },
+    schemaSnapshot: { fields: [{ id: 'q1', type: 'text', label: 'Full name' }] },
+  })).toMatchObject({
+    id: 'order-1', customerId: null, address: 'Toronto, ON', locationLat: null, locationLng: null,
+    description: 'At •••. Call ••• or •••. Oil 5W-30, 2 cars, 2019.',
+    answers: { q2: ['•••', 'blue'], nested: { note: '•••' }, count: 2 },
+  });
+  expect(hideContactInOrder({ answers: { email: 'x' } }).answers).toEqual({});
+});
+
+it('shows the first name before the choice and everything after it', () => {
+  const customer = { id: 'customer-1', displayName: 'Sample Person', firstName: null, lastName: 'Person', phone: '1' };
+  expect(customerForBusiness(customer, true)).toBe(customer);
+  expect(customerForBusiness(customer, false)).toEqual({ id: null, displayName: 'Sample', firstName: 'Sample', lastName: null, phone: null });
+  expect(customerNameForBusiness({ displayName: 'sample@example.com' }, false)).toBe('Customer');
+  expect(customerNameForBusiness(customer, true)).toBe('Sample Person');
+});

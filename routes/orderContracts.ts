@@ -21,7 +21,7 @@ import {
   lockProviderCalendar,
   ProviderCapacityExceededError,
 } from '../lib/bookingCapacity.js';
-import { closeTimeProposal } from '../lib/orderJob.js';
+import { scheduleJob } from '../lib/orderJob.js';
 import { notifyBusinessBookingConfirmed } from '../lib/orderLifecycleNotifications.js';
 import {
   assertBookingPartyEligible,
@@ -800,7 +800,7 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
           workspaceId: match.matchedWorkspaceId,
         });
         await assertProviderHasRoom(tx, order, match.matchedProviderId!, pkg?.maxDailyBookings);
-        await closeTimeProposal(tx, orderId);
+        await scheduleJob(tx, o);
       } else if (
         UNCONFIRMED_STATUSES.includes(order.status) ||
         o.status === OrderStatus.cancelled ||

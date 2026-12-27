@@ -23,6 +23,9 @@ class BusinessBookingsScreen extends StatefulWidget {
   State<BusinessBookingsScreen> createState() => _BusinessBookingsScreenState();
 }
 
+/// The part of the list that shows; closed work has a place of its own above the list.
+enum _Part { open, finished, cancelled }
+
 class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
   static const _openStatuses = <String>[
     'matched',
@@ -46,6 +49,7 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
   List<Map<String, dynamic>> _finished = const [];
   List<Map<String, dynamic>> _cancelled = const [];
   Map<String, String> _customers = const {};
+  _Part _part = _Part.open;
 
   /// The invitation or order whose action runs; one action at a time.
   String? _busyId;
@@ -106,6 +110,7 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
         _bookings = ordersOf(responses[1]);
         _finished = ordersOf(responses[2]);
         _cancelled = ordersOf(responses[3]);
+        if (!_parts.contains(_part)) _part = _Part.open;
         _customers = {
           for (final attempt in attempts)
             (attempt['order'] as Map)['id'] as String: _customerName(attempt),
@@ -234,8 +239,55 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
   bool get _errorCardShown =>
       [..._invitations, ..._bookings].any((item) => item['id'] == _errorId);
 
+  /// The parts that can be chosen.
+  List<_Part> get _parts => [
+    _Part.open,
+    if (_finished.isNotEmpty) _Part.finished,
+    if (_cancelled.isNotEmpty) _Part.cancelled,
+  ];
+
   List<Widget> _sections(OrderLocalizations strings) => [
     if (_errorId != null && !_errorCardShown) _error(strings),
+    if (_parts.length > 1)
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final part in _parts)
+            BookingChoice(
+              label: switch (part) {
+                _Part.open => strings.openBookings,
+                _Part.finished => strings.finishedWork,
+                _Part.cancelled => strings.cancellations,
+              },
+              selected: part == _part,
+              onSelected: (_) => setState(() => _part = part),
+            ),
+        ],
+      ),
+    ...switch (_part) {
+      _Part.open => _openSection(strings),
+      _Part.finished => [
+        for (final order in _finished)
+          BookingCard(children: _orderRows(order, strings)),
+      ],
+      _Part.cancelled => [
+        for (final order in _cancelled)
+          BookingCard(
+            children: [
+              ..._orderRows(order, strings),
+              BookingText(
+                strings.cancelledBy(order['cancelledBy'], isCustomer: false),
+              ),
+              if (order['cancelReason'] is String)
+                BookingText(strings.reasonGiven(order['cancelReason'])),
+            ],
+          ),
+      ],
+    },
+    if (_hasMore) BookingText(strings.newestOnly),
+  ];
+
+  List<Widget> _openSection(OrderLocalizations strings) => [
     BookingTitle(strings.invitations),
     if (_invitations.isEmpty) BookingText(strings.noInvitations),
     for (final attempt in _invitations) _invitationCard(attempt, strings),
@@ -247,26 +299,6 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
     BookingTitle(strings.bookings),
     if (_bookings.isEmpty) BookingText(strings.noBookings),
     for (final order in _bookings) _bookingCard(order, strings),
-    if (_finished.isNotEmpty) ...[
-      BookingTitle(strings.finishedWork),
-      for (final order in _finished)
-        BookingCard(children: _orderRows(order, strings)),
-    ],
-    if (_cancelled.isNotEmpty) ...[
-      BookingTitle(strings.cancellations),
-      for (final order in _cancelled)
-        BookingCard(
-          children: [
-            ..._orderRows(order, strings),
-            BookingText(
-              strings.cancelledBy(order['cancelledBy'], isCustomer: false),
-            ),
-            if (order['cancelReason'] is String)
-              BookingText(strings.reasonGiven(order['cancelReason'])),
-          ],
-        ),
-    ],
-    if (_hasMore) BookingText(strings.newestOnly),
   ];
 
   List<Widget> _attemptRows(
@@ -288,8 +320,9 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
         ),
       ],
       BookingRow(strings.selectedTime, formatBookingTime(context, order)),
-      if (order['address'] is String)
-        BookingRow(strings.address, order['address']),
+      // The exact address comes after the customer has picked this business.
+      if (order['address'] case final String area when area.isNotEmpty)
+        BookingRow(strings.area, area),
       if (description is String && description.isNotEmpty)
         BookingText(description),
     ];
@@ -357,7 +390,7 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
   ) {
     final summary = order['matchedSummary'];
     final package = summary is Map ? summary['package'] : null;
-    final customer = _customers[order['id']] ?? '';
+    final customer = _customers[order['id']] ?? _customerName(order);
     final status = order['status'] as String;
     return [
       BookingTitle((order['serviceCatalog'] as Map?)?['name'] ?? '—'),
@@ -376,8 +409,8 @@ class _BusinessBookingsScreenState extends State<BusinessBookingsScreen> {
         ),
       ],
       BookingRow(strings.selectedTime, formatBookingTime(context, order)),
-      if (order['address'] is String)
-        BookingRow(strings.address, order['address']),
+      if (order['address'] case final String place when place.isNotEmpty)
+        BookingRow(status == 'matched' ? strings.area : strings.address, place),
     ];
   }
 

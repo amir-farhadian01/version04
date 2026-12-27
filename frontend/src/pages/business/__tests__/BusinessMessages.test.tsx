@@ -81,7 +81,7 @@ describe('actions of the business', () => {
   const refusal = (data: object) => ({ response: { data } })
 
   it('offers accept and decline for an invitation, without a counter-offer', async () => {
-    get.mockResolvedValue(order({}))
+    get.mockResolvedValue(order({ invitationStatus: 'invited' }))
     post.mockResolvedValue({ data: {} })
     openMessages()
     expect(await screen.findByRole('button', { name: /Decline/ })).toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('actions of the business', () => {
     [{ message: 'No capacity' }, 'No capacity'],
     [{}, 'Failed to accept'],
   ])('shows why an invitation could not be accepted: %j', async (data, text) => {
-    get.mockResolvedValue(order({}))
+    get.mockResolvedValue(order({ invitationStatus: 'invited' }))
     post.mockRejectedValue(refusal(data))
     openMessages()
     await click(/Accept/)
@@ -103,7 +103,7 @@ describe('actions of the business', () => {
   })
 
   it('shows why an invitation could not be declined, and keeps the reason', async () => {
-    get.mockResolvedValue(order({}))
+    get.mockResolvedValue(order({ invitationStatus: 'invited' }))
     post.mockRejectedValue(refusal({ error: 'Order is not in matching status' }))
     openMessages()
     await click(/Decline/)
@@ -114,6 +114,21 @@ describe('actions of the business', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Order is not in matching status'))
     expect(post).toHaveBeenCalledWith('/orders/order-1/accept-invite', { accepted: false, declineReason: 'No staff today' })
     expect(screen.getByRole('textbox')).toHaveValue('No staff today')
+  })
+
+  it('waits for the customer after the business accepted, with the area and without buttons', async () => {
+    get.mockResolvedValue(order({ invitationStatus: 'accepted', address: 'Toronto, ON' }))
+    openMessages()
+    expect(await screen.findByText('Accepted, waiting for the customer to choose')).toBeInTheDocument()
+    expect(screen.getByText('Area: Toronto, ON')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Accept|Decline/ })).not.toBeInTheDocument()
+  })
+
+  it('shows the address and the name of the customer of a confirmed booking', async () => {
+    get.mockResolvedValue(order({ ...confirmed, address: '1 Sample St, Toronto', customer: { displayName: 'Sample Customer' } }))
+    openMessages()
+    expect(await screen.findByText('Address: 1 Sample St, Toronto')).toBeInTheDocument()
+    expect(screen.getByText('Sample Customer')).toBeInTheDocument()
   })
 
   it('shows a confirmed booking and starts, then finishes the work', async () => {

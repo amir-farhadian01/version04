@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { saveDraftLocally } from '../../../services/orderDraft.js'
+import { useAuthStore } from '../../../store/authStore.js'
 import OrderWizard from '../OrderWizard'
 
 // /order/new without a serviceId used to dead-end on a step with nothing actionable.
@@ -48,6 +49,20 @@ describe('OrderWizard entry', () => {
       expect(screen.queryByText('EXPLORE_FALLBACK')).toBeNull()
     })
   })
+
+  it.each([['token-1', { headers: { Authorization: 'Bearer token-1' } }], [null, undefined]])(
+    'asks for the category as the signed-in user, or as a guest (%s)',
+    async (token, options) => {
+      useAuthStore.setState({ token })
+      renderWizard('?serviceId=svc-1')
+      await waitFor(() =>
+        expect(vi.mocked(globalThis.fetch).mock.calls.find(([url]) => String(url).endsWith('/svc-1/schema'))).toEqual(
+          options ? ['/api/service-catalog/svc-1/schema', options] : ['/api/service-catalog/svc-1/schema', undefined],
+        ),
+      )
+      useAuthStore.setState({ token: null })
+    },
+  )
 
   it('resumes the wizard from a saved draft that already has a selection', async () => {
     saveDraftLocally({

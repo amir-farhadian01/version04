@@ -26,6 +26,8 @@ interface ActiveOffer {
   packageCurrency: string | null
   workspaceName: string | null
   scheduleFlexibility: string | null
+  address: string | null
+  invitationStatus: 'invited' | 'accepted' | null
   timeProposal: TimeProposal | null
 }
 
@@ -209,7 +211,8 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
       {offers.map((offer) => {
         const expiry = formatExpiry(offer.matchingExpiresAt)
         const confirmedLabel = CONFIRMED_LABELS[offer.status]
-        const isExpired = !confirmedLabel && expiry === 'Expired'
+        const accepted = !confirmedLabel && offer.invitationStatus === 'accepted'
+        const isExpired = !confirmedLabel && !accepted && expiry === 'Expired'
         const acting = actionState[offer.id]
 
         return (
@@ -291,7 +294,7 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
                   textTransform: 'uppercase',
                 }}
               >
-                {confirmedLabel ?? offer.phase?.replace(/_/g, ' ') ?? offer.status?.replace(/_/g, ' ')}
+                {confirmedLabel ?? (accepted ? 'Accepted, waiting for the customer to choose' : undefined) ?? offer.phase?.replace(/_/g, ' ') ?? offer.status?.replace(/_/g, ' ')}
               </span>
               {!confirmedLabel && expiry && (
                 <span
@@ -313,6 +316,12 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
                 </span>
               )}
             </div>
+
+            {offer.address && (
+              <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 8 }}>
+                {confirmedLabel && offer.status !== 'matched' ? 'Address' : 'Area'}: {offer.address}
+              </div>
+            )}
 
             {confirmedLabel && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, color: 'var(--text)' }}>
@@ -340,7 +349,7 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
             )}
 
             {/* Action Buttons */}
-            {!isExpired && !confirmedLabel && (
+            {!isExpired && !confirmedLabel && offer.invitationStatus === 'invited' && (
               <>
                 {reasonOrderId === offer.id ? (
                   <ReasonForm

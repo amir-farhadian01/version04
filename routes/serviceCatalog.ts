@@ -94,7 +94,7 @@ router.get('/:id/schema', authenticate, async (req: AuthRequest, res: Response) 
     if (raw == null) {
       return res.json({
         schema: null,
-        breadcrumbs: [],
+        breadcrumbs: await categoryBreadcrumbs(entry.categoryId, 5),
         serviceCatalog: {
           id: entry.id,
           name: entry.name,

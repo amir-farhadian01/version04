@@ -27,6 +27,8 @@ interface ProviderOrder {
   packageCurrency: string | null
   workspaceName: string | null
   scheduleFlexibility: string | null
+  address: string | null
+  invitationStatus: 'invited' | 'accepted' | null
   staffName: string | null
   staffAvatarUrl: string | null
   amount: number
@@ -79,6 +81,10 @@ interface ApiOrderItem {
     name?: string
   }
   scheduleFlexibility?: string
+  /** Only the area until the customer has picked the business. */
+  address?: string | null
+  /** `invited` can still be answered; `accepted` waits for the choice of the customer. */
+  invitationStatus?: 'invited' | 'accepted' | null
   cancelReason?: string | null
   cancelledBy?: CancelledBy | null
   timeProposal?: TimeProposal | null
@@ -151,6 +157,8 @@ function mapApiOrder(item: ApiOrderItem, fallbackWorkspaceId: string): ProviderO
     packageCurrency: matchedPackage.currency ?? null,
     workspaceName: matchedWorkspace.name ?? null,
     scheduleFlexibility: item.scheduleFlexibility ?? null,
+    address: item.address?.trim() || null,
+    invitationStatus: item.invitationStatus ?? null,
     staffName,
     staffAvatarUrl: assignedStaff.avatarUrl ?? null,
     // Payments are stored in cents, package prices in dollars.

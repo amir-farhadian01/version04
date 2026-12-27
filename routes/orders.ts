@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { ContractVersionStatus, JobStatus, MatchAttemptStatus, OrderEntryPoint, OrderPhase, OrderStatus, OrderUrgency, PaymentStatus, Prisma } from '@prisma/client';
+import { ContractVersionStatus, MatchAttemptStatus, OrderEntryPoint, OrderPhase, OrderStatus, OrderUrgency, PaymentStatus, Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
 import { publish } from '../lib/bus.js';
 import { isWorkspaceOpenForWalkIn } from '../lib/businessHours.js';
@@ -52,7 +52,7 @@ import {
   notifyOrderCancelled,
   notifyPaymentRefunded,
 } from '../lib/orderLifecycleNotifications.js';
-import { closeTimeProposal, finishJob, JobStartRefusedError, STARTABLE_STATUSES, startJob } from '../lib/orderJob.js';
+import { finishJob, JobStartRefusedError, scheduleJob, STARTABLE_STATUSES, startJob } from '../lib/orderJob.js';
 import {
   checkPackageCapacity,
   reserveProviderSlot,
@@ -2510,13 +2510,6 @@ async function tellBusinessAboutBooking(orderId: string): Promise<void> {
   } catch (err) {
     console.error('Failed to notify the business of a confirmed booking:', err);
   }
-}
-
-/** A confirmed booking has a job that waits for its start. */
-async function scheduleJob(tx: Prisma.TransactionClient, order: { id: string; scheduledAt: Date | null }) {
-  const job = { status: JobStatus.scheduled, scheduledStartAt: order.scheduledAt };
-  await tx.jobRecord.upsert({ where: { orderId: order.id }, create: { orderId: order.id, ...job }, update: job });
-  await closeTimeProposal(tx, order.id);
 }
 
 router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {

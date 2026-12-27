@@ -25,3 +25,17 @@ it('blocks publishing unresolved legal placeholders', async () => {
   expect(await screen.findByText(/Resolve draft placeholders/)).toBeTruthy()
   expect(api.post).not.toHaveBeenCalled()
 })
+it('fills the form with the saved page, and with the page that is chosen next', async () => {
+  api.get.mockResolvedValue({ data: [
+    { id: '1', slug: 'about', title: 'About', content: 'Saved about', status: 'published' },
+    { id: '2', slug: 'terms', title: 'Terms', content: 'Saved terms', status: 'draft' },
+  ] })
+  render(<PublicPages />)
+  const content = () => (screen.getByLabelText('Content') as HTMLTextAreaElement).value
+  await screen.findByLabelText('Content')
+  expect(content()).toBe('Saved about')
+  fireEvent.change(screen.getByLabelText('Page'), { target: { value: 'terms' } })
+  expect(content()).toBe('Saved terms')
+  fireEvent.change(screen.getByLabelText('Page'), { target: { value: 'privacy' } })
+  expect(content()).toBe('')
+})

@@ -549,8 +549,9 @@ function pickedThisWorkspace(
 /** The schema tells which answers are contact details; the list itself does not send it. */
 function orderForInbox<T extends object>(picked: boolean, order: T, schemaSnapshot: unknown): T {
   if (picked) return order;
-  const { schemaSnapshot: _schema, ...shown } = hideContactInOrder({ ...order, schemaSnapshot });
-  return ('schemaSnapshot' in order ? { ...shown, schemaSnapshot } : shown) as T;
+  const shown: Partial<T & { schemaSnapshot: unknown }> = hideContactInOrder({ ...order, schemaSnapshot });
+  if (!('schemaSnapshot' in order)) delete shown.schemaSnapshot;
+  return shown as T;
 }
 
 async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
