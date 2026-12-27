@@ -71,7 +71,7 @@ const HIDDEN = '•••';
 const SPACED_PHONE = /(?<!\d)\d(?:[\s.-]{1,3}\d){9,14}(?!\d)/g;
 /** A street that is written in another way than in the order: `12 Main St`, `12 rue Sainte-Catherine`. */
 const STREET_IN_TEXT = [
-  /(?<![\w.])\d{1,6}[a-z]?\s+(?!(?:min|hour|day|week|month|year|km|kilomet)\p{L}*\s)(?:\p{L}[\p{L}'.-]*\s+){1,3}(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|crescent|cres|court|ct|highway|hwy|parkway|pkwy|terrace)(?![\p{L}\d])(?:\.?\s(?:n|s|e|w|north|south|east|west)(?![\p{L}\d]))?/giu,
+  /(?<![\w.])\d{1,6}[a-z]?\s+(?!(?:min|hour|day|week|month|year|km|kilomet)\p{L}*\s)(?:(?!(?:a|an|the|my|our|your|in|on|at|to|of|for|from|by|near|with|and|or|is|are)\s)\p{L}[\p{L}'.-]*\s+){1,3}(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|crescent|cres|court|ct|highway|hwy|parkway|pkwy|terrace)(?![\p{L}\d])(?:\.?\s(?:n|s|e|w|north|south|east|west)(?![\p{L}\d]))?/giu,
   /(?<![\w.])\d{1,6}[a-z]?,?\s+(?:rue|avenue|av|boulevard|boul|chemin|allée)\.?\s+(?:(?:de|du|des|la|le|les)\s+)*[\p{L}'-]+/giu,
 ];
 
