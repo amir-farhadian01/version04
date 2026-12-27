@@ -41,6 +41,8 @@ interface BusinessDef {
   categoryName: string;
   categoryDesc: string;
   address: string;
+  /** Near the address; matching needs the coordinates of a business. */
+  location: { lat: number; lng: number };
   city: string;
   postalCode: string;
   phone: string;
@@ -94,6 +96,7 @@ const BUSINESSES: BusinessDef[] = [
     categoryName: "Personal Care",
     categoryDesc: "Barber, salon, spa, massage, and beauty services",
     address: "123 Bloor St W, Toronto, ON",
+    location: { lat: 43.669, lng: -79.392 },
     city: "Toronto",
     postalCode: "M5S 1T4",
     phone: "+1-416-555-0101",
@@ -153,6 +156,7 @@ const BUSINESSES: BusinessDef[] = [
     categoryName: "Automotive",
     categoryDesc: "Car repair, detailing, tires, and auto services",
     address: "4521 Kingston Rd, Scarborough, ON",
+    location: { lat: 43.77, lng: -79.187 },
     city: "Toronto",
     postalCode: "M1E 2P2",
     phone: "+1-416-555-0202",
@@ -212,6 +216,7 @@ const BUSINESSES: BusinessDef[] = [
     categoryName: "Insurance",
     categoryDesc: "Home, auto, life, and business insurance",
     address: "220 Bay St, Suite 500, Toronto, ON",
+    location: { lat: 43.648, lng: -79.38 },
     city: "Toronto",
     postalCode: "M5J 2W4",
     phone: "+1-416-555-0303",
@@ -271,6 +276,7 @@ const BUSINESSES: BusinessDef[] = [
     categoryName: "Fuel",
     categoryDesc: "Gas stations, propane, EV charging, and heating fuel",
     address: "890 Warden Ave, Scarborough, ON",
+    location: { lat: 43.729, lng: -79.287 },
     city: "Toronto",
     postalCode: "M1L 4B6",
     phone: "+1-416-555-0404",
@@ -330,6 +336,7 @@ const BUSINESSES: BusinessDef[] = [
     categoryName: "Home Services",
     categoryDesc: "Plumbing, electrical, cleaning, renovation, and repairs",
     address: "56 Danforth Ave, Toronto, ON",
+    location: { lat: 43.6765, lng: -79.3585 },
     city: "Toronto",
     postalCode: "M4K 1N2",
     phone: "+1-416-555-0505",
@@ -389,6 +396,7 @@ const BUSINESSES: BusinessDef[] = [
     categoryName: "Health",
     categoryDesc: "Clinics, dental, physio, pharmacy, and wellness",
     address: "2345 Yonge St, Toronto, ON",
+    location: { lat: 43.7085, lng: -79.3985 },
     city: "Toronto",
     postalCode: "M4P 2C8",
     phone: "+1-416-555-0606",
@@ -448,6 +456,7 @@ const BUSINESSES: BusinessDef[] = [
     categoryName: "Transportation",
     categoryDesc: "Moving, delivery, rideshare, and courier services",
     address: "890 Progress Ave, Scarborough, ON",
+    location: { lat: 43.783, lng: -79.229 },
     city: "Toronto",
     postalCode: "M1H 2X3",
     phone: "+1-416-555-0707",
@@ -507,6 +516,7 @@ const BUSINESSES: BusinessDef[] = [
     categoryName: "Government Services",
     categoryDesc: "Permits, licenses, taxes, and municipal services",
     address: "330 Bay St, Suite 200, Toronto, ON",
+    location: { lat: 43.65, lng: -79.3812 },
     city: "Toronto",
     postalCode: "M5H 2S8",
     phone: "+1-416-555-0808",
@@ -566,6 +576,7 @@ const BUSINESSES: BusinessDef[] = [
     categoryName: "Utilities",
     categoryDesc: "Internet, phone, electricity, water, and waste",
     address: "1400 Dupont St, Toronto, ON",
+    location: { lat: 43.6655, lng: -79.452 },
     city: "Toronto",
     postalCode: "M6H 2B2",
     phone: "+1-416-555-0909",
@@ -625,6 +636,7 @@ const BUSINESSES: BusinessDef[] = [
     categoryName: "Home Services",
     categoryDesc: "Plumbing, electrical, cleaning, renovation, and repairs",
     address: "789 Queen St E, Toronto, ON",
+    location: { lat: 43.659, lng: -79.348 },
     city: "Toronto",
     postalCode: "M4M 1H4",
     phone: "+1-416-555-1010",
@@ -830,14 +842,14 @@ export async function seedComprehensive(prisma: PrismaClient, passwordHash: stri
       update: {
         name: b.companyName, slug: b.slug, slogan: b.slogan, about: b.about,
         logoUrl: b.logoUrl, coverImageUrl: b.coverImageUrl,
-        address: b.address, phone: b.phone, website: b.website,
+        address: b.address, location: b.location, phone: b.phone, website: b.website,
         type: "business", kycStatus: "verified", experienceDate,
         licenseNumber: b.licenseNumber,
       },
       create: {
         ownerId: user.id, name: b.companyName, slug: b.slug, slogan: b.slogan, about: b.about,
         logoUrl: b.logoUrl, coverImageUrl: b.coverImageUrl,
-        address: b.address, phone: b.phone, website: b.website,
+        address: b.address, location: b.location, phone: b.phone, website: b.website,
         type: "business", kycStatus: "verified", experienceDate,
         licenseNumber: b.licenseNumber,
       },

@@ -8,6 +8,9 @@ import { seedComprehensive } from "./seed-comprehensive.js";
 
 const prisma = new PrismaClient();
 
+/** Vancouver, as the sample provider. Matching needs the coordinates of a business. */
+const SAMPLE_LOCATION = { lat: 49.2827, lng: -123.1207 };
+
 async function main() {
   const passwordHash = await bcrypt.hash("12345678", 10);
 
@@ -71,6 +74,7 @@ async function main() {
       slogan: "Trusted local help, fast.",
       about: "Sample company seeded for dashboard demos.",
       slug: "neighborly-prime",
+      location: SAMPLE_LOCATION,
       type: "business",
       kycStatus: "verified",
     },
@@ -80,6 +84,7 @@ async function main() {
       slogan: "Trusted local help, fast.",
       about: "Sample company seeded for dashboard demos.",
       slug: "neighborly-prime",
+      location: SAMPLE_LOCATION,
       type: "business",
       kycStatus: "verified",
     },

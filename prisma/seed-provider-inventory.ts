@@ -462,6 +462,7 @@ export async function seedProviderInventoryAndPackages(
     update: {
       name: "Barber Sample Studio",
       slug: "barber-sample-studio",
+      location: { lat: 49.2606, lng: -123.1139 },
       type: "solo",
       kycStatus: "verified",
     },
@@ -469,6 +470,7 @@ export async function seedProviderInventoryAndPackages(
       ownerId: barberUser.id,
       name: "Barber Sample Studio",
       slug: "barber-sample-studio",
+      location: { lat: 49.2606, lng: -123.1139 },
       type: "solo",
       kycStatus: "verified",
     },
