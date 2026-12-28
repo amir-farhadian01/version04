@@ -99,6 +99,17 @@ export const CONTACT_FIELDS = [
   'socialLinks',
 ] as const;
 
+interface Named {
+  displayName: string | null;
+  firstName: string | null;
+}
+
+/** What everybody may read of a person's name: the first name only. */
+export function publicName(person: Named) {
+  const first = person.firstName?.trim() || person.displayName?.trim().split(/\s+/)[0] || null;
+  return { displayName: first, firstName: first, lastName: null };
+}
+
 /** About one kilometre: enough for "near me", and not the front door of somebody who works from home. */
 export function roughLocation(location: unknown): { lat: number | null; lng: number | null } | null {
   if (!location || typeof location !== 'object') return null;

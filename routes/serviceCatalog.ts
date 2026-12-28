@@ -3,6 +3,7 @@ import prisma from '../lib/db.js';
 import { categoryBreadcrumbs } from '../lib/categoryBreadcrumbs.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { isServiceQuestionnaireV1 } from '../lib/serviceDefinitionTypes.js';
+import { publicName } from '../lib/profileVisibility.js';
 import { computePackageMargin } from '../lib/packageMargin.js';
 
 const router = Router();
@@ -441,9 +442,7 @@ router.get('/packages/:packageId/staff', async (req: Request, res: Response) => 
 
     const staff = assignments.map((a) => ({
       id: a.staff.id,
-      displayName: a.staff.displayName,
-      firstName: a.staff.firstName,
-      lastName: a.staff.lastName,
+      ...publicName(a.staff),
       avatarUrl: a.staff.avatarUrl,
       bio: a.staff.bio,
       isPrimary: a.isPrimary,

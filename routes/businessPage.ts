@@ -5,21 +5,11 @@ import {
   hasContractedOrderWithWorkspace,
   isAdminRole,
   CONTACT_FIELDS,
+  publicName,
   roughLocation,
 } from '../lib/profileVisibility.js';
 
 const router = Router();
-
-interface Named {
-  displayName: string | null;
-  firstName: string | null;
-}
-
-/** What everybody may read of a person's name: the first name only. */
-function publicName(person: Named) {
-  const first = person.firstName?.trim() || person.displayName?.trim().split(/\s+/)[0] || null;
-  return { displayName: first, firstName: first, lastName: null };
-}
 
 /**
  * Masks contact fields on a company object if the viewer has no contracted order.

@@ -102,9 +102,9 @@ const mockReviews = {
       createdAt: '2025-01-15T00:00:00.000Z',
       customer: {
         id: 'cust-1',
-        displayName: 'John Customer',
+        displayName: 'John',
         firstName: 'John',
-        lastName: 'Customer',
+        lastName: null,
         avatarUrl: null,
       },
       serviceName: 'Plumbing Repair',
@@ -324,7 +324,7 @@ describe('BusinessPage', () => {
 
     // Review content
     expect(screen.getByText('Great service!')).toBeInTheDocument();
-    expect(screen.getByText('John Customer')).toBeInTheDocument();
+    expect(screen.getByText('John')).toBeInTheDocument();
     expect(screen.getByText('Plumbing Repair')).toBeInTheDocument();
 
     // Stars — they are inline with date, so check for the star pattern

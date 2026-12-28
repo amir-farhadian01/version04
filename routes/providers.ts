@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import prisma from '../lib/db.js';
-import { AuthRequest } from '../lib/auth.middleware.js';
+import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { publicName } from '../lib/profileVisibility.js';
 import { getNearbyProviders } from '../lib/locationCache.js';
 
 const router = Router();
@@ -142,8 +143,8 @@ router.get('/:id/reviews', async (req: AuthRequest, res: Response) => {
   }
 });
 
-/** GET /api/customers/:id/reviews — Customer reviews (provider → customer) */
-router.get('/customer/:id/reviews', async (req: AuthRequest, res: Response) => {
+/** GET /api/providers/customer/:id/reviews — what businesses wrote about a customer; not for strangers */
+router.get('/customer/:id/reviews', authenticate, async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const customer = await prisma.user.findUnique({
@@ -182,9 +183,7 @@ router.get('/customer/:id/reviews', async (req: AuthRequest, res: Response) => {
       reviewer: r.reviewer
         ? {
             id: r.reviewer.id,
-            displayName: r.reviewer.displayName,
-            firstName: r.reviewer.firstName,
-            lastName: r.reviewer.lastName,
+            ...publicName(r.reviewer),
             avatarUrl: r.reviewer.avatarUrl,
           }
         : null,
