@@ -1,4 +1,4 @@
-import { createBrowserRouter, useRouteError, isRouteErrorResponse } from 'react-router-dom'
+import { createBrowserRouter, isRouteErrorResponse, Navigate, useParams, useRouteError } from 'react-router-dom'
 import { RequireAuth } from './RequireAuth.js'
 import { lazy } from 'react'
 
@@ -10,12 +10,12 @@ import { AuthLayout } from '../components/layout/AuthLayout.js'
 
 const HomePage = lazy(() => import('../pages/home/HomePage'))
 const Explore = lazy(() => import('../pages/public/Explore'))
-const ServiceDetail = lazy(() => import('../pages/public/ServiceDetail'))
 const BusinessPage = lazy(() => import('../pages/public/BusinessPage'))
 const Login = lazy(() => import('../pages/auth/Login'))
 const Register = lazy(() => import('../pages/auth/Register.js'))
 const ForgotPassword = lazy(() => import('../pages/auth/ForgotPassword.js'))
 const ResetPassword = lazy(() => import('../pages/auth/ResetPassword.js'))
+const VerifyEmail = lazy(() => import('../pages/auth/VerifyEmail'))
 const InformationPage = lazy(() => import('../pages/public/InformationPage.js'))
 const Activity = lazy(() => import('../pages/customer/Activity'))
 const Profile = lazy(() => import('../pages/customer/Profile'))
@@ -67,6 +67,12 @@ function ErrorBoundary() {
   )
 }
 
+/** Old links to a service lead to its request form. */
+function ServiceLink() {
+  const { id = '' } = useParams()
+  return <Navigate to={`/order/new?serviceId=${encodeURIComponent(id)}`} replace />
+}
+
 export const router = createBrowserRouter([
   // Public routes (no auth required) — with AppShell (header + bottom nav)
   {
@@ -75,12 +81,11 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/explore', element: <Explore /> },
-      { path: '/services/:id', element: <ServiceDetail /> },
+      { path: '/services/:id', element: <ServiceLink /> },
       { path: '/biz/:id', element: <BusinessPage /> },
       { path: '/home', element: <HomePage /> },
       { path: '/home/news/:id', element: <NewsArticlePage /> },
       { path: '/social', element: <Explore /> },
-      { path: '/biz-profile', element: <ServiceDetail /> },
       { path: '/explorer', element: <Explore /> },
       { path: '/explorer/general', element: <Explore /> },
       { path: '/explorer/business', element: <Explore /> },
@@ -99,6 +104,8 @@ export const router = createBrowserRouter([
       { path: '/auth/reset-password', element: <ResetPassword /> },
     ],
   },
+  // Not among the sign-in pages: those send a signed-in person away.
+  { path: '/verify-email', element: <RequireAuth><VerifyEmail /></RequireAuth>, errorElement: <ErrorBoundary /> },
   // Standalone routes — no AppShell (no bottom nav, no avatar header)
   {
     element: <SimpleLayout />,

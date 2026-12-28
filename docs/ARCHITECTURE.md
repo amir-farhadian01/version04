@@ -286,7 +286,7 @@ C4Component
 | Directory | Contents |
 |---|---|
 | `app/` | [`App.tsx`](frontend/src/app/App.tsx), [`router.tsx`](frontend/src/app/router.tsx), [`providers.tsx`](frontend/src/app/providers.tsx) |
-| `pages/public/` | HomeScreen, Explore, ServiceDetail |
+| `pages/public/` | HomeScreen, Explore |
 | `pages/auth/` | Login |
 | `pages/customer/` | Activity, Profile |
 | `pages/business/` | BusinessDashboard |

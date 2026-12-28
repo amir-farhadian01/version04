@@ -32,7 +32,6 @@ function SendAgain({ note }: { note: string | null }) {
 
 export default function KycVerification() {
   const [level1, setLevel1] = useState<Level1 | null>(null)
-  const [emailToken, setEmailToken] = useState('')
   const [phoneCode, setPhoneCode] = useState('')
   const [schema, setSchema] = useState<BusinessSchema | null>(null)
   const [answers, setAnswers] = useState<Record<string, unknown>>({})
@@ -113,7 +112,7 @@ export default function KycVerification() {
         <h2 className="text-lg font-semibold">Level 1 · Email and phone</h2>
         <p className="mb-3 text-sm text-nh-text-secondary">Email: {level1?.emailVerified ? 'Verified' : 'Not verified'} · Phone: {level1?.phoneVerified ? 'Verified' : 'Not verified'}</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-2"><button disabled={busy || level1?.emailVerified} onClick={() => run(() => api.post('/kyc/v2/level1/verify-email/start'), 'Verification email sent.')} className="rounded-nh-btn font-semibold text-white bg-nh-primary px-3 py-2 disabled:opacity-50">Send email link</button><label className="block text-sm">Email token<input value={emailToken} onChange={(e) => setEmailToken(e.target.value)} className="mt-1 w-full rounded border border-nh-border-elevated bg-nh-bg p-2" /></label><button disabled={busy || !emailToken} onClick={() => run(() => api.post('/kyc/v2/level1/verify-email/confirm', { token: emailToken }), 'Email verified.')} className="rounded border px-3 py-2 disabled:opacity-50">Confirm email</button></div>
+          <div className="space-y-2"><button disabled={busy || level1?.emailVerified} onClick={() => run(() => api.post('/kyc/v2/level1/verify-email/start'), 'Verification email sent.')} className="rounded-nh-btn font-semibold text-white bg-nh-primary px-3 py-2 disabled:opacity-50">Send email link</button><p className="text-sm text-nh-text-secondary">Open the link in the email to confirm your address.</p></div>
           <div className="space-y-2"><button disabled={busy || level1?.phoneVerified} onClick={() => run(() => api.post('/kyc/v2/level1/verify-phone/start'), 'SMS code sent.')} className="rounded-nh-btn font-semibold text-white bg-nh-primary px-3 py-2 disabled:opacity-50">Send SMS code</button><label className="block text-sm">Six-digit code<input inputMode="numeric" maxLength={6} value={phoneCode} onChange={(e) => setPhoneCode(e.target.value.replace(/\D/g, ''))} className="mt-1 w-full rounded border border-nh-border-elevated bg-nh-bg p-2" /></label><button disabled={busy || phoneCode.length !== 6} onClick={() => run(() => api.post('/kyc/v2/level1/verify-phone/confirm', { code: phoneCode }), 'Phone verified.')} className="rounded border px-3 py-2 disabled:opacity-50">Confirm phone</button></div>
         </div>
       </section>

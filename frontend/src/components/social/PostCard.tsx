@@ -115,7 +115,7 @@ export default function PostCard({ post }: PostCardProps) {
                     <>
                        <button type="button" onClick={() => { const bizId = post.author.companyId; if (bizId) { navigate(`/biz/${bizId}`); } setShowMenu(false) }} className="w-full border-0 border-b border-nh-border bg-transparent px-[14px] py-2.5 text-left text-xs text-nh-text cursor-pointer">View Business Page</button>
                       {post.linkedService && (
-                        <button type="button" onClick={() => { navigate(`/services/${post.linkedService!.id}`); setShowMenu(false) }} className="w-full border-0 border-b border-nh-border bg-transparent px-[14px] py-2.5 text-left text-xs text-nh-text cursor-pointer">View Service</button>
+                        <button type="button" onClick={() => { navigate(`/order/new?serviceId=${post.linkedService!.id}`); setShowMenu(false) }} className="w-full border-0 border-b border-nh-border bg-transparent px-[14px] py-2.5 text-left text-xs text-nh-text cursor-pointer">View Service</button>
                       )}
                     </>
                   ) : (

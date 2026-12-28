@@ -144,7 +144,7 @@ Not done: the email link and the SMS code of level 1 need a service (Amir). The 
 Who: `web`, `backend`. A package that leaves its way of booking open is saved as `direct_booking`. Packages saved before stay as they were until somebody saves them again; there are only sample ones. `routes/__tests__/business-sign-up.postgres.integration.test.ts` goes from sign-up to the first request through the routes.
 Done when: a business that was just approved receives the request of a customer nearby, without touching the database by hand.
 
-## 27. کسب‌وکار از درخواست تازه باخبر شود — IN REVIEW
+## 27. کسب‌وکار از درخواست تازه باخبر شود — DONE
 Who: `backend`, `web`. After every search for a business, `lib/requestNotices.ts` tells each business that holds the request, once. The web shows a bell with the number of new notices, and a notice opens the request.
 Done when: a business sees a notice for each new request.
 Not done: it is seen only while the app is open, checked every minute. Email needs a service (Amir). The mobile app lists the notice, but it does not open the request. `Notification` has no index on `userId` and `link`: add them with the next database change, before there are many notices.
@@ -152,8 +152,9 @@ Not done: it is seen only while the app is open, checked every minute. Email nee
 ## 28. درخواست برای کسب‌وکاری برود که مشتری انتخاب کرد — WAITING FOR AMIR
 Who: `backend`, `web`. The chosen business is not sent with the request. Touches `lib/matching/`, so Amir has to allow it.
 
-## 29. قوانین، حریم خصوصی و صفحه‌های ساختگی — TODO
-Sign-up asks people to agree to texts that are not published; `/services/:id` shows an invented business. The texts need Amir.
+## 29. قوانین، حریم خصوصی و صفحه‌های ساختگی — IN REVIEW, texts WAITING FOR AMIR
+Done (`task/29-invented-pages`): the invented business at `/services/:id` is gone, old links open the request form; the link in the confirmation email opens a page that confirms it (`/verify-email`).
+Open: sign-up asks people to agree to texts that are not published. The texts need Amir.
 
 ## 30. جایی که اپ در اینترنت اجرا شود — WAITING FOR AMIR
 A server, a domain and an email service cost money. Nothing is bought or deployed without Amir's yes.
@@ -166,7 +167,7 @@ Before online payment: a payout can be sent twice (`stripe-payout` in `routes/ad
 Second part, with task 25: old contracts (`routes/contracts.ts`) only for their two people; a `client` of a business sees nothing of its inside; customers get a rough distance and, only after booking, the phone; lists of staff hold no email or phone.
 Not done: a person is added to a business without being asked (an invitation to accept needs the database); a customer who moves a draft around can still learn an address from where the business stops being found (`lib/matching/`, needs Amir); the order chat still accepts a `client` member (chat, needs Amir); an admin can review their own verification; other routes still answer with the text of an internal error; tell the person when a way to sign in is added.
 
-## 32. یک رزرو کامل، از ثبت‌نام کسب‌وکار تا پایان کار — IN REVIEW
+## 32. یک رزرو کامل، از ثبت‌نام کسب‌وکار تا پایان کار — DONE
 Who: `web`, `backend`, then `reviewer` and `security`. Done on screen with sample people: sign-up, documents, admin approval, a package, a request, the notice, the confirmed booking, start, finish. Only the confirmation of email and phone was set by hand, because both services are missing (task 30).
 Fixed: a request without a position was offered to businesses anywhere, now the postal code or city is looked up (`lib/orderPlace.ts`); a new package shows at once; the form says "From" before the lowest price; the match score, made from the exact distance, is hidden until the customer picks the business.
 Later: separate fields for city and postal code would replace reading them out of one line.
