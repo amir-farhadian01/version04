@@ -6,6 +6,7 @@ import { customerNameForBusiness, pickedWorkspaceWhere } from './customerContact
 import prisma from './db.js';
 import { lockStaffTime } from './staffTime.js';
 import { workspaceCrmCustomerScope } from './workspaceAccess.js';
+import { holdOwnCustomer } from './workspaceAccess.js';
 
 /** The simple panel of a business: customers, calendar, invoices and prices. Who may use it is checked in the route. */
 
@@ -31,7 +32,7 @@ export type OwnCustomer = z.infer<typeof ownCustomerSchema>;
 export const appointmentSchema = z.object({
   customerId: z.string().min(1).max(100),
   job: z.string().trim().min(1).max(200),
-  startAt: z.string().datetime({ offset: true }),
+  startAt: z.string().datetime({ offset: true }).refine((value) => Date.parse(value) > Date.now() - 365 * DAY),
   minutes: z.number().int().min(5).max(LONGEST_MINUTES),
 });
 export type NewAppointment = z.infer<typeof appointmentSchema>;
@@ -77,14 +78,23 @@ export async function addOwnCustomer(workspaceId: string, customer: OwnCustomer)
   return prisma.workspaceCustomer.create({ data: { workspaceId, ...customer }, select: OWN_FIELDS });
 }
 
+/** What is left of a name or a job once it is erased. */
+const ERASED = '—';
+
 /** Takes the customer off the list, with their coming appointments, and erases their details, except what an invoice still needs. */
 export async function removeOwnCustomer(workspaceId: string, id: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    const invoiced = await tx.invoice.count({ where: { workspaceId, workspaceCustomerId: id } });
-    const erased = invoiced > 0 ? { note: null } : { name: '—', phone: null, email: null, address: null, note: null };
-    const { count } = await tx.workspaceCustomer.updateMany({ where: { id, workspaceId, archivedAt: null }, data: { ...erased, archivedAt: new Date() } });
+    // First, so that a new invoice or appointment waits, and then finds the customer gone (`holdOwnCustomer`).
+    const { count } = await tx.workspaceCustomer.updateMany({ where: { id, workspaceId, archivedAt: null }, data: { note: null, archivedAt: new Date() } });
     if (count === 0) throw new PanelRefusedError(404, 'NOT_FOUND');
     await tx.staffSlotBlock.deleteMany({ where: { workspaceId, workspaceCustomerId: id, endAt: { gt: new Date() } } });
+    // A draft that was thrown away needs nobody's name.
+    const invoiced = await tx.invoice.count({
+      where: { workspaceId, workspaceCustomerId: id, OR: [{ archivedAt: null }, { sentAt: { not: null } }, { paidAt: { not: null } }] },
+    });
+    if (invoiced > 0) return;
+    await tx.workspaceCustomer.update({ where: { id }, data: { name: ERASED, phone: null, email: null, address: null } });
+    await tx.staffSlotBlock.updateMany({ where: { workspaceId, workspaceCustomerId: id }, data: { reason: ERASED } });
   });
 }
 
@@ -135,8 +145,7 @@ export async function addAppointment(workspaceId: string, staffId: string, { cus
     // The same locks as an app booking, in one order.
     await lockProviderCalendar(tx, { id: '', scheduledAt: start, scheduleFlexibility: 'specific' }, staffId);
     await lockStaffTime(tx, staffId);
-    const customer = await tx.workspaceCustomer.findFirst({ where: { id: customerId, workspaceId, archivedAt: null }, select: { id: true } });
-    if (!customer) throw new PanelRefusedError(404, 'NOT_FOUND');
+    if (!await holdOwnCustomer(tx, workspaceId, customerId)) throw new PanelRefusedError(404, 'NOT_FOUND');
     const block = await tx.staffSlotBlock.findFirst({ where: { staffId, startAt: { lt: end }, endAt: { gt: start } }, select: { id: true } });
     const orders = await tx.order.findMany({
       where: {
@@ -151,7 +160,7 @@ export async function addAppointment(workspaceId: string, staffId: string, { cus
     if (coming >= MOST_COMING_APPOINTMENTS) throw new PanelRefusedError(409, 'TOO_MANY');
     if (block || booked) throw new PanelRefusedError(409, 'TIME_TAKEN');
     return tx.staffSlotBlock.create({
-      data: { staffId, workspaceId, startAt: start, endAt: end, reason: job, workspaceCustomerId: customer.id }, select: { id: true },
+      data: { staffId, workspaceId, startAt: start, endAt: end, reason: job, workspaceCustomerId: customerId }, select: { id: true },
     });
   });
 }

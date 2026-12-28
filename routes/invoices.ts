@@ -3,7 +3,7 @@ import { z } from 'zod';
 import prisma from '../lib/db.js';
 import { invoiceLinesSchema, LONGEST_NOTE, MOST_CENTS, MOST_LINES } from '../lib/invoiceLimits.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
-import { assertInvoiceTargetsInWorkspace, assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { assertInvoiceTargetsInWorkspace, assertWorkspaceCrmAccess, holdOwnCustomer, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 
 const router = Router();
 
@@ -174,25 +174,29 @@ router.post('/:workspaceId/invoices', authenticate, async (req: AuthRequest, res
     const subtotal = computeSubtotal(input.lineItems);
     const total = subtotal + input.tax;
 
-    const invoice = await prisma.invoice.create({
-      data: {
-        workspaceId,
-        customerId: input.customerId ?? null,
-        workspaceCustomerId: input.workspaceCustomerId ?? null,
-        orderId: input.orderId ?? null,
-        lineItems: input.lineItems,
-        subtotal,
-        tax: input.tax,
-        total,
-        dueDate: input.dueDate ? new Date(input.dueDate) : null,
-        notes: input.notes ?? null,
-        status: 'DRAFT',
-      },
-      include: {
-        customer: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
-        workspaceCustomer: { select: OWN_CUSTOMER },
-      },
+    const invoice = await prisma.$transaction(async (tx) => {
+      if (input.workspaceCustomerId && !await holdOwnCustomer(tx, workspaceId, input.workspaceCustomerId)) return null;
+      return tx.invoice.create({
+        data: {
+          workspaceId,
+          customerId: input.customerId ?? null,
+          workspaceCustomerId: input.workspaceCustomerId ?? null,
+          orderId: input.orderId ?? null,
+          lineItems: input.lineItems,
+          subtotal,
+          tax: input.tax,
+          total,
+          dueDate: input.dueDate ? new Date(input.dueDate) : null,
+          notes: input.notes ?? null,
+          status: 'DRAFT',
+        },
+        include: {
+          customer: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
+          workspaceCustomer: { select: OWN_CUSTOMER },
+        },
+      });
     });
+    if (!invoice) return res.status(404).json({ code: 'NOT_FOUND', message: 'Customer not found in this workspace' });
 
     res.status(201).json({ data: serializeInvoice(invoice) });
   } catch (err: unknown) {

@@ -171,7 +171,7 @@ export const fr: Words = {
   'biz.moreCustomers': 'Il y en a d’autres. Cherchez pour les trouver.',
   'biz.fromApp': 'Par l’appli',
   'biz.orders': 'Réservations',
-  'biz.removeSure': 'Retirer {name} ? Ses coordonnées et ses prochains rendez-vous sont supprimés pour toujours. Les factures restent.',
+  'biz.removeSure': 'Retirer {name} ? Ses coordonnées et ses prochains rendez-vous sont supprimés pour toujours. Les factures restent, avec le nom du client.',
   'biz.customerFirst': 'Ajoutez d’abord un client.',
   'biz.addTime': 'Ajouter un rendez-vous',
   'biz.customer': 'Client',

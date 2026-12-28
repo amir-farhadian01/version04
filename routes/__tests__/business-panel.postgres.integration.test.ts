@@ -101,6 +101,31 @@ describePostgres('The simple business panel (PostgreSQL, opt-in disposable targe
     await as('owner', 'post', '/panel/customers', { name: 'x', email: 'no' }).expect(400);
   });
 
+  it('makes a new invoice or appointment wait for a removal, and refuses it afterwards', async () => {
+    const id = await add('owner', `Race ${suffix}`);
+    const lineItems = [{ description: 'x', quantity: 1, unitPrice: 100 }];
+    const block = await prisma.staffSlotBlock.create({
+      data: { staffId: people.owner.id, workspaceId: business.owner, workspaceCustomerId: id, reason: 'Call Sam at 416 555 0100', startAt: new Date(Date.now() - 7_200_000), endAt: new Date(Date.now() - 3_600_000) },
+    });
+    let late: Promise<{ status: number }[]> = Promise.resolve([]);
+    await prisma.$transaction(async (tx) => {
+      await tx.workspaceCustomer.update({ where: { id }, data: { archivedAt: new Date() } });
+      late = Promise.all([
+        as('owner', 'post', '/invoices', { workspaceCustomerId: id, lineItems }),
+        as('owner', 'post', '/panel/appointments', { customerId: id, job: 'x', startAt: at(6), minutes: 30 }),
+      ]);
+      await new Promise((resolve) => { setTimeout(resolve, 500); });
+    });
+    expect((await late).map(({ status }) => status)).toEqual([404, 404]);
+
+    // A draft that was thrown away keeps no name, and neither does a past appointment.
+    await prisma.workspaceCustomer.update({ where: { id }, data: { archivedAt: null } });
+    await prisma.invoice.create({ data: { workspaceId: business.owner, workspaceCustomerId: id, lineItems, subtotal: 100, total: 100, archivedAt: new Date() } });
+    await as('owner', 'delete', `/panel/customers/${id}`).expect(200);
+    expect(await prisma.workspaceCustomer.findUnique({ where: { id } })).toMatchObject({ name: '—', phone: null });
+    expect((await prisma.staffSlotBlock.findUnique({ where: { id: block.id } }))?.reason).toBe('—');
+  });
+
   it('writes an appointment only in free time, and an app booking cannot take that time', async () => {
     const customerId = await add('owner', `Time ${suffix}`);
     const time = (startAt: string, minutes = 60) => as('owner', 'post', '/panel/appointments', { customerId, job: 'Fix a tap', startAt, minutes });

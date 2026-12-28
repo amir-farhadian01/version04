@@ -171,7 +171,7 @@ export const zhHans: Words = {
   'biz.moreCustomers': '还有更多，请搜索查找。',
   'biz.fromApp': '来自应用',
   'biz.orders': '预订',
-  'biz.removeSure': '移除 {name}？其资料和今后的预约将被删除，无法恢复。发票会保留。',
+  'biz.removeSure': '移除 {name}？其资料和今后的预约将被删除，无法恢复。发票及其上的客户姓名会保留。',
   'biz.customerFirst': '请先添加客户。',
   'biz.addTime': '添加预约',
   'biz.customer': '客户',

@@ -88,6 +88,13 @@ export async function actsForBusinessOf(
   }
 }
 
+/** True while the business still has this customer of its own, who then cannot be removed before the transaction ends. */
+export async function holdOwnCustomer(tx: Prisma.TransactionClient, workspaceId: string, id: string): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM workspace_customers WHERE id = ${id} AND workspace_id = ${workspaceId} AND archived_at IS NULL FOR SHARE`;
+  return rows.length > 0;
+}
+
 /**
  * An invoice may only name a customer who has ordered from this workspace, or one it added by hand, and an
  * order matched to it (and, when both are given, that customer's order).

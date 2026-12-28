@@ -37,6 +37,7 @@ app.use('/api/admin/written-requests', adminWrittenRequestsRoutes);
 describePostgres('A request in the words of the customer (PostgreSQL, opt-in disposable target only)', () => {
   const suffix = `written-${Date.now()}`;
   let customer = '';
+  const customers: string[] = [];
   let admin = '';
   const near = { lat: 43.8771, lng: -79.4389 };
   const user = async (role: 'customer' | 'provider' | 'platform_admin' | 'support') => {
@@ -62,8 +63,12 @@ describePostgres('A request in the words of the customer (PostgreSQL, opt-in dis
     as(admin, 'platform_admin', 'post', `/admin/written-requests/${id}/connect`, { packageId, text: 'شیر آب چکه می‌کند', area: 'Richmond Hill' });
 
   beforeAll(async () => { admin = await user('platform_admin'); });
-  beforeEach(async () => { customer = await user('customer'); vi.mocked(findOrderPlace).mockResolvedValue(near); });
-  afterAll(async () => { await prisma.$disconnect(); });
+  beforeEach(async () => { customer = await user('customer'); customers.push(customer); vi.mocked(findOrderPlace).mockResolvedValue(near); });
+  afterAll(async () => {
+    // The admin's list is short and starts with the oldest: do not fill it for the next run.
+    await prisma.order.updateMany({ where: { customerId: { in: customers }, status: 'submitted' }, data: { status: 'cancelled' } });
+    await prisma.$disconnect();
+  });
 
   it('goes from one sentence to a confirmed booking, and shows the address only after that', async () => {
     const one = await business('Near');
