@@ -166,7 +166,9 @@ export default function OrderDetail() {
       {isCustomer && order.status === 'submitted' && !order.matchedWorkspaceId && (
         <NHCard className="p-4">
           <p role="status" className="text-base text-nh-text">
-            {order.lastSubmitMatchOutcome === 'capacity_exceeded'
+            {!order.lastSubmitMatchOutcome && (order.customerPicks as { written?: boolean } | null)?.written
+              ? 'We have your request and are looking for a business that can do it. You will get a notice.'
+              : order.lastSubmitMatchOutcome === 'capacity_exceeded'
               ? 'Your request is saved, but no business has room at this time.'
               : 'Your request is saved, but no business is available for it right now.'}
           </p>

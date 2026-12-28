@@ -104,7 +104,7 @@ export function AppShell() {
 
             {/* ── Content ── */}
             {/* Pages whose words are not in the language files yet stay English, left to right. */}
-            <div className="flex-1 overflow-auto" {...(isHomeActive ? {} : { dir: 'ltr', lang: 'en' })}>
+            <div className="flex-1 overflow-auto" {...(isHomeActive || pathname === '/request' ? {} : { dir: 'ltr', lang: 'en' })}>
               <Outlet />
             </div>
 

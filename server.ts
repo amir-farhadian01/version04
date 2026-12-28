@@ -52,6 +52,8 @@ import adminCategoriesTreeRoutes from "./routes/adminCategoriesTree.js";
 import ordersRoutes from "./routes/orders.js";
 import orderSessionsRoutes from "./routes/orderSessions.js";
 import groupSessionsRoutes from "./routes/groupSessions.js";
+import writtenRequestsRoutes from "./routes/writtenRequests.js";
+import adminWrittenRequestsRoutes from "./routes/adminWrittenRequests.js";
 import adminOrdersRoutes from "./routes/adminOrders.js";
 import workspacesRoutes from "./routes/workspaces.js";
 import adminServicePackagesRoutes from "./routes/adminServicePackages.js";
@@ -117,6 +119,7 @@ function mountApiRoutes(app: Express) {
   app.use("/api/service-catalog", serviceCatalogRoutes);
   app.use("/api/service-catalog", dynamicFormsRoutes);
   app.use("/api/requests", requestRoutes);
+  app.use("/api/written-requests", writtenRequestsRoutes);
   app.use("/api/contracts", contractRoutes);
   app.use("/api/tickets", ticketRoutes);
   mountPilotSupportRoutes(app);
@@ -189,6 +192,7 @@ function mountAdminApiRoutes(app: Express) {
   app.use("/api/admin/service-definitions", adminServiceDefinitionsRoutes);
   app.use("/api/admin/categories-tree", adminCategoriesTreeRoutes);
   app.use("/api/admin/orders", adminOrdersRoutes);
+  app.use("/api/admin/written-requests", adminWrittenRequestsRoutes);
   app.use("/api/admin/contracts", adminContractsRoutes);
   app.use("/api/admin/payments", adminPaymentsRoutes);
   app.use("/api/admin/chat", adminChatRoutes);

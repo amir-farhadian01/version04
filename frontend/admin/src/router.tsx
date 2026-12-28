@@ -10,6 +10,7 @@ const Users = lazy(() => import('./pages/Users'))
 const UserDetail = lazy(() => import('./pages/UserDetail'))
 const Kyc = lazy(() => import('./pages/Kyc'))
 const Orders = lazy(() => import('./pages/Orders'))
+const WrittenRequests = lazy(() => import('./pages/WrittenRequests'))
 const Contracts = lazy(() => import('./pages/Contracts'))
 const Payments = lazy(() => import('./pages/Payments'))
 const Media = lazy(() => import('./pages/Media'))
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
       { path: 'admin/users', element: <LazyPage><Users /></LazyPage> },
       { path: 'admin/users/:id', element: <LazyPage><UserDetail /></LazyPage> },
       { path: 'admin/kyc', element: <LazyPage><Kyc /></LazyPage> },
+      { path: 'admin/requests', element: <LazyPage><WrittenRequests /></LazyPage> },
       { path: 'admin/orders', element: <LazyPage><Orders /></LazyPage> },
       { path: 'admin/contracts', element: <LazyPage><Contracts /></LazyPage> },
       { path: 'admin/payments', element: <LazyPage><Payments /></LazyPage> },

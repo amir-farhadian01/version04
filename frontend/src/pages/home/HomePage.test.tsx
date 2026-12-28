@@ -33,7 +33,6 @@ function answer(values: { today?: unknown; news?: unknown[]; orders?: unknown[] 
   vi.mocked(api.get).mockImplementation(async (url: string) => {
     if (url === '/home/today') return { data: { data: values.today ?? full } }
     if (url === '/home/news') return { data: { data: values.news ?? [], total: 0 } }
-    if (url === '/service-catalog') return { data: { items: [{ id: 's1', name: 'Emergency Plumbing' }] } }
     if (url === '/orders/me') return { data: { items: values.orders ?? [] } }
     return { data: { data: [] } }
   })
@@ -136,12 +135,11 @@ it('keeps the list when the position is refused', async () => {
   expect(screen.getByText('Noodle House')).toBeInTheDocument()
 })
 
-it('starts a request from a job, with the service when the catalogue has it', async () => {
+it('starts a request from a job, and from something else', async () => {
   answer(); show()
-  await vi.waitFor(() => expect(screen.getByRole('link', { name: 'Plumber' })).toHaveAttribute('href', '/order/new?serviceId=s1'))
-  expect(screen.getByRole('link', { name: 'Car repair' })).toHaveAttribute('href', '/order/new')
+  expect(screen.getByRole('link', { name: 'Plumber' })).toHaveAttribute('href', '/request?job=plumber')
   fireEvent.click(screen.getByRole('link', { name: 'Something else' }))
-  expect(await screen.findByText('at /order/new')).toBeInTheDocument()
+  expect(await screen.findByText('at /request')).toBeInTheDocument()
 })
 
 it('answers a question', async () => {

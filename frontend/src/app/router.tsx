@@ -22,6 +22,7 @@ const Profile = lazy(() => import('../pages/customer/Profile'))
 const CustomerDashboard = lazy(() => import('../pages/customer/Dashboard'))
 const OrderWizard = lazy(() => import('../pages/order/OrderWizard'))
 const OrderDetail = lazy(() => import('../pages/order/OrderDetail'))
+const NewRequest = lazy(() => import('../pages/request/NewRequest'))
 const ServicesPage = lazy(() => import('../pages/services/ServicesPage'))
 const BusinessDashboard = lazy(() => import('../pages/business/BusinessDashboard'))
 const BusinessMessages = lazy(() => import('../pages/business/BusinessMessages'))
@@ -80,6 +81,7 @@ export const router = createBrowserRouter([
     errorElement: <ErrorBoundary />,
     children: [
       { path: '/', element: <HomePage /> },
+      { path: '/request', element: <NewRequest /> },
       { path: '/explore', element: <Explore /> },
       { path: '/services/:id', element: <ServiceLink /> },
       { path: '/biz/:id', element: <BusinessPage /> },
