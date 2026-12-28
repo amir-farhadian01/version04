@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Bell } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import api from '../../lib/api.js'
+import { onNoticesSeen } from '../../lib/noticesSeen.js'
 
 const CHECK_EVERY_MS = 60_000
 
@@ -22,9 +23,11 @@ export function NoticeBell({ onColor }: { onColor?: boolean }) {
     void check()
     const timer = setInterval(check, CHECK_EVERY_MS)
     document.addEventListener('visibilitychange', check)
+    const stopListening = onNoticesSeen(check)
     return () => {
       active = false
       clearInterval(timer)
+      stopListening()
       document.removeEventListener('visibilitychange', check)
     }
   }, [pathname])

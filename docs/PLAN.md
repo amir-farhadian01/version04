@@ -147,7 +147,7 @@ Done when: a business that was just approved receives the request of a customer 
 ## 27. کسب‌وکار از درخواست تازه باخبر شود — IN REVIEW
 Who: `backend`, `web`. After every search for a business, `lib/requestNotices.ts` tells each business that holds the request, once. The web shows a bell with the number of new notices, and a notice opens the request.
 Done when: a business sees a notice for each new request.
-Not done: it is seen only while the app is open, checked every minute. Email needs a service (Amir). The mobile app lists the notice, but it does not open the request.
+Not done: it is seen only while the app is open, checked every minute. Email needs a service (Amir). The mobile app lists the notice, but it does not open the request. `Notification` has no index on `userId` and `link`: add them with the next database change, before there are many notices.
 
 ## 28. درخواست برای کسب‌وکاری برود که مشتری انتخاب کرد — WAITING FOR AMIR
 Who: `backend`, `web`. The chosen business is not sent with the request. Touches `lib/matching/`, so Amir has to allow it.

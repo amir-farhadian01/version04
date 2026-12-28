@@ -117,13 +117,14 @@ function ReasonForm({ placeholder, confirmLabel, busyLabel, busy, reason, onReas
 }
 
 interface Props {
+  openedId?: string | null
   offers: ActiveOffer[]
   loading: boolean
   error: string | null
   onRefresh: () => void
 }
 
-export default function ActiveOffersTab({ offers, loading, error, onRefresh }: Props) {
+export default function ActiveOffersTab({ openedId, offers, loading, error, onRefresh }: Props) {
   const [actionState, setActionState] = useState<Record<string, OfferAction | undefined>>({})
   const [actionErrors, setActionErrors] = useState<Record<string, string | undefined>>({})
   /** The card whose reason is being written: a decline or, for a booking, a cancellation. */
@@ -219,12 +220,13 @@ export default function ActiveOffersTab({ offers, loading, error, onRefresh }: P
         return (
           <div
             key={offer.id}
+            aria-current={offer.id === openedId || undefined}
             style={{
               background: 'var(--card)',
               borderRadius: 14,
               padding: 14,
               margin: '8px 14px',
-              border: '1px solid var(--border)',
+              border: offer.id === openedId ? '2px solid var(--primary)' : '1px solid var(--border)',
               opacity: isExpired ? 0.6 : 1,
             }}
           >

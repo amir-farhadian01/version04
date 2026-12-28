@@ -151,10 +151,12 @@ it('opens a new request from its notice, and counts the notices as seen', async 
   mockedGet.mockResolvedValue({ data: [
     fixture({ id: 'n1', title: 'New request', link: '/business/w1/messages?order=o1' }),
     fixture({ id: 'n2', title: 'Old notice', link: '/dashboard', read: true }),
+    fixture({ id: 'n3', title: 'New quote', link: '/orders/o2/quotes', read: true }),
   ] })
   renderActivity()
   expect(await screen.findByRole('link', { name: /New request/ })).toHaveAttribute('href', '/business/w1/messages?order=o1')
-  expect(screen.getAllByRole('link')).toHaveLength(1)
+  expect(screen.getByRole('link', { name: /New quote/ })).toHaveAttribute('href', '/orders/o2')
+  expect(screen.getAllByRole('link')).toHaveLength(2)
   expect(screen.getAllByText('New')).toHaveLength(1)
   expect(api.put).toHaveBeenCalledWith('/notifications/read-all')
 })

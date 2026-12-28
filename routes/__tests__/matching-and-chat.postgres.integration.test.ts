@@ -9,6 +9,7 @@ import { signAccessToken } from '../../lib/jwt.js';
 import { autoMatchOffer, manualMatchOffer } from '../../lib/matching/orchestrator.js';
 import { replaceAttempt, roundRobinInviteOffer } from '../../lib/matching/roundRobin.js';
 import { OrderNotOpenError } from '../../lib/openOrder.js';
+import { expireStaleAttempts, tellBusinessesOfRequest } from '../../lib/requestNotices.js';
 import orderChatRoutes from '../orderChat.js';
 import orderContractsRoutes from '../orderContracts.js';
 
@@ -117,6 +118,33 @@ describePostgres('Looking for a business, and the order chat (PostgreSQL, opt-in
     const replaced = await order(quoting, OrderStatus.matching);
     expect((await replaceAttempt(replaced.id, 'other', new Date(Date.now() + 60_000))).reMatched).toBe(true);
     expect((await read(replaced.id)).matchAttempts).toMatchObject([{ status: MatchAttemptStatus.invited, packageId: quoting.pkg }]);
+  });
+
+  it('tells an invited business and its team once, not its clients, and nobody after a cancellation', async () => {
+    const business = await party(BookingMode.quote_first);
+    const [staff, client] = [crypto.randomUUID(), crypto.randomUUID()];
+    for (const [id, role] of [[staff, 'staff'], [client, 'client']] as const) {
+      await user(id, 'customer');
+      await prisma.companyUser.create({ data: { companyId: business.workspace, userId: id, role } });
+    }
+    const told = async (id: string) => (await prisma.notification.findMany({ where: { link: { endsWith: `order=${id}` } } })).map(({ userId }) => userId).sort();
+    const { id } = await order(business, OrderStatus.submitted);
+    await roundRobinInviteOffer(id);
+    await Promise.all([tellBusinessesOfRequest(id), tellBusinessesOfRequest(id)]);
+    expect(await told(id)).toEqual([business.provider, staff].sort());
+
+    // An invitation that ran out goes to the next business, which is told as well.
+    const next = await party(BookingMode.quote_first);
+    await prisma.providerServicePackage.update({ where: { id: next.pkg }, data: { serviceCatalogId: business.catalog } });
+    await prisma.offerMatchAttempt.updateMany({ where: { offerId: id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect(await expireStaleAttempts(id)).toEqual({ expiredCount: 1, replaced: 1 });
+    expect(await told(id)).toEqual([business.provider, staff, next.provider].sort());
+
+    const cancelled = await order(business, OrderStatus.submitted);
+    await roundRobinInviteOffer(cancelled.id);
+    await prisma.order.update({ where: { id: cancelled.id }, data: { status: OrderStatus.cancelled } });
+    await tellBusinessesOfRequest(cancelled.id);
+    expect(await told(cancelled.id)).toEqual([]);
   });
 
   it('invites a business once when two searches run together', async () => {

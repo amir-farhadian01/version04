@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../../lib/api'
+import { noticesSeen } from '../../lib/noticesSeen.js'
 
 /**
  * Contract of GET /api/notifications: a bare JSON array of the signed-in
@@ -95,13 +96,18 @@ type LoadState =
   | { status: 'ready'; items: NotificationItem[] }
 
 
-/** Notices of older versions point to pages that do not exist; only these open one. */
-const OPENS_A_PAGE = /^\/(orders|business)\/[^/]/
+/** The page a notice opens. Some notices point to pages the web does not have. */
+function pageOf(link: string | null | undefined): string | null {
+  // The offers of an order are on the page of the order.
+  const page = link?.replace(/^(\/orders\/[^/?]+)\/quotes$/, '$1')
+  return page && /^\/(orders\/[^/?]+|business\/[^/?]+(\/messages)?)(\?.*)?$/.test(page) ? page : null
+}
 
 function Row({ item, children }: { item: NotificationItem; children: ReactNode }) {
   const className = 'bg-nh-surface rounded-xl p-3 mb-[10px] border border-nh-border flex items-start gap-3'
-  return item.link && OPENS_A_PAGE.test(item.link)
-    ? <Link to={item.link} className={`${className} no-underline hover:border-nh-primary`}>{children}</Link>
+  const page = pageOf(item.link)
+  return page
+    ? <Link to={page} className={`${className} no-underline hover:border-nh-primary`}>{children}</Link>
     : <div className={className}>{children}</div>
 }
 
@@ -124,7 +130,9 @@ export default function Activity() {
         if (!active) return
         setState({ status: 'ready', items })
         // Seen now. The list keeps showing which ones were new.
-        if (items.some((item) => !item.read)) await api.put('/notifications/read-all').catch(() => undefined)
+        if (items.some((item) => !item.read)) {
+          await api.put('/notifications/read-all').then(noticesSeen, () => undefined)
+        }
       } catch (error) {
         if (!active) return
         const status = (error as { response?: { status?: number } }).response?.status

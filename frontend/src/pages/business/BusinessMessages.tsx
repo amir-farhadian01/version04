@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../../lib/api'
 import type { CancelledBy, TimeProposal } from '../../services/orders'
 import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav'
@@ -201,6 +201,8 @@ function toCompletedOrder(o: ProviderOrder): CompletedOrder {
 export default function BusinessMessages() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const navigate = useNavigate()
+  /** The request that a notice opened: it is shown first. */
+  const openedId = useSearchParams()[0].get('order')
   const [activeTab, setActiveTab] = useState<TabId>('active')
   const [orders, setOrders] = useState<ProviderOrder[]>([])
   const [loading, setLoading] = useState(true)
@@ -248,12 +250,14 @@ export default function BusinessMessages() {
 
   const refresh = () => fetchOrders()
   const inTab = orders.filter((order) => STATUSES[activeTab].includes(order.status))
+    .sort((a, b) => Number(b.id === openedId) - Number(a.id === openedId))
 
   const renderTabContent = () => {
     switch (activeTab) {
       case 'active':
         return (
           <ActiveOffersTab
+            openedId={openedId}
             offers={inTab}
             loading={loading}
             error={error}
