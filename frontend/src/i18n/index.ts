@@ -27,15 +27,8 @@ export const LANGUAGES: Record<Language, { name: string; locale: string; dir: 'l
 
 const isLanguage = (value: string): value is Language => Object.keys(LANGUAGES).includes(value)
 
-/** The first language of the device that the app has. */
-export function deviceLanguage(wanted: readonly string[] = navigator.languages ?? []): Language {
-  for (const tag of wanted) {
-    const [base, ...rest] = tag.toLowerCase().split('-')
-    if (base === 'zh' || base === 'yue') return rest.some((part) => ['hant', 'tw', 'hk', 'mo'].includes(part)) || (base === 'yue' && !rest.includes('hans')) ? 'zh-Hant' : 'zh-Hans'
-    if (isLanguage(base)) return base
-  }
-  return 'en'
-}
+/** What everybody sees until they choose another one themselves, whatever the language of the device. */
+export const DEFAULT_LANGUAGE: Language = 'en'
 
 const ZONE = 'America/Toronto'
 const dayKey = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: ZONE })
@@ -88,6 +81,6 @@ export function speak(language: Language) {
 
 export function useLanguage() {
   const chosen = useUiStore((state) => state.language)
-  const language = chosen && isLanguage(chosen) ? chosen : deviceLanguage()
+  const language = chosen && isLanguage(chosen) ? chosen : DEFAULT_LANGUAGE
   return useMemo(() => speak(language), [language])
 }

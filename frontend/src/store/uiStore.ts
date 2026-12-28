@@ -16,7 +16,7 @@ interface Notification {
 interface UiState {
   sidebarOpen: boolean
   theme: Theme
-  /** Null until the person chooses: the app follows the language of the device. */
+  /** Null until the person chooses: the app is in English. */
   language: Language | null
   notifications: Notification[]
   unreadCount: number

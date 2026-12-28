@@ -1,5 +1,7 @@
-import { expect, it } from 'vitest'
-import { deviceLanguage, LANGUAGES, neighbourhoodTime, speak, type Language } from '.'
+import { act, renderHook } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { useUiStore } from '../store/uiStore.js'
+import { LANGUAGES, neighbourhoodTime, speak, useLanguage, type Language } from '.'
 import { en } from './en'
 
 const holes = (words: string) => (words.match(/\{\w+\}/g) ?? []).sort()
@@ -12,15 +14,14 @@ it.each(Object.keys(LANGUAGES) as Language[])('%s has every word, with the same 
   }
 })
 
-it('takes the first language of the device that the app has', () => {
-  expect(deviceLanguage(['de-DE', 'fa-IR', 'en'])).toBe('fa')
-  expect(deviceLanguage(['zh-CN'])).toBe('zh-Hans')
-  expect(deviceLanguage(['zh-TW'])).toBe('zh-Hant')
-  expect(deviceLanguage(['zh-Hant-CA'])).toBe('zh-Hant')
-  expect(deviceLanguage(['yue'])).toBe('zh-Hant')
-  expect(deviceLanguage(['fr-CA'])).toBe('fr')
-  expect(deviceLanguage(['constructor'])).toBe('en')
-  expect(deviceLanguage([])).toBe('en')
+it('is English until the person chooses, whatever the device speaks', () => {
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fa-IR'])
+  useUiStore.setState({ language: null })
+  const { result } = renderHook(() => useLanguage())
+  expect(result.current).toMatchObject({ language: 'en', dir: 'ltr' })
+  act(() => useUiStore.setState({ language: 'fa' }))
+  expect(result.current).toMatchObject({ language: 'fa', dir: 'rtl' })
+  act(() => useUiStore.setState({ language: null }))
 })
 
 it('writes the day of the neighbourhood, in the calendar people use here', () => {
