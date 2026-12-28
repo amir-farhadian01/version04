@@ -186,6 +186,7 @@ describePostgres('A new business, from sign-up to its first booking (PostgreSQL,
     expect(made.status).toBe(201);
     expect((await as('customer', 'get', `/contracts/${made.body.id}`)).status).toBe(200);
     expect((await as('stranger', 'get', `/contracts/${made.body.id}`)).status).toBe(404);
-    expect((await as('stranger', 'put', `/contracts/${made.body.id}/status`, { status: 'confirmed' })).status).toBe(404);
+    expect((await as('stranger', 'put', `/contracts/${made.body.id}/status`, { status: 'in_progress' })).status).toBe(404);
+    expect((await as('customer', 'put', `/contracts/${made.body.id}/status`, { status: 'confirmed' })).status).toBe(403);
   });
 });

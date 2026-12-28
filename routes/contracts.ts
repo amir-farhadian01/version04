@@ -111,6 +111,8 @@ router.put('/:id/sign', authenticate, async (req: AuthRequest, res: Response) =>
 // PUT /api/contracts/:id/status
 router.put('/:id/status', authenticate, async (req: AuthRequest, res: Response) => {
   const { status, checkInTime, checkOutTime } = req.body;
+  // Only the signatures of both people confirm a contract (`/sign`).
+  if (status === 'confirmed' && !isStaff(req.user!.role)) return res.status(403).json({ error: 'Both people have to sign' });
   try {
     const contract = await prisma.contract.findUnique({ where: { id: req.params.id }, select: { customerId: true, providerId: true } });
     if (!mayUse(req.user!, contract)) return res.status(404).json({ error: 'Not found' });

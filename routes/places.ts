@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
-import { placeSearchLimiter, searchPlace } from '../lib/placeSearch.js';
+import { placeSearchLimiter, searchPlace, waitForSlot } from '../lib/placeSearch.js';
 import { getGoogleMapsComponents, getGoogleMapsServerKey } from '../lib/googleMapsConfig.js';
 import {
   setUserLocation,
@@ -43,6 +43,7 @@ router.get('/current-location', async (req: AuthRequest, res: Response) => {
       nomUrl.searchParams.set('format', 'json');
       nomUrl.searchParams.set('addressdetails', '1');
 
+      await waitForSlot();
       const nomRes = await fetch(nomUrl, {
         headers: { 'User-Agent': 'NeighborlyApp/1.0 (local-dev)' },
       });

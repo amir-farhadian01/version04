@@ -25,7 +25,8 @@ export const placeSearchLimiter = rateLimit({
   handler: (_req, res) => { res.status(429).json({ error: 'Too many searches. Please wait a minute.' }); },
 });
 
-async function waitForSlot(): Promise<void> {
+/** Every request to OpenStreetMap waits here first. Throws when too many wait already. */
+export async function waitForSlot(): Promise<void> {
   const now = Date.now();
   const slot = Math.max(now, nextSlot);
   if (slot - now > LONGEST_WAIT_MS) throw new Error('too many place searches at once');

@@ -64,3 +64,6 @@ uploads/
 # Playwright / UI verification screenshots
 screenshots/
 backups/
+
+# Copies that a local Redis writes
+*.rdb

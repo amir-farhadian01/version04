@@ -130,7 +130,7 @@ function Step({ done, number, title, text, to }: { done: boolean; number: number
 
 const OPEN = 'mt-5 flex min-h-12 items-center justify-center rounded-nh-btn bg-nh-primary text-base font-bold text-white no-underline hover:bg-nh-primary-hover'
 
-function NextSteps({ business }: { business: MyBusiness }) {
+function NextSteps({ business, onStart }: { business: MyBusiness; onStart: () => void }) {
   const waiting = !business.verified && business.review === 'pending'
   const again = business.review === 'rejected' || business.review === 'resubmit_requested'
   const review = business.verified ? 'Verified.'
@@ -142,6 +142,7 @@ function NextSteps({ business }: { business: MyBusiness }) {
       <>
         <p className="mb-4 text-base text-nh-text-secondary">You work at {business.name}.</p>
         <Link to={`/business/${business.id}`} className={OPEN}>Open {business.name}</Link>
+        <button type="button" onClick={onStart} className="mt-3 min-h-12 w-full rounded-nh-btn border border-nh-border-elevated text-base font-bold text-nh-primary">Start your own business</button>
       </>
     )
   }
@@ -164,6 +165,7 @@ function NextSteps({ business }: { business: MyBusiness }) {
 export default function UpgradeToBusiness() {
   const refreshUser = useAuthStore((state) => state.refreshUser)
   const [business, setBusiness] = useState<MyBusiness | null>(null)
+  const [starting, setStarting] = useState(false)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
 
   const load = useCallback(async () => {
@@ -178,7 +180,7 @@ export default function UpgradeToBusiness() {
 
   return (
     <div className="mx-auto w-full max-w-xl px-[18px] pb-10 pt-5">
-      <h1 className="mb-2 text-2xl font-extrabold text-nh-text">{business ? 'My business' : 'Start your business'}</h1>
+      <h1 className="mb-2 text-2xl font-extrabold text-nh-text">{business && !starting ? 'My business' : 'Start your business'}</h1>
       {state === 'loading' && <p role="status" className="text-base text-nh-text-secondary">Loading…</p>}
       {state === 'error' && (
         <div role="alert" className="text-base text-nh-text">
@@ -186,10 +188,10 @@ export default function UpgradeToBusiness() {
           <button type="button" onClick={() => { setState('loading'); void load() }} className="min-h-11 font-bold text-nh-primary">Try again</button>
         </div>
       )}
-      {state === 'ready' && (business
-        ? <NextSteps business={business} />
+      {state === 'ready' && (business && !starting
+        ? <NextSteps business={business} onStart={() => setStarting(true)} />
         // The account then belongs to a business, which opens the business pages.
-        : <BusinessForm onCreated={async () => { await refreshUser(); await load() }} />)}
+        : <BusinessForm onCreated={async () => { await refreshUser(); await load(); setStarting(false) }} />)}
     </div>
   )
 }

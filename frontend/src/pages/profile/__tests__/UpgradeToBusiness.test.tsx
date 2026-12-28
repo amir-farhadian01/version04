@@ -47,11 +47,13 @@ describe('UpgradeToBusiness', () => {
     expect(screen.getByText(/Choose where you work/)).toBeInTheDocument()
     expect(api.post).not.toHaveBeenCalled()
   })
-  it('does not offer a second business to somebody who works in one', async () => {
+  it('shows somebody who works in a business that one first, and lets them start their own', async () => {
     workspaces = [{ id: 'w9', name: 'Employer', isOwner: false, role: 'staff' }]
     open()
     expect(await screen.findByRole('link', { name: 'Open Employer' })).toHaveAttribute('href', '/business/w9')
     expect(screen.queryByLabelText('Name of your business')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Start your own business' }))
+    expect(screen.getByLabelText('Name of your business')).toBeInTheDocument()
   })
   it.each([['booking', false], ['direct_booking', true]])('counts a service saved as %s: %s', async (bookingMode, counts) => {
     workspaces = [{ id: 'w1', name: 'Clean Co', isOwner: true }]
