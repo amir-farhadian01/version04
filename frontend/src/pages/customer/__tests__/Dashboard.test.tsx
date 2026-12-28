@@ -236,7 +236,7 @@ describe('CustomerDashboard', () => {
 
     renderDashboard()
 
-    expect(await screen.findByText('As soon as possible, CAD 149.00')).toBeInTheDocument()
+    expect(await screen.findByText('As soon as possible · $149.00')).toBeInTheDocument()
     expect(screen.queryByText(/completed|remaining/)).toBeNull()
   })
 
@@ -269,7 +269,7 @@ describe('CustomerDashboard', () => {
       expect(screen.getByText('$50.00')).toBeInTheDocument()
     })
 
-    expect(screen.getByText('CAPTURED')).toBeInTheDocument()
+    expect(screen.getByText('Received')).toBeInTheDocument()
   })
 
   it('shows payment status with correct color class', async () => {
@@ -289,10 +289,10 @@ describe('CustomerDashboard', () => {
     renderDashboard()
 
     await waitFor(() => {
-      expect(screen.getByText('CAPTURED')).toBeInTheDocument()
+      expect(screen.getByText('Received')).toBeInTheDocument()
     })
 
-    const paymentBadge = screen.getByText('CAPTURED')
+    const paymentBadge = screen.getByText('Received')
     expect(paymentBadge.className).toContain('bg-nh-success/20')
     expect(paymentBadge.className).toContain('text-nh-success')
   })

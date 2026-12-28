@@ -57,23 +57,23 @@ it('starts from the earlier order, asks for a new time and sends the request wit
   expect(screen.getByText(/Extras: Windows/)).toBeInTheDocument()
   expect(screen.getByLabelText(/^Description/)).toHaveValue(rebooking.description)
   await click('Continue')
-  expect(screen.getByLabelText(/Service Address/)).toHaveValue(rebooking.address)
+  expect(screen.getByLabelText(/Service address/)).toHaveValue(rebooking.address)
   await click('Continue')
-  expect(screen.getByText('Please select a preferred date and time')).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText(/Preferred Date/), { target: { value: '2036-01-08T12:00' } })
+  expect(screen.getByText('Choose a date and time.')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText(/Preferred date/), { target: { value: '2036-01-08T12:00' } })
   await click('Continue')
-  expect(screen.getByText('Price today: Fast: CAD 95.00')).toBeInTheDocument()
+  expect(screen.getByText('Price today: Fast: $95.00')).toBeInTheDocument()
   expect(screen.getByText(/Quick Fix is asked first/)).toBeInTheDocument()
   expect(screen.getByLabelText(/Budget/)).toHaveValue(null)
   expect(post).not.toHaveBeenCalled()
 
-  await click('Submit Order')
+  await click('Send order')
   expect(await screen.findByText('ORDER_PAGE', undefined, { timeout: 3000 })).toBeInTheDocument()
   expect(post.mock.calls).toEqual([
     ['/orders/order-1/reorder', {}],
     ['/orders/draft/order-2/submit', {
       description: rebooking.description, address: rebooking.address, urgency: 'standard',
-      scheduleFlexibility: 'specific', scheduledAt: new Date('2036-01-08T12:00').toISOString(),
+      scheduleFlexibility: 'specific', scheduledAt: '2036-01-08T17:00:00.000Z',
       answers: { size: 'l', rooms: '3', extras: ['w'] }, photos: [photo],
     }],
   ])
@@ -85,13 +85,13 @@ it('sends the same draft again when the answer was lost', async () => {
   open()
   await screen.findByLabelText(/Size/)
   await click('Continue')
-  fireEvent.change(screen.getByLabelText(/Preferred Date/), { target: { value: '2036-01-08T12:00' } })
+  fireEvent.change(screen.getByLabelText(/Preferred date/), { target: { value: '2036-01-08T12:00' } })
   await click('Continue')
   post.mockResolvedValueOnce({ data: { data: { id: 'order-2' } } }).mockRejectedValueOnce(new Error('Network Error'))
-  await click('Submit Order')
-  expect(await screen.findByText('Network Error')).toBeInTheDocument()
+  await click('Send order')
+  expect(await screen.findByText('Your order was not sent. Try again.')).toBeInTheDocument()
   post.mockRejectedValueOnce(Object.assign(new Error('409'), { response: { status: 409, data: { order: { id: 'order-2' } } } }))
-  await click('Submit Order')
+  await click('Send order')
   expect(await screen.findByText('ORDER_PAGE', undefined, { timeout: 3000 })).toBeInTheDocument()
   expect(post.mock.calls.map(([url]) => url)).toEqual(['/orders/order-1/reorder', '/orders/draft/order-2/submit', '/orders/draft/order-2/submit'])
 })
@@ -100,18 +100,18 @@ it('drops the earlier place on the map with another address', async () => {
   open()
   await screen.findByLabelText(/Size/)
   await click('Continue')
-  fireEvent.change(screen.getByLabelText(/Service Address/), { target: { value: '2 Other St, Toronto' } })
-  fireEvent.change(screen.getByLabelText(/Preferred Date/), { target: { value: '2036-01-08T12:00' } })
+  fireEvent.change(screen.getByLabelText(/Service address/), { target: { value: '2 Other St, Toronto' } })
+  fireEvent.change(screen.getByLabelText(/Preferred date/), { target: { value: '2036-01-08T12:00' } })
   await click('Continue')
-  await click('Submit Order')
+  await click('Send order')
   await waitFor(() => expect(post).toHaveBeenLastCalledWith('/orders/draft/order-2/submit',
     expect.objectContaining({ address: '2 Other St, Toronto', locationLat: null, locationLng: null })))
 })
 
 it.each([
-  [{ business: { name: 'Quick Fix', askedFirst: false, package: null } }, 'Price today: From CAD 80.00', /Quick Fix can no longer be booked/],
-  [{ business: { ...rebooking.business, askedFirst: false } }, 'Price today: Fast: CAD 95.00', /Quick Fix can be one of them/],
-  [{ business: null }, 'Price today: From CAD 80.00', /goes to the businesses that offer this service/],
+  [{ business: { name: 'Quick Fix', askedFirst: false, package: null } }, 'Price today: From $80.00', /Quick Fix can no longer be booked/],
+  [{ business: { ...rebooking.business, askedFirst: false } }, 'Price today: Fast: $95.00', /Quick Fix can be one of them/],
+  [{ business: null }, 'Price today: From $80.00', /goes to the businesses that offer this service/],
 ])('says who gets the request and what it costs: %#', async (over, price, text) => {
   open({ ...rebooking, ...over })
   expect(await screen.findByText(price)).toBeInTheDocument()
@@ -119,7 +119,7 @@ it.each([
 })
 
 it('says why an order cannot be booked again', async () => {
-  open(Object.assign(new Error('409'), { response: { data: { error: 'This service is no longer offered. Choose another service.' } } }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('This service is no longer offered.')
+  open(Object.assign(new Error('409'), { response: { data: { code: 'SERVICE_UNAVAILABLE', error: 'Text of the server.' } } }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('This service cannot be booked right now.')
   expect(screen.getByRole('link', { name: 'Choose a service' })).toBeInTheDocument()
 })

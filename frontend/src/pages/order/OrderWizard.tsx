@@ -3,7 +3,8 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { OrderDraft } from '../../services/orderDraft.js';
 import { loadDraft, saveDraftLocally, startAutoSave } from '../../services/orderDraft.js';
-import { apiErrorMessage } from '../../lib/apiError.js';
+import { useLanguage } from '../../i18n/index.js';
+import { orderErrorWord } from '../../lib/orderErrorWord.js';
 import { useAuthStore } from '../../store/authStore.js';
 import { getRebooking, rebookingDraft, rebookingText, type Rebooking } from '../../services/rebooking.js';
 import CategoryStep from './steps/CategoryStep.js';
@@ -14,10 +15,10 @@ import ReviewStep from './steps/ReviewStep.js';
 const TOTAL_STEPS = 4;
 
 const STEP_LABELS = [
-  { step: 1, label: 'Category' },
-  { step: 2, label: 'Details' },
-  { step: 3, label: 'Location' },
-  { step: 4, label: 'Review' },
+  { step: 1, label: 'order.wCategory' },
+  { step: 2, label: 'order.tabDetails' },
+  { step: 3, label: 'order.wLocation' },
+  { step: 4, label: 'order.wReview' },
 ] as const;
 
 interface PreselectedInfo {
@@ -39,6 +40,7 @@ export default function OrderWizard() {
 
 /** A new request that starts from a finished or cancelled order. */
 function RebookWizard({ orderId }: { orderId: string }) {
+  const { t } = useLanguage();
   const { data, error } = useQuery({
     queryKey: ['rebooking', orderId], queryFn: () => getRebooking(orderId), retry: false, gcTime: 0, staleTime: Infinity,
   });
@@ -47,27 +49,29 @@ function RebookWizard({ orderId }: { orderId: string }) {
     <div className="min-h-screen bg-nh-bg p-6 text-center text-sm text-nh-text">
       {error ? (
         <div role="alert" className="space-y-3">
-          <p>{apiErrorMessage(error, 'Could not load your earlier order. Try again.')}</p>
-          <Link to="/explore" className="text-nh-primary underline">Choose a service</Link>
+          <p>{t(orderErrorWord(error, 'order.rbFailed'))}</p>
+          <Link to="/explore" className="text-nh-primary underline">{t('order.chooseService')}</Link>
         </div>
-      ) : <p role="status">Loading your earlier order…</p>}
+      ) : <p role="status">{t('order.rbLoading')}</p>}
     </div>
   );
 }
 
 function RebookingCard({ rebooking }: { rebooking: Rebooking }) {
-  const { price, text } = rebookingText(rebooking);
+  const { t, money } = useLanguage();
+  const { price, text } = rebookingText(rebooking, { t, money });
   return (
     <div className="mb-4 bg-nh-primary/10 border border-nh-primary/30 rounded-xl p-4 space-y-1 text-base text-nh-text">
-      <h1 className="text-2xl font-extrabold">Book {rebooking.serviceName} again</h1>
-      {price && <p className="font-medium text-nh-primary">Price today: {price}</p>}
+      <h1 className="text-2xl font-extrabold">{t('order.rbTitle', { name: rebooking.serviceName })}</h1>
+      {price && <p className="font-medium text-nh-primary">{t('order.rbPrice', { price })}</p>}
       <p>{text}</p>
-      <p className="text-nh-text-secondary">Check your earlier answers and choose a new time.</p>
+      <p className="text-nh-text-secondary">{t('order.rbNote')}</p>
     </div>
   );
 }
 
 function Wizard({ rebooking }: { rebooking?: Rebooking }) {
+  const { t, money, number } = useLanguage();
   const [searchParams] = useSearchParams();
   const preselectedServiceId = searchParams.get('serviceId') ?? undefined;
   const preselectedPackageId = searchParams.get('packageId') ?? undefined;
@@ -261,7 +265,7 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
         {preselectedLoading && (
           <div className="mb-4 bg-nh-surface border border-nh-border rounded-lg p-8 flex items-center justify-center">
             <div className="animate-spin h-6 w-6 border-2 border-nh-primary border-t-transparent rounded-full" />
-            <span className="ml-3 text-sm text-nh-text-secondary">Loading service details...</span>
+            <span className="ms-3 text-sm text-nh-text-secondary">{t('order.wLoading')}</span>
           </div>
         )}
 
@@ -279,11 +283,11 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
                 <div className="mt-1 text-base text-nh-text-secondary">{selected.categoryName}</div>
               )}
               {selected.businessName && (
-                <div className="text-base text-nh-text-secondary">by {selected.businessName}</div>
+                <div className="text-base text-nh-text-secondary">{t('order.by', { name: selected.businessName })}</div>
               )}
               {selected.price !== undefined && selected.price > 0 && (
                 <div className="mt-1 text-xl font-bold text-nh-text">
-                  {preselectedPackageId ? '' : 'From '}${selected.price}
+                  {preselectedPackageId ? money(selected.price) : t('order.from', { price: money(selected.price) })}
                 </div>
               )}
             </div>
@@ -293,7 +297,7 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
         {/* How far the request is */}
         <div className="mb-7">
           <p className="mb-2 text-base font-bold text-nh-text">
-            Step {currentStep} of {TOTAL_STEPS}: {STEP_LABELS[currentStep - 1].label}
+            {t('order.step', { n: number(currentStep), total: number(TOTAL_STEPS), name: t(STEP_LABELS[currentStep - 1].label) })}
           </p>
           <div aria-hidden="true" className="flex gap-1.5">
             {STEP_LABELS.map(({ step }) => (
@@ -308,7 +312,7 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
             <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
             </svg>
-            Draft saved
+            {t('order.draftSaved')}
           </div>
         )}
 

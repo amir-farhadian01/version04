@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLanguage } from '../../../i18n/index.js';
 import api from '../../../lib/api.js';
 import { NHCard } from '../../../components/ui/NHCard.js';
 import { NHButton } from '../../../components/ui/NHButton.js';
@@ -18,9 +19,10 @@ interface CategoryStepProps {
 }
 
 export default function CategoryStep({ draft, onUpdate, onNext }: CategoryStepProps) {
+  const { t } = useLanguage();
   const [tree, setTree] = useState<CategoryNode[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -31,9 +33,9 @@ export default function CategoryStep({ draft, onUpdate, onNext }: CategoryStepPr
         if (!cancelled) {
           setTree(Array.isArray(res.data) ? res.data : []);
         }
-      } catch (err: unknown) {
+      } catch {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load categories');
+          setError(true);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -72,17 +74,17 @@ export default function CategoryStep({ draft, onUpdate, onNext }: CategoryStepPr
             if (hasChildren) toggleExpand(node.id);
             else selectCategory(node);
           }}
-          className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors rounded-xl ${
+          className={`w-full flex items-center gap-3 px-4 py-3 text-start transition-colors rounded-xl ${
             isSelected
               ? 'bg-nh-primary/15 border border-nh-primary/30'
               : 'hover:bg-nh-surface-elevated border border-transparent'
           }`}
-          style={{ paddingLeft: `${16 + depth * 20}px` }}
+          style={{ paddingInlineStart: `${16 + depth * 20}px` }}
         >
           {hasChildren ? (
             <svg
               className={`h-4 w-4 text-nh-text-muted transition-transform shrink-0 ${
-                isExpanded ? 'rotate-90' : ''
+                isExpanded ? 'rotate-90' : 'rtl:rotate-180'
               }`}
               viewBox="0 0 24 24"
               fill="none"
@@ -98,7 +100,7 @@ export default function CategoryStep({ draft, onUpdate, onNext }: CategoryStepPr
           <span className="text-base text-nh-text">{node.name}</span>
           {!hasChildren && (
             <svg
-              className="ml-auto h-4 w-4 text-nh-text-muted shrink-0"
+              className="ms-auto h-4 w-4 rtl:rotate-180 text-nh-text-muted shrink-0"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -132,9 +134,9 @@ export default function CategoryStep({ draft, onUpdate, onNext }: CategoryStepPr
     return (
       <NHCard>
         <div className="p-6 text-center">
-          <p className="text-base text-nh-danger mb-3">{error}</p>
+          <p className="text-base text-nh-danger mb-3">{t('order.catFailed')}</p>
           <NHButton variant="secondary" size="sm" onClick={() => window.location.reload()}>
-            Retry
+            {t('today.tryAgain')}
           </NHButton>
         </div>
       </NHCard>
@@ -144,21 +146,21 @@ export default function CategoryStep({ draft, onUpdate, onNext }: CategoryStepPr
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="mb-1 text-2xl font-extrabold text-nh-text">Select a Category</h2>
+        <h2 className="mb-1 text-2xl font-extrabold text-nh-text">{t('order.catTitle')}</h2>
         <p className="text-base text-nh-text-secondary">
-          Choose the category that best describes your service need
+          {t('order.catNote')}
         </p>
       </div>
       {draft.categoryId && (
         <p className="text-sm text-nh-primary">
-          Selected: {draft.categoryName ?? draft.categoryId}
+          {t('order.catSelected', { name: draft.categoryName ?? draft.categoryId })}
         </p>
       )}
       <NHCard>
         <div className="divide-y divide-nh-border">
           {tree.length === 0 ? (
             <div className="p-6 text-center text-base text-nh-text-muted">
-              No categories available
+              {t('order.catNone')}
             </div>
           ) : (
             tree.map((node) => renderNode(node, 0))

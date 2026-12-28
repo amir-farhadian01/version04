@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
-import { orderStatusLabel } from './orderStatus'
+import { orderStatusWord } from './orderStatus'
 
 it('speaks to the side that reads it', () => {
-  expect(orderStatusLabel('matched')).toBe('Needs your answer')
-  expect(orderStatusLabel('matched', 'business')).toBe('Waiting for the customer')
-  expect(orderStatusLabel('disputed')).toBe('Under review')
-  expect(orderStatusLabel('expired')).toBe('Expired')
+  expect(orderStatusWord('matched')).toBe('booking.answer')
+  expect(orderStatusWord('matched', 'business')).toBe('order.stWaiting')
+  expect(orderStatusWord('disputed')).toBe('order.stDisputed')
+  expect(orderStatusWord('expired')).toBe('order.stExpired')
 })

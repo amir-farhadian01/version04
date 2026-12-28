@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { useLanguage, type WordKey } from '../../i18n';
 import { getMyOrders } from '../../services/orders';
 import type { OrderListItem, OrderStatus } from '../../services/orders';
-import { bookingTime } from '../../lib/bookingTime';
-import { ACTIVE_STATUSES, PAST_STATUSES, orderStatusLabel } from '../../lib/orderStatus';
+import { ACTIVE_STATUSES, PAST_STATUSES, orderStatusWord } from '../../lib/orderStatus';
 import { useTabVisibility } from '../../hooks/useVisibilityAwarePolling.js';
 
 // ─── Status Badge Config ─────────────────────────────────────────────────────
@@ -32,12 +32,15 @@ const PAYMENT_STATUS_COLORS: Record<string, string> = {
   FAILED: 'bg-nh-danger/20 text-nh-danger',
 };
 
+const PAYMENT_WORDS: Record<string, WordKey> = { PENDING: 'order.payPending', CAPTURED: 'order.payCaptured', REFUNDED: 'order.payRefunded', FAILED: 'order.payFailed' };
+
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 export default function CustomerDashboard() {
+  const { t, number } = useLanguage();
   const [orders, setOrders] = useState<OrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const isTabVisible = useTabVisibility();
 
   // Asked for apart, so that many past orders never push an active one off the page.
@@ -48,9 +51,9 @@ export default function CustomerDashboard() {
         getMyOrders({ status: PAST_STATUSES, pageSize: 50 }),
       ]);
       setOrders([...new Map([...active.items, ...past.items].map((order) => [order.id, order])).values()]);
-      setError(null);
-    } catch (err) {
-      setError('Failed to load orders');
+      setError(false);
+    } catch {
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -70,7 +73,7 @@ export default function CustomerDashboard() {
     return (
       <div className="flex items-center justify-center h-64" role="status">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-nh-primary" />
-        <span className="sr-only">Loading...</span>
+        <span className="sr-only">{t('order.loading')}</span>
       </div>
     );
   }
@@ -78,12 +81,12 @@ export default function CustomerDashboard() {
   if (error) {
     return (
       <div className="text-center py-12">
-        <p className="text-nh-danger mb-4">{error}</p>
+        <p className="text-nh-danger mb-4">{t('order.listFailed')}</p>
         <button
           onClick={fetchOrders}
           className="text-nh-primary hover:underline focus:outline-none"
         >
-          Try again
+          {t('today.tryAgain')}
         </button>
       </div>
     );
@@ -94,13 +97,13 @@ export default function CustomerDashboard() {
 
   return (
     <div className="mx-auto max-w-4xl px-5 py-6">
-      <h1 className="mb-6 text-[36px] font-extrabold leading-tight text-nh-text">My orders</h1>
+      <h1 className="mb-6 text-[36px] font-extrabold leading-tight text-nh-text">{t('order.mine')}</h1>
 
       {/* Active Orders */}
       {activeOrders.length > 0 && (
         <section className="mb-8">
           <h2 className="mb-1 text-xl font-bold text-nh-text">
-            Active ({activeOrders.length})
+            {t('order.active', { n: number(activeOrders.length) })}
           </h2>
           <div>
             {activeOrders.map((order) => (
@@ -114,7 +117,7 @@ export default function CustomerDashboard() {
       {pastOrders.length > 0 && (
         <section>
           <h2 className="mb-1 text-xl font-bold text-nh-text">
-            Past orders
+            {t('order.past')}
           </h2>
           <div>
             {pastOrders.map((order) => (
@@ -127,13 +130,13 @@ export default function CustomerDashboard() {
       {/* Empty State */}
       {orders.length === 0 && (
         <div className="text-center py-16">
-          <h2 className="mb-2 text-xl font-bold text-nh-text">No orders yet</h2>
-          <p className="text-nh-text-secondary mb-6">Pick a service and send your first request.</p>
+          <h2 className="mb-2 text-xl font-bold text-nh-text">{t('order.none')}</h2>
+          <p className="text-nh-text-secondary mb-6">{t('order.noneNote')}</p>
           <Link
             to="/"
             className="inline-block bg-nh-primary text-white rounded-nh-btn px-6 py-3.5 text-base font-bold no-underline hover:bg-nh-primary-hover"
           >
-            See services
+            {t('order.seeServices')}
           </Link>
         </div>
       )}
@@ -144,11 +147,12 @@ export default function CustomerDashboard() {
 // ─── Order Card ──────────────────────────────────────────────────────────────
 
 function OrderCard({ order, compact = false }: { order: OrderListItem; compact?: boolean }) {
+  const { t, money, bookingTime, fullDate } = useLanguage();
   const statusColors = STATUS_COLORS[order.status] ?? {
     bg: 'bg-nh-surface-elevated',
     text: 'text-nh-text-muted',
   };
-  const statusLabel = orderStatusLabel(order.status);
+  const statusLabel = t(orderStatusWord(order.status));
 
   return (
     <Link
@@ -160,7 +164,7 @@ function OrderCard({ order, compact = false }: { order: OrderListItem; compact?:
           <h3
             className={`font-bold leading-snug text-nh-text ${compact ? 'text-base' : 'text-xl'}`}
           >
-            {order.serviceCatalog?.name || 'Service Order'}
+            {order.serviceCatalog?.name || t('order.service')}
           </h3>
           {order.matchedSummary?.workspace?.name && (
             <p className="mt-1 text-base text-nh-text-secondary">
@@ -169,19 +173,19 @@ function OrderCard({ order, compact = false }: { order: OrderListItem; compact?:
           )}
           {compact ? (
             <p className="mt-0.5 text-sm text-nh-text-secondary">
-              {new Date(order.createdAt).toLocaleDateString('en-US', { dateStyle: 'medium' })}
+              {fullDate(new Date(order.createdAt))}
             </p>
           ) : (
             <p className="text-base text-nh-text-secondary">
               {bookingTime(order.scheduledAt, order.scheduleFlexibility)}
-              {order.matchedSummary && `, ${order.matchedSummary.package.currency} ${order.matchedSummary.package.finalPrice.toFixed(2)}`}
+              {order.matchedSummary && ` · ${money(order.matchedSummary.package.finalPrice, order.matchedSummary.package.currency)}`}
             </p>
           )}
           {order.status === 'matched' && (
-            <p className="text-sm text-nh-text mt-1">Open it to accept this business or look for another.</p>
+            <p className="text-sm text-nh-text mt-1">{t('order.openIt')}</p>
           )}
         </div>
-        <div className="ml-3 flex flex-col items-end gap-1">
+        <div className="ms-3 flex flex-col items-end gap-1">
           <span
             className={`rounded-md px-2.5 py-1 text-sm font-bold ${statusColors.bg} ${statusColors.text}`}
           >
@@ -193,21 +197,21 @@ function OrderCard({ order, compact = false }: { order: OrderListItem; compact?:
       {/* Payment Info */}
       {!compact && order.payment && (
         <div className="mt-3 pt-3 border-t border-nh-border">
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-nh-text-secondary">Payment:</span>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-nh-text-secondary">{t('order.payment')}</span>
             <span className="font-medium text-nh-text">
-              ${(order.payment.amount / 100).toFixed(2)}
+              {money(order.payment.amount / 100)}
             </span>
             <span
               className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                 PAYMENT_STATUS_COLORS[order.payment.status] ?? 'bg-nh-surface-elevated text-nh-text-muted'
               }`}
             >
-              {order.payment.status}
+              {PAYMENT_WORDS[order.payment.status] ? t(PAYMENT_WORDS[order.payment.status]) : order.payment.status}
             </span>
             {order.payment.escrowReleaseAt && (
               <span className="text-xs text-nh-text-muted">
-                Escrow release: {new Date(order.payment.escrowReleaseAt).toLocaleDateString()}
+                {t('order.escrow', { date: fullDate(new Date(order.payment.escrowReleaseAt)) })}
               </span>
             )}
           </div>

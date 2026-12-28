@@ -67,7 +67,7 @@ describe('OrderWizard entry', () => {
   it('says that the price of a service is only the lowest one', async () => {
     globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ id: 'svc-1', name: 'Cleaning', price: 55 })))
     renderWizard('?serviceId=svc-1')
-    expect(await screen.findByText('From $55')).toBeDefined()
+    expect(await screen.findByText('From $55.00')).toBeDefined()
   })
 
   it('does not name a new choice after the one that was saved', async () => {

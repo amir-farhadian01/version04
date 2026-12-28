@@ -26,7 +26,7 @@ it('offers a sent contract for approval although the order has no approved versi
   const show = (customerId: string) => render(<QueryClientProvider client={new QueryClient()}><OrderContractTab orderId="order-1" order={{ id: 'order-1', customerId, status: 'contracted' } as never} /></QueryClientProvider>)
   const page = show('customer-fixture')
   expect(await screen.findByText('First agreement')).toBeTruthy()
-  expect(screen.getByText('CAD 79.00')).toBeTruthy()
+  expect(screen.getByText('$79.00')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
   page.unmount()
   show('somebody-else')

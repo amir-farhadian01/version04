@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
+import { useLanguage } from '../../../i18n/index.js';
 import api from '../../../lib/api.js';
 import { NHCard } from '../../../components/ui/NHCard.js';
 import { NHButton } from '../../../components/ui/NHButton.js';
@@ -21,6 +22,7 @@ interface DetailsStepProps {
 }
 
 const MIN_DESC_LENGTH = 20;
+const MAX_DESC_LENGTH = 2000;
 const MAX_PHOTOS = 5;
 
 /** An answer of an earlier order in words. */
@@ -30,19 +32,17 @@ function answerText(value: unknown, options: QuestionnaireField['options']): str
 }
 
 export default function DetailsStep({ draft, onUpdate, onNext, onBack }: DetailsStepProps) {
+  const { t, number } = useLanguage();
   const [description, setDescription] = useState(draft.description ?? '');
   const [photos, setPhotos] = useState<string[]>(draft.photoUrls ?? []);
   const [questionnaire, setQuestionnaire] = useState<QuestionnaireField[]>([]);
   const [questionnaireLoading, setQuestionnaireLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [uploadError, setUploadError] = useState(false);
+  const [formErrors, setFormErrors] = useState<ReadonlySet<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const descLength = description.trim().length;
-  const descError = description.length > 0 && descLength < MIN_DESC_LENGTH
-    ? `Description must be at least ${MIN_DESC_LENGTH} characters (${descLength}/${MIN_DESC_LENGTH})`
-    : undefined;
 
   const kept = keptAnswers(draft);
 
@@ -123,7 +123,7 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
     }
 
     setPhotos((prev) => [...prev, ...newUrls].slice(0, MAX_PHOTOS));
-    setUploadError(failedCount > 0 ? `${failedCount} photo upload${failedCount > 1 ? 's' : ''} failed. Please retry.` : null);
+    setUploadError(failedCount > 0);
     setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -133,20 +133,18 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
   };
 
   const validate = (): boolean => {
-    const errors: Record<string, string> = {};
-    if (description.trim().length < MIN_DESC_LENGTH) {
-      errors.description = `Description must be at least ${MIN_DESC_LENGTH} characters`;
-    }
+    const missing = new Set<string>();
+    if (descLength < MIN_DESC_LENGTH) missing.add('description');
     for (const field of questionnaire) {
       if (field.required) {
         const val = kept[field.id] ?? draft[field.id as keyof OrderDraft];
         if (!val || (typeof val === 'string' && val.trim().length === 0)) {
-          errors[field.id] = `${field.label} is required`;
+          missing.add(field.id);
         }
       }
     }
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
+    setFormErrors(missing);
+    return missing.size === 0;
   };
 
   const handleNext = () => {
@@ -159,61 +157,55 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="mb-1 text-2xl font-extrabold text-nh-text">Service Details</h2>
+        <h2 className="mb-1 text-2xl font-extrabold text-nh-text">{t('order.dTitle')}</h2>
         <p className="text-base text-nh-text-secondary">
-          Describe your service need and attach relevant photos
+          {t('order.dNote')}
         </p>
       </div>
 
       {/* Description */}
       <div>
         <label htmlFor="order-desc" className="block text-base font-medium text-nh-text-secondary mb-1.5">
-          Description <span className="text-nh-danger">*</span>
+          {t('order.description')} <span className="text-nh-danger">*</span>
         </label>
         <textarea
           id="order-desc"
+          dir="auto"
+          maxLength={MAX_DESC_LENGTH}
           className="w-full rounded-nh-input bg-nh-surface px-4 py-3 text-base text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary min-h-[100px] resize-y"
           placeholder={draft.serviceName
-            ? `Describe your specific needs for "${draft.serviceName}" (e.g., size, scope, timeline)`
-            : "Describe the service you need in detail (e.g., 'Need a living room painted, walls only, approx 250 sq ft')"
+            ? t('order.dFor', { name: draft.serviceName })
+            : t('order.dExample')
           }
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={4}
         />
-        <div className="flex justify-between mt-1">
-          {descError ? (
-            <p className="text-sm text-nh-danger">{descError}</p>
-          ) : (
-            <span />
-          )}
-          <span className={`text-sm ${descLength >= MIN_DESC_LENGTH ? 'text-nh-success' : 'text-nh-text-muted'}`}>
-            {descLength}/{MIN_DESC_LENGTH} min
-          </span>
-        </div>
-        {formErrors.description && (
-          <p className="text-sm text-nh-danger mt-1">{formErrors.description}</p>
+        {descLength < MIN_DESC_LENGTH && (
+          <p className={`mt-1 text-sm ${descLength > 0 || formErrors.has('description') ? 'text-nh-danger' : 'text-nh-text-muted'}`}>
+            {t('order.dShort', { n: number(MIN_DESC_LENGTH), have: number(descLength) })}
+          </p>
         )}
       </div>
 
       {/* Photo Upload */}
       <div>
         <p className="text-base font-medium text-nh-text-secondary mb-2">
-          Photos <span className="text-nh-text-muted text-sm">(up to {MAX_PHOTOS})</span>
+          {t('order.photosUpTo', { n: number(MAX_PHOTOS) })}
         </p>
         {uploadError && (
-          <p className="text-sm text-nh-danger mb-2" role="alert">{uploadError}</p>
+          <p className="text-sm text-nh-danger mb-2" role="alert">{t('order.photosFailed')}</p>
         )}
         {photos.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-3">
             {photos.map((url, i) => (
               <div key={i} className="relative w-20 h-20 rounded-lg overflow-hidden border border-nh-border">
-                <img src={url} alt={`Upload ${i + 1}`} className="w-full h-full object-cover" />
+                <img src={url} alt={t('order.photo', { n: number(i + 1) })} className="w-full h-full object-cover" />
                 <button
                   type="button"
                   onClick={() => removePhoto(i)}
-                  className="absolute top-0.5 right-0.5 bg-black/60 rounded-full p-0.5 text-white hover:bg-black/80"
-                  aria-label={`Remove photo ${i + 1}`}
+                  className="absolute top-0.5 end-0.5 bg-black/60 rounded-full p-0.5 text-white hover:bg-black/80"
+                  aria-label={t('request.removePhoto', { n: number(i + 1) })}
                 >
                   <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
@@ -241,7 +233,7 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
               loading={uploading}
               type="button"
             >
-              {uploading ? 'Uploading...' : 'Add Photos'}
+              {t(uploading ? 'request.sending' : 'request.addPhoto')}
             </NHButton>
           </>
         )}
@@ -258,15 +250,15 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
       {questionnaire.length > 0 && (
         <NHCard>
           <div className="p-4 space-y-3">
-            <p className="text-base font-medium text-nh-text-secondary">Additional Details</p>
+            <p className="text-base font-medium text-nh-text-secondary">{t('order.more')}</p>
             {questionnaire.map((field) => {
-              const err = formErrors[field.id];
+              const err = formErrors.has(field.id) ? t('order.needed', { name: field.label }) : undefined;
               const currentValue = draft[field.id as keyof OrderDraft];
               if (field.id in kept) {
                 return (
                   <p key={field.id} className="text-base text-nh-text">
                     {field.label}: {answerText(kept[field.id], field.options)}{' '}
-                    <span className="text-nh-text-muted">(as in your earlier order)</span>
+                    <span className="text-nh-text-muted">{t('order.asBefore')}</span>
                   </p>
                 );
               }
@@ -282,7 +274,7 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
                       value={typeof currentValue === 'string' ? currentValue : ''}
                       onChange={(e) => onUpdate({ [field.id]: e.target.value } as Partial<OrderDraft>)}
                     >
-                      <option value="">Choose…</option>
+                      <option value="">{t('order.choose')}</option>
                       {(field.options ?? []).map((o) => (
                         <option key={o.value} value={o.value}>{o.label}</option>
                       ))}
@@ -342,7 +334,6 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
                   key={field.id}
                   label={field.label}
                   error={err}
-                  placeholder={`Enter ${field.label.toLowerCase()}`}
                   type={field.type === 'number' ? 'number' : 'text'}
                   value={typeof currentValue === 'string' ? currentValue : ''}
                   onChange={(e) => onUpdate({ [field.id]: e.target.value } as Partial<OrderDraft>)}
@@ -356,10 +347,10 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
       {/* Navigation */}
       <div className="flex gap-3 pt-2">
         <NHButton variant="secondary" onClick={onBack} type="button">
-          Back
+          {t('order.back')}
         </NHButton>
         <NHButton onClick={handleNext} type="button" className="flex-1">
-          Continue
+          {t('order.continue')}
         </NHButton>
       </div>
     </div>

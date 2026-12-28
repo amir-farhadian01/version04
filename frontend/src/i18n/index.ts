@@ -49,6 +49,9 @@ export function neighbourhoodTime(typed: string): Date {
   return Number.isNaN(asUtc) ? new Date(NaN) : new Date(asUtc - zoneOffset(asUtc - zoneOffset(asUtc)))
 }
 
+/** A moment as a time field wants it, on the clock of the neighbourhood: the other way round from `neighbourhoodTime`. */
+export const typedTime = (date: Date): string => date.toLocaleString('sv-SE', { timeZone: ZONE }).replace(' ', 'T').slice(0, 16)
+
 /** Words, numbers and times of one language. Times are those of the neighbourhood, wherever the phone is. */
 export function speak(language: Language) {
   const { locale, dir, words } = LANGUAGES[language]
@@ -58,19 +61,25 @@ export function speak(language: Language) {
     return date.toLocaleDateString(locale, { timeZone: ZONE, weekday: 'long', month: 'short', day: 'numeric' })
   }
   const time = (date: Date) => date.toLocaleTimeString(locale, { timeZone: ZONE, hour: 'numeric', minute: '2-digit' })
+  const dateTime = (date: Date) => date.toLocaleString(locale, { timeZone: ZONE, dateStyle: 'medium', timeStyle: 'short' })
   return {
     language,
     dir,
     t: (key: WordKey, values: Record<string, string | number> = {}) => words[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? '')),
     number: (value: number, digits = 0) => value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }),
-    /** Canadian dollars. */
-    money: (dollars: number) => dollars.toLocaleString(locale, { style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol' }),
+    /** Canadian dollars are only `$`; another currency says which one it is. */
+    money: (amount: number, currency = 'CAD') => amount.toLocaleString(locale, { style: 'currency', currency, currencyDisplay: currency === 'CAD' ? 'narrowSymbol' : 'symbol' }),
     day,
     time,
     /** The same text for every moment of one day. */
     dayKey,
     date: (date: Date) => date.toLocaleDateString(locale, { timeZone: ZONE, month: 'long', day: 'numeric' }),
     fullDate: (date: Date) => date.toLocaleDateString(locale, { timeZone: ZONE, year: 'numeric', month: 'long', day: 'numeric' }),
+    weekday: (date: Date) => date.toLocaleDateString(locale, { timeZone: ZONE, weekday: 'long' }),
+    dateTime,
+    /** The agreed time of a booking, or how flexible the customer is when no time is set. */
+    bookingTime: (scheduledAt: string | null | undefined, flexibility?: string | null) =>
+      scheduledAt ? dateTime(new Date(scheduledAt)) : words[flexibility === 'asap' ? 'booking.asap' : flexibility === 'this_week' ? 'booking.thisWeek' : 'booking.open'],
     dayTime: (date: Date, now = new Date()) => `${day(date, now)}${dir === 'rtl' ? '،' : ','} ${time(date)}`,
   }
 }

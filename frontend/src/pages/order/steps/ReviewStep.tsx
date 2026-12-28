@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage, type WordKey } from '../../../i18n/index.js';
 import api from '../../../lib/api.js';
 import { NHCard } from '../../../components/ui/NHCard.js';
 import { NHButton } from '../../../components/ui/NHButton.js';
 import { NHBadge } from '../../../components/ui/NHBadge.js';
 import type { OrderDraft } from '../../../services/orderDraft.js';
 import { applyPhotoFieldMapping, clearDraft, extractAnswers, extractPhotos, parseBudgetDollars, resolvePhotoFieldId, saveDraftToApi } from '../../../services/orderDraft.js';
+import { orderErrorWord } from '../../../lib/orderErrorWord.js';
 import { useAuthStore } from '../../../store/authStore.js';
 
 interface ReviewStepProps {
@@ -16,25 +18,14 @@ interface ReviewStepProps {
 
 export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps) {
   const navigate = useNavigate();
+  const { t, number, bookingTime } = useLanguage();
   const [budgetDollars, setBudgetDollars] = useState(
     draft.budgetCents ? (draft.budgetCents / 100).toString() : '',
   );
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<WordKey | null>(null);
   const [success, setSuccess] = useState(false);
   const token = useAuthStore((s) => s.token);
-
-  const formatDate = (isoStr?: string): string => {
-    if (!isoStr) return 'Not set';
-    try {
-      return new Intl.DateTimeFormat('en-CA', {
-        dateStyle: 'long',
-        timeStyle: 'short',
-      }).format(new Date(isoStr));
-    } catch {
-      return isoStr;
-    }
-  };
 
   const budgetCents = parseBudgetDollars(budgetDollars);
 
@@ -56,7 +47,7 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
       };
       const draftId = await saveDraftToApi(draftWithBudget);
       if (!draftId) {
-        setError('Could not save your order draft. Please try again.');
+        setError('order.sendFailed');
         setSubmitting(false);
         return;
       }
@@ -123,16 +114,12 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
           navigate(`/app/orders/${draftId}`);
         }, 1500);
       } else {
-        setError('Failed to submit order. Please try again.');
+        setError('order.sendFailed');
       }
     } catch (err: unknown) {
-      const axiosData = (err as { response?: { data?: { error?: string; message?: string } } })
-        ?.response?.data;
-      const msg =
-        axiosData?.error ??
-        axiosData?.message ??
-        (err instanceof Error ? err.message : 'An error occurred');
-      setError(msg);
+      // Without a code, a 400 says that an answer, a photo or the time is not right.
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      setError(orderErrorWord(err, status === 400 ? 'order.badAnswers' : 'order.sendFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -141,9 +128,9 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="mb-1 text-2xl font-extrabold text-nh-text">Review & Submit</h2>
+        <h2 className="mb-1 text-2xl font-extrabold text-nh-text">{t('order.rTitle')}</h2>
         <p className="text-base text-nh-text-secondary">
-          Review your order details and set your budget
+          {t('order.rNote')}
         </p>
       </div>
 
@@ -151,35 +138,35 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
       <NHCard>
         <div className="p-4 space-y-3">
           <h3 className="text-base font-semibold text-nh-text mb-2">
-            Order Summary
+            {t('order.rSummary')}
           </h3>
 
           {/* Category */}
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-nh-text-muted">Category</span>
+          <div className="flex justify-between items-center gap-4">
+            <span className="text-sm text-nh-text-muted">{t('order.wCategory')}</span>
             <span className="text-base text-nh-text">
-              {draft.categoryName ?? draft.categoryId ?? 'Not selected'}
+              {draft.categoryName ?? draft.categoryId ?? t('order.notSet')}
             </span>
           </div>
 
           {/* Description */}
           <div>
-            <span className="text-sm text-nh-text-muted">Description</span>
-            <p className="text-base text-nh-text mt-1 line-clamp-3">
-              {draft.description || 'No description'}
+            <span className="text-sm text-nh-text-muted">{t('order.description')}</span>
+            <p dir="auto" className="text-base text-nh-text mt-1 line-clamp-3">
+              {draft.description || t('order.notSet')}
             </p>
           </div>
 
           {/* Photos */}
           {draft.photoUrls && draft.photoUrls.length > 0 && (
             <div>
-              <span className="text-sm text-nh-text-muted">Photos</span>
+              <span className="text-sm text-nh-text-muted">{t('order.photos')}</span>
               <div className="flex flex-wrap gap-1.5 mt-1">
                 {draft.photoUrls.map((url, i) => (
                   <img
                     key={i}
                     src={url}
-                    alt={`Photo ${i + 1}`}
+                    alt={t('order.photo', { n: number(i + 1) })}
                     className="w-14 h-14 rounded-lg object-cover border border-nh-border"
                   />
                 ))}
@@ -188,24 +175,24 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
           )}
 
           {/* Address */}
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-nh-text-muted">Address</span>
-            <span className="text-base text-nh-text">{draft.address || 'Not set'}</span>
+          <div className="flex justify-between items-center gap-4">
+            <span className="text-sm text-nh-text-muted">{t('order.address')}</span>
+            <bdi className="text-base text-nh-text">{draft.address || t('order.notSet')}</bdi>
           </div>
 
           {/* Date */}
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-nh-text-muted">Preferred Date</span>
-            <span className="text-base text-nh-text">{formatDate(draft.scheduledDate)}</span>
+          <div className="flex justify-between items-center gap-4">
+            <span className="text-sm text-nh-text-muted">{t('order.time')}</span>
+            <span className="text-base text-nh-text">{draft.scheduledDate ? bookingTime(draft.scheduledDate) : t('order.notSet')}</span>
           </div>
 
           {/* Urgency */}
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-nh-text-muted">Urgency</span>
+          <div className="flex justify-between items-center gap-4">
+            <span className="text-sm text-nh-text-muted">{t('order.urgency')}</span>
             {draft.urgency === 'high' ? (
-              <NHBadge variant="featured" label="High Priority" />
+              <NHBadge variant="featured" label={t('order.high')} />
             ) : (
-              <span className="text-base text-nh-text">Normal</span>
+              <span className="text-base text-nh-text">{t('order.normal')}</span>
             )}
           </div>
         </div>
@@ -214,9 +201,10 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
       {/* Budget */}
       <div>
         <label htmlFor="order-budget" className="block text-base font-medium text-nh-text-secondary mb-1.5">
-          Budget (CAD) <span className="text-nh-text-muted text-sm">— optional estimate</span>
+          {t('order.budgetCad')}
         </label>
-        <div className="relative">
+        {/* An amount of money is written from left to right. */}
+        <div className="relative" dir="ltr">
           <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-nh-text-muted text-base">
             $
           </span>
@@ -235,19 +223,19 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
 
       {draft.packageId && draft.businessName && !draft.rebooking && (
         <p className="text-base text-nh-text">
-          We ask {draft.businessName} first. If it cannot take your request, we look for other businesses, which may have another price. Nothing is booked before you confirm.
+          {t('order.askFirst', { name: draft.businessName })}
         </p>
       )}
 
       {/* Error / Success */}
       {error && (
         <div className="p-3 rounded-nh-card bg-nh-danger/10 border border-nh-danger/20">
-          <p className="text-base text-nh-danger">{error}</p>
+          <p className="text-base text-nh-danger">{t(error)}</p>
         </div>
       )}
       {success && (
         <div className="p-3 rounded-nh-card bg-nh-success/10 border border-nh-success/20">
-          <p className="text-base text-nh-success">Order created successfully! Redirecting...</p>
+          <p className="text-base text-nh-success">{t('order.sent')}</p>
         </div>
       )}
 
@@ -255,7 +243,7 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
       {!token && (
         <div className="p-3 rounded-nh-card bg-nh-primary/10 border border-nh-primary/20">
           <p className="text-base text-nh-text-secondary">
-            You'll need to log in to submit your order. Your draft will be saved.
+            {t('order.loginNote')}
           </p>
         </div>
       )}
@@ -263,7 +251,7 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
       {/* Navigation */}
       <div className="flex gap-3 pt-2">
         <NHButton variant="secondary" onClick={onBack} type="button" disabled={submitting}>
-          Back
+          {t('order.back')}
         </NHButton>
         <NHButton
           onClick={handleSubmit}
@@ -272,7 +260,7 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
           loading={submitting}
           disabled={success}
         >
-          {token ? 'Submit Order' : 'Log In to Submit'}
+          {t(token ? 'order.send' : 'order.loginSend')}
         </NHButton>
       </div>
     </div>

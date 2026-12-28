@@ -1,4 +1,5 @@
 import api from '../lib/api.js';
+import type { speak } from '../i18n/index.js';
 import type { OrderDraft } from './orderDraft.js';
 
 type Price = { price: number; currency: string };
@@ -45,20 +46,11 @@ export function rebookingDraft(rebooking: Rebooking): OrderDraft {
   };
 }
 
-const money = ({ price, currency }: Price) => `${currency} ${price.toFixed(2)}`;
-
 /** Who gets the request and what it costs today. Never the price of the earlier order. */
-export function rebookingText({ business, lowestPrice }: Rebooking): { price: string | null; text: string } {
-  const from = lowestPrice && `From ${money(lowestPrice)}`;
-  if (!business) return { price: from, text: 'Your request goes to the businesses that offer this service.' };
-  if (!business.package) {
-    return { price: from, text: `${business.name} can no longer be booked for this service. Your request goes to other businesses.` };
-  }
+export function rebookingText({ business, lowestPrice }: Rebooking, { t, money }: Pick<ReturnType<typeof speak>, 't' | 'money'>): { price: string | null; text: string } {
+  const from = lowestPrice && t('order.from', { price: money(lowestPrice.price, lowestPrice.currency) });
+  if (!business) return { price: from, text: t('order.rbAll') };
   const { name, askedFirst, package: pkg } = business;
-  return {
-    price: `${pkg.name}: ${money(pkg)}`,
-    text: askedFirst
-      ? `${name} is asked first. If it cannot take your time, another business is searched, which may have another price. Nothing is booked before you confirm.`
-      : `Your request goes to the businesses that offer this service, and ${name} can be one of them. Another business may have another price. Nothing is booked before you choose.`,
-  };
+  if (!pkg) return { price: from, text: t('order.rbGone', { name }) };
+  return { price: `${pkg.name}: ${money(pkg.price, pkg.currency)}`, text: t(askedFirst ? 'order.rbFirst' : 'order.rbOne', { name }) };
 }

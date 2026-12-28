@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { apiErrorCode, apiErrorMessage } from '../../lib/apiError.js';
-import { bookingTime } from '../../lib/bookingTime.js';
+import { neighbourhoodTime, useLanguage, type WordKey } from '../../i18n';
+import { apiErrorCode } from '../../lib/apiError.js';
+import { orderErrorWord } from '../../lib/orderErrorWord.js';
 import { answerTimeProposal, proposeTime, type BookingSide, type TimeProposal } from '../../services/orders.js';
 import { NHButton } from '../ui/NHButton.js';
 
@@ -14,17 +15,14 @@ interface Props {
   onChanged: () => void;
 }
 
-const FULL: Record<BookingSide, string> = {
-  customer: 'This business is full at the proposed time. The booking keeps its current time: decline, then propose another time.',
-  business: 'Your business is already full at the proposed time. The booking keeps its current time: decline, then propose another time.',
-};
-
 /** Either side proposes another time before the work starts; it changes only when the other side accepts. */
 export function BookingTimeChange({ orderId, side, scheduledAt, scheduleFlexibility, proposal, onChanged }: Props) {
+  const { t, dir, language, bookingTime } = useLanguage();
+  const isCustomer = side === 'customer';
   const [writing, setWriting] = useState(false);
   const [time, setTime] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<WordKey | null>(null);
 
   const run = async (request: () => Promise<void>) => {
     setBusy(true);
@@ -36,7 +34,7 @@ export function BookingTimeChange({ orderId, side, scheduledAt, scheduleFlexibil
       onChanged();
     } catch (failure) {
       const code = apiErrorCode(failure);
-      setError(code === 'CAPACITY_EXCEEDED' ? FULL[side] : apiErrorMessage(failure, 'Could not change the time. Try again.'));
+      setError(code === 'CAPACITY_EXCEEDED' ? (isCustomer ? 'order.tFullCustomer' : 'order.tFullBusiness') : orderErrorWord(failure, 'order.tFailed'));
       // Somebody else was faster: show what the booking looks like now.
       if (code === 'ORDER_CHANGED' || code === 'PROPOSAL_CLOSED' || code === 'PROPOSAL_OPEN') onChanged();
     } finally {
@@ -46,9 +44,9 @@ export function BookingTimeChange({ orderId, side, scheduledAt, scheduleFlexibil
   const answer = (what: 'accept' | 'decline' | 'withdraw') => proposal && void run(() => answerTimeProposal(orderId, proposal.id, what));
 
   const send = () => {
-    const chosen = new Date(time);
+    const chosen = neighbourhoodTime(time);
     if (!time || Number.isNaN(chosen.getTime()) || chosen <= new Date()) {
-      setError('Choose a date and time in the future.');
+      setError('request.timePast');
       return;
     }
     void run(() => proposeTime(orderId, chosen.toISOString()));
@@ -56,40 +54,39 @@ export function BookingTimeChange({ orderId, side, scheduledAt, scheduleFlexibil
 
   const open = proposal?.status === 'open' ? proposal : null;
   const mine = proposal?.proposedBy === side;
-  const other = side === 'customer' ? 'business' : 'customer';
   const current = bookingTime(scheduledAt, scheduleFlexibility);
 
   return (
-    <div className="space-y-2 text-sm text-nh-text">
+    <div dir={dir} lang={language} className="space-y-2 text-sm text-nh-text">
       {open && (
         <p>
-          {mine ? `You proposed a new time: ${bookingTime(open.startAt)}.` : `The ${other} proposes a new time: ${bookingTime(open.startAt)}.`}{' '}
-          {mine ? `Waiting for the ${other}.` : ''} Until {mine ? 'then' : 'you accept'}, the current time stays: {current}.
+          {t(mine ? (isCustomer ? 'order.tMineCustomer' : 'order.tMineBusiness') : (isCustomer ? 'order.tFromBusiness' : 'order.tFromCustomer'),
+            { time: bookingTime(open.startAt), now: current })}
         </p>
       )}
       {proposal?.status === 'declined' && !writing && (
         <p>
-          {mine ? `The ${other} declined` : 'You declined'} {bookingTime(proposal.startAt)}. The booking keeps its current time.
+          {t(mine ? (isCustomer ? 'order.tNoBusiness' : 'order.tNoCustomer') : 'order.tNoYou', { time: bookingTime(proposal.startAt) })}
         </p>
       )}
-      {error && <p role="alert" className="text-nh-danger">{error}</p>}
+      {error && <p role="alert" className="text-nh-danger">{t(error)}</p>}
 
       {open && !mine && (
         <div className="flex flex-wrap gap-2">
-          <NHButton type="button" size="sm" loading={busy} onClick={() => answer('accept')}>Accept new time</NHButton>
-          <NHButton type="button" size="sm" variant="secondary" disabled={busy} onClick={() => answer('decline')}>Decline new time</NHButton>
+          <NHButton type="button" size="sm" loading={busy} onClick={() => answer('accept')}>{t('order.tAccept')}</NHButton>
+          <NHButton type="button" size="sm" variant="secondary" disabled={busy} onClick={() => answer('decline')}>{t('order.tDecline')}</NHButton>
         </div>
       )}
       {open && mine && (
-        <NHButton type="button" size="sm" variant="secondary" loading={busy} onClick={() => answer('withdraw')}>Withdraw proposal</NHButton>
+        <NHButton type="button" size="sm" variant="secondary" loading={busy} onClick={() => answer('withdraw')}>{t('order.tWithdraw')}</NHButton>
       )}
       {!open && !writing && (
-        <NHButton type="button" size="sm" variant="ghost" onClick={() => { setWriting(true); setError(null); }}>Propose another time</NHButton>
+        <NHButton type="button" size="sm" variant="ghost" onClick={() => { setWriting(true); setError(null); }}>{t('order.tPropose')}</NHButton>
       )}
       {!open && writing && (
         <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
           <label className="block">
-            New date and time. The booking changes only when the {other} accepts.
+            {t(isCustomer ? 'order.tNewCustomer' : 'order.tNewBusiness')}
             <input
               type="datetime-local"
               value={time}
@@ -98,8 +95,8 @@ export function BookingTimeChange({ orderId, side, scheduledAt, scheduleFlexibil
             />
           </label>
           <div className="flex flex-wrap gap-2">
-            <NHButton type="submit" size="sm" loading={busy}>Send proposal</NHButton>
-            <NHButton type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setWriting(false)}>Keep current time</NHButton>
+            <NHButton type="submit" size="sm" loading={busy}>{t('order.tSend')}</NHButton>
+            <NHButton type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setWriting(false)}>{t('order.tKeep')}</NHButton>
           </div>
         </form>
       )}

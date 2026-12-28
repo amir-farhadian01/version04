@@ -1,6 +1,8 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { PhoneContainer } from '../ui/phone/PhoneContainer'
 import { PageHeader } from './PageHeader'
+import { LanguagePicker } from './LanguagePicker'
+import { useLanguage, type WordKey } from '../../i18n'
 import { PublicInfoLinks } from '../ui/PublicInfoLinks.js'
 
 /**
@@ -12,17 +14,16 @@ import { PublicInfoLinks } from '../ui/PublicInfoLinks.js'
  * - Scrollable content area via <Outlet />
  * - Minimal footer with brand mark
  *
- * Used for: Auth (Login), Order flow (OrderWizard, OrderDetail), Order detail.
+ * Used for: information pages, Order flow (OrderWizard, OrderDetail), Order detail.
  * Does NOT include the full BottomNav — that's for AppShell only.
  */
 
-type RouteMeta = { title: string; showBack: boolean; onBlue?: boolean }
+type RouteMeta = { title?: WordKey; showBack: boolean; onBlue?: boolean }
 
 /** Map route prefixes to page titles and back visibility */
 const ROUTE_META: Record<string, RouteMeta> = {
-  '/auth': { title: 'Sign In', showBack: true },
-  '/order/new': { title: 'New Order', showBack: true },
-  '/orders/': { title: 'Your order', showBack: true, onBlue: true },
+  '/order/new': { title: 'order.newTitle', showBack: true },
+  '/orders/': { title: 'booking.order', showBack: true, onBlue: true },
 }
 
 function getRouteMeta(pathname: string): RouteMeta {
@@ -33,19 +34,21 @@ function getRouteMeta(pathname: string): RouteMeta {
   if (matches.length > 0) {
     return matches[0][1]
   }
-  return { title: '', showBack: false }
+  return { showBack: false }
 }
 
 export function SimpleLayout() {
   const location = useLocation()
+  const { t, dir, language } = useLanguage()
   const { title, showBack, onBlue } = getRouteMeta(location.pathname)
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-nh-bg sm:px-4 sm:py-5 font-sans">
       <PhoneContainer>
-        <div className="relative h-full flex flex-col bg-nh-bg">
+        {/* The information pages have no title here and stay English. */}
+        <div {...(title && { dir, lang: language })} className="relative h-full flex flex-col bg-nh-bg">
           {/* ── Header ── */}
-          <PageHeader title={title} showBack={showBack} onBlue={onBlue} />
+          <PageHeader title={title && t(title)} showBack={showBack} onBlue={onBlue} rightAction={title && <LanguagePicker onColor={onBlue} />} />
 
           {/* ── Content ── */}
           <div className="flex-1 overflow-auto">

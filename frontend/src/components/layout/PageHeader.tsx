@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
+import { useLanguage } from '../../i18n'
 
 /**
  * PageHeader — Consistent sticky header for pages that use SimpleLayout.
@@ -23,6 +24,7 @@ export interface PageHeaderProps {
 
 export function PageHeader({ title, showBack, onBack, rightAction, onBlue }: PageHeaderProps) {
   const navigate = useNavigate()
+  const { t } = useLanguage()
 
   const handleBack = onBack ?? (() => navigate(-1))
 
@@ -35,15 +37,15 @@ export function PageHeader({ title, showBack, onBack, rightAction, onBlue }: Pag
             <button
               onClick={handleBack}
               className="flex items-center justify-center h-11 w-11 rounded-full hover:bg-black/10"
-              aria-label="Go back"
+              aria-label={t('order.goBack')}
             >
-              <ArrowLeft className="h-6 w-6" />
+              <ArrowLeft className="h-6 w-6 rtl:rotate-180" />
             </button>
           )}
         </div>
 
         {/* Center: Title */}
-        <div className="flex-1 text-center">
+        <div className="min-w-0 flex-1 text-center">
           {title && (
             <h1 className="text-lg font-bold truncate">
               {title}
@@ -52,7 +54,7 @@ export function PageHeader({ title, showBack, onBack, rightAction, onBlue }: Pag
         </div>
 
         {/* Right: Action or spacer */}
-        <div className="w-10 flex items-center justify-end">
+        <div className="min-w-11 flex items-center justify-end">
           {rightAction}
         </div>
       </div>

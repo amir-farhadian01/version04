@@ -18,9 +18,9 @@ it('says so when an order that was paid online', () => {
 })
 
 it('tells the business, not the customer, how urgent the job is', () => {
-  const { unmount } = show({ urgency: 'high' })
+  const { unmount } = show({ urgency: 'urgent' })
   expect(screen.queryByText('Urgency')).toBeNull()
   unmount()
-  show({ urgency: 'high' }, 'business')
-  expect(screen.getByText('High')).toBeInTheDocument()
+  show({ urgency: 'urgent' }, 'business')
+  expect(screen.getByText('Urgent')).toBeInTheDocument()
 })

@@ -1,14 +1,18 @@
+import { useLanguage, type WordKey } from '../../../i18n/index.js';
 import { NHCard } from '../../../components/ui/NHCard.js';
 import { cn } from '../../../lib/cn.js';
 import type { OrderDetailData } from '../../../services/orders.js';
-import { bookingTime } from '../../../lib/bookingTime.js';
 
 interface Props {
   order: OrderDetailData;
   viewer?: 'customer' | 'business';
 }
 
+const URGENCY: Record<string, WordKey> = { standard: 'order.normal', urgent: 'order.urgUrgent', emergency: 'order.urgEmergency' };
+
 export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
+  const { t, money, bookingTime } = useLanguage();
+  const currency = order.matchedSummary?.package.currency;
   // Most orders are paid by agreement: show a payment only when it really happened online.
   const paidOnline = order.status === 'paid' || order.payment?.status === 'paid';
 
@@ -16,35 +20,35 @@ export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
     <div className="space-y-6">
       {/* Description */}
       <NHCard className="p-4">
-        <h3 className="text-base font-semibold text-nh-muted mb-2">Description</h3>
-        <p className="text-nh-text text-base whitespace-pre-wrap">{order.description}</p>
+        <h3 className="text-base font-semibold text-nh-muted mb-2">{t('order.description')}</h3>
+        <p dir="auto" className="text-nh-text text-base whitespace-pre-wrap">{order.description}</p>
         {order.descriptionAiAssisted && (
           <span className="inline-block mt-2 text-xs text-nh-primary/70 italic">
-            AI-assisted description
+            {t('order.aiHelped')}
           </span>
         )}
       </NHCard>
 
       {/* Order Info */}
       <NHCard className="p-4 space-y-3">
-        <h3 className="text-base font-semibold text-nh-muted mb-2">Order info</h3>
-        {viewer === 'business' && order.urgency && <InfoRow label="Urgency" value={order.urgency.charAt(0).toUpperCase() + order.urgency.slice(1)} />}
-        <InfoRow label="Address" value={order.address} />
-        <InfoRow label="Time" value={bookingTime(order.scheduledAt, order.scheduleFlexibility)} />
+        <h3 className="text-base font-semibold text-nh-muted mb-2">{t('order.info')}</h3>
+        {viewer === 'business' && order.urgency && <InfoRow label={t('order.urgency')} value={URGENCY[order.urgency] ? t(URGENCY[order.urgency]) : order.urgency} />}
+        <InfoRow label={t('order.address')} value={order.address} />
+        <InfoRow label={t('order.time')} value={bookingTime(order.scheduledAt, order.scheduleFlexibility)} />
         {order.budget != null && (
-          <InfoRow label="Budget" value={`${order.matchedSummary?.package.currency ?? 'CAD'} ${(order.budget / 100).toFixed(2)}`} />
+          <InfoRow label={t('order.budget')} value={money(order.budget / 100, currency)} />
         )}
         {order.budgetMin != null && order.budgetMax != null && (
           <InfoRow
-            label="Budget Range"
-            value={`${order.matchedSummary?.package.currency ?? 'CAD'} ${(order.budgetMin / 100).toFixed(2)} - ${(order.budgetMax / 100).toFixed(2)}`}
+            label={t('order.budgetRange')}
+            value={`${money(order.budgetMin / 100, currency)} – ${money(order.budgetMax / 100, currency)}`}
           />
         )}
-        {paidOnline && <InfoRow label="Payment" value="Paid online" />}
-        <InfoRow label="Full order number" value={order.id} mono />
+        {paidOnline && <InfoRow label={t('order.payment')} value={t('order.paidOnline')} />}
+        <InfoRow label={t('order.fullNo')} value={order.id} mono />
         {order.assignedStaff && (
           <div className="flex items-center justify-between py-1">
-            <span className="text-nh-muted text-base">Assigned Staff</span>
+            <span className="text-nh-muted text-base">{t('order.staff')}</span>
             <span className="text-nh-text text-base">
               {order.assignedStaff.displayName
                 ?? `${order.assignedStaff.firstName ?? ''} ${order.assignedStaff.lastName ?? ''}`.trim()}
@@ -56,7 +60,7 @@ export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
       {/* Review */}
       {order.customerReview && (
         <NHCard className="p-4">
-          <h3 className="text-base font-semibold text-nh-muted mb-2">Your Review</h3>
+          <h3 className="text-base font-semibold text-nh-muted mb-2">{t('order.yourReview')}</h3>
           <div className="flex items-center gap-1 mb-1">
             {Array.from({ length: 5 }).map((_, i) => (
               <svg
@@ -71,7 +75,7 @@ export default function OrderDetailsTab({ order, viewer = 'customer' }: Props) {
             ))}
           </div>
           {order.customerReview.reviewText && (
-            <p className="text-base text-nh-text mt-2">{order.customerReview.reviewText}</p>
+            <p dir="auto" className="text-base text-nh-text mt-2">{order.customerReview.reviewText}</p>
           )}
         </NHCard>
       )}
@@ -91,8 +95,8 @@ function InfoRow({
   return (
     <div className="flex items-center justify-between py-1">
       <span className="text-nh-muted text-base">{label}</span>
-      <span className={cn('text-nh-text text-base max-w-[60%] text-right truncate', mono && 'font-mono text-xs')}>
-        {value}
+      <span className={cn('text-nh-text text-base max-w-[60%] text-end truncate', mono && 'font-mono text-xs')}>
+        <bdi>{value}</bdi>
       </span>
     </div>
   );

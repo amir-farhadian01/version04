@@ -65,7 +65,7 @@ it('does not request or reveal candidates when the signed-in user does not own t
   renderDetail()
 
   await screen.findByText('Finding a business')
-  expect(screen.queryByText('Provider offers')).not.toBeInTheDocument()
+  expect(screen.queryByText('Offers')).not.toBeInTheDocument()
   expect(mocks.get).toHaveBeenCalledWith('/orders/order-1')
   expect(mocks.get).not.toHaveBeenCalledWith('/orders/order-1/candidates')
 })
@@ -88,7 +88,7 @@ it('shows a confirmed booking with business, package, price, time and the offici
   expect(steps[1]).toHaveAttribute('aria-current', 'step')
   expect(screen.getAllByText('Confirmed')).toHaveLength(2)
   expect(screen.getByText('Your booking is confirmed')).toBeInTheDocument()
-  for (const text of ['Workspace', 'Oil change', 'CAD 79.00', notice, /Jan 5, 2027/]) {
+  for (const text of ['Workspace', 'Oil change', '$79.00', notice, /January 5, 2027/]) {
     expect(screen.getByText(text)).toBeInTheDocument()
   }
   expect(screen.queryByText(/Contracted|Contract approved|Work starts after you approve/)).not.toBeInTheDocument()
@@ -128,7 +128,7 @@ it('lets the customer confirm a matched business, and shows it as confirmed only
 
 it('shows why a match could not be confirmed', async () => {
   mocks.get.mockResolvedValue({ data: matchedOrder })
-  mocks.post.mockRejectedValue({ response: { data: { message: 'This business is not available for booking right now.' } } })
+  mocks.post.mockRejectedValue({ response: { data: { code: 'PROVIDER_NOT_ELIGIBLE', error: 'Text of the server.' } } })
   renderDetail()
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm booking' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('This business is not available for booking right now.')
@@ -165,7 +165,7 @@ it('shows a price that changed before the customer chooses again', async () => {
   renderDetail()
   await click('Select Provider')
   expect(await screen.findByRole('alert')).toHaveTextContent('changed its price')
-  expect(await screen.findByText(/CAD 50.00/)).toBeInTheDocument()
+  expect(await screen.findByText(/\$50.00/)).toBeInTheDocument()
   await waitFor(() => expect(screen.getByRole('button', { name: 'Select Provider' })).toBeEnabled())
   await click('Select Provider')
   await waitFor(() => expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/select-provider', { attemptId: 'attempt-1', price: 50, currency: 'CAD' }))
@@ -196,11 +196,11 @@ it('cancels with a reason and shows who cancelled', async () => {
   expect(mocks.post).not.toHaveBeenCalled()
   fireEvent.change(screen.getByRole('textbox'), { target: { value: ' Changed my plans ' } })
   await click('Confirm cancellation')
-  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('The order changed in the meantime.'))
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This order changed in the meantime.'))
   mocks.post.mockImplementation(async () => { order = { ...confirmedOrder, status: 'cancelled', cancelReason: 'Changed my plans', cancelledBy: 'customer' }; return { data: {} } })
   await click('Confirm cancellation')
   expect(await screen.findByText('You cancelled this order.')).toBeInTheDocument()
-  expect(screen.getByText('Reason: Changed my plans')).toBeInTheDocument()
+  expect(screen.getByText('Changed my plans')).toBeInTheDocument()
   expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/cancel', { reason: 'Changed my plans' })
   expect(screen.queryByRole('button', { name: /Cancel order|Confirm cancellation/ })).not.toBeInTheDocument()
 })
@@ -250,11 +250,11 @@ it('proposes another time and shows that it waits, with the current time', async
   renderDetail()
   await click('Propose another time')
   await click('Send proposal')
-  expect(screen.getByRole('alert')).toHaveTextContent('Choose a date and time in the future.')
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose a time in the future.')
   fireEvent.change(screen.getByLabelText(/New date and time/), { target: { value: '2036-01-08T12:00' } })
   await click('Send proposal')
   expect(await screen.findByText(/You proposed a new time: Jan 8, 2027.*Waiting for the business.*current time stays: Jan 5, 2027/)).toBeInTheDocument()
-  expect(mocks.post).toHaveBeenCalledWith('/orders/order-1/time-proposals', { startAt: new Date('2036-01-08T12:00').toISOString() })
+  expect(mocks.post).toHaveBeenCalledWith('/orders/order-1/time-proposals', { startAt: '2036-01-08T17:00:00.000Z' })
   await click('Withdraw proposal')
   await waitFor(() => expect(mocks.post).toHaveBeenLastCalledWith('/orders/order-1/time-proposals/proposal-1/withdraw'))
 })
