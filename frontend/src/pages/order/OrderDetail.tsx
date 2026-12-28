@@ -154,7 +154,7 @@ export default function OrderDetail() {
       {isCustomer && FINISHED.has(order.status) && (
         <NHCard className="p-4 space-y-2">
           {written && !order.jobId ? (
-            <NHButton onClick={() => { useRequestDraft.getState().change({ text: order.description, address: order.address }); navigate('/request'); }}>Write it again</NHButton>
+            <NHButton onClick={() => { useRequestDraft.getState().clear(); useRequestDraft.getState().change({ text: order.description, address: order.address }); navigate('/request'); }}>Write it again</NHButton>
           ) : (
             <>
               <p className="text-base text-nh-muted">Need this again? Start from the same service, answers and address, and choose a new time.</p>

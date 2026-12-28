@@ -1008,6 +1008,7 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
     const meta = currentAttempt.metadata as { rematchDepth?: number } | null;
     const nextDepth = (meta?.rematchDepth ?? 0) + 1;
 
+    let forAdmin = false;
     const responded = await prisma.$transaction(async (tx) => {
       const data = {
         status: MatchAttemptStatus.declined,
@@ -1038,6 +1039,7 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
         });
         if (reply.count !== 1) throw new MatchedInboxReplyConflict();
         await closeContracts(tx, currentAttempt.offerId);
+        forAdmin = await backToAdmin(currentAttempt.offerId, tx);
       }
       await tx.auditLog.create({
         data: {
@@ -1055,7 +1057,7 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
     }
 
     let rematch: { matched: boolean; attemptId?: string; reason?: string } = { matched: false };
-    if (currentAttempt.status === MatchAttemptStatus.matched && !(await backToAdmin(currentAttempt.offerId))) {
+    if (currentAttempt.status === MatchAttemptStatus.matched && !forAdmin) {
       const declinedRows = await prisma.offerMatchAttempt.findMany({
         where: { offerId: currentAttempt.offerId, status: MatchAttemptStatus.declined },
         select: { packageId: true },

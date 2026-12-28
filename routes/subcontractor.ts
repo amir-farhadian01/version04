@@ -184,7 +184,7 @@ router.get(
           include: {
             order: {
               select: {
-                id: true, status: true, orderKind: true, matchedWorkspaceId: true, description: true, scheduledAt: true, address: true,
+                id: true, status: true, orderKind: true, matchedWorkspaceId: true, description: true, scheduledAt: true, address: true, schemaSnapshot: true,
                 jobRecord: { select: { id: true } },
                 serviceCatalog: { select: { name: true, category: true } },
                 customer: { select: { id: true, firstName: true, avatarUrl: true } },
@@ -203,7 +203,7 @@ router.get(
         const { customer, ...order } = { ...item.order, jobRecord: undefined };
         return {
           ...item,
-          order: { ...(picked ? order : hideContactInOrder(order)), customer: customerForBusiness(customer, picked) },
+          order: { ...(picked ? order : hideContactInOrder(order)), schemaSnapshot: undefined, customer: customerForBusiness(customer, picked) },
         };
       });
       res.json({ data, total, page: Number(page), pageSize: Number(pageSize) });
@@ -238,7 +238,7 @@ router.get(
           include: {
             order: {
               select: {
-                id: true, status: true, orderKind: true, matchedWorkspaceId: true, description: true, scheduledAt: true, address: true,
+                id: true, status: true, orderKind: true, matchedWorkspaceId: true, description: true, scheduledAt: true, address: true, schemaSnapshot: true,
                 jobRecord: { select: { id: true } },
                 serviceCatalog: { select: { name: true, category: true } },
               },
@@ -252,7 +252,7 @@ router.get(
 
       const data = items.map((item) => {
         const order = { ...item.order, jobRecord: undefined };
-        return { ...item, order: pickedPrime(item) ? order : hideContactInOrder(order) };
+        return { ...item, order: { ...(pickedPrime(item) ? order : hideContactInOrder(order)), schemaSnapshot: undefined } };
       });
       res.json({ data, total, page: Number(page), pageSize: Number(pageSize) });
     } catch (error) {

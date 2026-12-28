@@ -62,16 +62,44 @@ export async function readUploadedType(filePath: string): Promise<UploadedFileTy
 
 /** `heic` is not here: sharp cannot read it, so the web app asks the phone for a JPEG. */
 const CLEANABLE = new Set(['jpg', 'png', 'gif', 'webp', 'avif']);
+/** All frames together. More than a phone takes, and a small file cannot ask for all the memory. */
+const MOST_PIXELS = 60_000_000;
+const LONGEST_QUEUE = 20;
 
-/** Writes a photo again without what the camera added: the file is public, and a phone saves where it was taken. */
-export async function removePhotoDetails(filePath: string, { extension }: UploadedFileType): Promise<void> {
-  if (!CLEANABLE.has(extension)) return;
-  const clean = `${filePath}-clean`;
+export class PhotoQueueFullError extends Error {}
+let queue: Promise<unknown> = Promise.resolve();
+let waiting = 0;
+
+/** One photo at a time: sharp uses the threads that every file of the server needs. */
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (waiting >= LONGEST_QUEUE) throw new PhotoQueueFullError();
+  waiting += 1;
+  const mine = queue.then(work);
+  queue = mine.catch(() => {});
   try {
-    const photo = sharp(filePath, { animated: extension === 'gif' || extension === 'webp' }).autoOrient();
-    await (extension === 'jpg' ? photo.jpeg({ quality: 88 }) : photo).toFile(clean);
-    await fs.rename(clean, filePath);
+    return await mine;
   } finally {
-    await fs.rm(clean, { force: true });
+    waiting -= 1;
   }
+}
+
+/**
+ * Writes a photo again without what the camera added: the file is public, and a phone saves where it was taken.
+ * Answers the type of the file as it is now. An AVIF takes very long to write, so it becomes a WebP.
+ */
+export async function removePhotoDetails(filePath: string, type: UploadedFileType): Promise<UploadedFileType> {
+  const { extension } = type;
+  if (!CLEANABLE.has(extension)) return type;
+  const clean = `${filePath}-clean`;
+  return inTurn(async () => {
+    try {
+      const photo = sharp(filePath, { animated: extension === 'gif' || extension === 'webp', limitInputPixels: MOST_PIXELS })
+        .autoOrient().timeout({ seconds: 20 });
+      await (extension === 'jpg' ? photo.jpeg({ quality: 88 }) : extension === 'avif' ? photo.webp() : photo).toFile(clean);
+      await fs.rename(clean, filePath);
+      return extension === 'avif' ? { extension: 'webp', mimeType: TYPES.webp } : type;
+    } finally {
+      await fs.rm(clean, { force: true });
+    }
+  });
 }

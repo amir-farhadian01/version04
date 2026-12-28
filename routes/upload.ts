@@ -6,7 +6,7 @@ import { Router, Response } from "express";
 import { authenticate, AuthRequest } from "../lib/auth.middleware.js";
 import { uploadLimiter } from "../lib/rateLimiter.js";
 import { addMediaAsset } from "../lib/mediaDb.js";
-import { readUploadedType, removePhotoDetails } from "../lib/uploadedFile.js";
+import { PhotoQueueFullError, readUploadedType, removePhotoDetails } from "../lib/uploadedFile.js";
 
 const router = Router();
 
@@ -27,14 +27,16 @@ const upload = multer({ storage, limits: { fileSize: 512 * 1024 * 1024 } });
 router.post("/", uploadLimiter, authenticate, upload.single("file"), async (req: AuthRequest, res: Response) => {
   if (!req.file) return res.status(400).json({ error: "No file" });
   const file = req.file;
+  let busy = false;
   const type = await readUploadedType(file.path)
-    .then(async (found) => {
-      if (found) await removePhotoDetails(file.path, found);
-      return found;
-    })
-    .catch(() => null);
+    .then((found) => found && removePhotoDetails(file.path, found))
+    .catch((err: unknown) => {
+      busy = err instanceof PhotoQueueFullError;
+      return null;
+    });
   if (!type) {
-    await fs.promises.rm(req.file.path, { force: true });
+    await fs.promises.rm(file.path, { force: true });
+    if (busy) return res.status(503).json({ code: "BUSY", error: "Many photos are being saved. Try again in a minute." });
     return res.status(415).json({
       code: "FILE_TYPE_NOT_ALLOWED",
       error: "Only photos, videos (MP4, MOV, WebM) and PDF files can be uploaded.",

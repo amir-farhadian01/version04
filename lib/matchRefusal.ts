@@ -131,8 +131,8 @@ export async function searchAgain(orderId: string): Promise<void> {
 }
 
 /** A request in the customer's own words waits for the admin again: only a person chooses the business for it. */
-export async function backToAdmin(orderId: string): Promise<boolean> {
-  const { count } = await prisma.order.updateMany({
+export async function backToAdmin(orderId: string, tx: Prisma.TransactionClient = prisma): Promise<boolean> {
+  const { count } = await tx.order.updateMany({
     where: { ...stillOpen(orderId), schemaSnapshot: { path: ['written'], equals: true } },
     data: { status: OrderStatus.submitted, phase: phaseFromStatus(OrderStatus.submitted), matchingExpiresAt: null, lastSubmitMatchOutcome: null },
   });

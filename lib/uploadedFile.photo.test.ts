@@ -4,7 +4,7 @@ import os from 'os';
 import path from 'path';
 import sharp from 'sharp';
 import { expect, it } from 'vitest';
-import { readUploadedType, removePhotoDetails } from './uploadedFile.js';
+import { PhotoQueueFullError, readUploadedType, removePhotoDetails } from './uploadedFile.js';
 
 const picture = () => sharp({ create: { width: 40, height: 20, channels: 3, background: 'red' } });
 async function cleaned(content: Buffer) {
@@ -26,10 +26,24 @@ it.each(['jpeg', 'png', 'webp', 'avif'] as const)('takes the place out of a %s a
   expect((await sharp(photo).metadata()).exif).toBeDefined();
   const after = await sharp(await cleaned(photo)).metadata();
   expect(after.exif).toBeUndefined();
-  expect(after.format).toBe(format === 'avif' ? 'heif' : format);
+  expect(after.format).toBe(format === 'avif' ? 'webp' : format);
   if (format === 'jpeg') expect([after.width, after.height]).toEqual([20, 40]);
 });
 
 it('refuses a file that only starts like a photo', async () => {
   await expect(cleaned(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(60)]))).rejects.toThrow();
+});
+
+it('refuses a small file that opens to a very large picture', async () => {
+  const bomb = await sharp({ create: { width: 9000, height: 9000, channels: 3, background: 'red' } }).png().toBuffer();
+  await expect(cleaned(bomb)).rejects.toThrow(/pixel limit/);
+});
+
+it('refuses more photos than can wait', async () => {
+  const photo = await picture().png().toBuffer();
+  const results = await Promise.allSettled(Array.from({ length: 25 }, () => cleaned(photo)));
+  const refused = results.filter((result) => result.status === 'rejected');
+  expect(refused.length).toBeLessThanOrEqual(5);
+  for (const { reason } of refused) expect(reason).toBeInstanceOf(PhotoQueueFullError);
+  await expect(cleaned(photo)).resolves.toBeDefined();
 });
