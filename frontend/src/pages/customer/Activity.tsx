@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { useLanguage } from '../../i18n'
+import { speak } from '../../i18n'
 import api from '../../lib/api'
 import { noticesSeen } from '../../lib/noticesSeen.js'
 
@@ -107,9 +107,8 @@ function Row({ item, children }: { item: NotificationItem; children: ReactNode }
  * Loads the signed-in user's actual notifications from GET /api/notifications.
  */
 export default function Activity() {
-  const { dateTime } = useLanguage()
-  /** On the clock of the neighbourhood; the raw text when it is not a date. */
-  const written = (raw: string) => (Number.isNaN(Date.parse(raw)) ? raw : dateTime(new Date(raw)))
+  /** On the clock of the neighbourhood, in English like the page; the raw text when it is not a date. */
+  const written = (raw: string) => (Number.isNaN(Date.parse(raw)) ? raw : speak('en').dateTime(new Date(raw)))
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 

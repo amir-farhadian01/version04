@@ -218,7 +218,7 @@ describe('starting the work', () => {
   it.each([OrderStatus.draft, OrderStatus.submitted, OrderStatus.matching, OrderStatus.matched, OrderStatus.cancelled, OrderStatus.completed])(
     'is refused for a %s order', async (status) => {
       state.status = status;
-      expect((await post('start-job')).status).toBe(400);
+      expect((await post('start-job')).body).toMatchObject({ code: 'ORDER_CHANGED' });
       expect(state).toMatchObject({ status, stock: 5 });
     });
 

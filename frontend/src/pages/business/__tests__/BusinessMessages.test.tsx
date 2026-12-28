@@ -131,6 +131,16 @@ describe('actions of the business', () => {
     expect(screen.getByRole('textbox')).toHaveValue('No staff today')
   })
 
+  it('closes the form of a decline when the request became a booking under it', async () => {
+    get.mockResolvedValueOnce(order({ invitationStatus: 'invited' })).mockResolvedValue(order(confirmed))
+    openMessages()
+    await click('Decline')
+    expect(screen.getByRole('textbox')).toBeInTheDocument()
+    await click('Look again')
+    expect(await screen.findByText('Confirmed')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
   it('waits for the customer after the business accepted, with the area and without buttons', async () => {
     get.mockResolvedValue(order({ invitationStatus: 'accepted', address: 'Toronto, ON' }))
     openMessages()

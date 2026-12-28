@@ -1752,6 +1752,7 @@ router.post('/:id/service-packages', async (req: AuthRequest, res: Response) => 
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         return res.status(409).json({
+          code: 'NAME_TAKEN',
           error: 'A package with this name already exists for this service in this workspace',
         });
       }
@@ -1830,7 +1831,7 @@ router.put('/:id/service-packages/:pkgId', async (req: AuthRequest, res: Respons
         where: { id: existing.id },
         data: {
           name,
-          description: description ?? undefined,
+          description,
           finalPrice,
           currency: typeof b.currency === 'string' && b.currency ? String(b.currency) : undefined,
           bookingMode: bookingModeFor(catalog, bookingMode),
@@ -1845,6 +1846,7 @@ router.put('/:id/service-packages/:pkgId', async (req: AuthRequest, res: Respons
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         return res.status(409).json({
+          code: 'NAME_TAKEN',
           error: 'A package with this name already exists for this service in this workspace',
         });
       }

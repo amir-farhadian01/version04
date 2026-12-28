@@ -9,6 +9,7 @@ import { signAccessToken } from '../../lib/jwt.js';
 import businessPanelRoutes from '../businessPanel.js';
 import invoiceRoutes from '../invoices.js';
 import workspaceCrmRoutes from '../workspaceCrm.js';
+import workspacesRoutes from '../workspaces.js';
 
 // Opt-in, like orders.persistence: a disposable loopback database named cycle* only.
 const isolatedTarget = (() => {
@@ -24,6 +25,7 @@ const describePostgres = process.env.RUN_POSTGRES_ORDER_SELECTION === '1' && iso
 const app = express();
 app.use(express.json());
 // The same order as in server.ts.
+app.use('/api/workspaces', workspacesRoutes);
 app.use('/api/workspace', workspaceCrmRoutes);
 app.use('/api/workspace', businessPanelRoutes);
 app.use('/api/workspace', invoiceRoutes);
@@ -199,5 +201,14 @@ describePostgres('The simple business panel (PostgreSQL, opt-in disposable targe
   it('shows the price, the commission and the share of every service', async () => {
     await prisma.providerServicePackage.create({ data: { providerId: people.owner.id, workspaceId: business.owner, serviceCatalogId: catalog, name: 'Tap', finalPrice: 150 } });
     expect((await as('owner', 'get', '/panel/prices')).body.data).toMatchObject({ rate: 0.1, prices: [{ name: 'Tap', description: null, minutes: null, price: 150, fee: 15, share: 135 }] });
+  });
+
+  it('clears the words of a service, and names a taken name', async () => {
+    const service = (name: string) => prisma.providerServicePackage.create({ data: { providerId: people.owner.id, workspaceId: business.owner, serviceCatalogId: catalog, name, finalPrice: 10, description: 'Old words', durationMinutes: 60 } });
+    const [first] = [await service('Drain'), await service('Boiler')];
+    const change = (body: object) => request(app).put(`/api/workspaces/${business.owner}/service-packages/${first.id}`).set('Authorization', `Bearer ${people.owner.token}`).send(body);
+    await change({ description: null, durationMinutes: null }).expect(200);
+    expect(await prisma.providerServicePackage.findUnique({ where: { id: first.id } })).toMatchObject({ name: 'Drain', description: null, durationMinutes: null });
+    expect((await change({ name: 'Boiler' }).expect(409)).body.code).toBe('NAME_TAKEN');
   });
 });

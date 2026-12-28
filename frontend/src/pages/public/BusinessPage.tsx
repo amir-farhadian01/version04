@@ -191,7 +191,7 @@ export default function BusinessPage() {
 
   const { company, trust, portfolio, stats } = data
   const staffNames = (staff: StaffMember[]) => {
-    const names = staff.slice(0, 3).map(nameOf).filter(Boolean).join(comma)
+    const names = staff.slice(0, 3).map((person) => person.firstName?.trim() || nameOf(person)).filter(Boolean).join(comma)
     return staff.length > 3 ? t('page.andMore', { names, n: number(staff.length - 3) }) : names
   }
 

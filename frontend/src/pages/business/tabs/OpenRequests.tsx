@@ -47,7 +47,7 @@ function ReasonForm({ question, confirm, busy, onSend, onBack }: { question: str
 function OpenRequest({ order, opened, onChanged }: { order: BusinessOrder; opened: boolean; onChanged: () => void }) {
   const { t, money, dayTime, bookingTime } = useLanguage()
   const [busy, setBusy] = useState(false)
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState<'decline' | 'cancel' | null>(null)
   const [problem, setProblem] = useState<WordKey | null>(null)
 
   const taken = TAKEN[order.status]
@@ -55,6 +55,8 @@ function OpenRequest({ order, opened, onChanged }: { order: BusinessOrder; opene
   const accepted = !taken && order.invitationStatus === 'accepted'
   const late = invited && order.answerBefore !== null && new Date(order.answerBefore) <= new Date()
   const confirmed = order.status === 'contracted' || order.status === 'paid'
+  // A form closes when the request changed under it: a decline never becomes a cancellation.
+  const form = (asking === 'decline' && invited && !late) || (asking === 'cancel' && confirmed) ? asking : null
   const price = taken ? order.price : order.budget
 
   const run = async (request: () => Promise<unknown>) => {
@@ -62,7 +64,7 @@ function OpenRequest({ order, opened, onChanged }: { order: BusinessOrder; opene
     setProblem(null)
     try {
       await request()
-      setAsking(false)
+      setAsking(null)
       onChanged()
     } catch (error) {
       setProblem(orderErrorWord(error, 'biz.failed'))
@@ -104,13 +106,13 @@ function OpenRequest({ order, opened, onChanged }: { order: BusinessOrder; opene
       {taken && order.status !== 'paid' && <OfflinePaymentNotice viewer="business" />}
       <Problem>{problem && t(problem)}</Problem>
 
-      {asking ? (
+      {form ? (
         <ReasonForm
-          question={t(invited ? 'req.declineWhy' : 'req.cancelWhy')}
-          confirm={t(invited ? 'req.declineSure' : 'order.offConfirm')}
+          question={t(form === 'decline' ? 'req.declineWhy' : 'req.cancelWhy')}
+          confirm={t(form === 'decline' ? 'req.declineSure' : 'order.offConfirm')}
           busy={busy}
-          onBack={() => { setAsking(false); setProblem(null) }}
-          onSend={(reason) => void (invited ? step('accept-invite', { accepted: false, declineReason: reason }) : run(() => cancelOrder(order.id, reason)))}
+          onBack={() => { setAsking(null); setProblem(null) }}
+          onSend={(reason) => void (form === 'decline' ? step('accept-invite', { accepted: false, declineReason: reason }) : run(() => cancelOrder(order.id, reason)))}
         />
       ) : (
         <div className="space-y-2">
@@ -118,9 +120,9 @@ function OpenRequest({ order, opened, onChanged }: { order: BusinessOrder; opene
           {confirmed && <button type="button" disabled={busy} onClick={() => void step('start-job')} className={MAIN_BUTTON}>{t(busy ? 'req.wait' : 'req.start')}</button>}
           {order.status === 'in_progress' && <button type="button" disabled={busy} onClick={() => void step('complete')} className={MAIN_BUTTON}>{t(busy ? 'req.wait' : 'req.finish')}</button>}
           <div className="flex flex-wrap gap-2">
-            {invited && !late && <button type="button" disabled={busy} onClick={() => { setAsking(true); setProblem(null) }} className={SMALL_BUTTON}>{t('req.decline')}</button>}
+            {invited && !late && <button type="button" disabled={busy} onClick={() => { setAsking('decline'); setProblem(null) }} className={SMALL_BUTTON}>{t('req.decline')}</button>}
             <Link to={`/orders/${order.id}`} className={SMALL_BUTTON}>{t('biz.openBooking')}</Link>
-            {confirmed && <button type="button" disabled={busy} onClick={() => { setAsking(true); setProblem(null) }} className={`${SMALL_BUTTON} !text-nh-danger`}>{t('req.cancel')}</button>}
+            {confirmed && <button type="button" disabled={busy} onClick={() => { setAsking('cancel'); setProblem(null) }} className={`${SMALL_BUTTON} !text-nh-danger`}>{t('req.cancel')}</button>}
           </div>
         </div>
       )}

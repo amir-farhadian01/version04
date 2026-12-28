@@ -612,4 +612,5 @@ export const fa: Words = {
   'info.missing': 'این صفحه هنوز آماده نیست.',
   'info.failed': 'این صفحه باز نشد.',
   'info.updated': 'آخرین تغییر: {date}',
+  'biz.nameTaken': 'خدمتی با این نام دارید یا قبلاً داشته‌اید. نام دیگری بگذارید.',
 }

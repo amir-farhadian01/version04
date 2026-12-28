@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { ArrowLeft, Heart, MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useLanguage } from '../../i18n'
+import { speak } from '../../i18n'
 import { useDeletePost, useMyPosts, useSavedPosts, type FeedPost } from '../../services/socialFeedApi'
 import { SMALL_BUTTON, SureButton } from '../business/panel/PanelPage'
+
+/** The words of this page are English until it is in the language files, so its dates are too. */
+const { fullDate, number } = speak('en')
 
 const TABS = [
   { key: 'posts', label: 'My posts', empty: 'You have not posted anything yet.' },
@@ -11,7 +14,6 @@ const TABS = [
 ] as const
 
 function PostRow({ post, own }: { post: FeedPost; own: boolean }) {
-  const { fullDate, number } = useLanguage()
   const remove = useDeletePost()
   const photo = post.media?.[0]?.url
   return (
@@ -27,7 +29,7 @@ function PostRow({ post, own }: { post: FeedPost; own: boolean }) {
           </span>
         </span>
       </Link>
-      {own && <SureButton label="Delete" question="Delete this post? It cannot be brought back." disabled={remove.isPending} onSure={() => remove.mutate(post.id)} />}
+      {own && <SureButton label="Delete" question="Delete this post? It cannot be brought back." keep="No, keep it" disabled={remove.isPending} onSure={() => remove.mutate(post.id)} />}
       {remove.isError && <p role="alert" className="m-0 text-base font-bold text-nh-danger">The post was not deleted. Try again.</p>}
     </li>
   )

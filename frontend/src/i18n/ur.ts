@@ -612,4 +612,5 @@ export const ur: Words = {
   'info.missing': 'یہ صفحہ ابھی تیار نہیں ہے۔',
   'info.failed': 'یہ صفحہ لوڈ نہیں ہوا۔',
   'info.updated': 'آخری تبدیلی: {date}',
+  'biz.nameTaken': 'اس نام کی خدمت آپ کے پاس ہے یا پہلے تھی۔ دوسرا نام چنیں۔',
 }

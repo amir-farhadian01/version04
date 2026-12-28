@@ -612,4 +612,5 @@ export const zhHans: Words = {
   'info.missing': '此页面尚未准备好。',
   'info.failed': '页面未能加载。',
   'info.updated': '最后更新：{date}',
+  'biz.nameTaken': '您已有或曾有同名服务，请换一个名称。',
 }

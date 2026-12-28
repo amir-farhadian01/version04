@@ -555,5 +555,6 @@ export const en = {
   'info.missing': 'This page is not ready yet.',
   'info.failed': 'This page did not load.',
   'info.updated': 'Last updated: {date}',
+  'biz.nameTaken': 'You have, or had, a service with this name. Choose another name.',
 }
 export type Words = Record<keyof typeof en, string>

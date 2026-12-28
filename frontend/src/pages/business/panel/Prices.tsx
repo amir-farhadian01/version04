@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Minus, Plus } from 'lucide-react'
 import { useLanguage, type WordKey } from '../../../i18n'
 import api from '../../../lib/api'
+import { apiErrorCode } from '../../../lib/apiError'
 import { panelUrl, usePanel, usePanelChange, type PanelPrice } from '../../../services/businessPanel'
 import { Field, FIELD, MAIN_BUTTON, PanelPage, PanelWait, Problem, SMALL_BUTTON, SureButton, useBusiness } from './PanelPage'
 
@@ -36,6 +37,8 @@ const wordsProblem = ({ name, minutes }: ServiceWords): WordKey | null =>
   !name.trim() ? 'biz.serviceNameNeeded' : wholeMinutes(minutes) === undefined ? 'biz.minutesWrong' : null
 const wordsBody = ({ name, description, minutes }: ServiceWords) => ({ name: name.trim(), description: description.trim() || null, durationMinutes: wholeMinutes(minutes) ?? null })
 
+const saveProblem = (error: unknown): WordKey => (apiErrorCode(error) === 'NAME_TAKEN' ? 'biz.nameTaken' : 'biz.failed')
+
 function ChangeService({ item, onDone }: { item: PanelPrice; onDone: () => void }) {
   const business = useBusiness()
   const { t } = useLanguage()
@@ -51,7 +54,7 @@ function ChangeService({ item, onDone }: { item: PanelPrice; onDone: () => void 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
       <ServiceWordsFields value={words} onChange={setWords} />
-      <Problem>{problem ? t(problem) : save.isError && t('biz.failed')}</Problem>
+      <Problem>{problem ? t(problem) : save.isError && t(saveProblem(save.error))}</Problem>
       <button type="submit" disabled={save.isPending} className={MAIN_BUTTON}>{t(save.isPending ? 'biz.saving' : 'biz.save')}</button>
       <button type="button" onClick={onDone} className={`${SMALL_BUTTON} w-full justify-center`}>{t('biz.close')}</button>
     </form>
@@ -129,7 +132,7 @@ function ServiceForm({ onDone }: { onDone: () => void }) {
       </label>
       <ServiceWordsFields value={words} onChange={setWords} />
       <Field label={t('biz.price')} inputMode="decimal" dir="ltr" placeholder="0.00" value={fields.price} onChange={(event) => setFields({ ...fields, price: event.target.value })} />
-      <Problem>{problem ? t(problem) : save.isError && t('biz.failed')}</Problem>
+      <Problem>{problem ? t(problem) : save.isError && t(saveProblem(save.error))}</Problem>
       <button type="submit" disabled={save.isPending} className={MAIN_BUTTON}>{t(save.isPending ? 'biz.saving' : 'biz.save')}</button>
       <button type="button" onClick={onDone} className={`${SMALL_BUTTON} w-full justify-center`}>{t('biz.close')}</button>
     </form>

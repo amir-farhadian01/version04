@@ -612,4 +612,5 @@ export const zhHant: Words = {
   'info.missing': '此頁面尚未準備好。',
   'info.failed': '頁面未能載入。',
   'info.updated': '最後更新：{date}',
+  'biz.nameTaken': '您已有或曾有同名服務，請換一個名稱。',
 }

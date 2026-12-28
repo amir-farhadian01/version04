@@ -55,7 +55,7 @@ export function Field({ label, ...input }: { label: string } & InputHTMLAttribut
 }
 
 /** A step that asks once more before it is done. */
-export function SureButton({ label, question, onSure, disabled }: { label: string; question: string; onSure: () => void; disabled?: boolean }) {
+export function SureButton({ label, question, keep, onSure, disabled }: { label: string; question: string; keep?: string; onSure: () => void; disabled?: boolean }) {
   const { t } = useLanguage()
   const [asking, setAsking] = useState(false)
   if (!asking) return <button type="button" disabled={disabled} onClick={() => setAsking(true)} className={SMALL_BUTTON}>{label}</button>
@@ -64,7 +64,7 @@ export function SureButton({ label, question, onSure, disabled }: { label: strin
       <p className="mb-2 text-base text-nh-text">{question}</p>
       <div className="flex gap-2">
         <button type="button" autoFocus disabled={disabled} onClick={() => { setAsking(false); onSure() }} className="min-h-11 rounded-xl border-0 bg-nh-danger px-4 text-base font-bold text-white cursor-pointer">{label}</button>
-        <button type="button" onClick={() => setAsking(false)} className="min-h-11 rounded-xl border-0 bg-nh-bg px-4 text-base font-bold text-nh-text cursor-pointer">{t('biz.keep')}</button>
+        <button type="button" onClick={() => setAsking(false)} className="min-h-11 rounded-xl border-0 bg-nh-bg px-4 text-base font-bold text-nh-text cursor-pointer">{keep ?? t('biz.keep')}</button>
       </div>
     </div>
   )

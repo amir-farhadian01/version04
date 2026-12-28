@@ -612,4 +612,5 @@ export const fr: Words = {
   'info.missing': 'Cette page n’est pas encore prête.',
   'info.failed': 'Cette page ne s’est pas chargée.',
   'info.updated': 'Dernière mise à jour : {date}',
+  'biz.nameTaken': 'Vous avez, ou aviez, un service de ce nom. Choisissez un autre nom.',
 }

@@ -612,4 +612,5 @@ export const hi: Words = {
   'info.missing': 'यह पेज अभी तैयार नहीं है।',
   'info.failed': 'यह पेज लोड नहीं हुआ।',
   'info.updated': 'आखिरी बदलाव: {date}',
+  'biz.nameTaken': 'इस नाम की सेवा आपके पास है या पहले थी। दूसरा नाम चुनें।',
 }

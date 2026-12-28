@@ -228,7 +228,7 @@ describe('BusinessPage', () => {
     expect(screen.getByText('60 minutes')).toBeInTheDocument();
 
     // Staff info (first name displayed for staff without avatar)
-    expect(screen.getByText('Jane Staff')).toBeInTheDocument();
+    expect(screen.getByText('Jane')).toBeInTheDocument();
 
     // Photo required badge
     expect(screen.getByText('You add a photo when you book.')).toBeInTheDocument();
