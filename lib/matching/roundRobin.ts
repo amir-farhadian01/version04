@@ -1,6 +1,7 @@
 import { MatchAttemptStatus, OrderStatus, Prisma } from '@prisma/client';
 import prisma from '../db.js';
 import { publish } from '../bus.js';
+import { fullPackagesOfChosen } from '../chosenBusiness.js';
 import { holdRequest, SEARCHING } from '../openOrder.js';
 import { phaseFromStatus } from '../orderPhase.js';
 import { ProviderNotEligibleError, requireBookablePackage } from '../providerEligibility.js';
@@ -89,7 +90,7 @@ function timeAlone(order: { matchingExpiresAt: Date | null; scheduledAt: Date | 
 export async function roundRobinInviteOffer(
   orderId: string,
   /** With `onlyPackageId` nobody else is invited, and an order whose package cannot be invited stays as it is. */
-  options?: EligibilityQueryOptions & { onlyPackageId?: string; excludePackageIds?: string[] },
+  options?: EligibilityQueryOptions & { onlyPackageId?: string },
 ): Promise<{ invitedCount: number; attemptIds: string[] }> {
   const only = options?.onlyPackageId;
   const now = new Date();
@@ -118,7 +119,7 @@ export async function roundRobinInviteOffer(
     where: { offerId: orderId },
     select: { packageId: true },
   });
-  const attempted = [...new Set([...attemptedRows.map((r) => r.packageId), ...(options?.excludePackageIds ?? [])])];
+  const attempted = [...new Set([...attemptedRows.map((r) => r.packageId), ...(await fullPackagesOfChosen(order))])];
   const eligible = (await findEligibleNegotiationPackagesForOffer(orderId, attempted, weightMultipliers, options))
     .filter((row) => !only || row.package.id === only);
   const pool = Number.isFinite(POOL_SIZE) && POOL_SIZE > 0 ? POOL_SIZE : 5;
@@ -224,11 +225,11 @@ export async function replaceAttempt(
     where: { offerId: orderId },
     select: { packageId: true },
   });
-  const attempted = [...new Set(attemptedRows.map((r) => r.packageId))];
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: { customer: { select: { orderPriorities: true } } },
   });
+  const attempted = [...new Set([...attemptedRows.map((r) => r.packageId), ...(order ? await fullPackagesOfChosen(order) : [])])];
   const weightMultipliers = parseOrderPriorityWeights(order?.customer?.orderPriorities ?? null);
   const candidates = await findEligibleNegotiationPackagesForOffer(orderId, attempted, weightMultipliers);
   return prisma.$transaction(async (tx) => {

@@ -37,7 +37,7 @@ import {
 } from '../lib/matching/roundRobin.js';
 import { afterNoOfChosen, expireStaleAttempts, tellBusinessesOfRequest } from '../lib/requestNotices.js';
 import { giveTimeToChoose } from '../lib/openOrder.js';
-import { chosenPackage, chosenPackageId, hasRoom } from '../lib/chosenBusiness.js';
+import { chosenPackage, chosenPackageId, fullPackagesOfChosen } from '../lib/chosenBusiness.js';
 import {
   actsForBusinessOf,
   assertWorkspaceCrmAccess,
@@ -689,13 +689,12 @@ async function runSubmitDraftOrderFlow(
     try {
       const searchOptions = { propagateErrors: true };
       const chosen = await chosenPackage(submitted);
-      const chosenFull = chosen !== null && (!(await hasRoom(submitted, chosen))
-        || (await checkPackageCapacity([{ package: chosen }], submitted.scheduledAt)).allOverCapacity);
+      const full = await fullPackagesOfChosen(submitted);
+      const chosenFull = chosen !== null && full.includes(chosen.id);
       const onlyChosen = chosen && !chosenFull
         ? await roundRobinInviteOffer(submitted.id, { ...searchOptions, onlyPackageId: chosen.id })
           .catch((inviteErr: unknown) => { console.error('Asking the chosen business failed:', inviteErr); return null; })
         : null;
-      const full = chosenFull ? [chosen.id] : [];
       const pre = onlyChosen?.invitedCount ? [] : await findEligiblePackagesForOffer(submitted.id, full, searchOptions);
       // ── Capacity validation (G1/G15) ──────────────────────────────
       const capacityResult = pre.length > 0 ? await checkPackageCapacity(pre, submitted.scheduledAt) : null;
@@ -759,7 +758,7 @@ async function runSubmitDraftOrderFlow(
               windowExpiresAt: snap?.matchingExpiresAt?.toISOString() ?? null,
             };
           } else {
-            const rr = await roundRobinInviteOffer(submitted.id, { ...searchOptions, excludePackageIds: full });
+            const rr = await roundRobinInviteOffer(submitted.id, searchOptions);
             const snap = await prisma.order.findUnique({
               where: { id: submitted.id },
               select: { matchingExpiresAt: true },
@@ -781,7 +780,7 @@ async function runSubmitDraftOrderFlow(
           }
         }
       } else {
-        const rr = onlyChosen?.invitedCount ? onlyChosen : await roundRobinInviteOffer(submitted.id, { ...searchOptions, excludePackageIds: full });
+        const rr = onlyChosen?.invitedCount ? onlyChosen : await roundRobinInviteOffer(submitted.id, searchOptions);
         const snap = await prisma.order.findUnique({
           where: { id: submitted.id },
           select: { matchingExpiresAt: true },

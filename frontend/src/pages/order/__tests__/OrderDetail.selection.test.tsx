@@ -296,6 +296,15 @@ it('says that the earlier business could not take the new request', async () => 
   expect(await screen.findByText(/Quick Fix is not available for this request/)).toBeInTheDocument()
 })
 
+it.each([
+  [true, 'This is the business you chose.'], [false, 'This business was found for you.'],
+])('says whether the business found is the chosen one: %s', async (chosen, text) => {
+  const businessName = chosen ? matchedOrder.matchedSummary.workspace.name : 'Quick Fix'
+  mocks.get.mockResolvedValue({ data: { ...matchedOrder, rebookedFrom: { businessName, asked: chosen } } })
+  renderDetail()
+  expect(await screen.findByText(new RegExp(text))).toBeInTheDocument()
+})
+
 it('says that the chosen business said no', async () => {
   mocks.get.mockResolvedValue({ data: { ...matchedOrder, rebookedFrom: { businessName: 'Quick Fix', asked: true, turnedDown: true } } })
   renderDetail()

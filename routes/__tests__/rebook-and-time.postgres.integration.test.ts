@@ -230,11 +230,36 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
       }
     });
 
-    it('leaves the customer time to choose when it accepts at the last moment', async () => {
+    it('is not invited later or with another package while it is full', async () => {
+      const { id: catalogId, businesses, first, second } = await catalog([offer, offer, offer], 1);
+      const other = await prisma.providerServicePackage.create({ data: {
+        providerId: first.owner, workspaceId: first.workspace, serviceCatalogId: catalogId, name: 'Other', finalPrice: 1, bookingMode: offer, maxDailyBookings: 1,
+      } });
+      const day = new Date('2033-06-06T15:00:00Z');
+      await order(catalogId, OrderStatus.contracted, first, at(day));
+      for (const packageId of [first.pkg, other.id]) {
+        const { id } = await choose(catalogId, packageId, { scheduleFlexibility: 'specific', scheduledAt: day.toISOString() });
+        const invited = async () => (await read(id)).matchAttempts.map(({ workspaceId }) => workspaceId).sort();
+        const others = [second.workspace, businesses[2]!.workspace].sort();
+        expect(await invited()).toEqual(others);
+        // A no and a silence each look for a replacement.
+        expect((await decline(second, id)).status).toBe(200);
+        await prisma.offerMatchAttempt.updateMany({ where: { offerId: id, status: 'invited' }, data: { expiresAt: new Date(Date.now() - 1000) } });
+        await get(`${id}/candidates`);
+        expect(await invited()).toEqual(others);
+        expect(await askedFirst(id)).toMatchObject({ asked: false, waiting: false, turnedDown: false });
+        expect((await get(id, first.owner)).status).toBe(403);
+      }
+    });
+
+    it.each(['accept-invite', 'accept', 'acknowledge'])('leaves the customer time to choose when it accepts at the last moment: %s', async (route) => {
       const { id: catalogId, first } = await catalog([offer]);
-      const { id } = await choose(catalogId, first.pkg);
+      const { id, saved } = await choose(catalogId, first.pkg);
       await prisma.order.update({ where: { id }, data: { matchingExpiresAt: new Date(Date.now() + 1000) } });
-      expect((await call(`${id}/accept-invite`, first.owner, { accepted: true })).status).toBe(200);
+      const answer = route === 'accept-invite'
+        ? await call(`${id}/accept-invite`, first.owner, { accepted: true })
+        : await request(app).post(`/api/workspaces/${first.workspace}/inbox/${saved.matchAttempts[0]!.id}/${route}`).set('Authorization', token(first.owner)).send({});
+      expect(answer.status).toBe(200);
       expect(+(await read(id)).matchingExpiresAt!).toBeGreaterThan(Date.now() + 23 * 3_600_000);
     });
 

@@ -1,5 +1,6 @@
 import { MatchAttemptStatus, OrderStatus, type Prisma } from '@prisma/client';
 import prisma from './db.js';
+import { fullPackagesOfChosen } from './chosenBusiness.js';
 import {
   findEligibleNegotiationPackagesForOffer,
   findEligiblePackagesForOffer,
@@ -154,6 +155,7 @@ export async function backToAdmin(orderId: string, tx: Prisma.TransactionClient 
 async function search(orderId: string): Promise<void> {
   if (await backToAdmin(orderId)) return;
   const strict = { propagateErrors: true };
+  const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
   const attempts = await prisma.offerMatchAttempt.findMany({
     where: { offerId: orderId },
     select: { packageId: true },
@@ -170,7 +172,7 @@ async function search(orderId: string): Promise<void> {
   // Every package with an attempt is left out. Inviting nobody would close offers that are still open.
   const invitable = await findEligibleNegotiationPackagesForOffer(
     orderId,
-    attempts.map((attempt) => attempt.packageId),
+    [...attempts.map((attempt) => attempt.packageId), ...(await fullPackagesOfChosen(order))],
     undefined,
     strict,
   );
