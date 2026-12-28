@@ -33,3 +33,17 @@ it('offers a sent contract for approval although the order has no approved versi
   expect(await screen.findByText('First agreement')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
 })
+
+it.each([
+  ['CAPACITY_EXCEEDED', /this contract cannot be approved/],
+  ['CONTRACT_OF_ANOTHER_BUSINESS', /Ask the business for a new one/],
+  ['CONTRACT_PRICE_CHANGED', /not the price of your booking/],
+  [undefined, /was not saved/],
+])('says why a contract was not approved: %s', async (code, text) => {
+  const sent = { id: 'version-1', versionNumber: 1, status: 'sent', title: 'First agreement', termsMarkdown: 'Terms', policiesMarkdown: null, scopeSummary: null, amount: 79, currency: 'CAD', createdAt: '2026-12-26T00:00:00.000Z' }
+  mocks.fetch.mockResolvedValue({ contract: null, versions: [sent], events: [] })
+  mocks.approve.mockRejectedValue({ response: { status: 409, data: { code, error: 'Text of the server.' } } })
+  render(<QueryClientProvider client={new QueryClient()}><OrderContractTab orderId="order-1" order={{ id: 'order-1', customerId: 'customer-fixture', status: 'contracted' } as never} /></QueryClientProvider>)
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+  expect(await screen.findByText(text)).toBeTruthy()
+})

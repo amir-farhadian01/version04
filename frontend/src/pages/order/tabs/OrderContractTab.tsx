@@ -38,13 +38,13 @@ export default function OrderContractTab({ orderId, order }: Props) {
   const approve = useMutation({
     mutationFn: (vid: string) => approveContract(orderId, vid),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['order-contract', orderId] }); qc.invalidateQueries({ queryKey: ['order', orderId] }); setMsg('order.ctApproved'); setTimeout(() => setMsg(null), 4000); },
-    onError: (e: unknown) => { setMsg(apiErrorCode(e) === 'CAPACITY_EXCEEDED' ? 'order.ctFull' : orderErrorWord(e, 'order.ctFailed')); setTimeout(() => setMsg(null), 4000); },
+    onError: (e: unknown) => { setMsg(apiErrorCode(e) === 'CAPACITY_EXCEEDED' ? 'order.ctFull' : orderErrorWord(e, 'order.ctFailed')); },
   });
 
   const reject = useMutation({
     mutationFn: (vid: string) => rejectContract(orderId, vid, note, false),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['order-contract', orderId] }); qc.invalidateQueries({ queryKey: ['order', orderId] }); setNote(''); setShowReject(false); setMsg('order.ctRejected'); setTimeout(() => setMsg(null), 4000); },
-    onError: (e: unknown) => { setMsg(orderErrorWord(e, 'order.ctFailed')); setTimeout(() => setMsg(null), 4000); },
+    onError: (e: unknown) => { setMsg(orderErrorWord(e, 'order.ctFailed')); },
   });
 
   if (isLoading) return <div className="flex justify-center py-12"><div className="h-6 w-6 animate-spin rounded-full border-2 border-nh-primary border-t-transparent" /></div>;
@@ -87,14 +87,14 @@ export default function OrderContractTab({ orderId, order }: Props) {
           {/* Actions */}
           {isCustomer && latestSent && order.status !== 'cancelled' && (
             <div className="mt-4 flex gap-3">
-              <NHButton size="sm" variant="primary" loading={approve.isPending} onClick={() => { reject.reset(); approve.mutate(latestSent.id); }}>{t('order.approve')}</NHButton>
+              <NHButton size="sm" variant="primary" loading={approve.isPending} onClick={() => { setMsg(null); reject.reset(); approve.mutate(latestSent.id); }}>{t('order.approve')}</NHButton>
               <NHButton size="sm" variant="ghost" onClick={() => setShowReject(!showReject)}>{t(showReject ? 'order.cancel' : 'order.reject')}</NHButton>
             </div>
           )}
           {showReject && (
             <div className="mt-4 space-y-3">
               <textarea className="w-full rounded-md bg-nh-surface-elevated border border-nh-border text-nh-text text-sm p-3 placeholder-nh-muted resize-none h-20" dir="auto" aria-label={t('order.ctReason')} placeholder={t('order.ctReason')} value={note} onChange={(e) => setNote(e.target.value)} />
-              <NHButton size="sm" variant="secondary" loading={reject.isPending} onClick={() => { approve.reset(); if (latestSent) reject.mutate(latestSent.id); }}>{t('order.ctConfirmReject')}</NHButton>
+              <NHButton size="sm" variant="secondary" loading={reject.isPending} onClick={() => { setMsg(null); approve.reset(); if (latestSent) reject.mutate(latestSent.id); }}>{t('order.ctConfirmReject')}</NHButton>
             </div>
           )}
         </NHCard>

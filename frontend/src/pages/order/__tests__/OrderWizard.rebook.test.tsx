@@ -118,8 +118,11 @@ it.each([
   expect(screen.getByText(text)).toBeInTheDocument()
 })
 
-it('says why an order cannot be booked again', async () => {
-  open(Object.assign(new Error('409'), { response: { data: { code: 'SERVICE_UNAVAILABLE', error: 'Text of the server.' } } }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('This service cannot be booked right now.')
+it.each([
+  ['SERVICE_UNAVAILABLE', 'This service cannot be booked right now.'],
+  ['ORDER_NOT_FINISHED', 'This order is not finished yet.'],
+])('says why an order cannot be booked again: %s', async (code, text) => {
+  open(Object.assign(new Error('409'), { response: { data: { code, error: 'Text of the server.' } } }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(text)
   expect(screen.getByRole('link', { name: 'Choose a service' })).toBeInTheDocument()
 })

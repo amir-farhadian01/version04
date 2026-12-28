@@ -222,5 +222,6 @@ Left out: the search in `lib/matching/` still offers a business that is busy wit
 ## 38. صفحه‌های ورود و سفارش به هفت زبان — IN PROGRESS
 Who: `web`, then `reviewer` and `security`. Same branch as tasks 34 to 37.
 Done: sign in, sign up, forgotten and new password, confirm email, each with a language choice on the page and right to left for Urdu and Persian. Answers of the server become words by their `code` (`frontend/src/lib/authErrorWord.ts`); an unknown answer gets a general sentence, never the English text of the server.
-Next: the order pages (form, list, detail), then the public page of a business.
-Left out: the terms and privacy pages, the emails, and the dialogs of the profile (password, edit) are still English.
+Done too: the order form, the list and the page of an order, with cancelling, another time and the contract. Answers of the server become words in `frontend/src/lib/orderErrorWord.ts`. `pages/order/__tests__/languages.test.tsx` fails when English stays on these pages.
+Next: the public page of a business, the sign-up of a business and its requests page.
+Left out: the chat tab of an order (chat files need Amir's yes), the names of services, categories and their questions (data, not words of the app), the notices; no test covers the `SERVICE_UNAVAILABLE` answer when an order is sent; two people with the same name who sign up in the same moment can collide on the username, and the second one has to try again; the terms and privacy pages, the emails, and the dialogs of the profile (password, edit) are still English.
