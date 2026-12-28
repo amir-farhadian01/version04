@@ -119,7 +119,7 @@ function PackageListEmpty() {
     <div className="text-center py-16 text-muted-foreground">
       <div className="text-5xl mb-4">📦</div>
       <div className="text-base font-semibold text-foreground mb-1">No packages yet</div>
-      <div className="text-xs">Create service packages with pricing and BOM</div>
+      <div className="text-xs">Add what you offer and its price, so customers can book it.</div>
     </div>
   );
 }
@@ -161,12 +161,14 @@ function PackageCard({ pkg, onEdit, onArchive, onUnarchive }: PackageCardProps) 
         </div>
       </div>
 
-      {/* BOM info */}
+      {/* Without a list of materials, their count and the margin say nothing. */}
       <div className="flex gap-2 flex-wrap mb-2">
-        <div className="text-[10px] text-muted-foreground bg-muted px-2 py-0.5 rounded-md">
-          {pkg._count.bom} BOM items
-        </div>
-        {pkg.margin && (
+        {pkg._count.bom > 0 && (
+          <div className="text-[10px] text-muted-foreground bg-muted px-2 py-0.5 rounded-md">
+            {pkg._count.bom} {pkg._count.bom === 1 ? 'material' : 'materials'}
+          </div>
+        )}
+        {pkg._count.bom > 0 && pkg.margin && (
           <div
             className={`text-[10px] px-2 py-0.5 rounded-md ${pkg.margin.margin >= 0 ? 'text-nh-success bg-nh-success/10' : 'text-destructive bg-destructive/10'}`}
           >
@@ -324,6 +326,7 @@ function PackageFormModal({
 export default function MyPackagesPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: packages = [], isLoading, isError, error } = usePackages(workspaceId);
   const { data: catalogs = [] } = useServiceCatalogs();
   const archiveMutation = useArchivePackage(workspaceId);
@@ -397,13 +400,14 @@ export default function MyPackagesPage() {
         await api.post(`/workspaces/${workspaceId}/service-packages`, payload);
       }
       handleCloseForm();
+      void queryClient.invalidateQueries({ queryKey: ['packages', workspaceId] });
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Save failed';
       setFormError(msg);
     } finally {
       setSaving(false);
     }
-  }, [form, editingId, handleCloseForm, workspaceId]);
+  }, [form, editingId, handleCloseForm, workspaceId, queryClient]);
 
   return (
     <div className="relative h-full flex flex-col bg-background">

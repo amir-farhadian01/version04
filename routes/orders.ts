@@ -6,6 +6,7 @@ import { isWorkspaceOpenForWalkIn } from '../lib/businessHours.js';
 import { recalculateWorkspaceTrustScore } from '../lib/trustScore.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { setOrderLocation } from '../lib/locationCache.js';
+import { findOrderPlace } from '../lib/orderPlace.js';
 import { categoryBreadcrumbs } from '../lib/categoryBreadcrumbs.js';
 import { snapshotSchemaForOrder, withOrderTraceIds } from '../lib/orderSnapshot.js';
 import { photosJsonToUploadRows } from '../lib/orderPhotosForValidate.js';
@@ -556,6 +557,19 @@ async function runSubmitDraftOrderFlow(
         });
         return;
       }
+    }
+
+    if (locationLat == null || locationLng == null) {
+      const place = await findOrderPlace(address);
+      if (place === 'not_found') {
+        res.status(400).json({
+          error: 'We could not find this address. Check the street, the city and the postal code.',
+          code: 'ADDRESS_NOT_FOUND',
+        });
+        return;
+      }
+      // When the search is down the request still goes out; the customer sees the business before confirming.
+      if (place !== 'unavailable') ({ lat: locationLat, lng: locationLng } = place);
     }
 
     const snapshot = withOrderTraceIds(schema as Record<string, unknown>, {

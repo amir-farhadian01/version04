@@ -30,6 +30,7 @@ vi.mock('../../lib/orderPayments.js', () => ({ getOrderPaymentSummary: vi.fn().m
 vi.mock('../../lib/orderPhotosForValidate.js', () => ({ photosJsonToUploadRows: vi.fn().mockReturnValue({ ok: true, rows: [] }) }));
 vi.mock('../../lib/serviceQuestionnaireValidate.js', () => ({ validateServiceAnswers: vi.fn().mockReturnValue({ valid: true }) }));
 import orders from '../orders.js';
+import { findOrderPlace } from '../../lib/orderPlace.js';
 import { RoundRobinValidationError } from '../../lib/matching/roundRobin.js';
 const app = express(); app.use(express.json()); app.use('/api/orders', orders);
 const expires = new Date('2030-01-01T00:00:00Z');
@@ -76,6 +77,33 @@ beforeEach(() => {
 });
 // The legacy /:id/submit wrapper has additional terms/package requirements.
 const url = '/api/orders/draft/order/submit';
+describe('where the request is', () => {
+  const savedPlace = () => {
+    const { locationLat, locationLng } = mocks.db.order.update.mock.calls[0]![0].data;
+    return [locationLat, locationLng];
+  };
+  it('is looked up from the address when the app sends no position', async () => {
+    vi.mocked(findOrderPlace).mockResolvedValueOnce({ lat: 43.65, lng: -79.46 });
+    expect((await request(app).post(url).send({ address: '100 High Park Ave' })).status).toBe(200);
+    expect(findOrderPlace).toHaveBeenCalledWith('100 High Park Ave');
+    expect(savedPlace()).toEqual([43.65, -79.46]);
+  });
+  it('keeps the position the app sends', async () => {
+    expect((await request(app).post(url).send({ locationLat: 43.7, locationLng: -79.4 })).status).toBe(200);
+    expect(findOrderPlace).not.toHaveBeenCalled();
+    expect(savedPlace()).toEqual([43.7, -79.4]);
+  });
+  it('asks for a better address when nobody knows it, and sends nothing', async () => {
+    vi.mocked(findOrderPlace).mockResolvedValueOnce('not_found');
+    const response = await request(app).post(url).send({});
+    expect([response.status, response.body.code]).toEqual([400, 'ADDRESS_NOT_FOUND']);
+    expect(mocks.db.$transaction).not.toHaveBeenCalled();
+  });
+  it('still sends the request when the search is down', async () => {
+    expect((await request(app).post(url).send({})).status).toBe(200);
+    expect(savedPlace()).toEqual([null, null]);
+  });
+});
 describe('canonical draft submit receipt contract', () => {
   it('reports waiting with invitation identifiers and expiry, not generic matching success', async () => {
     mocks.invite.mockImplementation(async () => {
