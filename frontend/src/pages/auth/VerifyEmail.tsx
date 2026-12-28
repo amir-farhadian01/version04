@@ -31,7 +31,7 @@ export default function VerifyEmail() {
   }
 
   const footer = <Link to="/profile/kyc" className="font-semibold text-nh-primary hover:underline">{done ? 'Continue your verification' : 'Send a new link'}</Link>
-  if (done) return <AuthShell title="Email confirmed" subtitle="Thank you. Your email address is confirmed." footer={footer}><FormAlert tone="success" message="You can go on with your verification." /></AuthShell>
+  if (done) return <AuthShell title="Email confirmed" subtitle={email ? `The address ${email} is confirmed.` : 'Your email address is confirmed.'} footer={footer}><FormAlert tone="success" message="You can go on with your verification." /></AuthShell>
   if (!token) return <AuthShell title="Link not valid" subtitle="This link is missing its code. Send a new one to continue." footer={footer}>{null}</AuthShell>
   return (
     <AuthShell title="Confirm your email" subtitle={email ? `You are signed in as ${email}. Press the button to confirm that this address is yours.` : 'Press the button to confirm that this address is yours.'} footer={footer}>
