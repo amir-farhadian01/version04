@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useLanguage } from '../../i18n'
 import api from '../../lib/api'
 import { noticesSeen } from '../../lib/noticesSeen.js'
 
@@ -60,17 +61,6 @@ export function parseNotifications(payload: unknown): NotificationItem[] {
   })
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/** Renders the actual server timestamp; falls back to the raw value when unparseable. */
-export function formatTimestamp(raw: string): string {
-  const date = new Date(raw)
-  if (Number.isNaN(date.getTime())) return raw
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()} · ${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-
 /** Map icon name to SVG path */
 const ICON_PATHS: Record<string, string> = {
   check_circle: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
@@ -84,7 +74,7 @@ const ICON_PATHS: Record<string, string> = {
 const CATEGORY_PRESENTATION: Record<string, { icon: string; colorClass: string }> = {
   payment: { icon: 'payment', colorClass: 'text-nh-success bg-nh-success/15' },
   reminder: { icon: 'schedule', colorClass: 'text-nh-primary bg-nh-primary/15' },
-  request: { icon: 'handshake', colorClass: 'text-nh-accent bg-nh-accent/15' },
+  request: { icon: 'handshake', colorClass: 'text-nh-primary bg-nh-primary/15' },
   security: { icon: 'check_circle', colorClass: 'text-nh-warning bg-nh-warning/15' },
   system: { icon: 'notifications', colorClass: 'text-nh-primary bg-nh-primary/15' },
 }
@@ -117,6 +107,9 @@ function Row({ item, children }: { item: NotificationItem; children: ReactNode }
  * Loads the signed-in user's actual notifications from GET /api/notifications.
  */
 export default function Activity() {
+  const { dateTime } = useLanguage()
+  /** On the clock of the neighbourhood; the raw text when it is not a date. */
+  const written = (raw: string) => (Number.isNaN(Date.parse(raw)) ? raw : dateTime(new Date(raw)))
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
@@ -153,7 +146,7 @@ export default function Activity() {
           <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
         </svg>
         <h1 className="font-heading text-2xl font-bold text-nh-text m-0">
-          Activity
+          Notifications
         </h1>
       </div>
 
@@ -161,7 +154,7 @@ export default function Activity() {
       <div className="flex-1 overflow-auto px-[14px] pt-[14px]">
         {state.status === 'loading' && (
           <p role="status" className="px-[4px] py-6 text-base text-nh-text-secondary">
-            Loading your activity…
+            Loading your notifications…
           </p>
         )}
 
@@ -173,7 +166,7 @@ export default function Activity() {
             <span>
               {state.sessionExpired
                 ? 'Your session has expired. Please sign in again.'
-                : 'Could not load your activity. Please try again.'}
+                : 'Could not load your notifications. Please try again.'}
             </span>
             {state.sessionExpired ? (
               <Link
@@ -221,15 +214,8 @@ export default function Activity() {
                     {item.message}
                   </div>
                   <div className="text-sm text-nh-text-muted mt-1">
-                    {formatTimestamp(item.createdAt)}
+                    {written(item.createdAt)}
                   </div>
-                  {item.category !== '' && (
-                    <div className="mt-1.5">
-                      <span className="text-xs font-medium text-nh-text-secondary bg-nh-surface-elevated rounded-full px-2 py-0.5">
-                        {item.category.charAt(0).toUpperCase() + item.category.slice(1)}
-                      </span>
-                    </div>
-                  )}
                 </div>
               </Row>
             )

@@ -81,7 +81,6 @@ it('renders actual server notifications without demo fixtures', async () => {
   renderActivity()
   expect(await screen.findByText('Contract approved')).toBeTruthy()
   expect(screen.getByText('Your electrical repair contract was approved.')).toBeTruthy()
-  expect(screen.getByText('Request')).toBeTruthy()
   expect(screen.getByText(/2026|Nov/)).toBeTruthy()
   expectNoDemoText()
 })
@@ -96,7 +95,7 @@ it('shows an honest empty state for a real zero-notification account', async () 
 it('shows a loading state instead of a fake empty list while pending', () => {
   mockedGet.mockReturnValue(new Promise(() => {}))
   renderActivity()
-  expect(screen.getByRole('status')).toHaveTextContent('Loading your activity…')
+  expect(screen.getByRole('status')).toHaveTextContent('Loading your notifications…')
   expect(screen.queryByText('No notifications yet.')).toBeNull()
   expectNoDemoText()
 })
@@ -107,7 +106,7 @@ it('offers Retry on a 500 and recovers with real data', async () => {
     .mockResolvedValueOnce({ data: [fixture()] })
   renderActivity()
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Could not load your activity. Please try again.',
+    'Could not load your notifications. Please try again.',
   )
   expect(screen.queryByText('No notifications yet.')).toBeNull()
   expectNoDemoText()
@@ -134,14 +133,14 @@ it('treats a malformed 200 payload as an error, never as a fake empty list', asy
   mockedGet.mockResolvedValue({ data: { error: 'unexpected object' } })
   renderActivity()
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Could not load your activity. Please try again.',
+    'Could not load your notifications. Please try again.',
   )
   expect(screen.queryByText('No notifications yet.')).toBeNull()
 
   mockedGet.mockResolvedValue({ data: [{ id: 'n1' }] })
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Could not load your activity. Please try again.',
+    'Could not load your notifications. Please try again.',
   )
   expect(screen.queryByText('No notifications yet.')).toBeNull()
   expectNoDemoText()

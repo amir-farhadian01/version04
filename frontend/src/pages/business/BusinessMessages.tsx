@@ -1,213 +1,113 @@
 import { useState, useEffect, useRef } from 'react'
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { RotateCw } from 'lucide-react'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useLanguage, type WordKey } from '../../i18n'
 import api from '../../lib/api'
 import type { CancelledBy, TimeProposal } from '../../services/orders'
-import { BottomNav, NavIcons } from '../../components/ui/phone/BottomNav'
-import ActiveOffersTab from './tabs/ActiveOffersTab'
-import OffersHistoryTab from './tabs/OffersHistoryTab'
-import CompletedOrdersTab from './tabs/CompletedOrdersTab'
+import { PanelPage, SMALL_BUTTON } from './panel/PanelPage'
+import OpenRequests from './tabs/OpenRequests'
+import PastRequests from './tabs/PastRequests'
 
-interface ProviderOrder {
+/** An order of the business, as its cards show it. */
+export interface BusinessOrder {
   id: string
-  title: string
-  description: string | null
   status: string
-  phase: string
+  service: string
+  description: string | null
+  customer: string | null
+  avatarUrl: string | null
+  /** In dollars. */
   budget: number | null
-  scheduledAt: string | null
-  matchingExpiresAt: string | null
-  createdAt: string
-  updatedAt: string
-  customerName: string
-  customerAvatarUrl: string | null
-  serviceName: string
+  price: number | null
+  currency: string
   packageName: string | null
-  packagePrice: number | null
-  packageCurrency: string | null
-  workspaceName: string | null
+  scheduledAt: string | null
   scheduleFlexibility: string | null
+  answerBefore: string | null
+  /** Only the area until the customer has picked the business. */
   address: string | null
+  /** `invited` can still be answered; `accepted` waits for the choice of the customer. */
   invitationStatus: 'invited' | 'accepted' | null
-  staffName: string | null
-  staffAvatarUrl: string | null
-  amount: number
-  commission: number | null
-  paymentRef: string | null
-  completedAt: string | null
-  workspaceId: string
-  declineReason: string | null
+  timeProposal: TimeProposal | null
+  staff: string | null
   cancelReason: string | null
   cancelledBy: CancelledBy | null
-  declinedAt: string | null
-  matchedAt: string | null
-  timeProposal: TimeProposal | null
 }
 
-interface CompletedOrder {
-  id: string
-  title: string
-  clientName: string
-  clientAvatarUrl: string | null
-  packageName: string | null
-  staffName: string | null
-  amount: number
-  commission: number | null
-  paymentRef: string | null
-  completedAt: string
-  status: string
-}
+interface Person { displayName?: string | null; firstName?: string | null; lastName?: string | null; avatarUrl?: string | null }
 
-interface ApiOrderItem {
+interface ApiOrder {
   id: string
-  title?: string
-  description?: string
   status: string
-  phase: string
-  budget?: number
-  scheduledAt?: string
-  matchingExpiresAt?: string
-  createdAt: string
-  updatedAt: string
-  completedAt?: string
-  matchedWorkspaceId?: string
-  customer?: {
-    displayName?: string
-    firstName?: string
-    lastName?: string
-    avatarUrl?: string
-  }
-  serviceCatalog?: {
-    name?: string
-  }
-  scheduleFlexibility?: string
-  /** Only the area until the customer has picked the business. */
+  description?: string | null
+  budget?: number | null
+  scheduledAt?: string | null
+  scheduleFlexibility?: string | null
+  matchingExpiresAt?: string | null
+  customer?: Person | null
+  serviceCatalog?: { name?: string } | null
   address?: string | null
-  /** `invited` can still be answered; `accepted` waits for the choice of the customer. */
   invitationStatus?: 'invited' | 'accepted' | null
   cancelReason?: string | null
   cancelledBy?: CancelledBy | null
   timeProposal?: TimeProposal | null
   /** Set once the customer has picked the business. */
-  matchedSummary?: {
-    workspace?: { id?: string; name?: string }
-    package?: { name?: string; finalPrice?: number; currency?: string }
-  } | null
-  assignedStaff?: {
-    displayName?: string
-    firstName?: string
-    lastName?: string
-    avatarUrl?: string
-  }
-  payment?: {
-    id?: string
-    amount?: number
-  }
+  matchedSummary?: { package?: { name?: string; finalPrice?: number; currency?: string } } | null
+  assignedStaff?: Person | null
 }
 
-interface ProviderOrdersResponse {
-  items: ApiOrderItem[]
-  total: number
-  page: number
-  pageSize: number
-}
+interface Answer { items: ApiOrder[]; total: number }
 
-const TABS = [
-  { id: 'active', label: 'Active' },
-  { id: 'history', label: 'History' },
-  { id: 'completed', label: 'Completed' },
-] as const
+type TabId = 'open' | 'done' | 'off'
 
-type TabId = (typeof TABS)[number]['id']
+const TABS: { id: TabId; label: WordKey }[] = [
+  { id: 'open', label: 'req.open' },
+  { id: 'done', label: 'req.done' },
+  { id: 'off', label: 'req.off' },
+]
 
 const STATUSES: Record<TabId, string[]> = {
-  active: ['matching', 'matched', 'contracted', 'paid', 'in_progress'],
-  history: ['cancelled'],
-  completed: ['completed', 'closed'],
+  open: ['matching', 'matched', 'contracted', 'paid', 'in_progress'],
+  done: ['completed', 'closed'],
+  off: ['cancelled'],
 }
 const PAGE_SIZE = 50
 
-function mapApiOrder(item: ApiOrderItem, fallbackWorkspaceId: string): ProviderOrder {
-  const customer = item.customer ?? {}
-  const serviceCatalog = item.serviceCatalog ?? {}
-  const matchedPackage = item.matchedSummary?.package ?? {}
-  const assignedStaff = item.assignedStaff ?? {}
-  const matchedWorkspace = item.matchedSummary?.workspace ?? {}
-  const payment = item.payment ?? {}
+const nameOf = (person?: Person | null) =>
+  person?.displayName?.trim() || `${person?.firstName ?? ''} ${person?.lastName ?? ''}`.trim() || null
 
-  const customerName =
-    (customer.displayName?.trim()) ||
-    `${customer.firstName ?? ''} ${customer.lastName ?? ''}`.trim() ||
-    'Customer'
+const read = (order: ApiOrder): BusinessOrder => ({
+  id: order.id,
+  status: order.status,
+  service: order.serviceCatalog?.name ?? '',
+  description: order.description?.trim() || null,
+  customer: nameOf(order.customer),
+  avatarUrl: order.customer?.avatarUrl ?? null,
+  budget: order.budget == null ? null : order.budget / 100,
+  price: order.matchedSummary?.package?.finalPrice ?? null,
+  currency: order.matchedSummary?.package?.currency ?? 'CAD',
+  packageName: order.matchedSummary?.package?.name ?? null,
+  scheduledAt: order.scheduledAt ?? null,
+  scheduleFlexibility: order.scheduleFlexibility ?? null,
+  answerBefore: order.matchingExpiresAt ?? null,
+  address: order.address?.trim() || null,
+  invitationStatus: order.invitationStatus ?? null,
+  timeProposal: order.timeProposal ?? null,
+  staff: nameOf(order.assignedStaff),
+  cancelReason: order.cancelReason ?? null,
+  cancelledBy: order.cancelledBy ?? null,
+})
 
-  const staffName =
-    (assignedStaff.displayName?.trim()) ||
-    `${assignedStaff.firstName ?? ''} ${assignedStaff.lastName ?? ''}`.trim() ||
-    null
-
-  return {
-    id: item.id,
-    title: item.title ?? serviceCatalog.name ?? 'Untitled',
-    description: item.description ?? null,
-    status: item.status,
-    phase: item.phase,
-    budget: item.budget ?? null,
-    scheduledAt: item.scheduledAt ?? null,
-    matchingExpiresAt: item.matchingExpiresAt ?? null,
-    createdAt: item.createdAt,
-    updatedAt: item.updatedAt,
-    customerName,
-    customerAvatarUrl: customer.avatarUrl ?? null,
-    serviceName: serviceCatalog.name ?? 'Unknown Service',
-    packageName: matchedPackage.name ?? null,
-    packagePrice: matchedPackage.finalPrice ?? null,
-    packageCurrency: matchedPackage.currency ?? null,
-    workspaceName: matchedWorkspace.name ?? null,
-    scheduleFlexibility: item.scheduleFlexibility ?? null,
-    address: item.address?.trim() || null,
-    invitationStatus: item.invitationStatus ?? null,
-    staffName,
-    staffAvatarUrl: assignedStaff.avatarUrl ?? null,
-    // Payments are stored in cents, package prices in dollars.
-    amount: payment.amount ?? Math.round((matchedPackage.finalPrice ?? 0) * 100),
-    commission: null,
-    paymentRef: payment.id ?? null,
-    completedAt: item.completedAt ?? null,
-    workspaceId: item.matchedWorkspaceId ?? matchedWorkspace.id ?? fallbackWorkspaceId,
-    declineReason: null,
-    cancelReason: item.cancelReason ?? null,
-    cancelledBy: item.cancelledBy ?? null,
-    declinedAt: null,
-    matchedAt: null,
-    timeProposal: item.timeProposal ?? null,
-  }
-}
-
-function toCompletedOrder(o: ProviderOrder): CompletedOrder {
-  return {
-    id: o.id,
-    title: o.title,
-    clientName: o.customerName,
-    clientAvatarUrl: o.customerAvatarUrl,
-    packageName: o.packageName,
-    staffName: o.staffName,
-    amount: o.amount,
-    commission: o.commission,
-    paymentRef: o.paymentRef,
-    completedAt: o.completedAt ?? o.updatedAt,
-    status: o.status,
-  }
-}
-
+/** The requests that the app brought: to answer, to do, done and cancelled. */
 export default function BusinessMessages() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
-  const navigate = useNavigate()
+  const { t } = useLanguage()
   /** The request that a notice opened: it is shown first. */
   const openedId = useSearchParams()[0].get('order')
-  const [activeTab, setActiveTab] = useState<TabId>('active')
-  const [orders, setOrders] = useState<ProviderOrder[]>([])
+  const [activeTab, setActiveTab] = useState<TabId>('open')
+  const [orders, setOrders] = useState<BusinessOrder[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
+  const [failed, setFailed] = useState(false)
   const [hasMore, setHasMore] = useState(false)
   const lastRequest = useRef(0)
   // An action can end after another tab was opened: it then loads what is shown now.
@@ -219,25 +119,23 @@ export default function BusinessMessages() {
     const request = ++lastRequest.current
     const { tab } = shown.current
     setLoading(true)
-    setError(null)
+    setFailed(false)
     try {
-      const items: ApiOrderItem[] = []
+      const items: ApiOrder[] = []
       let total = 0
       for (let page = 1; page <= pages; page += 1) {
-        const res = await api.get<ProviderOrdersResponse>('/orders/provider/me', {
+        const res = await api.get<Answer>('/orders/provider/me', {
           params: { status: STATUSES[tab], page, pageSize: PAGE_SIZE },
         })
         items.push(...(res.data.items ?? []))
         total = res.data.total ?? 0
       }
       if (request !== lastRequest.current) return
-      setOrders([...new Map(items.map((item) => [item.id, mapApiOrder(item, workspaceId)])).values()])
+      setOrders([...new Map(items.map((item) => [item.id, read(item)])).values()])
       setHasMore(total > pages * PAGE_SIZE)
       shown.current.pages = pages
-    } catch (err: unknown) {
-      if (request !== lastRequest.current) return
-      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to load orders'
-      setError(msg)
+    } catch {
+      if (request === lastRequest.current) setFailed(true)
     } finally {
       if (request === lastRequest.current) setLoading(false)
     }
@@ -245,127 +143,51 @@ export default function BusinessMessages() {
 
   useEffect(() => {
     shown.current = { tab: activeTab, pages: 1 }
-    fetchOrders()
+    void fetchOrders()
   }, [workspaceId, activeTab])
 
-  const refresh = () => fetchOrders()
+  const refresh = () => void fetchOrders()
   const inTab = orders.filter((order) => STATUSES[activeTab].includes(order.status))
     .sort((a, b) => Number(b.id === openedId) - Number(a.id === openedId))
 
-  const renderTabContent = () => {
-    switch (activeTab) {
-      case 'active':
-        return (
-          <ActiveOffersTab
-            openedId={openedId}
-            offers={inTab}
-            loading={loading}
-            error={error}
-            onRefresh={refresh}
-          />
-        )
-      case 'history':
-        return (
-          <OffersHistoryTab
-            offers={inTab}
-            loading={loading && orders.length === 0}
-            error={error}
-          />
-        )
-      case 'completed':
-        return (
-          <CompletedOrdersTab
-            orders={inTab.map(toCompletedOrder)}
-            loading={loading && orders.length === 0}
-            error={error}
-          />
-        )
-    }
-  }
-
   return (
-    <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
-      {/* Header */}
-      <div style={{ background: 'var(--bg)', padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div onClick={() => navigate(`/business/${workspaceId}`)} style={{ cursor: 'pointer' }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="var(--text)">
-              <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
-            </svg>
-          </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>
-              Messages
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
-              Offers, Orders & Jobs
-            </div>
-          </div>
-          <div onClick={refresh} style={{ cursor: 'pointer', padding: 4 }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--text2)">
-              <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
-            </svg>
-          </div>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: 'var(--bg)' }}>
-        {TABS.map((tab) => (
+    <PanelPage title={t('biz.requests')} back={`/business/${workspaceId}`}>
+      <div className="mb-4 flex gap-2">
+        {TABS.map(({ id, label }) => (
           <button
-            key={tab.id}
-            onClick={() => {
-              setActiveTab(tab.id)
-              setOrders([])
-            }}
-            style={{
-              flex: 1,
-              padding: '12px 0',
-              border: 'none',
-              background: 'transparent',
-              color: activeTab === tab.id ? 'var(--primary)' : 'var(--text3)',
-              fontSize: 13,
-              fontWeight: activeTab === tab.id ? 700 : 500,
-              cursor: 'pointer',
-              borderBottom: activeTab === tab.id ? '2px solid var(--primary)' : '2px solid transparent',
-              transition: 'all 0.15s',
-            }}
+            key={id}
+            type="button"
+            aria-pressed={activeTab === id}
+            onClick={() => { if (id !== activeTab) { setActiveTab(id); setOrders([]); setHasMore(false) } }}
+            className={`min-h-12 flex-1 cursor-pointer rounded-xl border-0 px-2 text-base font-bold ${activeTab === id ? 'bg-nh-primary text-white' : 'bg-nh-surface-elevated text-nh-text'}`}
           >
-            {tab.label}
+            {t(label)}
           </button>
         ))}
       </div>
 
-      {/* Tab Content */}
-      <div style={{ flex: 1, overflowY: 'auto', scrollbarWidth: 'none' }}>
-        {renderTabContent()}
-        {hasMore && !error && (
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => fetchOrders(shown.current.pages + 1)}
-            style={{
-              display: 'block', margin: '12px auto', padding: '10px 18px', borderRadius: 10, border: '1px solid var(--border)',
-              background: 'transparent', color: 'var(--primary)', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-            }}
-          >
-            {loading ? 'Loading…' : 'Load more'}
-          </button>
-        )}
-        <div style={{ height: 100 }} />
-      </div>
+      {loading && orders.length === 0 && <p role="status" className="py-6 text-lg text-nh-text-secondary">{t('biz.loading')}</p>}
+      {failed && (
+        <div role="alert" className="py-4 text-lg text-nh-text">
+          <p className="mb-3">{t('biz.failed')}</p>
+          <button type="button" onClick={refresh} className={SMALL_BUTTON}>{t('biz.retry')}</button>
+        </div>
+      )}
+      {!loading && !failed && inTab.length === 0 && (
+        <div className="py-6 text-lg text-nh-text">
+          <p className="font-bold">{t(activeTab === 'open' ? 'req.noOpen' : activeTab === 'done' ? 'req.noDone' : 'req.noOff')}</p>
+          {activeTab === 'open' && <p className="mt-1 text-nh-text-secondary">{t('req.noOpenNote')}</p>}
+        </div>
+      )}
 
-      {/* Floating Bottom Nav */}
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 24, zIndex: 50 }}>
-        <BottomNav
-          items={[
-            { id: 'home', label: 'Home', icon: NavIcons.home },
-            { id: 'social', label: 'Social', icon: NavIcons.social },
-            { id: 'activity', label: 'Activity', icon: NavIcons.activity },
-            { id: 'biz', label: 'Business', isBiz: true, active: true, icon: NavIcons.business },
-          ]}
-        />
-      </div>
-    </div>
+      {activeTab === 'open' ? <OpenRequests orders={inTab} openedId={openedId} onChanged={refresh} /> : <PastRequests orders={inTab} />}
+
+      {!failed && (hasMore || !loading) && (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {hasMore && <button type="button" disabled={loading} onClick={() => void fetchOrders(shown.current.pages + 1)} className={SMALL_BUTTON}>{t(loading ? 'biz.loading' : 'explore.more')}</button>}
+          {!loading && <button type="button" onClick={refresh} className={SMALL_BUTTON}><RotateCw size={18} aria-hidden="true" />{t('req.refresh')}</button>}
+        </div>
+      )}
+    </PanelPage>
   )
 }

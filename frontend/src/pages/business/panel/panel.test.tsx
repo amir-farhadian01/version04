@@ -29,7 +29,7 @@ beforeEach(() => {
     '/workspace/w1/panel': { data: { name: 'Yonge Plumbing', next: null, unpaid: { count: 1, cents: 10283 }, requests: 2 } },
     '/workspace/w1/panel/customers': { data: { customers: [own, booked], total: 2, canRemove: true } },
     '/workspace/w1/panel/calendar': { data: [] },
-    '/workspace/w1/panel/prices': { data: { rate: 0.1, prices: [{ id: 'p1', name: 'Tap repair', service: 'Plumbing', price: 150, active: true, fee: 15, share: 135 }] } },
+    '/workspace/w1/panel/prices': { data: { rate: 0.1, prices: [{ id: 'p1', name: 'Tap repair', description: 'Parts included', minutes: 60, service: 'Plumbing', price: 150, active: true, fee: 15, share: 135 }] } },
     '/workspace/w1/invoices': { data: [invoice], total: 1, pageSize: 20 },
     '/workspace/w1/invoices/inv-12345678': { data: invoice },
   }
@@ -139,4 +139,27 @@ it('shows commission and share next to the price, and follows a change', async (
   expect(screen.getByText('$139.50')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save price' }))
   await waitFor(() => expect(api.put).toHaveBeenCalledWith('/workspaces/w1/service-packages/p1', { finalPrice: 155 }))
+})
+
+it('changes the words of a service, and refuses a wrong length', async () => {
+  open('/prices')
+  expect(await screen.findByText('Parts included')).toBeInTheDocument()
+  expect(screen.getByText('60 minutes')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Change Tap repair' }))
+  fireEvent.change(screen.getByLabelText('Short description (not required)'), { target: { value: '' } })
+  fireEvent.change(screen.getByLabelText('Minutes it takes (not required)'), { target: { value: '1.5' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Write whole minutes from 5 to 1440.')
+  expect(api.put).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('Minutes it takes (not required)'), { target: { value: '90' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/workspaces/w1/service-packages/p1', { name: 'Tap repair', description: null, durationMinutes: 90 }))
+})
+
+it('stops offering a service only after a second yes', async () => {
+  open('/prices')
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop offering' }))
+  expect(api.post).not.toHaveBeenCalled()
+  fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: 'Stop offering' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/workspaces/w1/service-packages/p1/archive', undefined))
 })

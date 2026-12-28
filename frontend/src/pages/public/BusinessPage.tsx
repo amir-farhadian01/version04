@@ -1,5 +1,7 @@
-import { useState, useEffect, useCallback, type KeyboardEvent } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useCallback, type KeyboardEvent, type ReactNode } from 'react'
+import { ArrowLeft, BadgeCheck, Camera, Clock, MapPin, Share2, ShieldCheck, Star, type LucideIcon } from 'lucide-react'
+import { Link, useParams, useNavigate } from 'react-router-dom'
+import { useLanguage, type WordKey } from '../../i18n'
 import api from '../../lib/api'
 
 interface StaffMember {
@@ -80,30 +82,47 @@ interface ReviewItem {
   serviceName: string | null
 }
 
-const TABS = ['Services', 'About', 'Reviews', 'Gallery']
+const TABS = ['page.services', 'page.about', 'page.reviews', 'page.photos'] as const satisfies readonly WordKey[]
 
+const nameOf = (person: Pick<StaffMember, 'displayName' | 'firstName' | 'lastName'>) =>
+  person.displayName?.trim() || `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim()
+
+function Fact({ Icon, children, good }: { Icon: LucideIcon; children: ReactNode; good?: boolean }) {
+  return (
+    <li className={`flex items-center gap-2 text-lg ${good ? 'font-bold text-nh-success' : 'text-nh-text'}`}>
+      <Icon size={22} aria-hidden="true" className="shrink-0" /><bdi className="min-w-0 break-words">{children}</bdi>
+    </li>
+  )
+}
+
+function About({ title, text }: { title: string; text: string | null }) {
+  if (!text) return null
+  return (
+    <section>
+      <h2 className="mb-1 text-xl font-bold text-nh-text">{title}</h2>
+      <p dir="auto" className="m-0 whitespace-pre-wrap break-words text-lg text-nh-text">{text}</p>
+    </section>
+  )
+}
+
+const Nothing = ({ children }: { children: ReactNode }) => <p className="m-0 py-4 text-lg text-nh-text-secondary">{children}</p>
+
+/** The page of one business that everybody can open: what it offers, with prices, and what customers say. */
 export default function BusinessPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { t, money, number, comma, dir, fullDate } = useLanguage()
   const [data, setData] = useState<BusinessData | null>(null)
   const [packages, setPackages] = useState<PackageItem[]>([])
   const [reviews, setReviews] = useState<ReviewItem[]>([])
   const [activeTab, setActiveTab] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [shareStatus, setShareStatus] = useState<string | null>(null)
+  const [error, setError] = useState<WordKey | null>(null)
+  const [shareStatus, setShareStatus] = useState<WordKey | null>(null)
 
   const loadBusiness = useCallback(async () => {
-    if (!id) {
-      setData(null)
-      setError('Business not found')
-      setLoading(false)
-      return
-    }
-
     setLoading(true)
     setError(null)
-
     try {
       const [profileRes, servicesRes, reviewsRes] = await Promise.all([
         api.get(`/business-page/${id}`),
@@ -114,7 +133,7 @@ export default function BusinessPage() {
       setPackages(servicesRes.data.items ?? [])
       setReviews(reviewsRes.data.items ?? [])
     } catch (err) {
-      setError((err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to load business profile')
+      setError((err as { response?: { status?: number } } | null)?.response?.status === 404 ? 'page.notFound' : 'page.failed')
     } finally {
       setLoading(false)
     }
@@ -125,31 +144,27 @@ export default function BusinessPage() {
   }, [loadBusiness])
 
   const handleShare = async () => {
-    const shareData = {
-      title: data?.company.name ?? 'Business Profile',
-      text: data?.company.slogan ?? 'View this business on Neighborly',
-      url: window.location.href,
-    }
-
+    const url = window.location.href
     try {
       if (navigator.share) {
-        await navigator.share(shareData)
-        setShareStatus('Share sheet opened')
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareData.url)
-        setShareStatus('Link copied')
+        await navigator.share({ title: data?.company.name, url })
+        setShareStatus(null)
       } else {
-        setShareStatus('Sharing is not available in this browser')
+        await navigator.clipboard.writeText(url)
+        setShareStatus('page.copied')
       }
-    } catch {
-      setShareStatus('Could not share the link. Please copy the address from your browser.')
+    } catch (err) {
+      // Closing the list of apps is not a failure.
+      setShareStatus((err as Error | null)?.name === 'AbortError' ? null : 'page.notShared')
     }
   }
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const forward = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
+    const backward = forward === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight'
     const keyToIndex: Record<string, number> = {
-      ArrowLeft: (index - 1 + TABS.length) % TABS.length,
-      ArrowRight: (index + 1) % TABS.length,
+      [backward]: (index - 1 + TABS.length) % TABS.length,
+      [forward]: (index + 1) % TABS.length,
       Home: 0,
       End: TABS.length - 1,
     }
@@ -161,324 +176,138 @@ export default function BusinessPage() {
     document.getElementById(`business-tab-${nextIndex}`)?.focus()
   }
 
-  if (loading) {
-    return (
-      <div className="flex-1 flex items-center justify-center text-sm text-nh-text-secondary" aria-busy="true">
-        Loading...
-      </div>
-    )
-  }
+  if (loading) return <p role="status" className="px-5 py-8 text-lg text-nh-text-secondary">{t('biz.loading')}</p>
 
   if (error || !data) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-sm text-nh-danger" role="alert">
-        <span>{error ?? 'Business not found'}</span>
-        {id && <button type="button" onClick={() => void loadBusiness()} className="rounded-lg border border-nh-danger/40 px-4 py-2 text-xs font-semibold hover:bg-nh-danger/10">Try again</button>}
+      <div role="alert" className="px-5 py-8 text-lg text-nh-text">
+        <p className="mb-4">{t(error ?? 'page.failed')}</p>
+        {error === 'page.notFound'
+          ? <Link to="/explorer" className="inline-flex min-h-12 items-center rounded-xl bg-nh-primary px-5 font-bold text-white no-underline">{t('nav.explore')}</Link>
+          : <button type="button" onClick={() => void loadBusiness()} className="min-h-12 cursor-pointer rounded-xl border-0 bg-nh-primary px-5 text-lg font-bold text-white">{t('biz.retry')}</button>}
       </div>
     )
   }
 
   const { company, trust, portfolio, stats } = data
+  const staffNames = (staff: StaffMember[]) => {
+    const names = staff.slice(0, 3).map(nameOf).filter(Boolean).join(comma)
+    return staff.length > 3 ? t('page.andMore', { names, n: number(staff.length - 3) }) : names
+  }
 
   return (
-    <div className="flex-1 flex flex-col">
-      {/* Back + Share header */}
-      <div className="flex items-center px-4 py-2.5 border-b border-nh-border gap-3 bg-nh-bg">
-        <button type="button" aria-label="Go back" className="rounded p-1 text-nh-text-secondary hover:bg-nh-surface-elevated focus:outline-none focus:ring-2 focus:ring-nh-primary" onClick={() => navigate(-1)}>
-          <svg width="20" height="20" viewBox="0 0 24 24" className="fill-current" aria-hidden="true">
-            <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
-          </svg>
+    <div className="pb-8">
+      <div className="flex items-center justify-between px-3 py-1">
+        <button type="button" aria-label={t('biz.back')} onClick={() => navigate(-1)} className="grid h-12 w-12 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-nh-text hover:bg-nh-surface-elevated">
+          <ArrowLeft size={26} aria-hidden="true" className="rtl:rotate-180" />
         </button>
-        <span className="flex-1 text-sm font-semibold text-nh-text">Business Profile</span>
-        <button type="button" aria-label="Share business profile" className="rounded p-1 text-nh-text-secondary hover:bg-nh-surface-elevated focus:outline-none focus:ring-2 focus:ring-nh-primary" onClick={() => void handleShare()}>
-          <svg width="20" height="20" viewBox="0 0 24 24" className="fill-current" aria-hidden="true">
-            <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z" />
-          </svg>
+        <button type="button" aria-label={t('page.share')} onClick={() => void handleShare()} className="grid h-12 w-12 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-nh-text hover:bg-nh-surface-elevated">
+          <Share2 size={24} aria-hidden="true" />
         </button>
       </div>
-      <p className="sr-only" aria-live="polite">{shareStatus}</p>
+      <p role="status" className={shareStatus ? 'mx-5 my-2 text-base text-nh-text' : 'sr-only'}>{shareStatus && t(shareStatus)}</p>
 
-      {/* Scrollable Content */}
-      <div className="flex-1 overflow-y-auto scrollbar-none">
-        {/* Cover + Logo */}
-        <div className="relative">
-          <div
-            className="h-[110px] relative"
-            style={{
-              background: company.coverImageUrl
-                ? `url(${company.coverImageUrl}) center/cover`
-                : 'linear-gradient(135deg,#AC2B1A,#280A00)',
-            }}
-          />
-          <div className="absolute -bottom-7 left-[18px] w-14 h-14 rounded-2xl border-[3px] border-nh-surface flex items-center justify-center text-[22px] font-bold text-white font-heading overflow-hidden"
-            style={{ background: company.logoUrl ? `url(${company.logoUrl}) center/cover` : undefined }}
+      {company.coverImageUrl && <img src={company.coverImageUrl} alt="" className="mb-4 h-44 w-full object-cover" />}
+
+      <header className="px-5">
+        <div className="flex items-center gap-4">
+          <span aria-hidden="true" className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-nh-primary text-4xl font-extrabold text-white">
+            {company.logoUrl ? <img src={company.logoUrl} alt="" className="h-full w-full object-cover" /> : [...company.name][0]?.toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <h1 className="m-0 break-words text-3xl font-extrabold leading-tight text-nh-text"><bdi>{company.name}</bdi></h1>
+            {company.slogan && <p className="m-0 mt-1 text-lg text-nh-text-secondary"><bdi>{company.slogan}</bdi></p>}
+          </div>
+        </div>
+        <ul className="m-0 mt-4 list-none space-y-2 p-0">
+          {stats.totalReviews > 0 && trust.avgRating > 0 && <Fact Icon={Star}>{t('page.rating', { n: number(trust.avgRating, 1), count: number(stats.totalReviews) })}</Fact>}
+          {trust.kycVerified && <Fact Icon={BadgeCheck} good>{t('page.verified')}</Fact>}
+          {trust.licenseVerified && <Fact Icon={BadgeCheck} good>{trust.licenseNumber ? t('page.licence', { number: trust.licenseNumber }) : t('page.licensed')}</Fact>}
+          {/* Only what was checked, not what a business says about itself. */}
+          {trust.hasLiabilityInsurance && trust.insuranceVerified && <Fact Icon={ShieldCheck} good>{t('page.insured')}</Fact>}
+          {!!trust.experienceYears && trust.experienceYears > 0 && <Fact Icon={Clock}>{t('page.years', { n: number(trust.experienceYears) })}</Fact>}
+          {company.address && <Fact Icon={MapPin}>{company.address}</Fact>}
+        </ul>
+      </header>
+
+      <div role="tablist" aria-label={t('page.title')} className="mt-5 flex border-0 border-b border-solid border-nh-border px-2">
+        {TABS.map((tab, i) => (
+          <button
+            type="button"
+            role="tab"
+            key={tab}
+            id={`business-tab-${i}`}
+            aria-controls="business-profile-panel"
+            aria-selected={activeTab === i}
+            tabIndex={activeTab === i ? 0 : -1}
+            onClick={() => setActiveTab(i)}
+            onKeyDown={(event) => handleTabKeyDown(event, i)}
+            className={`min-h-12 min-w-0 flex-auto cursor-pointer border-0 border-b-[3px] border-solid bg-transparent px-1 text-base font-bold ${activeTab === i ? 'border-nh-primary text-nh-primary' : 'border-transparent text-nh-text-secondary'}`}
           >
-            {!company.logoUrl && (company.name?.[0] ?? 'B').toUpperCase()}
-          </div>
-          {trust.kycVerified && (
-            <div className="absolute -bottom-7 left-[82px] bg-nh-primary rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white flex items-center gap-1">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
-              </svg>
-              Verified
-            </div>
-          )}
-        </div>
+            {t(tab)}
+          </button>
+        ))}
+      </div>
 
-        {/* Business Info */}
-        <div className="px-[18px] pt-10 pb-4">
-          <div className="text-xl font-bold text-nh-text font-heading">
-            {company.name}
-          </div>
-          <div className="text-xs text-nh-text-muted my-1 mb-2">
-            {company.slogan ? `@${company.slug ?? company.name.toLowerCase().replace(/\s+/g, '_')} · ${company.slogan}` : `@${company.slug ?? company.name.toLowerCase().replace(/\s+/g, '_')}`}
-          </div>
-          <div className="flex gap-1.5 flex-wrap mb-2">
-            {trust.avgRating > 0 && (
-              <div className="bg-nh-surface rounded-lg px-2.5 py-1 text-[11px] text-nh-text-secondary">
-                ⭐ {trust.avgRating.toFixed(1)} ({stats.totalReviews} reviews)
-              </div>
-            )}
-            {trust.experienceYears != null && (
-              <div className="bg-nh-surface rounded-lg px-2.5 py-1 text-[11px] text-nh-text-secondary">
-                🏆 {trust.experienceYears} yrs active
-              </div>
-            )}
-            {company.address && (
-              <div className="bg-nh-surface rounded-lg px-2.5 py-1 text-[11px] text-nh-text-secondary">
-                📍 {company.address}
-              </div>
-            )}
-          </div>
-          {/* Trust Badges */}
-          <div className="flex gap-1.5 flex-wrap">
-            {trust.hasLiabilityInsurance && (
-              <div className="bg-nh-surface-elevated border border-nh-success/30 rounded-lg px-2.5 py-1 text-[11px] text-nh-success">
-                🛡️ Insured
-              </div>
-            )}
-            {trust.licenseVerified && (
-              <div className="bg-nh-surface-elevated border border-nh-border rounded-lg px-2.5 py-1 text-[11px] text-nh-text-secondary">
-                📋 Lic: {trust.licenseNumber ?? 'Verified'}
-              </div>
-            )}
-            {trust.totalScore > 0 && (
-              <div className="bg-nh-surface-elevated border border-nh-warning/30 rounded-lg px-2.5 py-1 text-[11px] text-nh-warning">
-                🏅 Score: {trust.totalScore.toFixed(0)}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex bg-nh-bg border-b border-nh-border" role="tablist" aria-label="Business profile sections">
-          {TABS.map((tab, i) => (
-            <button
-              type="button"
-              role="tab"
-              key={tab}
-              id={`business-tab-${i}`}
-              aria-controls="business-profile-panel"
-              aria-selected={activeTab === i}
-              onClick={() => setActiveTab(i)}
-              onKeyDown={(event) => handleTabKeyDown(event, i)}
-              className={`flex-1 py-3 text-center text-[13px] font-medium cursor-pointer transition-all duration-200 border-b-2 ${
-                activeTab === i
-                  ? 'text-nh-primary border-nh-primary'
-                  : 'text-nh-text-muted border-transparent'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-
-        {/* Tab Content */}
-        <div id="business-profile-panel" role="tabpanel" aria-labelledby={`business-tab-${activeTab}`}>
-        {activeTab === 0 && (
-          <div>
-            {packages.length === 0 && (
-              <div className="p-6 text-center text-[13px] text-nh-text-muted">
-                No services available yet
-              </div>
-            )}
+      <div id="business-profile-panel" role="tabpanel" aria-labelledby={`business-tab-${activeTab}`} className="px-5 pt-5">
+        {activeTab === 0 && (packages.length === 0 ? <Nothing>{t('page.noServices')}</Nothing> : (
+          <ul className="m-0 list-none space-y-4 p-0">
             {packages.map((pkg) => (
-              <div
-                key={pkg.id}
-                className="bg-nh-surface rounded-[14px] mx-[14px] mt-3 p-[14px] border border-nh-border relative overflow-hidden"
-              >
-                <div className="absolute left-0 top-0 bottom-0 w-1 bg-nh-primary rounded-l-[14px]" />
-                <div className="pl-2">
-                  <div className="text-sm font-semibold text-nh-text mb-1">
-                    {pkg.name}
-                  </div>
-                  {pkg.description && (
-                    <div className="text-[11px] text-nh-text-muted mb-2">{pkg.description}</div>
-                  )}
-                  <div>
-                    <span className="text-2xl font-bold font-heading text-nh-primary">
-                      ${pkg.price.toFixed(2)}
-                    </span>
-                    <span className="text-xs text-nh-text-muted ml-0.5">{pkg.currency}</span>
-                  </div>
-                  {pkg.durationMinutes && (
-                    <div className="text-[11px] text-nh-text-muted mt-1">
-                      ⏱ {pkg.durationMinutes} min
-                    </div>
-                  )}
-                  {/* Staff Avatar Row */}
-                  {pkg.assignedStaff.length > 0 && (
-                    <div className="flex gap-2 mt-2.5 items-center">
-                      <div className="flex">
-                        {pkg.assignedStaff.slice(0, 3).map((s) => (
-                          <div
-                            key={s.id}
-                            className="w-[26px] h-[26px] rounded-full border-2 border-nh-surface -ml-1.5 bg-nh-surface-elevated flex items-center justify-center text-[10px] font-semibold text-nh-text-secondary overflow-hidden shrink-0"
-                            title={s.displayName ?? `${s.firstName ?? ''} ${s.lastName ?? ''}`}
-                          >
-                            {s.avatarUrl ? (
-                              <img src={s.avatarUrl} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              (s.firstName?.[0] ?? s.displayName?.[0] ?? '?').toUpperCase()
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                      <span className="text-[10px] text-nh-text-muted">
-                        {pkg.assignedStaff.length > 3
-                          ? `${pkg.assignedStaff.slice(0, 3).map(s => s.firstName ?? s.displayName).filter(Boolean).join(', ')} +${pkg.assignedStaff.length - 3} more`
-                          : pkg.assignedStaff.map(s => s.firstName ?? s.displayName).filter(Boolean).join(', ')}
-                      </span>
-                    </div>
-                  )}
-                  {pkg.photoRequired && (
-                    <div className="inline-flex items-center gap-1 mt-2 px-2 py-0.5 rounded-md bg-nh-warning/15 text-[10px] font-semibold text-nh-warning">
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                      </svg>
-                      Photo Required
-                    </div>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/order/new?packageId=${pkg.id}&businessId=${id}`)}
-                  className="absolute bottom-[14px] right-[14px] bg-nh-primary rounded-lg px-[14px] py-1.5 text-[11px] font-bold text-white cursor-pointer hover:bg-nh-primary/90 transition-colors"
-                >
-                  Book Now
-                </button>
-              </div>
+              <li key={pkg.id} className="rounded-2xl border border-solid border-nh-border p-4 text-lg text-nh-text">
+                <h2 className="m-0 break-words text-xl font-bold"><bdi>{pkg.name}</bdi></h2>
+                {pkg.description && <p className="m-0 mt-1 whitespace-pre-wrap break-words text-nh-text-secondary"><bdi>{pkg.description}</bdi></p>}
+                <p className="m-0 mt-2 text-3xl font-extrabold text-nh-primary"><bdi>{money(pkg.price, pkg.currency)}</bdi></p>
+                {pkg.durationMinutes && <p className="m-0 mt-1 flex items-center gap-2 text-base"><Clock size={18} aria-hidden="true" className="shrink-0" />{t('biz.minutes', { n: number(pkg.durationMinutes) })}</p>}
+                {pkg.assignedStaff.length > 0 && <p className="m-0 mt-1 text-base"><bdi>{staffNames(pkg.assignedStaff)}</bdi></p>}
+                {pkg.photoRequired && <p className="m-0 mt-1 flex items-center gap-2 text-base"><Camera size={18} aria-hidden="true" className="shrink-0" />{t('page.photoNeeded')}</p>}
+                <Link to={`/order/new?packageId=${pkg.id}&businessId=${id}`} aria-label={t('page.bookOf', { name: pkg.name })} className="mt-4 flex min-h-14 items-center justify-center rounded-xl bg-nh-primary px-5 text-lg font-bold text-white no-underline">{t('page.book')}</Link>
+              </li>
             ))}
-          </div>
-        )}
+          </ul>
+        ))}
 
         {activeTab === 1 && (
-          <div className="p-[18px]">
-            {portfolio.history && (
-              <div className="mb-4">
-                <div className="text-sm font-semibold text-nh-text mb-1.5">Our Story</div>
-                <div className="text-xs text-nh-text-secondary leading-relaxed">{portfolio.history}</div>
-              </div>
-            )}
-            {portfolio.mission && (
-              <div className="mb-4">
-                <div className="text-sm font-semibold text-nh-text mb-1.5">Mission</div>
-                <div className="text-xs text-nh-text-secondary leading-relaxed">{portfolio.mission}</div>
-              </div>
-            )}
-            {company.about && (
-              <div className="mb-4">
-                <div className="text-sm font-semibold text-nh-text mb-1.5">About</div>
-                <div className="text-xs text-nh-text-secondary leading-relaxed">{company.about}</div>
-              </div>
-            )}
+          <div className="space-y-5">
+            <About title={t('page.about')} text={company.about} />
+            <About title={t('page.story')} text={portfolio.history} />
+            <About title={t('page.mission')} text={portfolio.mission} />
             {portfolio.tags.length > 0 && (
-              <div>
-                <div className="text-sm font-semibold text-nh-text mb-1.5">Tags</div>
-                <div className="flex gap-1.5 flex-wrap">
-                  {portfolio.tags.map((tag) => (
-                    <span key={tag} className="bg-nh-surface-elevated rounded-md px-2 py-0.5 text-[11px] text-nh-text-secondary">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+                {portfolio.tags.map((tag) => <li key={tag} className="rounded-xl bg-nh-surface-elevated px-3 py-1.5 text-base text-nh-text"><bdi>{tag}</bdi></li>)}
+              </ul>
             )}
-            {!portfolio.history && !portfolio.mission && !company.about && portfolio.tags.length === 0 && (
-              <div className="text-center text-[13px] text-nh-text-muted p-6">
-                No information available
-              </div>
-            )}
+            {!portfolio.history && !portfolio.mission && !company.about && portfolio.tags.length === 0 && <Nothing>{t('page.noAbout')}</Nothing>}
           </div>
         )}
 
-        {activeTab === 2 && (
-          <div className="p-[18px]">
-            {reviews.length === 0 && (
-              <div className="text-center text-[13px] text-nh-text-muted p-6">
-                No reviews yet
-              </div>
-            )}
+        {activeTab === 2 && (reviews.length === 0 ? <Nothing>{t('page.noReviews')}</Nothing> : (
+          <ul className="m-0 list-none space-y-4 p-0">
             {reviews.map((review) => (
-              <div
-                key={review.id}
-                className="bg-nh-surface rounded-xl p-[14px] mb-2.5 border border-nh-border"
-              >
-                <div className="flex items-center gap-2.5 mb-2">
-                  <div className="w-8 h-8 rounded-full bg-nh-surface-elevated flex items-center justify-center text-xs font-semibold text-nh-text-secondary overflow-hidden shrink-0">
-                    {review.customer.avatarUrl ? (
-                      <img src={review.customer.avatarUrl} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      (review.customer.firstName?.[0] ?? review.customer.displayName?.[0] ?? '?').toUpperCase()
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-xs font-semibold text-nh-text">
-                      {review.customer.displayName ?? `${review.customer.firstName ?? ''} ${review.customer.lastName ?? ''}`}
-                    </div>
-                    <div className="text-[10px] text-nh-text-muted">
-                      {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)} · {new Date(review.createdAt).toLocaleDateString()}
-                    </div>
-                  </div>
-                  {review.serviceName && (
-                    <div className="text-[10px] text-nh-text-muted bg-nh-surface-elevated rounded-md px-1.5 py-0.5">
-                      {review.serviceName}
-                    </div>
-                  )}
-                </div>
-                {review.reviewText && (
-                  <div className="text-xs text-nh-text-secondary leading-relaxed">{review.reviewText}</div>
-                )}
-              </div>
+              <li key={review.id} className="rounded-2xl border border-solid border-nh-border p-4 text-lg text-nh-text">
+                <h2 className="m-0 text-lg font-bold"><bdi>{nameOf(review.customer) || t('order.whoCustomer')}</bdi></h2>
+                <p className="m-0 mt-1 flex flex-wrap items-center gap-x-3 text-base text-nh-text-secondary">
+                  <span role="img" aria-label={t('page.stars', { n: number(review.rating) })} className="flex text-nh-primary">
+                    {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={20} aria-hidden="true" fill={n <= review.rating ? 'currentColor' : 'none'} />)}
+                  </span>
+                  {fullDate(new Date(review.createdAt))}
+                </p>
+                {review.serviceName && <p className="m-0 mt-1 text-base text-nh-text-secondary"><bdi>{review.serviceName}</bdi></p>}
+                {review.reviewText && <p dir="auto" className="m-0 mt-2 whitespace-pre-wrap break-words">{review.reviewText}</p>}
+              </li>
             ))}
-          </div>
-        )}
+          </ul>
+        ))}
 
-        {activeTab === 3 && (
-          <div className="p-[18px]">
-            {portfolio.galleryUrls.length === 0 ? (
-              <div className="text-center text-[13px] text-nh-text-muted p-6">
-                No gallery images yet
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                {portfolio.galleryUrls.map((url, i) => (
-                  <div
-                    key={i}
-                    className="aspect-square rounded-[10px] overflow-hidden bg-nh-surface-elevated"
-                  >
-                    <img src={url} alt={`Gallery ${i + 1}`} className="w-full h-full object-cover" />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        </div>
-        <div className="h-4" />
+        {activeTab === 3 && (portfolio.galleryUrls.length === 0 ? <Nothing>{t('page.noPhotos')}</Nothing> : (
+          <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0">
+            {portfolio.galleryUrls.map((url, i) => (
+              <li key={url} className="aspect-square overflow-hidden rounded-2xl bg-nh-surface-elevated">
+                <img src={url} alt={t('page.photo', { n: number(i + 1) })} className="h-full w-full object-cover" />
+              </li>
+            ))}
+          </ul>
+        ))}
       </div>
-
     </div>
   )
 }

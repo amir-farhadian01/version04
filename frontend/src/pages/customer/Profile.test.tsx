@@ -35,13 +35,13 @@ it('routes the two established menu destinations as real links', () => {
   renderProfile()
   const notifications = screen.getByRole('link', { name: 'Notifications' })
   expect(notifications.getAttribute('href')).toBe('/app/activity')
-  const help = screen.getByRole('link', { name: 'Help & Support' })
+  const help = screen.getByRole('link', { name: 'Help' })
   expect(help.getAttribute('href')).toBe('/contact')
 })
 
 it('leads to the orders and shows no menu item that does nothing yet', () => {
   renderProfile()
-  expect(screen.getByRole('link', { name: 'My Orders' }).getAttribute('href')).toBe('/app/orders')
+  expect(screen.getByRole('link', { name: 'My orders' }).getAttribute('href')).toBe('/app/orders')
   expect(screen.queryByText('Coming soon')).toBeNull()
 })
 
@@ -53,13 +53,13 @@ it('never renders a fabricated notification badge', () => {
 it('preserves the working in-page actions (addresses, cars, clear cache)', async () => {
   mockedGet.mockResolvedValue({ data: { items: [] } })
   renderProfile()
-  expect(screen.getByRole('button', { name: 'My Addresses' })).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'My Cars' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'My addresses' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'My cars' })).toBeTruthy()
   const clearCache = screen.getByRole('button', { name: 'Clear Cache' })
   expect(clearCache.getAttribute('aria-disabled')).toBeNull()
   fireEvent.click(clearCache)
   expect(screen.getByText('Are you sure you want to clear the app cache?')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'My Addresses' }))
+  fireEvent.click(screen.getByRole('button', { name: 'My addresses' }))
   expect(await screen.findByText('No addresses yet')).toBeTruthy()
   expect(mockedGet).toHaveBeenCalledWith('/user-addresses')
 })
@@ -88,7 +88,7 @@ it('keeps the car form open with what was typed when saving fails', async () => 
   mockedGet.mockResolvedValue({ data: { items: [] } })
   vi.mocked(api.post).mockRejectedValue({ response: { data: { error: 'Failed to create car' } } })
   renderProfile()
-  fireEvent.click(screen.getByRole('button', { name: 'My Cars' }))
+  fireEvent.click(screen.getByRole('button', { name: 'My cars' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Add Car' }))
   for (const [label, value] of [['Label', 'Mine'], ['Make', 'Honda'], ['Model', 'Civic'], ['Year', 'old']]) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } })

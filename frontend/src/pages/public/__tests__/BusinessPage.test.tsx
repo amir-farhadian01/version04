@@ -140,7 +140,7 @@ describe('BusinessPage', () => {
 
     renderPage();
 
-    expect(screen.getByText('Loading...')).toBeInTheDocument();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
   });
 
   it('renders error state on API failure', async () => {
@@ -153,22 +153,27 @@ describe('BusinessPage', () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText('Failed to load')).toBeInTheDocument();
+      expect(screen.getByText('This business did not load.')).toBeInTheDocument();
     });
   });
 
-  it('renders default error message when API fails with no error text', async () => {
-    setupMockApi([
-      { error: { response: { data: {} } } },
-      { error: { response: { data: {} } } },
-      { error: { response: { data: {} } } },
-    ]);
+  it('says that a business does not exist, without the text of the server', async () => {
+    const gone = { response: { status: 404, data: { error: 'Business not found' } } };
+    setupMockApi([{ error: gone }, { error: gone }, { error: gone }]);
 
     renderPage();
 
-    await waitFor(() => {
-      expect(screen.getByText('Failed to load business profile')).toBeInTheDocument();
-    });
+    expect(await screen.findByText('We could not find this business.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('does not call a business insured while nobody checked it', async () => {
+    setupMockApi([{ data: { ...mockBusinessData, trust: { ...mockBusinessData.trust, insuranceVerified: false } } }, { data: mockPackages }, { data: mockReviews }]);
+
+    renderPage();
+
+    expect(await screen.findByText('Verified')).toBeInTheDocument();
+    expect(screen.queryByText('Insured')).toBeNull();
   });
 
   it('renders full business profile with trust badges', async () => {
@@ -185,23 +190,22 @@ describe('BusinessPage', () => {
     });
 
     // Business header
-    expect(screen.getByText('Business Profile')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Test Business' })).toBeInTheDocument();
 
     // Trust badges
     expect(screen.getByText('Verified')).toBeInTheDocument();
     expect(screen.getByText(/Insured/)).toBeInTheDocument();
-    expect(screen.getByText(/Lic:/)).toBeInTheDocument();
-    expect(screen.getByText(/Score:\s*92/)).toBeInTheDocument();
+    expect(screen.getByText('Licence LIC-12345')).toBeInTheDocument();
 
     // Stats
-    expect(screen.getByText('⭐ 4.5 (10 reviews)')).toBeInTheDocument();
-    expect(screen.getByText('🏆 5 yrs active')).toBeInTheDocument();
+    expect(screen.getByText('4.5 out of 5, reviews: 10')).toBeInTheDocument();
+    expect(screen.getByText('5 years in business')).toBeInTheDocument();
 
     // Tabs
     expect(screen.getByText('Services')).toBeInTheDocument();
     expect(screen.getByText('About')).toBeInTheDocument();
     expect(screen.getByText('Reviews')).toBeInTheDocument();
-    expect(screen.getByText('Gallery')).toBeInTheDocument();
+    expect(screen.getByText('Photos')).toBeInTheDocument();
   });
 
   it('displays service catalog with staff info', async () => {
@@ -220,17 +224,17 @@ describe('BusinessPage', () => {
     // Services tab is active by default (index 0)
     expect(screen.getByText('Basic Service')).toBeInTheDocument();
     expect(screen.getByText('A basic plumbing service')).toBeInTheDocument();
-    expect(screen.getByText('$5000.00')).toBeInTheDocument();
-    expect(screen.getByText('⏱ 60 min')).toBeInTheDocument();
+    expect(screen.getByText('$5,000.00')).toBeInTheDocument();
+    expect(screen.getByText('60 minutes')).toBeInTheDocument();
 
     // Staff info (first name displayed for staff without avatar)
-    expect(screen.getByText('Jane')).toBeInTheDocument();
+    expect(screen.getByText('Jane Staff')).toBeInTheDocument();
 
     // Photo required badge
-    expect(screen.getByText('Photo Required')).toBeInTheDocument();
+    expect(screen.getByText('You add a photo when you book.')).toBeInTheDocument();
 
     // Book Now button
-    expect(screen.getByText('Book Now')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Book Basic Service' })).toHaveAttribute('href', '/order/new?packageId=pkg-1&businessId=company-1');
   });
 
   it('shows empty state for no services', async () => {
@@ -246,7 +250,7 @@ describe('BusinessPage', () => {
       expect(screen.getByText('Test Business')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('No services available yet')).toBeInTheDocument();
+    expect(screen.getByText('No services yet.')).toBeInTheDocument();
   });
 
   it('switches to About tab and shows portfolio info', async () => {
@@ -266,9 +270,9 @@ describe('BusinessPage', () => {
     fireEvent.click(screen.getByText('About'));
 
     // Portfolio info
-    expect(screen.getByText('Our Story')).toBeInTheDocument();
+    expect(screen.getByText('Our story')).toBeInTheDocument();
     expect(screen.getByText('Our company history')).toBeInTheDocument();
-    expect(screen.getByText('Mission')).toBeInTheDocument();
+    expect(screen.getByText('What matters to us')).toBeInTheDocument();
     expect(screen.getByText('Our mission statement')).toBeInTheDocument();
     // company.about under "About" section
     expect(screen.getByText('A testing company')).toBeInTheDocument();
@@ -299,7 +303,7 @@ describe('BusinessPage', () => {
 
     fireEvent.click(screen.getByText('About'));
 
-    expect(screen.getByText('No information available')).toBeInTheDocument();
+    expect(screen.getByText('Nothing written yet.')).toBeInTheDocument();
   });
 
   it('switches to Reviews tab and shows reviews', async () => {
@@ -324,7 +328,7 @@ describe('BusinessPage', () => {
     expect(screen.getByText('Plumbing Repair')).toBeInTheDocument();
 
     // Stars — they are inline with date, so check for the star pattern
-    expect(screen.getByText(/★{5}/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '5 out of 5' })).toBeInTheDocument();
   });
 
   it('shows empty state for no reviews', async () => {
@@ -342,7 +346,7 @@ describe('BusinessPage', () => {
 
     fireEvent.click(screen.getByText('Reviews'));
 
-    expect(screen.getByText('No reviews yet')).toBeInTheDocument();
+    expect(screen.getByText('No reviews yet.')).toBeInTheDocument();
   });
 
   it('shows empty state for no gallery', async () => {
@@ -363,8 +367,8 @@ describe('BusinessPage', () => {
       expect(screen.getByText('Test Business')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText('Gallery'));
+    fireEvent.click(screen.getByText('Photos'));
 
-    expect(screen.getByText('No gallery images yet')).toBeInTheDocument();
+    expect(screen.getByText('No photos yet.')).toBeInTheDocument();
   });
 });

@@ -107,13 +107,11 @@ export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
 
   const getIconFill = (item: NavItem): string => {
     if (item.active) return 'var(--nh-primary)'
-    if (item.isBiz) return 'var(--nh-accent)'
     return 'var(--nh-text-muted)'
   }
 
   const getLabelColor = (item: NavItem): string => {
     if (item.active) return 'text-nh-primary'
-    if (item.isBiz) return 'text-nh-accent'
     return 'text-nh-text-muted'
   }
 
@@ -148,8 +146,7 @@ export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
               className={cn(
                 'flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 bg-transparent transition-all duration-200',
                 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[var(--nh-primary)]',
-                item.active && 'active',
-                item.isBiz && 'nav-biz'
+                item.active && 'active'
               )}
             >
               <svg

@@ -154,7 +154,7 @@ function NextSteps({ business, onStart }: { business: MyBusiness; onStart: () =>
       <ol className="space-y-3">
         <Step done number={1} title={business.name} text="Your business is created." />
         <Step done={business.verified} number={2} title="Get verified" text={review} to={business.verified || waiting ? undefined : '/profile/kyc'} />
-        <Step done={business.hasPackage} number={3} title="Services and prices" text="Add what customers can book, with a fixed price." to={`/business/${business.id}/packages`} />
+        <Step done={business.hasPackage} number={3} title="Services and prices" text="Add what customers can book, with a fixed price." to={`/business/${business.id}/prices`} />
       </ol>
       <Link to={`/business/${business.id}`} className={OPEN}>Open my business</Link>
     </>

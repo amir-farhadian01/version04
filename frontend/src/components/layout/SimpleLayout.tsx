@@ -22,6 +22,10 @@ type RouteMeta = { title?: WordKey; showBack: boolean; onBlue?: boolean }
 
 /** Map route prefixes to page titles and back visibility */
 const ROUTE_META: Record<string, RouteMeta> = {
+  '/about': { title: 'info.about', showBack: true },
+  '/contact': { title: 'info.contact', showBack: true },
+  '/terms': { title: 'info.terms', showBack: true },
+  '/privacy': { title: 'info.privacy', showBack: true },
   '/order/new': { title: 'order.newTitle', showBack: true },
   '/orders/': { title: 'booking.order', showBack: true, onBlue: true },
 }
@@ -45,10 +49,9 @@ export function SimpleLayout() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-nh-bg sm:px-4 sm:py-5 font-sans">
       <PhoneContainer>
-        {/* The information pages have no title here and stay English. */}
-        <div {...(title && { dir, lang: language })} className="relative h-full flex flex-col bg-nh-bg">
+        <div dir={dir} lang={language} className="relative h-full flex flex-col bg-nh-bg">
           {/* ── Header ── */}
-          <PageHeader title={title && t(title)} showBack={showBack} onBlue={onBlue} rightAction={title && <LanguagePicker onColor={onBlue} />} />
+          <PageHeader title={title && t(title)} showBack={showBack} onBlue={onBlue} rightAction={<LanguagePicker onColor={onBlue} />} />
 
           {/* ── Content ── */}
           <div className="flex-1 overflow-auto">

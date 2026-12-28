@@ -198,6 +198,6 @@ describePostgres('The simple business panel (PostgreSQL, opt-in disposable targe
 
   it('shows the price, the commission and the share of every service', async () => {
     await prisma.providerServicePackage.create({ data: { providerId: people.owner.id, workspaceId: business.owner, serviceCatalogId: catalog, name: 'Tap', finalPrice: 150 } });
-    expect((await as('owner', 'get', '/panel/prices')).body.data).toMatchObject({ rate: 0.1, prices: [{ name: 'Tap', price: 150, fee: 15, share: 135 }] });
+    expect((await as('owner', 'get', '/panel/prices')).body.data).toMatchObject({ rate: 0.1, prices: [{ name: 'Tap', description: null, minutes: null, price: 150, fee: 15, share: 135 }] });
   });
 });

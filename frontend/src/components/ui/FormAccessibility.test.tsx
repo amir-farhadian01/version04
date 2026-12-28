@@ -36,7 +36,7 @@ describe('form accessibility semantics', () => {
   it('provides Profile field errors and a summary for an invalid address', async () => {
     vi.mocked(api.get).mockResolvedValue({ data: { items: [] } })
     render(<MemoryRouter><Profile /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button', { name: 'My Addresses' }))
+    fireEvent.click(screen.getByRole('button', { name: 'My addresses' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Add Address' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Please correct the highlighted fields')

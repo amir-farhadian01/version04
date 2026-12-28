@@ -15,6 +15,8 @@ const WORDS = new Map<string | undefined, WordKey>(Object.entries({
   PROPOSAL_OPEN: 'order.changed',
   PROPOSAL_CLOSED: 'order.changed',
   BOOKING_NOT_CONFIRMED: 'order.changed',
+  CONTRACT_NOT_APPROVED: 'req.contractFirst',
+  INSUFFICIENT_STOCK: 'req.noStock',
   WORK_STARTED: 'order.started',
   TIME_PASSED: 'order.tPassed',
   TOO_FAR: 'order.tFar',

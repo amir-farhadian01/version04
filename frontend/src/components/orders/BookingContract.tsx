@@ -81,9 +81,9 @@ export function BookingContract(props: Props) {
   const problem = error && <p role="alert" className="text-nh-danger">{error}</p>;
   if (!versions) {
     return (
-      <div className="space-y-2 text-sm text-nh-text">
+      <div className="space-y-2 text-base text-nh-text">
         {problem}
-        <NHButton type="button" size="sm" variant="ghost" loading={busy === 'loading'} onClick={() => void load()}>Contract (optional)</NHButton>
+        <NHButton type="button" size="md" variant="ghost" loading={busy === 'loading'} onClick={() => void load()}>Contract (optional)</NHButton>
       </div>
     );
   }
@@ -92,7 +92,7 @@ export function BookingContract(props: Props) {
   // Only the newest version that was sent counts.
   const current = versions.find(({ status }) => status === 'sent' || status === 'approved' || status === 'rejected');
   return (
-    <section aria-label="Contract" className="space-y-2 text-sm text-nh-text">
+    <section aria-label="Contract" className="space-y-2 text-base text-nh-text">
       <h4 className="font-semibold">Contract</h4>
       {current?.status === 'sent' && <p>Sent. The work can start after the customer approves it.</p>}
       {current?.status === 'approved' && <p>The customer approved the contract.</p>}
@@ -103,7 +103,7 @@ export function BookingContract(props: Props) {
         </>
       )}
       {current && text === null && (
-        <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md bg-nh-surface p-3 font-sans text-xs">{current.termsMarkdown}</pre>
+        <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md bg-nh-surface p-3 font-sans text-base">{current.termsMarkdown}</pre>
       )}
       {text === null && problem}
       {text === null ? (
@@ -111,13 +111,13 @@ export function BookingContract(props: Props) {
           {(draft || current?.status !== 'approved') && (
           <>
             {!current && <p>A contract is optional. Once you send one, the work can start only after the customer approves it.</p>}
-            <NHButton type="button" size="sm" variant="secondary" disabled={busy !== null} onClick={() => { setText((draft ?? current)?.termsMarkdown ?? startingText(props)); setError(null); }}>
+            <NHButton type="button" size="md" variant="secondary" disabled={busy !== null} onClick={() => { setText((draft ?? current)?.termsMarkdown ?? startingText(props)); setError(null); }}>
               {draft ? 'Continue the draft' : current ? 'Write a new version' : 'Write a contract'}
             </NHButton>
           </>
           )}
           {current?.status === 'sent' && (
-            <NHButton type="button" size="sm" variant="ghost" loading={busy === 'loading'} onClick={() => void load()}>Check for an answer</NHButton>
+            <NHButton type="button" size="md" variant="ghost" loading={busy === 'loading'} onClick={() => void load()}>Check for an answer</NHButton>
           )}
         </>
       ) : (
@@ -129,7 +129,7 @@ export function BookingContract(props: Props) {
               maxLength={20000}
               rows={10}
               onChange={(event) => { setText(event.target.value); setSaved(false); }}
-              className="mt-2 block w-full rounded-md border border-nh-border bg-nh-surface p-3 text-sm text-nh-text"
+              className="mt-2 block w-full rounded-md border border-nh-border bg-nh-surface p-3 text-base text-nh-text"
             />
           </label>
           {price != null && <p>The price is the price of the package: {currency} {price.toFixed(2)}.</p>}
@@ -137,9 +137,9 @@ export function BookingContract(props: Props) {
           {problem}
           {saved && <p role="status">Saved. The customer does not see it yet.</p>}
           <div className="flex flex-wrap gap-2">
-            <NHButton type="submit" size="sm" loading={busy === 'sending'} disabled={busy !== null}>Send to the customer</NHButton>
-            <NHButton type="button" size="sm" variant="secondary" loading={busy === 'saving'} disabled={busy !== null} onClick={() => write(false)}>Save for later</NHButton>
-            <NHButton type="button" size="sm" variant="ghost" disabled={busy !== null} onClick={() => { setText(null); setError(null); }}>Close</NHButton>
+            <NHButton type="submit" size="md" loading={busy === 'sending'} disabled={busy !== null}>Send to the customer</NHButton>
+            <NHButton type="button" size="md" variant="secondary" loading={busy === 'saving'} disabled={busy !== null} onClick={() => write(false)}>Save for later</NHButton>
+            <NHButton type="button" size="md" variant="ghost" disabled={busy !== null} onClick={() => { setText(null); setError(null); }}>Close</NHButton>
           </div>
         </form>
       )}

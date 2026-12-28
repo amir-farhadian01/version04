@@ -34,9 +34,9 @@ it('renders the isolated empty fixture with accessible tabs', async () => {
   expect(screen.getByRole('tab', { name: 'Services' })).toHaveAttribute('aria-selected', 'true')
   fireEvent.click(screen.getByRole('tab', { name: 'Reviews' }))
   expect(screen.getByRole('tab', { name: 'Reviews' })).toHaveAttribute('aria-selected', 'true')
-  expect(screen.getByText('No reviews yet')).toBeInTheDocument()
+  expect(screen.getByText('No reviews yet.')).toBeInTheDocument()
   fireEvent.keyDown(screen.getByRole('tab', { name: 'Reviews' }), { key: 'ArrowRight' })
-  expect(screen.getByRole('tab', { name: 'Gallery' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('tab', { name: 'Photos' })).toHaveAttribute('aria-selected', 'true')
 })
 
 it('copies the current profile URL when native share is unavailable', async () => {
@@ -45,7 +45,7 @@ it('copies the current profile URL when native share is unavailable', async () =
   get.mockResolvedValueOnce({ data: profile }).mockResolvedValueOnce({ data: { items: [] } }).mockResolvedValueOnce({ data: { items: [] } })
   renderPage()
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Share business profile' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Share this business' }))
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(window.location.href))
   expect(screen.getByText('Link copied')).toBeInTheDocument()
 })
@@ -54,7 +54,7 @@ it('offers a retry after an API error', async () => {
   get.mockRejectedValueOnce({ response: { data: { error: 'Profile unavailable' } } })
   renderPage()
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('Profile unavailable')
+  expect(await screen.findByRole('alert')).toHaveTextContent('This business did not load.')
   get.mockResolvedValueOnce({ data: profile }).mockResolvedValueOnce({ data: { items: [] } }).mockResolvedValueOnce({ data: { items: [] } })
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByText('North Star Repairs')).toBeInTheDocument()

@@ -7,7 +7,7 @@ import { useLanguage } from '../../i18n'
 export function OfflinePaymentNotice({ viewer = 'customer' }: { viewer?: 'customer' | 'business' }) {
   const { t, dir, language } = useLanguage()
   return (
-    <p role="note" dir={dir} lang={language} className="rounded-md border border-nh-border bg-nh-surface-elevated p-3 text-sm text-nh-text">
+    <p role="note" dir={dir} lang={language} className="rounded-md border border-nh-border bg-nh-surface-elevated p-3 text-base text-nh-text">
       {t(viewer === 'customer' ? 'order.payCustomer' : 'order.payBusiness')}
     </p>
   )

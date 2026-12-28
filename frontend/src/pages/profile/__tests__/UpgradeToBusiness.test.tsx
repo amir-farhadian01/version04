@@ -36,7 +36,7 @@ describe('UpgradeToBusiness', () => {
     expect(await screen.findByText('M6P, Toronto')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Create my business' }))
     expect(await screen.findByRole('link', { name: /Get verified/ })).toHaveAttribute('href', '/profile/kyc')
-    expect(screen.getByRole('link', { name: /Services and prices/ })).toHaveAttribute('href', '/business/w1/packages')
+    expect(screen.getByRole('link', { name: /Services and prices/ })).toHaveAttribute('href', '/business/w1/prices')
     expect(api.post).toHaveBeenCalledWith('/companies', { name: 'Clean Co', type: 'solo', phone: null, about: null, location: { lat: 43.65, lng: -79.46 } })
     expect(refreshUser).toHaveBeenCalled()
   })

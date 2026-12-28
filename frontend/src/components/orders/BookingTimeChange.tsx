@@ -57,7 +57,7 @@ export function BookingTimeChange({ orderId, side, scheduledAt, scheduleFlexibil
   const current = bookingTime(scheduledAt, scheduleFlexibility);
 
   return (
-    <div dir={dir} lang={language} className="space-y-2 text-sm text-nh-text">
+    <div dir={dir} lang={language} className="space-y-2 text-base text-nh-text">
       {open && (
         <p>
           {t(mine ? (isCustomer ? 'order.tMineCustomer' : 'order.tMineBusiness') : (isCustomer ? 'order.tFromBusiness' : 'order.tFromCustomer'),
@@ -73,15 +73,15 @@ export function BookingTimeChange({ orderId, side, scheduledAt, scheduleFlexibil
 
       {open && !mine && (
         <div className="flex flex-wrap gap-2">
-          <NHButton type="button" size="sm" loading={busy} onClick={() => answer('accept')}>{t('order.tAccept')}</NHButton>
-          <NHButton type="button" size="sm" variant="secondary" disabled={busy} onClick={() => answer('decline')}>{t('order.tDecline')}</NHButton>
+          <NHButton type="button" size="md" loading={busy} onClick={() => answer('accept')}>{t('order.tAccept')}</NHButton>
+          <NHButton type="button" size="md" variant="secondary" disabled={busy} onClick={() => answer('decline')}>{t('order.tDecline')}</NHButton>
         </div>
       )}
       {open && mine && (
-        <NHButton type="button" size="sm" variant="secondary" loading={busy} onClick={() => answer('withdraw')}>{t('order.tWithdraw')}</NHButton>
+        <NHButton type="button" size="md" variant="secondary" loading={busy} onClick={() => answer('withdraw')}>{t('order.tWithdraw')}</NHButton>
       )}
       {!open && !writing && (
-        <NHButton type="button" size="sm" variant="ghost" onClick={() => { setWriting(true); setError(null); }}>{t('order.tPropose')}</NHButton>
+        <NHButton type="button" size="md" variant="ghost" onClick={() => { setWriting(true); setError(null); }}>{t('order.tPropose')}</NHButton>
       )}
       {!open && writing && (
         <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
@@ -91,12 +91,12 @@ export function BookingTimeChange({ orderId, side, scheduledAt, scheduleFlexibil
               type="datetime-local"
               value={time}
               onChange={(event) => setTime(event.target.value)}
-              className="mt-2 block w-full rounded-md border border-nh-border bg-nh-surface p-3 text-sm text-nh-text"
+              className="mt-2 block w-full rounded-md border border-nh-border bg-nh-surface p-3 text-base text-nh-text"
             />
           </label>
           <div className="flex flex-wrap gap-2">
-            <NHButton type="submit" size="sm" loading={busy}>{t('order.tSend')}</NHButton>
-            <NHButton type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setWriting(false)}>{t('order.tKeep')}</NHButton>
+            <NHButton type="submit" size="md" loading={busy}>{t('order.tSend')}</NHButton>
+            <NHButton type="button" size="md" variant="ghost" disabled={busy} onClick={() => setWriting(false)}>{t('order.tKeep')}</NHButton>
           </div>
         </form>
       )}

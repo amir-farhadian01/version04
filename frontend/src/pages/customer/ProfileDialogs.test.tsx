@@ -43,17 +43,16 @@ describe('Profile dialogs', () => {
     await expectEscapeRestores(trigger, 'Edit Profile')
   })
 
-  it('opens Share Profile and restores the actual trigger after Escape', async () => {
+  it('does not offer to share a profile, because its link opens nothing on the web', () => {
     renderProfile()
-    const trigger = screen.getByRole('button', { name: 'Share' })
-    fireEvent.click(trigger)
-    await expectEscapeRestores(trigger, 'Share Profile')
+    expect(screen.getByRole('link', { name: 'My posts' })).toHaveAttribute('href', '/profile/posts')
+    expect(screen.queryByRole('button', { name: /Share/ })).not.toBeInTheDocument()
   })
 
   it('opens Add Address and restores the actual trigger after Escape', async () => {
     mockedGet.mockResolvedValue({ data: { items: [] } })
     renderProfile()
-    fireEvent.click(screen.getByRole('button', { name: 'My Addresses' }))
+    fireEvent.click(screen.getByRole('button', { name: 'My addresses' }))
     const trigger = await screen.findByRole('button', { name: 'Add Address' })
     fireEvent.click(trigger)
     await expectEscapeRestores(trigger, 'Add Address')
@@ -62,7 +61,7 @@ describe('Profile dialogs', () => {
   it('opens Add Car and restores the actual trigger after Escape', async () => {
     mockedGet.mockResolvedValue({ data: { items: [] } })
     renderProfile()
-    fireEvent.click(screen.getByRole('button', { name: 'My Cars' }))
+    fireEvent.click(screen.getByRole('button', { name: 'My cars' }))
     const trigger = await screen.findByRole('button', { name: 'Add Car' })
     fireEvent.click(trigger)
     await expectEscapeRestores(trigger, 'Add Car')
@@ -78,7 +77,7 @@ describe('Profile dialogs', () => {
   it('keeps Confirm Delete open on backdrop click and restores its trigger after Escape', async () => {
     mockedGet.mockResolvedValue({ data: { items: [{ id: 'address-1', label: 'Home', street: '1 Main', city: 'Toronto', province: 'ON', postalCode: 'A1A 1A1', isDefault: true }] } })
     renderProfile()
-    fireEvent.click(screen.getByRole('button', { name: 'My Addresses' }))
+    fireEvent.click(screen.getByRole('button', { name: 'My addresses' }))
     const trigger = await screen.findByRole('button', { name: 'Delete' })
     fireEvent.click(trigger)
     expect(await screen.findByRole('dialog', { name: 'Confirm Delete' })).toBeInTheDocument()

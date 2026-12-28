@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useLanguage } from '../../i18n'
 import api from '../../lib/api.js'
 
 export type InformationSlug = 'about' | 'contact' | 'terms' | 'privacy'
-const titles: Record<InformationSlug, string> = {
-  about: 'About Neighborly', contact: 'Contact us',
-  terms: 'Terms and conditions', privacy: 'Privacy',
-}
-interface PublicPage { title: string; content: string; lastEdit: string }
+/** The title is in the bar above, in the language of the reader. */
+interface PublicPage { content: string; lastEdit: string }
 
 export default function InformationPage({ slug }: { slug: InformationSlug }) {
+  const { t, fullDate } = useLanguage()
   const [page, setPage] = useState<PublicPage | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
@@ -27,21 +26,18 @@ export default function InformationPage({ slug }: { slug: InformationSlug }) {
     return () => { active = false }
   }, [slug, attempt])
   return (
-    <article className="p-5 pb-10 text-nh-text">
-      <h1 className="mb-4 text-2xl font-bold">{page?.title ?? titles[slug]}</h1>
-      {state === 'loading' && <p role="status">Loading page…</p>}
-      {state === 'missing' && (
-        <p role="status">This page has not been published yet. Launch information is still being confirmed.</p>
-      )}
+    <article className="px-5 py-6 text-lg text-nh-text">
+      {state === 'loading' && <p role="status">{t('biz.loading')}</p>}
+      {state === 'missing' && <p role="status">{t('info.missing')}</p>}
       {state === 'error' && <div role="alert">
-        <p>We could not load this page. Please try again.</p>
-        <button type="button" className="my-3 underline" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+        <p>{t('info.failed')}</p>
+        <button type="button" className="mt-3 min-h-12 cursor-pointer rounded-xl border-0 bg-nh-primary px-5 text-lg font-bold text-white" onClick={() => setAttempt((n) => n + 1)}>{t('biz.retry')}</button>
       </div>}
       {state === 'ready' && page && <>
-        <p className="mb-4 text-xs text-nh-text-muted">Last updated: {new Date(page.lastEdit).toLocaleDateString()}</p>
-        <div className="whitespace-pre-wrap break-words text-sm leading-7">{page.content}</div>
+        <p className="mb-4 text-base text-nh-text-secondary">{t('info.updated', { date: fullDate(new Date(page.lastEdit)) })}</p>
+        <div dir="auto" className="whitespace-pre-wrap break-words leading-8">{page.content}</div>
       </>}
-      <Link to="/" className="mt-6 inline-block underline">Return home</Link>
+      <Link to="/" className="mt-6 inline-flex min-h-12 items-center font-bold text-nh-primary">{t('request.sentHome')}</Link>
     </article>
   )
 }

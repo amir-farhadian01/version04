@@ -5,7 +5,7 @@
 **برای چه کسی:** مشتری که خدمت رزرو می‌کند، و کسب‌وکاری (یک‌نفره یا تیمی) که آن را می‌پذیرد و انجام می‌دهد.
 **رزرو کامل:** مشتری انتخاب و ثبت می‌کند ← کسب‌وکار پیشنهاد می‌دهد یا رد می‌کند ← مشتری می‌پذیرد ← رزرو قطعی می‌شود ← در صورت نیاز تغییر یا لغو ← کار انجام می‌شود.
 
-**کوتاه‌نوشت آدرس‌ها:** `O`=routes/orders.ts، `C`=routes/orderContracts.ts، `P`=routes/orderPayments.ts، `Q`=routes/quotes.ts، `W`=frontend/src/pages/order، `B`=frontend/src/pages/business/tabs/ActiveOffersTab.tsx، `M`=flutter_project/lib/screens/customer، `A`=flutter_project/lib/services/api_service.dart
+**کوتاه‌نوشت آدرس‌ها:** `O`=routes/orders.ts، `C`=routes/orderContracts.ts، `P`=routes/orderPayments.ts، `Q`=routes/quotes.ts، `W`=frontend/src/pages/order، `B`=frontend/src/pages/business/tabs/OpenRequests.tsx، `M`=flutter_project/lib/screens/customer، `A`=flutter_project/lib/services/api_service.dart
 
 ## وضعیت هر مرحله
 

@@ -1869,6 +1869,7 @@ router.post('/:id/complete', async (req: AuthRequest, res: Response) => {
     }
     if (order.status !== OrderStatus.in_progress) {
       return res.status(400).json({
+        code: 'ORDER_CHANGED',
         error: 'Order must be in_progress before it can be marked complete',
       });
     }
@@ -1949,6 +1950,7 @@ router.post('/:id/start-job', async (req: AuthRequest, res: Response) => {
     }
     if (!STARTABLE_STATUSES.includes(order.status)) {
       return res.status(400).json({
+        code: 'ORDER_CHANGED',
         error: 'Work can start only on a confirmed booking',
       });
     }
@@ -2822,7 +2824,7 @@ router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ error: 'Order not found' });
     }
     if (order.status !== OrderStatus.matching) {
-      return res.status(400).json({ error: 'Order is not in matching status' });
+      return res.status(400).json({ code: 'ORDER_CHANGED', error: 'Order is not in matching status' });
     }
 
     await expireStaleAttempts(id);
@@ -2838,7 +2840,7 @@ router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {
       select: { id: true, packageId: true },
     });
     if (!attempt) {
-      return res.status(404).json({ error: 'No active invitation found for this provider on this order' });
+      return res.status(404).json({ code: 'ORDER_CHANGED', error: 'No active invitation found for this provider on this order' });
     }
 
     const now = new Date();
@@ -2875,7 +2877,7 @@ router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {
       return true;
     });
     if (!responded) {
-      return res.status(409).json({ error: 'The invitation changed before the response was saved' });
+      return res.status(409).json({ code: 'ORDER_CHANGED', error: 'The invitation changed before the response was saved' });
     }
 
     if (accepted) {

@@ -7,7 +7,7 @@ export interface CustomerFields { name: string; phone: string | null; email: str
 export interface PanelCustomer extends CustomerFields { id: string; from: From }
 export interface Appointment { id: string; from: From; startAt: string; endAt: string | null; job: string; customer: string; phone: string | null; address: string | null; canRemove: boolean }
 export interface PanelHome { name: string; next: Appointment | null; unpaid: { count: number; cents: number }; requests: number }
-export interface PanelPrice { id: string; name: string; service: string; price: number; active: boolean; fee: number; share: number }
+export interface PanelPrice { id: string; name: string; description: string | null; minutes: number | null; service: string; price: number; active: boolean; fee: number; share: number }
 export type InvoiceStatus = 'DRAFT' | 'SENT' | 'PAID' | 'OVERDUE' | 'CANCELLED'
 /** Money of an invoice is in cents. */
 export interface InvoiceLine { description: string; quantity: number; unitPrice: number }
@@ -65,4 +65,5 @@ export const panelUrl = {
   appointments: (business: string, id?: string) => `${panel(business)}/appointments${id ? `/${id}` : ''}`,
   invoices: (business: string, path = '') => `/workspace/${business}/invoices${path}`,
   packages: (business: string, id?: string) => `/workspaces/${business}/service-packages${id ? `/${id}` : ''}`,
+  stopPackage: (business: string, id: string) => `/workspaces/${business}/service-packages/${id}/archive`,
 }

@@ -14,5 +14,5 @@ it('renders CMS content as text without interpreting HTML', async () => {
 it('does not present an unpublished policy as accepted terms', async () => {
   get.mockRejectedValue({ response: { status: 404 } })
   render(<MemoryRouter><InformationPage slug="terms" /></MemoryRouter>)
-  expect(await screen.findByText(/has not been published yet/)).toBeTruthy()
+  expect(await screen.findByText(/is not ready yet/)).toBeTruthy()
 })

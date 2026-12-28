@@ -173,12 +173,12 @@ export async function removeAppointment(workspaceId: string, id: string, viewer:
 export async function panelPrices(workspaceId: string) {
   const packages = await prisma.providerServicePackage.findMany({
     where: { workspaceId, archivedAt: null },
-    select: { id: true, name: true, finalPrice: true, isActive: true, serviceCatalog: { select: { name: true } } },
+    select: { id: true, name: true, description: true, durationMinutes: true, finalPrice: true, isActive: true, serviceCatalog: { select: { name: true } } },
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
   });
   return {
     rate: FIRST_JOB_RATE,
-    prices: packages.map(({ id, name, finalPrice, isActive, serviceCatalog }) => ({ id, name, service: serviceCatalog.name, price: finalPrice, active: isActive, ...splitPrice(finalPrice) })),
+    prices: packages.map(({ id, name, description, durationMinutes, finalPrice, isActive, serviceCatalog }) => ({ id, name, description, minutes: durationMinutes, service: serviceCatalog.name, price: finalPrice, active: isActive, ...splitPrice(finalPrice) })),
   };
 }
 
