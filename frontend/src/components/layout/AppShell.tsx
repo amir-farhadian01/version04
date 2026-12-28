@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useLanguage } from '../../i18n'
 import { useAuthStore } from '../../store/authStore'
@@ -59,6 +59,9 @@ export function AppShell() {
   const location = useLocation()
   const { pathname } = location
   const { t, dir, language } = useLanguage()
+  const content = useRef<HTMLDivElement>(null)
+  // The home page and the form share this box: the form must not open half way down.
+  useEffect(() => { if (pathname === '/request' && content.current) content.current.scrollTop = 0 }, [pathname])
 
   // Active route indication (R2): the shell nav is the only bar inside the
   // shell, so the shell derives each item's active state from the current
@@ -104,7 +107,7 @@ export function AppShell() {
 
             {/* ── Content ── */}
             {/* Pages whose words are not in the language files yet stay English, left to right. */}
-            <div className="flex-1 overflow-auto" {...(isHomeActive || pathname === '/request' ? {} : { dir: 'ltr', lang: 'en' })}>
+            <div ref={content} className="flex-1 overflow-auto" {...(isHomeActive || pathname === '/request' ? {} : { dir: 'ltr', lang: 'en' })}>
               <Outlet />
             </div>
 

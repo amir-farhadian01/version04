@@ -3,6 +3,8 @@ import api from '../lib/api'
 // ── Order Detail types ──────────────────────────────────────────────────
 
 export type OrderDetailData = {
+  /** The form of the service, or `written: true` for a request in the customer's own words. */
+  schemaSnapshot?: unknown;
   id: string;
   offerId: string;
   orderId: string;

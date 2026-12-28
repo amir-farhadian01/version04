@@ -9,7 +9,7 @@ afterEach(() => { cleanup(); vi.resetAllMocks() })
 
 const request = {
   id: 'o1', description: 'شیر آبم چکه می‌کند', photos: ['/uploads/a.jpg'], job: 'plumber', address: '1 Yonge St', placeKnown: false,
-  scheduleFlexibility: 'this_week', scheduledAt: null, submittedAt: '2026-12-28T17:00:00Z', customer: { name: 'Sam', email: 'sam@example.com', phone: null },
+  scheduleFlexibility: 'this_week', scheduledAt: null, submittedAt: '2026-12-28T17:00:00Z', askedBefore: ['Old Pipes'], forBusiness: { text: 'شیر آبم چکه می‌کند، پلاک ۱۲', area: '' }, customer: { name: 'Sam', email: 'sam@example.com', phone: null },
 }
 const business = { packageId: 'p1', packageName: 'Tap repair', price: 90, currency: 'CAD', service: 'Plumbing', business: 'Prime', distanceKm: null }
 
@@ -22,9 +22,12 @@ it('shows a waiting request and connects it to a business', async () => {
   expect(screen.getByText('This week')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Find a business' }))
   expect(await screen.findByText(/The place was not found/)).toBeTruthy()
+  expect(screen.getByText(/Old Pipes/)).toBeTruthy()
+  fireEvent.change(screen.getByLabelText(/What the business reads/), { target: { value: 'شیر آبم چکه می‌کند' } })
+  fireEvent.change(screen.getByLabelText(/^Area/), { target: { value: 'Richmond Hill' } })
   fireEvent.click(await screen.findByRole('button', { name: 'Connect to Prime, Tap repair' }))
   expect(await screen.findByText('No request is waiting.')).toBeTruthy()
-  expect(api.post).toHaveBeenCalledWith('/admin/written-requests/o1/connect', { packageId: 'p1' })
+  expect(api.post).toHaveBeenCalledWith('/admin/written-requests/o1/connect', { packageId: 'p1', text: 'شیر آبم چکه می‌کند', area: 'Richmond Hill' })
 })
 
 it('says when a request could not be connected', async () => {

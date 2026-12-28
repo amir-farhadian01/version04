@@ -22,6 +22,8 @@ describe('areaOfAddress', () => {
     ['12 rue Principale, Montréal, QC H2X 1Y4', 'Montréal, QC'],
     ['12 King St, Apt B, Toronto', 'Toronto'],
     ['Sunset House, Elm Grove, Toronto', 'Toronto'],
+    ['Richmond Hill, خیابان نمونه پلاک ۱۲, Ontario', 'Ontario'], ['Richmond Hill, Sample Street ۱۲', ''],
+    ['列治文山, 样本街十二号', ''], ['नमूना मार्ग १२، Richmond Hill', 'Richmond Hill'],
     ['12 King St W', ''], ['', ''], [null, ''],
   ])('%s: %s', (address, area) => expect(areaOfAddress(address)).toBe(area));
 });
@@ -43,6 +45,7 @@ it('hides contact details in the text and the answers of an order, and keeps the
 it.each([
   ['Unit 5, 12 Main St, Toronto', 'Come to 12 Main St', 'Come to •••'],
   ['', '+44 20 7946 0958 or 416 555 12 34', '••• or •••'],
+  ['', 'कॉल ४१६ ५५५ ०१९९', 'कॉल •••'],
   ['', '416 - 555 - 0199 or 416/555/0199', '••• or •••'],
   ...['On 2027-01-05 10:30 or 05.01.2027 10.30', 'budget 1500 2000 2500', 'rooms 10 12 14 16 18', '/uploads/1735300000000-x.jpg']
     .map((text) => ['', text, text]),
@@ -81,4 +84,11 @@ it('shows the first name before the choice and everything after it', () => {
   expect(customerNameForBusiness({ displayName: 'sample@example.com' }, false)).toBe('Customer');
   expect(customerNameForBusiness({ firstName: 'sample.person' }, false)).toBe('Customer');
   expect(customerNameForBusiness(customer, true)).toBe('Sample Person');
+});
+
+it('shows a business only what the admin wrote for a request in the own words of the customer', () => {
+  const order = { address: '样本街十二号', description: '水龙头漏水，样本街十二号' };
+  expect(hideContactInOrder({ ...order, schemaSnapshot: { written: true, job: null } })).toMatchObject({ address: '', description: '' });
+  expect(hideContactInOrder({ ...order, schemaSnapshot: { written: true, job: null, text: '水龙头漏水', area: 'Richmond Hill' } }))
+    .toMatchObject({ address: 'Richmond Hill', description: '水龙头漏水' });
 });

@@ -33,7 +33,7 @@ import { publish } from '../lib/bus.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { phaseFromStatus } from '../lib/orderPhase.js';
 import { autoMatchOffer } from '../lib/matching/orchestrator.js';
-import { refusedPackageIds } from '../lib/matchRefusal.js';
+import { backToAdmin, refusedPackageIds } from '../lib/matchRefusal.js';
 import { replaceAttempt } from '../lib/matching/roundRobin.js';
 import { expireStaleAttempts, tellBusinessesOfRequest } from '../lib/requestNotices.js';
 import { computePackageMargin } from '../lib/packageMargin.js';
@@ -389,6 +389,7 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
           orderKind: true,
           address: true,
           jobRecord: { select: { id: true } },
+          schemaSnapshot: true,
           description: true,
           createdAt: true,
           updatedAt: true,
@@ -461,7 +462,7 @@ router.get('/:id/dashboard/overview', async (req: AuthRequest, res: Response) =>
       title: o.serviceCatalog.name,
       description: customerPickedBusiness(o)
         ? o.description
-        : hideContactInOrder({ description: o.description, address: o.address }).description,
+        : hideContactInOrder({ description: o.description, address: o.address, schemaSnapshot: o.schemaSnapshot }).description,
       total: amountOf(o),
       status: o.status,
       createdAt: o.createdAt.toISOString(),
@@ -1054,7 +1055,7 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
     }
 
     let rematch: { matched: boolean; attemptId?: string; reason?: string } = { matched: false };
-    if (currentAttempt.status === MatchAttemptStatus.matched) {
+    if (currentAttempt.status === MatchAttemptStatus.matched && !(await backToAdmin(currentAttempt.offerId))) {
       const declinedRows = await prisma.offerMatchAttempt.findMany({
         where: { offerId: currentAttempt.offerId, status: MatchAttemptStatus.declined },
         select: { packageId: true },
@@ -1068,7 +1069,7 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
       } catch (reErr: unknown) {
         console.error(reErr);
       }
-    } else {
+    } else if (currentAttempt.status === MatchAttemptStatus.invited) {
       const orderForExpiry = await prisma.order.findUnique({
         where: { id: currentAttempt.offerId },
         select: { matchingExpiresAt: true },

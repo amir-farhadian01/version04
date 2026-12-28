@@ -83,7 +83,7 @@ export const fr: Words = {
   'request.timeLabel': 'Jour et heure',
   'request.timePast': 'Choisissez un moment à venir.',
   'request.address': 'Où ?',
-  'request.addressNote': 'Seule l’entreprise que vous acceptez voit votre adresse exacte. Nous cherchons le code postal ou la ville sur OpenStreetMap.',
+  'request.addressNote': 'Seules notre équipe et l’entreprise que vous acceptez voient votre adresse exacte. Nous cherchons le code postal ou la ville sur OpenStreetMap.',
   'request.addressExample': 'Rue, ville, code postal',
   'request.send': 'Envoyer la demande',
   'request.signInSend': 'Se connecter et envoyer',

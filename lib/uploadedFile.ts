@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
+import sharp from 'sharp';
 
 /** The files the app shows: photos, videos and PDF. A page or a script is never one of them. */
 export type UploadedFileType = { extension: string; mimeType: string };
@@ -56,5 +57,21 @@ export async function readUploadedType(filePath: string): Promise<UploadedFileTy
     return detectUploadedType(head.subarray(0, bytesRead));
   } finally {
     await file.close();
+  }
+}
+
+/** `heic` is not here: sharp cannot read it, so the web app asks the phone for a JPEG. */
+const CLEANABLE = new Set(['jpg', 'png', 'gif', 'webp', 'avif']);
+
+/** Writes a photo again without what the camera added: the file is public, and a phone saves where it was taken. */
+export async function removePhotoDetails(filePath: string, { extension }: UploadedFileType): Promise<void> {
+  if (!CLEANABLE.has(extension)) return;
+  const clean = `${filePath}-clean`;
+  try {
+    const photo = sharp(filePath, { animated: extension === 'gif' || extension === 'webp' }).autoOrient();
+    await (extension === 'jpg' ? photo.jpeg({ quality: 88 }) : photo).toFile(clean);
+    await fs.rename(clean, filePath);
+  } finally {
+    await fs.rm(clean, { force: true });
   }
 }

@@ -187,7 +187,15 @@ Done when: a person without an account sees real data on a phone in each languag
 Left out: closed roads (the feed of York Region answers 404) and events of Richmond Hill itself (the city refuses automatic reading and asks for permission). The question box stays hidden until `GEMINI_API_KEY` is set, which costs money: Amir decides. It was never tried with the real service.
 Changed on the home page: the search moved out (it is in Explore) and the admin's utility links are no longer shown. `ServiceList`, `SearchBox`, `NeighbourhoodBanner` and `UtilityIconsRow` are unused; delete them when Amir agrees.
 Seen but not done: after Redis stops for a second, `lib/redis.ts` gives up until the server restarts.
-Next: 35 write the job you need, 36 Explorer full on day one, 37 the simple business panel. One at a time.
+
+## 35. نوشتن کاری که لازم داری، با جملهٔ خودت — IN REVIEW
+Who: `backend`, `web`, then `reviewer` and `security`. Part 2 of the first version. Same branch as task 34. No database change, nothing changed in `lib/matching/`.
+What: `/request` (seven languages: text, up to 4 photos, when, address; a visitor writes first and signs in at the end). An admin (owner, platform_admin) sees it at `admin/requests` and connects it by hand to a business with a fixed price. The customer sees the price and confirms.
+How: `lib/writtenRequests.ts`. An ordinary order under the hidden service `written-request`, marked `schemaSnapshot.written`, which only the server writes. When the customer or the business says no, it returns to the admin and no other business is asked automatically.
+The address: before the customer confirms, the business reads only the text and the area that the admin wrote (`hideContactInOrder`), because no rule finds a street in every language. Photos are written again without the place of the camera (`removePhotoDetails`, package `sharp`).
+Done when: writing takes under a minute, the admin sees it, and the exact address reaches only the chosen business.
+Left out: the sign-in page and the order page are still English; the mobile app says "no business is available" for a request that waits for an admin; HEIC photos from the mobile app are not cleaned; photos of older uploads still have their details (changing them needs Amir's yes); a photo link keeps working for a business that was refused; free text of ordinary orders in Persian, Chinese, Hindi or Urdu can still show a street before the choice; a booking can be confirmed after its chosen time has passed.
+Next: 36 Explorer full on day one, 37 the simple business panel. One at a time.
 
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.

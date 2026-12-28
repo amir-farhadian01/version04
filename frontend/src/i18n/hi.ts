@@ -83,7 +83,7 @@ export const hi: Words = {
   'request.timeLabel': 'दिन और समय',
   'request.timePast': 'आने वाला समय चुनें।',
   'request.address': 'कहाँ?',
-  'request.addressNote': 'आपका पूरा पता सिर्फ़ वही बिज़नेस देखता है जिसे आप स्वीकार करते हैं। हम पोस्टल कोड या शहर OpenStreetMap पर खोजते हैं।',
+  'request.addressNote': 'आपका पूरा पता सिर्फ़ हमारी टीम और वही बिज़नेस देखता है जिसे आप स्वीकार करते हैं। हम पोस्टल कोड या शहर OpenStreetMap पर खोजते हैं।',
   'request.addressExample': 'सड़क, शहर, पोस्टल कोड',
   'request.send': 'अनुरोध भेजें',
   'request.signInSend': 'साइन इन करके भेजें',

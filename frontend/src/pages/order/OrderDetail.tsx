@@ -17,6 +17,7 @@ import OrderContractTab from './tabs/OrderContractTab.js';
 import OrderChatTab from './tabs/OrderChatTab.js';
 
 import { useAuthStore } from '../../store/authStore.js';
+import { useRequestDraft } from '../../store/requestDraft.js';
 
 type ProviderCandidate = {
   attemptId: string;
@@ -130,6 +131,8 @@ export default function OrderDetail() {
 
   const order = data;
   const isCustomer = order.customerId === userId;
+  /** The customer wrote the job in their own words; an admin finds the business. */
+  const written = (order.schemaSnapshot as { written?: boolean } | null)?.written === true;
   const paidOnline = order.status === 'paid' || order.payment?.status === 'paid';
   const statusLabel = orderStatusLabel(order.status, isCustomer ? 'customer' : 'business');
 
@@ -150,8 +153,14 @@ export default function OrderDetail() {
 
       {isCustomer && FINISHED.has(order.status) && (
         <NHCard className="p-4 space-y-2">
-          <p className="text-base text-nh-muted">Need this again? Start from the same service, answers and address, and choose a new time.</p>
-          <NHButton onClick={() => navigate(`/order/new?rebook=${order.id}`)}>Book again</NHButton>
+          {written && !order.jobId ? (
+            <NHButton onClick={() => { useRequestDraft.getState().change({ text: order.description, address: order.address }); navigate('/request'); }}>Write it again</NHButton>
+          ) : (
+            <>
+              <p className="text-base text-nh-muted">Need this again? Start from the same service, answers and address, and choose a new time.</p>
+              <NHButton onClick={() => navigate(`/order/new?rebook=${order.id}`)}>Book again</NHButton>
+            </>
+          )}
         </NHCard>
       )}
 
@@ -166,7 +175,7 @@ export default function OrderDetail() {
       {isCustomer && order.status === 'submitted' && !order.matchedWorkspaceId && (
         <NHCard className="p-4">
           <p role="status" className="text-base text-nh-text">
-            {!order.lastSubmitMatchOutcome && (order.customerPicks as { written?: boolean } | null)?.written
+            {written
               ? 'We have your request and are looking for a business that can do it. You will get a notice.'
               : order.lastSubmitMatchOutcome === 'capacity_exceeded'
               ? 'Your request is saved, but no business has room at this time.'

@@ -11,6 +11,8 @@ import { useAuthStore } from '../../store/authStore'
 import { useRequestDraft, type When } from '../../store/requestDraft'
 
 const MOST_PHOTOS = 4
+/** Without HEIC a phone gives a JPEG, which the server can clean and every browser can show. */
+const PHOTO_TYPES = 'image/jpeg,image/png,image/webp,image/gif,image/avif'
 const WHEN: { value: When; label: WordKey }[] = [
   { value: 'asap', label: 'request.asap' },
   { value: 'this_week', label: 'request.thisWeek' },
@@ -29,6 +31,7 @@ async function sendPhoto(photo: File): Promise<string> {
   form.append('file', photo)
   try {
     const { data } = await api.post<{ url: string }>('/upload', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+    if (!/\.(jpg|png|webp|gif|avif)$/.test(data.url)) throw new PhotoError()
     sent.set(photo, data.url)
     return data.url
   } catch (error) {
@@ -61,7 +64,10 @@ export default function NewRequest() {
   const [params] = useSearchParams()
   const job = JOBS.find((one) => one.job === params.get('job'))?.job
   const token = useAuthStore((state) => state.token)
-  const { text, when, time, address, photos, change, clear } = useRequestDraft()
+  const userId = useAuthStore((state) => state.user?.id ?? null)
+  const { text, when, time, address, photos, owner, change, clear } = useRequestDraft()
+  const ofSomebodyElse = owner !== null && owner !== userId
+  useEffect(() => { if (ofSomebodyElse) clear() }, [ofSomebodyElse, clear])
   const [problem, setProblem] = useState<{ field: 'text' | 'time' | 'address'; words: WordKey } | null>(null)
 
   const send = useMutation({
@@ -89,6 +95,8 @@ export default function NewRequest() {
   const errorOf = (field: 'text' | 'time' | 'address') => (problem?.field === field ? <p id={`request-${field}-problem`} role="alert" className="mt-1.5 text-base font-bold text-nh-danger">{t(problem.words)}</p> : null)
   const wrong = (field: 'text' | 'time' | 'address') => (problem?.field === field ? { 'aria-invalid': true, 'aria-describedby': `request-${field}-problem` } : {})
   const failure = useMemo((): WordKey => (send.error instanceof PhotoError ? 'request.photoFailed' : apiErrorCode(send.error) === 'TOO_MANY_OPEN' ? 'request.tooMany' : 'request.failed'), [send.error])
+
+  if (ofSomebodyElse) return null
 
   if (send.isSuccess) {
     return (
@@ -121,7 +129,7 @@ export default function NewRequest() {
           {photos.length < MOST_PHOTOS && (
             <label className="grid h-20 w-20 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-nh-border-elevated text-nh-primary focus-within:outline focus-within:outline-2">
               <Camera size={28} aria-hidden="true" />
-              <input type="file" accept="image/*" multiple aria-label={t('request.addPhoto')} className="sr-only"
+              <input type="file" accept={PHOTO_TYPES} multiple aria-label={t('request.addPhoto')} className="sr-only"
                 onChange={(event) => { change({ photos: [...photos, ...Array.from(event.target.files ?? [])].slice(0, MOST_PHOTOS) }); event.target.value = '' }} />
             </label>
           )}

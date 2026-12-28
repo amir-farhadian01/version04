@@ -83,7 +83,7 @@ export const ur: Words = {
   'request.timeLabel': 'دن اور وقت',
   'request.timePast': 'آنے والا وقت چنیں۔',
   'request.address': 'کہاں؟',
-  'request.addressNote': 'آپ کا پورا پتہ صرف وہی کاروبار دیکھتا ہے جسے آپ قبول کریں۔ ہم پوسٹل کوڈ یا شہر OpenStreetMap پر تلاش کرتے ہیں۔',
+  'request.addressNote': 'آپ کا پورا پتہ صرف ہماری ٹیم اور وہی کاروبار دیکھتا ہے جسے آپ قبول کریں۔ ہم پوسٹل کوڈ یا شہر OpenStreetMap پر تلاش کرتے ہیں۔',
   'request.addressExample': 'سڑک، شہر، پوسٹل کوڈ',
   'request.send': 'درخواست بھیجیں',
   'request.signInSend': 'سائن اِن کر کے بھیجیں',

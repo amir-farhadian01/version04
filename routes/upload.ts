@@ -6,7 +6,7 @@ import { Router, Response } from "express";
 import { authenticate, AuthRequest } from "../lib/auth.middleware.js";
 import { uploadLimiter } from "../lib/rateLimiter.js";
 import { addMediaAsset } from "../lib/mediaDb.js";
-import { readUploadedType } from "../lib/uploadedFile.js";
+import { readUploadedType, removePhotoDetails } from "../lib/uploadedFile.js";
 
 const router = Router();
 
@@ -26,7 +26,13 @@ const upload = multer({ storage, limits: { fileSize: 512 * 1024 * 1024 } });
 
 router.post("/", uploadLimiter, authenticate, upload.single("file"), async (req: AuthRequest, res: Response) => {
   if (!req.file) return res.status(400).json({ error: "No file" });
-  const type = await readUploadedType(req.file.path).catch(() => null);
+  const file = req.file;
+  const type = await readUploadedType(file.path)
+    .then(async (found) => {
+      if (found) await removePhotoDetails(file.path, found);
+      return found;
+    })
+    .catch(() => null);
   if (!type) {
     await fs.promises.rm(req.file.path, { force: true });
     return res.status(415).json({
@@ -52,7 +58,7 @@ router.post("/", uploadLimiter, authenticate, upload.single("file"), async (req:
       storagePath,
       fileName,
       mimeType: type.mimeType,
-      fileSizeBytes: req.file.size,
+      fileSizeBytes: (await fs.promises.stat(storagePath)).size,
       metadata: { originalName: req.file.originalname },
     });
   } catch (err) {

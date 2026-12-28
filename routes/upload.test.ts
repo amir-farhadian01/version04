@@ -5,6 +5,7 @@ import net from 'net';
 import os from 'os';
 import path from 'path';
 import express from 'express';
+import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +17,8 @@ vi.mock('../lib/auth.middleware.js', () => ({
   authenticate: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
 }));
 
-const PNG = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(24)]);
+const PNG = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } }).png().toBuffer();
+const BROKEN = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(24)]);
 const box = (brand: string) => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from(`ftyp${brand}`, 'latin1'), Buffer.alloc(12)]);
 
 describe('POST /api/upload', () => {
@@ -52,10 +54,11 @@ describe('POST /api/upload', () => {
   it.each([
     ['a page that calls itself a photo', '<html><script>1</script></html>', 'photo.png', 'image/png'],
     ['a drawing that can hold a script', '<svg xmlns="http://www.w3.org/2000/svg"></svg>', 'a.svg', 'image/svg+xml'],
+    ['a photo that nobody can open', BROKEN, 'a.png', 'image/png'],
     ['an empty file', '', 'a.png', 'image/png'],
   ])('refuses %s and keeps nothing', async (_what, content, name, type) => {
     const before = saved();
-    const response = await send(Buffer.from(content), name, type);
+    const response = await send(Buffer.from(content as Buffer), name, type);
     expect([response.status, response.body.code]).toEqual([415, 'FILE_TYPE_NOT_ALLOWED']);
     expect(saved()).toEqual(before);
     expect(addMediaAsset).not.toHaveBeenCalled();

@@ -15,7 +15,8 @@ router.post('/', authenticate, placeSearchLimiter, async (req: AuthRequest, res:
     res.status(201).json({ data: await saveWrittenRequest(req.user!.userId, body.data) });
   } catch (err) {
     if (err instanceof RequestRefusedError) return res.status(409).json({ code: err.code, message: 'Too many requests are still open.' });
-    console.error('[written request] failed', err);
+    // The whole error can hold the address and the text.
+    console.error('[written request] failed', err instanceof Error ? err.name : 'unknown', (err as { code?: string }).code ?? '');
     res.status(500).json({ code: 'INTERNAL_ERROR', message: 'The request was not saved.' });
   }
 });

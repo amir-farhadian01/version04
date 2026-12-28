@@ -130,7 +130,17 @@ export async function searchAgain(orderId: string): Promise<void> {
   }, { timeout: 30_000 });
 }
 
+/** A request in the customer's own words waits for the admin again: only a person chooses the business for it. */
+export async function backToAdmin(orderId: string): Promise<boolean> {
+  const { count } = await prisma.order.updateMany({
+    where: { ...stillOpen(orderId), schemaSnapshot: { path: ['written'], equals: true } },
+    data: { status: OrderStatus.submitted, phase: phaseFromStatus(OrderStatus.submitted), matchingExpiresAt: null, lastSubmitMatchOutcome: null },
+  });
+  return count === 1;
+}
+
 async function search(orderId: string): Promise<void> {
+  if (await backToAdmin(orderId)) return;
   const strict = { propagateErrors: true };
   const attempts = await prisma.offerMatchAttempt.findMany({
     where: { offerId: orderId },

@@ -1,5 +1,6 @@
-import { BookingMode, OrderEntryPoint, OrderStatus, Prisma } from '@prisma/client';
+import { BookingMode, MatchAttemptStatus, OrderEntryPoint, OrderStatus, Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { areaOfAddress, hideInText, writtenSnapshot, type WrittenSnapshot } from './customerContact.js';
 import prisma from './db.js';
 import { refusedPackageIds } from './matchRefusal.js';
 import { parseWorkspaceLatLng, resolveEffectiveBookingMode } from './matching/eligibility.js';
@@ -16,7 +17,7 @@ import { distanceKm } from './today/area.js';
  */
 const SLUG = 'written-request';
 export const JOBS = ['car', 'hair', 'plumber', 'cleaning', 'garden'] as const;
-const PHOTO = /^\/uploads\/[0-9a-f-]{36}\.(jpg|png|webp|gif|heic|avif)$/;
+const PHOTO = /^\/uploads\/[0-9a-f-]{36}\.(jpg|png|webp|gif|avif)$/;
 const FARTHEST_KM = 50;
 const LONGEST_LIST = 30;
 const SAME_TEXT_MS = 10 * 60_000;
@@ -33,17 +34,19 @@ export const writtenRequestSchema = z.object({
 export type WrittenRequest = z.infer<typeof writtenRequestSchema>;
 
 export class RequestRefusedError extends Error {
-  constructor(readonly code: 'TOO_MANY_OPEN' | 'NOT_WAITING' | 'BUSINESS_NOT_AVAILABLE') { super(code); }
+  constructor(readonly code: 'TOO_MANY_OPEN' | 'NOT_WAITING' | 'BUSINESS_NOT_AVAILABLE' | 'TIME_PASSED') { super(code); }
 }
 
-/** Waiting for an admin: sent, and no business holds it. Also after the customer refused one and no other was found. */
+/** Waiting for an admin: sent, and no business holds it. Also after the customer or the business said no. */
 const WAITING = {
   status: OrderStatus.submitted,
   matchedWorkspaceId: null,
-  customerPicks: { path: ['written'], equals: true },
+  schemaSnapshot: { path: ['written'], equals: true },
 } satisfies Prisma.OrderWhereInput;
 
 const lock = (tx: Prisma.TransactionClient, key: string) => tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+
+const photosOf = (photos: Prisma.JsonValue) => (photos as { url?: string }[]).flatMap(({ url }) => (url ? [url] : []));
 
 export async function saveWrittenRequest(customerId: string, request: WrittenRequest): Promise<{ id: string }> {
   // A person reads the request, so an address nobody can look up is no reason to refuse it.
@@ -59,24 +62,25 @@ export async function saveWrittenRequest(customerId: string, request: WrittenReq
     // Two taps, or a second try after a lost answer, are one request.
     await lock(tx, `written-request:${customerId}`);
     const now = new Date();
-    const same = await tx.order.findFirst({
-      where: { ...WAITING, customerId, description: request.text, address: request.address, submittedAt: { gt: new Date(now.getTime() - SAME_TEXT_MS) } },
-      select: { id: true },
+    const scheduledAt = request.when === 'specific' ? new Date(request.scheduledAt!) : null;
+    const lately = await tx.order.findMany({
+      where: { ...WAITING, customerId, description: request.text, address: request.address, scheduleFlexibility: request.when, scheduledAt, submittedAt: { gt: new Date(now.getTime() - SAME_TEXT_MS) } },
+      select: { id: true, photos: true },
     });
-    if (same) return same;
+    const same = lately.find(({ photos }) => photosOf(photos).join() === request.photos.join());
+    if (same) return { id: same.id };
     if ((await tx.order.count({ where: { ...WAITING, customerId } })) >= MOST_OPEN) throw new RequestRefusedError('TOO_MANY_OPEN');
     const order = await tx.order.create({
       data: {
         customerId,
         serviceCatalogId: service.id,
         entryPoint: OrderEntryPoint.direct,
-        schemaSnapshot: {},
+        schemaSnapshot: { written: true, job: request.job ?? null } satisfies WrittenSnapshot,
         answers: {},
-        customerPicks: { written: true, job: request.job ?? null },
         photos: request.photos.map((url) => ({ url, fileName: url.split('/').pop()!, mimeType: `image/${url.split('.').pop()!.replace('jpg', 'jpeg')}`, sizeBytes: 0 })),
         description: request.text,
         scheduleFlexibility: request.when,
-        scheduledAt: request.when === 'specific' ? new Date(request.scheduledAt!) : null,
+        scheduledAt,
         address: request.address,
         locationLat: position?.lat ?? null,
         locationLng: position?.lng ?? null,
@@ -98,14 +102,18 @@ export async function waitingRequests() {
     orderBy: { submittedAt: 'asc' },
     take: 100,
     select: {
-      id: true, description: true, photos: true, address: true, locationLat: true, scheduleFlexibility: true, scheduledAt: true, submittedAt: true, customerPicks: true,
+      id: true, description: true, photos: true, address: true, locationLat: true, scheduleFlexibility: true, scheduledAt: true, submittedAt: true, schemaSnapshot: true,
+      matchAttempts: { select: { workspace: { select: { name: true } } } },
       customer: { select: { displayName: true, firstName: true, lastName: true, email: true, phone: true } },
     },
   });
-  return orders.map(({ customer, customerPicks, locationLat, photos, ...order }) => ({
+  return orders.map(({ customer, schemaSnapshot, matchAttempts, locationLat, photos, ...order }) => ({
     ...order,
-    photos: (photos as { url?: string }[]).flatMap(({ url }) => (url ? [url] : [])),
-    job: (customerPicks as { job?: string | null }).job ?? null,
+    photos: photosOf(photos),
+    job: writtenSnapshot(schemaSnapshot)?.job ?? null,
+    askedBefore: [...new Set(matchAttempts.map(({ workspace }) => workspace.name))],
+    // Where the admin starts; a street in another language can still be in it.
+    forBusiness: { text: hideInText(order.description, order.address), area: areaOfAddress(order.address) },
     placeKnown: locationLat != null,
     customer: {
       name: customer.displayName?.trim() || `${customer.firstName ?? ''} ${customer.lastName ?? ''}`.trim() || customer.email,
@@ -120,6 +128,7 @@ export async function businessesFor(orderId: string, search = '', packageId?: st
   const order = await prisma.order.findFirst({ where: { ...WAITING, id: orderId }, select: { customerId: true, locationLat: true, locationLng: true } });
   if (!order) throw new RequestRefusedError('NOT_WAITING');
   const at = order.locationLat != null && order.locationLng != null ? { lat: order.locationLat, lng: order.locationLng } : null;
+  const declined = await prisma.offerMatchAttempt.findMany({ where: { offerId: orderId, status: MatchAttemptStatus.declined }, select: { workspaceId: true } });
   const words = search.trim().split(/\s+/).filter(Boolean).slice(0, 5);
   const packages = await prisma.providerServicePackage.findMany({
     where: {
@@ -129,7 +138,7 @@ export async function businessesFor(orderId: string, search = '', packageId?: st
       providerId: { not: order.customerId },
       bookingMode: { notIn: [BookingMode.quote_first, BookingMode.walk_in] },
       serviceCatalog: { isActive: true },
-      workspace: { kycStatus: 'verified', ownerId: { not: order.customerId } },
+      workspace: { id: { notIn: declined.map(({ workspaceId }) => workspaceId) }, kycStatus: 'verified', ownerId: { not: order.customerId } },
       provider: { isVerified: true, status: 'active' },
       AND: words.map((word) => {
         const contains = { contains: word, mode: 'insensitive' as const };
@@ -153,15 +162,17 @@ export async function businessesFor(orderId: string, search = '', packageId?: st
 }
 
 /** Gives the request to a business. The customer still confirms it, and the business sees the address only after that. */
-export async function connectRequest(orderId: string, packageId: string, adminId: string): Promise<void> {
+export async function connectRequest(orderId: string, packageId: string, adminId: string, forBusiness: { text: string; area: string }): Promise<void> {
   await prisma.$transaction(async (tx) => {
     // The match saves the order by itself: nobody can cancel or connect it until that has ended.
     await lock(tx, orderSearchLockKey(orderId));
-    const order = await prisma.order.findFirst({ where: { ...WAITING, id: orderId }, select: { serviceCatalogId: true, customerId: true } });
+    const order = await prisma.order.findFirst({ where: { ...WAITING, id: orderId }, select: { serviceCatalogId: true, customerId: true, scheduledAt: true, schemaSnapshot: true } });
     if (!order) throw new RequestRefusedError('NOT_WAITING');
+    if (order.scheduledAt && order.scheduledAt <= new Date()) throw new RequestRefusedError('TIME_PASSED');
     const [chosen] = await businessesFor(orderId, '', packageId);
     if (!chosen) throw new RequestRefusedError('BUSINESS_NOT_AVAILABLE');
-    const setService = (serviceCatalogId: string) => prisma.order.updateMany({ where: { ...WAITING, id: orderId }, data: { serviceCatalogId } });
+    const snapshot = { ...writtenSnapshot(order.schemaSnapshot)!, ...forBusiness };
+    const setService = (serviceCatalogId: string) => prisma.order.updateMany({ where: { ...WAITING, id: orderId }, data: { serviceCatalogId, schemaSnapshot: snapshot } });
     if ((await setService(chosen.serviceId)).count !== 1) throw new RequestRefusedError('NOT_WAITING');
     try {
       await manualMatchOffer(orderId, packageId, adminId);

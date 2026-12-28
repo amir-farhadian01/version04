@@ -10,6 +10,7 @@ import { findOrderPlace } from '../../lib/orderPlace.js';
 import adminWrittenRequestsRoutes from '../adminWrittenRequests.js';
 import ordersRoutes from '../orders.js';
 import serviceCatalogRoutes from '../serviceCatalog.js';
+import workspacesRoutes from '../workspaces.js';
 import writtenRequestsRoutes from '../writtenRequests.js';
 
 vi.mock('../../lib/orderPlace.js', async (original) => ({ ...(await original<object>()), findOrderPlace: vi.fn() }));
@@ -29,6 +30,7 @@ const app = express();
 app.use(express.json());
 app.use('/api/orders', ordersRoutes);
 app.use('/api/service-catalog', serviceCatalogRoutes);
+app.use('/api/workspaces', workspacesRoutes);
 app.use('/api/written-requests', writtenRequestsRoutes);
 app.use('/api/admin/written-requests', adminWrittenRequestsRoutes);
 
@@ -42,7 +44,7 @@ describePostgres('A request in the words of the customer (PostgreSQL, opt-in dis
     await prisma.user.create({ data: { id, email: `${id}@example.invalid`, normalizedEmail: `${id}@example.invalid`, password: 'synthetic', role, isVerified: true, status: 'active', onboardingInterests: [] } });
     return id;
   };
-  const as = (userId: string, role: string, method: 'get' | 'post', url: string, body?: object) =>
+  const as = (userId: string, role: string, method: 'get' | 'post' | 'put', url: string, body?: object) =>
     request(app)[method](`/api${url}`).set('Authorization', `Bearer ${signAccessToken({ userId, role, email: `${userId}@example.invalid` })}`).send(body);
   const business = async (name: string, { mode = BookingMode.direct_booking, kycStatus = 'verified', location = near }: { mode?: BookingMode; kycStatus?: string; location?: object } = {}) => {
     const owner = await user('provider');
@@ -56,7 +58,8 @@ describePostgres('A request in the words of the customer (PostgreSQL, opt-in dis
   const send = async (more: object = {}) => (await as(customer, 'customer', 'post', '/written-requests', body(more)).expect(201)).body.data.id as string;
   const waiting = async () => (await as(admin, 'platform_admin', 'get', '/admin/written-requests').expect(200)).body.data as { id: string }[];
   const found = async (id: string, q = suffix) => (await as(admin, 'platform_admin', 'get', `/admin/written-requests/${id}/businesses?q=${encodeURIComponent(q)}`).expect(200)).body.data as { packageId: string }[];
-  const connect = (id: string, packageId: string) => as(admin, 'platform_admin', 'post', `/admin/written-requests/${id}/connect`, { packageId });
+  const connect = (id: string, packageId: string) =>
+    as(admin, 'platform_admin', 'post', `/admin/written-requests/${id}/connect`, { packageId, text: 'شیر آب چکه می‌کند', area: 'Richmond Hill' });
 
   beforeAll(async () => { admin = await user('platform_admin'); });
   beforeEach(async () => { customer = await user('customer'); vi.mocked(findOrderPlace).mockResolvedValue(near); });
@@ -64,8 +67,10 @@ describePostgres('A request in the words of the customer (PostgreSQL, opt-in dis
 
   it('goes from one sentence to a confirmed booking, and shows the address only after that', async () => {
     const one = await business('Near');
-    const id = await send();
-    expect(await waiting()).toContainEqual(expect.objectContaining({ id, job: 'plumber', placeKnown: true, address: body().address }));
+    // City first and in Persian: no rule can tell the street from the city.
+    const written = { text: 'شیر آبم چکه می‌کند، خیابان نمونه پلاک ۱۲', address: 'Richmond Hill, خیابان نمونه پلاک ۱۲, Ontario' };
+    const id = await send(written);
+    expect(await waiting()).toContainEqual(expect.objectContaining({ id, job: 'plumber', placeKnown: true, address: written.address, askedBefore: [] }));
 
     expect((await found(id)).map(({ packageId }) => packageId)).toContain(one.pkg);
     await connect(id, one.pkg).expect(200);
@@ -74,11 +79,14 @@ describePostgres('A request in the words of the customer (PostgreSQL, opt-in dis
     expect(await prisma.notification.count({ where: { userId: one.owner, type: 'request' } })).toBe(1);
 
     const before = await as(one.owner, 'provider', 'get', `/orders/${id}`).expect(200);
-    expect(JSON.stringify(before.body)).not.toContain('Synthetic Street');
-    expect(before.body.description).toContain('شیر آبم');
+    expect(before.body).toMatchObject({ description: 'شیر آب چکه می‌کند', address: 'Richmond Hill', locationLat: null });
+    const seen = await Promise.all([`/orders/${id}`, '/orders/provider/me', `/workspaces/${one.workspace}/inbox`, `/workspaces/${one.workspace}/dashboard`]
+      .map(async (url) => (await as(one.owner, 'provider', 'get', url)).body as object));
+    expect(JSON.stringify(seen[2])).toContain(id);
+    expect(JSON.stringify(seen)).not.toContain('خیابان');
     await as(customer, 'customer', 'post', `/orders/${id}/confirm-booking`, { packageId: one.pkg, price: 90, currency: 'CAD' }).expect(200);
     const after = await as(one.owner, 'provider', 'get', `/orders/${id}`).expect(200);
-    expect(after.body).toMatchObject({ status: 'contracted', address: body().address });
+    expect(after.body).toMatchObject({ status: 'contracted', address: written.address, description: written.text });
     await connect(id, one.pkg).expect(409);
   });
 
@@ -98,13 +106,29 @@ describePostgres('A request in the words of the customer (PostgreSQL, opt-in dis
     expect((await waiting()).some((order) => order.id === id)).toBe(true);
   });
 
-  it('comes back to the admin after a refusal, without the refused business', async () => {
+  it.each(['customer', 'business'])('comes back to the admin when the %s says no, and no other business gets it by itself', async (who) => {
     const one = await business('Refused');
+    const other = await business('Same service');
+    await prisma.providerServicePackage.update({ where: { id: other.pkg }, data: { serviceCatalogId: one.catalog } });
     const id = await send();
     await connect(id, one.pkg).expect(200);
-    await as(customer, 'customer', 'post', `/orders/${id}/refuse-match`, { packageId: one.pkg }).expect(200);
-    expect((await waiting()).some((order) => order.id === id)).toBe(true);
-    expect((await found(id)).map(({ packageId }) => packageId)).not.toContain(one.pkg);
+    if (who === 'customer') {
+      await as(customer, 'customer', 'post', `/orders/${id}/refuse-match`, { packageId: one.pkg }).expect(200);
+    } else {
+      const { id: attempt } = await prisma.offerMatchAttempt.findFirstOrThrow({ where: { offerId: id } });
+      await as(one.owner, 'provider', 'post', `/workspaces/${one.workspace}/inbox/${attempt}/decline`, { reason: 'No time this week' }).expect(200);
+    }
+    expect(await waiting()).toContainEqual(expect.objectContaining({ id, askedBefore: [expect.stringContaining('Refused')] }));
+    const ids = (await found(id)).map(({ packageId }) => packageId);
+    expect(ids).not.toContain(one.pkg);
+    expect(ids).toContain(other.pkg);
+  });
+
+  it('is not connected after the time the customer chose', async () => {
+    const one = await business('Late');
+    const id = await send({ when: 'specific', scheduledAt: new Date(Date.now() + 3_600_000).toISOString() });
+    await prisma.order.update({ where: { id }, data: { scheduledAt: new Date(Date.now() - 1000) } });
+    expect((await connect(id, one.pkg).expect(409)).body.code).toBe('TIME_PASSED');
   });
 
   it('connects once when two admins press at the same moment', async () => {
@@ -119,7 +143,8 @@ describePostgres('A request in the words of the customer (PostgreSQL, opt-in dis
     const same = body();
     const ids = await Promise.all([1, 2].map(async () => (await as(customer, 'customer', 'post', '/written-requests', same)).body.data.id));
     expect(ids[0]).toBe(ids[1]);
-    for (let i = 0; i < 9; i += 1) await send();
+    expect((await as(customer, 'customer', 'post', '/written-requests', { ...same, when: 'this_week' }).expect(201)).body.data.id).not.toBe(ids[0]);
+    for (let i = 0; i < 8; i += 1) await send();
     expect((await as(customer, 'customer', 'post', '/written-requests', body()).expect(409)).body.code).toBe('TOO_MANY_OPEN');
   });
 
@@ -136,6 +161,12 @@ describePostgres('A request in the words of the customer (PostgreSQL, opt-in dis
     }
     await request(app).post('/api/written-requests').send(body()).expect(401);
     await as(customer, 'customer', 'get', '/admin/written-requests').expect(403);
-    await as(await user('support'), 'support', 'post', '/admin/written-requests/x/connect', { packageId: 'x' }).expect(403);
+    await as(await user('support'), 'support', 'get', '/admin/written-requests').expect(403);
+    // A customer cannot put an order of another kind, with links of their own, in the list of the admin.
+    const { catalog } = await business('Any');
+    const draft = await as(customer, 'customer', 'post', '/orders/draft', { serviceCatalogId: catalog, entryPoint: 'wizard' });
+    await as(customer, 'customer', 'put', `/orders/draft/${draft.body.id}`, { customerPicks: { written: true }, schemaSnapshot: { written: true } }).expect(200);
+    await prisma.order.update({ where: { id: draft.body.id }, data: { status: 'submitted' } });
+    expect((await waiting()).some((order) => order.id === draft.body.id)).toBe(false);
   });
 });

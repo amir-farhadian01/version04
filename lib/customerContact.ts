@@ -48,13 +48,13 @@ const POSTAL_CODE = /\b[a-z]\d[a-z][\s-]?\d[a-z]\d\b/gi;
 const STREET_NAME =
   /(^(rue|avenue|av|boulevard|boul|chemin|ch|route|place|allée|montée|rang)\.?\s)|(\s(street|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|way|court|ct|crescent|cres|place|pl|circle|cir|highway|hwy|parkway|pkwy|terrace|trail|square|sq|grove|gardens|mews)\.?(\s(n|s|e|w|ne|nw|se|sw|north|south|east|west))?$)/i;
 
-/** City and province of an address written by hand. Empty when they cannot be told from the street. */
+/** City and province of an address written by hand. Empty when they cannot be told from the street, as in a script that is not Latin. */
 export function areaOfAddress(address: string | null | undefined): string {
   const parts = (address ?? '')
-    .split(/[,\n]/)
+    .split(/[,،，、\n]/)
     .slice(1) // The first part is the street, also when it has no number.
     .map((part) => part.replace(POSTAL_CODE, '').trim())
-    .filter((part) => part && !/\d/.test(part) && !UNIT.test(part) && !STREET_NAME.test(part) && !COUNTRY.test(part));
+    .filter((part) => part && !/[^\p{Script=Latin}\p{M}\s.'’-]/u.test(part) && !UNIT.test(part) && !STREET_NAME.test(part) && !COUNTRY.test(part));
   return parts.slice(-2).join(', ');
 }
 
@@ -75,9 +75,9 @@ const STREET_IN_TEXT = [
   /(?<![\w.])\d{1,6}[a-z]?,?\s+(?:rue|avenue|av|boulevard|boul|chemin|allée)\.?\s+(?:(?:de|du|des|la|le|les)\s+)*[\p{L}'-]+/giu,
 ];
 
-/** Persian and Arabic digits as 0 to 9. The length stays the same, so a place in one text is the same in the other. */
+/** Persian, Arabic and Hindi digits as 0 to 9. The length stays the same, so a place in one text is the same in the other. */
 function withPlainDigits(text: string): string {
-  return text.replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) & 0xf));
+  return text.replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) & 0xf)).replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966));
 }
 
 /** Hides every place where a rule fits; the digits of the rest stay as they were written. */
@@ -141,18 +141,28 @@ type OrderWithPlace = {
   schemaSnapshot?: unknown;
 };
 
+/**
+ * A request in the customer's own words, in any language. No rule finds a street in all of them, so an admin
+ * writes what the business may read. Only the server writes this, in `schemaSnapshot`.
+ */
+export type WrittenSnapshot = { written: true; job: string | null; text?: string; area?: string };
+export function writtenSnapshot(schemaSnapshot: unknown): WrittenSnapshot | null {
+  return (schemaSnapshot as WrittenSnapshot | null)?.written === true ? (schemaSnapshot as WrittenSnapshot) : null;
+}
+
 /** What a business may see of an order before the customer picked it. Other fields stay as they are. */
 export function hideContactInOrder<T extends OrderWithPlace>(order: T): T {
   const { address } = order;
+  const written = writtenSnapshot(order.schemaSnapshot);
   const has = (key: string) => key in order;
   return {
     ...order,
-    ...(has('address') ? { address: areaOfAddress(address) } : {}),
+    ...(has('address') ? { address: written ? written.area ?? '' : areaOfAddress(address) } : {}),
     ...(has('locationLat') ? { locationLat: null } : {}),
     ...(has('locationLng') ? { locationLng: null } : {}),
     // With the id the profile and the reviews of the customer could be opened.
     ...(has('customerId') ? { customerId: null } : {}),
-    ...(typeof order.description === 'string' ? { description: hideInText(order.description, address) } : {}),
+    ...(typeof order.description === 'string' ? { description: hideInText(written ? written.text ?? '' : order.description, address) } : {}),
     ...(typeof (order as { cancelReason?: unknown }).cancelReason === 'string'
       ? { cancelReason: hideInText((order as { cancelReason?: string }).cancelReason!, address) }
       : {}),

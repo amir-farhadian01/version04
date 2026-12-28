@@ -83,7 +83,7 @@ export const fa: Words = {
   'request.timeLabel': 'روز و ساعت',
   'request.timePast': 'زمانی در آینده انتخاب کنید.',
   'request.address': 'کجا؟',
-  'request.addressNote': 'نشانی دقیق را فقط کسب‌وکاری می‌بیند که شما قبول کنید. کد پستی یا شهر را در OpenStreetMap جستجو می‌کنیم.',
+  'request.addressNote': 'نشانی دقیق را فقط تیم ما و کسب‌وکاری می‌بیند که شما قبول کنید. کد پستی یا شهر را در OpenStreetMap جستجو می‌کنیم.',
   'request.addressExample': 'خیابان، شهر، کد پستی',
   'request.send': 'فرستادن درخواست',
   'request.signInSend': 'ورود و فرستادن',

@@ -36,7 +36,7 @@ export const en = {
   'request.timeLabel': 'Day and time',
   'request.timePast': 'Choose a time in the future.',
   'request.address': 'Where?',
-  'request.addressNote': 'Only the business you accept sees your exact address. We look up the postal code or city at OpenStreetMap.',
+  'request.addressNote': 'Only the business you accept and our team see your exact address. We look up the postal code or city at OpenStreetMap.',
   'request.addressExample': 'Street, city, postal code',
   'request.send': 'Send request',
   'request.signInSend': 'Sign in and send',

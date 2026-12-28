@@ -83,7 +83,7 @@ export const zhHans: Words = {
   'request.timeLabel': '日期和时间',
   'request.timePast': '请选择将来的时间。',
   'request.address': '在哪里？',
-  'request.addressNote': '只有你接受的商家才能看到你的详细地址。我们在 OpenStreetMap 上查找邮编或城市。',
+  'request.addressNote': '只有你接受的商家和我们的团队才能看到你的详细地址。我们在 OpenStreetMap 上查找邮编或城市。',
   'request.addressExample': '街道、城市、邮编',
   'request.send': '发送需求',
   'request.signInSend': '登录并发送',
