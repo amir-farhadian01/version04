@@ -33,6 +33,12 @@ ENV NODE_ENV=production
 RUN npm run build
 RUN npm run build:admin
 
+# ─── Web server of the test site (deploy/compose.yml): the built pages ─────────
+FROM caddy:2.10-alpine AS web
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=builder /app/frontend/dist /srv/site
+COPY --from=builder /app/frontend/admin/dist /srv/admin
+
 # ─── Production stage ────────────────────────────────────────────────────────
 FROM node:22.14.0-alpine AS production
 WORKDIR /app

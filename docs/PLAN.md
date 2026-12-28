@@ -156,8 +156,9 @@ Who: `backend`, `web`. The chosen business is not sent with the request. Touches
 Done (`task/29-invented-pages`): the invented business at `/services/:id` is gone, old links open the request form; the link in the confirmation email opens a page that confirms it (`/verify-email`).
 Open: sign-up asks people to agree to texts that are not published. The texts need Amir.
 
-## 30. جایی که اپ در اینترنت اجرا شود — WAITING FOR AMIR
-A server, a domain and an email service cost money. Nothing is bought or deployed without Amir's yes.
+## 30. جایی که اپ در اینترنت اجرا شود — test site IN PROGRESS
+Amir allowed a test site on 2026-12-27, about 15 dollars a month, and buys the server and opens the accounts. `deploy/` holds the setup for one server (`deploy/README.md`): only the web server is reachable, HTTPS without a domain at first, a copy of the data before every update. Tried in a container here, from sign-up to a finished booking.
+Then, one at a time: the server, Postmark, Twilio, a domain. Real customers need a yes of their own, and before that the texts of task 29 and copies of the data kept outside the server.
 
 ## 31. دسترسی‌ها پیش از شروع محکم شوند — DONE
 Who: `backend`, then `tester`, `reviewer` and `security`. Found by the security review of task 24.

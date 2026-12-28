@@ -205,6 +205,9 @@ function createWebApp(opts?: { adminOnly?: boolean }): Express {
   const app = express();
   const isProd = process.env.NODE_ENV === "production";
 
+  // Behind the web server of `deploy/` every request comes from its address. Without this all
+  // visitors would share one request limit. Off by default: a direct visitor could invent an address.
+  if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
   if (!isProd) app.use(morgan("dev"));
   app.use(cookieParser());
   // Stripe signatures cover the exact request bytes, so this route must be

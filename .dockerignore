@@ -10,3 +10,7 @@ flutter_project
 frontend/node_modules
 frontend/dist
 frontend/admin/dist
+private-uploads
+deploy/.env
+deploy/backups
+*.rdb

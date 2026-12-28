@@ -1,0 +1,108 @@
+# The test site on one server. Only Caddy is reachable from outside; see deploy/README.md.
+name: neighborly_site
+
+x-service: &service
+  restart: unless-stopped
+  networks: [inside]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-app: &app
+  image: neighborly-api:${GIT_SHA:?run deploy/site.sh}
+  build:
+    context: ..
+    target: production
+    args: { GIT_SHA: "${GIT_SHA:?run deploy/site.sh}" }
+  env_file: [.env]
+  environment:
+    NODE_ENV: production
+    # Not `production`: test payments only, and the site says what it is.
+    APP_ENV: staging
+    TRUST_PROXY: "1"
+    PORT: "8080"
+    ADMIN_PORT: "9090"
+    APP_URL: https://${SITE_HOST:?}
+    ALLOWED_ORIGIN: https://${SITE_HOST:?},https://${ADMIN_HOST:?}
+    DATABASE_URL: postgresql://neighborly:${DB_PASSWORD:?}@db:5432/neighborly?schema=public
+    MEDIA_DATABASE_URL: postgresql://neighborly:${DB_PASSWORD:?}@db:5432/neighborly_media
+    NATS_URL: nats://nats:4222
+    REDIS_HOST: redis
+    READINESS_REQUIRED_SERVICES: database,redis,nats,storage
+
+services:
+  db:
+    <<: *service
+    image: postgres:16.8-alpine
+    environment:
+      POSTGRES_USER: neighborly
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: neighborly
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U neighborly -d neighborly_media]
+      interval: 5s
+      retries: 20
+
+  redis:
+    <<: *service
+    image: redis:7.4.2-alpine
+    command: redis-server --appendonly yes
+    volumes: [redis:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      retries: 10
+
+  nats:
+    <<: *service
+    image: nats:2.10.26-alpine
+
+  # Brings the database to the newest shape, then stops. The app starts only when this worked.
+  migrate:
+    <<: [*app, *service]
+    restart: "no"
+    command: npx prisma migrate deploy
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: [*app, *service]
+    volumes:
+      - uploads:/app/uploads
+      - private-uploads:/app/private-uploads
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      nats: { condition: service_started }
+    healthcheck:
+      test: [CMD-SHELL, "node -e \"fetch('http://127.0.0.1:8080/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 10s
+      retries: 6
+      start_period: 60s
+
+  web:
+    <<: *service
+    image: neighborly-web:${GIT_SHA:?}
+    build:
+      context: ..
+      target: web
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-${SITE_HOST:?}}
+      ADMIN_ADDRESS: ${ADMIN_ADDRESS:-${ADMIN_HOST:?}}
+    ports: ["${WEB_BIND:-0.0.0.0}:80:80", "${WEB_BIND:-0.0.0.0}:443:443"]
+    volumes: [caddy:/data]
+    depends_on:
+      api: { condition: service_healthy }
+
+networks:
+  inside: {}
+
+volumes:
+  db: {}
+  redis: {}
+  uploads: {}
+  private-uploads: {}
+  caddy: {}

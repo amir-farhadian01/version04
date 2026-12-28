@@ -48,11 +48,12 @@ export const authLimiter = rateLimit({
 
 /**
  * General API endpoints — moderate limit.
- * 60 requests per minute per IP.
+ * 300 requests per minute per IP: one page asks for up to ten things, and a family or an office
+ * shares one address. Sign-in keeps its own limit above.
  */
 export const apiLimiter = rateLimit({
   windowMs: 60_000,
-  max: 60,
+  max: 300,
   standardHeaders: true,
   legacyHeaders: false,
   skip: skipInTest,
@@ -96,11 +97,11 @@ export const uploadLimiter = rateLimit({
 
 /**
  * Admin API endpoints — moderate limit.
- * 30 requests per minute per IP.
+ * 120 requests per minute per IP.
  */
 export const adminLimiter = rateLimit({
   windowMs: 60_000,
-  max: 30,
+  max: 120,
   standardHeaders: true,
   legacyHeaders: false,
   skip: skipInTest,

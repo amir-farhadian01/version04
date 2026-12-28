@@ -67,3 +67,6 @@ backups/
 
 # Copies that a local Redis writes
 *.rdb
+
+# Database copies of the test site hold people's data.
+deploy/backups/
