@@ -85,10 +85,12 @@ export async function startEmailVerification(userId: string, email: string, now 
   `;
 }
 
-export async function confirmEmailVerification(userId: string, token: string, now = new Date()): Promise<boolean> {
+/** `email` is the address of the account now: a link sent to an earlier one proves nothing about it. */
+export async function confirmEmailVerification(userId: string, email: string, token: string, now = new Date()): Promise<boolean> {
   const rows = await prisma.$queryRaw<ChallengeRow[]>`
     SELECT "id", "tokenHash", "attempts" FROM "KycVerificationChallenge"
-    WHERE "userId" = ${userId} AND "channel" = 'email' AND "consumedAt" IS NULL AND "expiresAt" > ${now}
+    WHERE "userId" = ${userId} AND "channel" = 'email' AND "destinationHash" = ${hash(email.toLowerCase())}
+      AND "consumedAt" IS NULL AND "expiresAt" > ${now}
     ORDER BY "createdAt" DESC LIMIT 1
   `;
   const challenge = rows[0];

@@ -38,9 +38,9 @@ describe('KYC verification challenges', () => {
 
   it('rejects expired/missing and over-attempted email challenges', async () => {
     db.$queryRaw.mockResolvedValueOnce([]);
-    await expect(confirmEmailVerification('u-1', 'token')).resolves.toBe(false);
+    await expect(confirmEmailVerification('u-1', 'person@example.test', 'token')).resolves.toBe(false);
     db.$queryRaw.mockResolvedValueOnce([{ id: 'c-1', tokenHash: 'x', attempts: 5 }]);
-    await expect(confirmEmailVerification('u-1', 'token')).resolves.toBe(false);
+    await expect(confirmEmailVerification('u-1', 'person@example.test', 'token')).resolves.toBe(false);
   });
 
   it('rate limits repeated starts before contacting a provider', async () => {

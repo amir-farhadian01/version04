@@ -192,6 +192,22 @@ describePostgres('A new business, from sign-up to its first booking (PostgreSQL,
     expect(await prisma.user.findUniqueOrThrow({ where: { id: stranger } })).toMatchObject({ companyId: null });
   });
 
+  it('confirms only the address the link was sent to, and accepts the same link twice', async () => {
+    const { id } = people.stranger;
+    const { email, isVerified } = await prisma.user.update({ where: { id }, data: { isVerified: false } });
+    const sha = (text: string) => crypto.createHash('sha256').update(text).digest('hex');
+    const linkSentTo = (address: string, token: string) => prisma.$executeRaw`
+      INSERT INTO "KycVerificationChallenge" ("id", "userId", "channel", "tokenHash", "destinationHash", "expiresAt", "createdAt")
+      VALUES (${crypto.randomUUID()}, ${id}, 'email', ${sha(token)}, ${sha(address)}, ${new Date(Date.now() + 60_000)}, ${new Date()})`;
+    const confirm = async (token: string) => (await as('stranger', 'post', '/kyc/v2/level1/verify-email/confirm', { token })).status;
+    const verified = async () => (await prisma.user.findUniqueOrThrow({ where: { id } })).isVerified;
+    expect(isVerified).toBe(false);
+    await linkSentTo('earlier@example.invalid', 'first');
+    expect([await confirm('first'), await verified()]).toEqual([400, false]);
+    await linkSentTo(email!.toLowerCase(), 'second');
+    expect([await confirm('second'), await verified(), await confirm('second')]).toEqual([200, true, 200]);
+  });
+
   it('keeps a contract between its two people', async () => {
     const parties = { customerId: people.customer.id, providerId: people.owner.id, amount: 10 };
     expect((await as('stranger', 'post', '/contracts', { ...parties, providerId: people.stranger.id })).status).toBe(403);
