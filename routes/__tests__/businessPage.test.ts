@@ -434,7 +434,7 @@ describe('GET /api/business-page/:companyId/services', () => {
     expect(res.body.items[0].bookingMode).toBe('appointment');
     expect(res.body.items[0].photoRequired).toBe(true);
     expect(res.body.items[0].assignedStaff).toHaveLength(1);
-    expect(res.body.items[0].assignedStaff[0].displayName).toBe('Jane Staff');
+    expect(res.body.items[0].assignedStaff[0]).toMatchObject({ displayName: 'Jane', firstName: 'Jane', lastName: null });
     expect(res.body.items[0].assignedStaff[0].isPrimary).toBe(true);
     app.close();
   });
@@ -465,7 +465,7 @@ describe('GET /api/business-page/:companyId/staff', () => {
         user: {
           id: 'staff-1',
           displayName: 'Jane Staff',
-          firstName: 'Jane',
+          firstName: null, // signed up on mobile, where only the display name is asked
           lastName: 'Staff',
           avatarUrl: null,
           bio: 'Experienced plumber',
@@ -485,7 +485,7 @@ describe('GET /api/business-page/:companyId/staff', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.staff).toHaveLength(1);
-    expect(res.body.staff[0].displayName).toBe('Jane Staff');
+    expect(res.body.staff[0]).toMatchObject({ displayName: 'Jane', lastName: null });
     expect(res.body.staff[0].bio).toBe('Experienced plumber');
     expect(res.body.staff[0].assignedServiceCount).toBe(3);
     app.close();
@@ -542,7 +542,7 @@ describe('GET /api/business-page/:companyId/reviews', () => {
     expect(res.body.items).toHaveLength(1);
     expect(res.body.items[0].rating).toBe(5);
     expect(res.body.items[0].reviewText).toBe('Great service!');
-    expect(res.body.items[0].customer.displayName).toBe('John Customer');
+    expect(res.body.items[0].customer).toMatchObject({ displayName: 'John', firstName: 'John', lastName: null });
     expect(res.body.items[0].serviceName).toBe('Plumbing Repair');
     app.close();
   });

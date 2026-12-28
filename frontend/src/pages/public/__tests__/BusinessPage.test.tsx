@@ -83,7 +83,7 @@ const mockPackages = {
         {
           id: 'staff-1',
           displayName: 'Jane Staff',
-          firstName: 'Jane',
+          firstName: null, // signed up on mobile
           lastName: 'Staff',
           avatarUrl: null,
           isPrimary: true,

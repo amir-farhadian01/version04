@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import Activity, { parseNotifications } from './Activity.js'
 import api from '../../lib/api.js'
+import { speak } from '../../i18n'
+import { useUiStore } from '../../store/uiStore.js'
 
 const mockedGet = vi.mocked(api.get)
 
@@ -158,4 +160,12 @@ it('opens a new request from its notice, and counts the notices as seen', async 
   expect(screen.getAllByRole('link')).toHaveLength(2)
   expect(screen.getAllByText('New')).toHaveLength(1)
   expect(api.put).toHaveBeenCalledWith('/notifications/read-all')
+})
+
+it('writes its dates in English like the page, whatever language is chosen', async () => {
+  useUiStore.setState({ language: 'fa' })
+  mockedGet.mockResolvedValue({ data: [fixture()] })
+  renderActivity()
+  expect(await screen.findByText(speak('en').dateTime(new Date('2026-11-04T10:00:00.000Z')))).toBeInTheDocument()
+  useUiStore.setState({ language: 'en' })
 })

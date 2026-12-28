@@ -10,6 +10,17 @@ import {
 
 const router = Router();
 
+interface Named {
+  displayName: string | null;
+  firstName: string | null;
+}
+
+/** What everybody may read of a person's name: the first name only. */
+function publicName(person: Named) {
+  const first = person.firstName?.trim() || person.displayName?.trim().split(/\s+/)[0] || null;
+  return { displayName: first, firstName: first, lastName: null };
+}
+
 /**
  * Masks contact fields on a company object if the viewer has no contracted order.
  * Mutates the company object in place.
@@ -246,9 +257,7 @@ router.get('/:companyId/services', async (req: AuthRequest, res: Response) => {
       serviceCatalogId: pkg.serviceCatalogId,
       assignedStaff: pkg.staffAssignments.map((a) => ({
         id: a.staff.id,
-        displayName: a.staff.displayName,
-        firstName: a.staff.firstName,
-        lastName: a.staff.lastName,
+        ...publicName(a.staff),
         avatarUrl: a.staff.avatarUrl,
         isPrimary: a.isPrimary,
       })),
@@ -300,9 +309,7 @@ router.get('/:companyId/staff', async (req: AuthRequest, res: Response) => {
 
     const staff = members.map((m) => ({
       id: m.user.id,
-      displayName: m.user.displayName,
-      firstName: m.user.firstName,
-      lastName: m.user.lastName,
+      ...publicName(m.user),
       avatarUrl: m.user.avatarUrl,
       bio: m.user.bio,
       role: m.role,
@@ -354,7 +361,7 @@ router.get('/:companyId/reviews', async (req: AuthRequest, res: Response) => {
       rating: r.rating,
       reviewText: r.reviewText,
       createdAt: r.createdAt,
-      customer: r.customer,
+      customer: { id: r.customer.id, ...publicName(r.customer), avatarUrl: r.customer.avatarUrl },
       serviceName: r.order.matchedPackage?.name ?? null,
     }));
 

@@ -163,3 +163,11 @@ it('stops offering a service only after a second yes', async () => {
   fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: 'Stop offering' }))
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/workspaces/w1/service-packages/p1/archive', undefined))
 })
+
+it('names the problem when a service with that name exists', async () => {
+  vi.mocked(api.put).mockRejectedValue(Object.assign(new Error('409'), { isAxiosError: true, response: { status: 409, data: { code: 'NAME_TAKEN' } } }))
+  open('/prices')
+  fireEvent.click(await screen.findByRole('button', { name: 'Change Tap repair' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('You have, or had, a service with this name. Choose another name.')).toBeInTheDocument()
+})

@@ -509,7 +509,7 @@ export default function Profile() {
         <div className="mx-[18px] bg-nh-surface rounded-nh-card border border-nh-border overflow-hidden animate-fade-in" style={{ animationDelay: '0ms' }}>
           <MenuItem icon={icons.calendar} title="My orders" to="/app/orders" />
           <Divider />
-          <MenuItem icon={icons.edit} title="My posts" to="/profile/posts" />
+          <MenuItem icon={<span className="flex [&_svg]:h-[22px] [&_svg]:w-[22px] [&_svg]:text-nh-text-secondary">{icons.edit}</span>} title="My posts" to="/profile/posts" />
           <Divider />
           <MenuItem icon={icons.business} title={user?.companyId ? 'My business' : 'Start your business'} to="/profile/upgrade" />
         </div>
