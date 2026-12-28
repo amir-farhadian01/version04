@@ -55,7 +55,7 @@ export async function refuseMatch(
  * An invitation goes to every package without an attempt on this order. A closed one
  * keeps the other packages of the refused business out, and leaves room for the others.
  */
-async function closeOtherPackages(
+export async function closeOtherPackages(
   tx: Prisma.TransactionClient,
   order: { id: string; serviceCatalogId: string },
   workspaceId: string | null,
@@ -144,13 +144,14 @@ async function search(orderId: string): Promise<void> {
   const strict = { propagateErrors: true };
   const attempts = await prisma.offerMatchAttempt.findMany({
     where: { offerId: orderId },
-    select: { packageId: true, status: true },
+    select: { packageId: true, workspaceId: true, status: true },
   });
-  // Who declined this order is not asked again either.
-  const declined = attempts.filter(({ status }) => status === MatchAttemptStatus.declined);
-  const excludePackageIds = [
-    ...new Set([...(await refusedPackageIds(orderId)), ...declined.map((attempt) => attempt.packageId)]),
-  ];
+  // Who declined this order, or did not answer, is not asked again either, with any package.
+  const silent = attempts.filter(({ status }) => status === MatchAttemptStatus.declined || status === MatchAttemptStatus.expired);
+  const theirs = await prisma.providerServicePackage.findMany({
+    where: { workspaceId: { in: silent.map(({ workspaceId }) => workspaceId) } }, select: { id: true },
+  });
+  const excludePackageIds = [...new Set([...(await refusedPackageIds(orderId)), ...theirs.map(({ id }) => id)])];
   let outcome = 'no_eligible_providers';
 
   if ((await findEligiblePackagesForOffer(orderId, excludePackageIds, strict)).length > 0) {

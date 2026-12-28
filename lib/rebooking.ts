@@ -1,5 +1,6 @@
 import { MatchAttemptStatus, OrderStatus, Prisma, type Order } from '@prisma/client';
 import prisma from './db.js';
+import { chosenPackage, chosenPackageId } from './chosenBusiness.js';
 import { resolveEffectiveBookingMode } from './matching/eligibility.js';
 import { photosJsonToUploadRows } from './orderPhotosForValidate.js';
 import { snapshotSchemaForOrder } from './orderSnapshot.js';
@@ -123,20 +124,6 @@ export async function lowestPrice(serviceCatalogId: string): Promise<{ price: nu
 
 type Request = { customerId: string; serviceCatalogId: string; originalOrderId: string | null; customerPicks: Prisma.JsonValue };
 
-/** The package that the customer chose for this request, with its business. */
-async function chosenPackage(order: Pick<Request, 'serviceCatalogId' | 'customerPicks'>) {
-  const id = isRecord(order.customerPicks) ? order.customerPicks.packageId : null;
-  if (typeof id !== 'string') return null;
-  return prisma.providerServicePackage.findFirst({
-    where: { id, serviceCatalogId: order.serviceCatalogId },
-    select: { id: true, workspace: { select: { id: true, name: true } } },
-  });
-}
-
-export async function chosenPackageId(order: Pick<Request, 'serviceCatalogId' | 'customerPicks'>): Promise<string | null> {
-  return (await chosenPackage(order))?.id ?? null;
-}
-
 /** The package that the search tries first: the one the customer chose, or the one of the order that is booked again. */
 export async function packageToAskFirst(order: Request): Promise<string | null> {
   const chosen = await chosenPackageId(order);
@@ -148,11 +135,11 @@ export async function packageToAskFirst(order: Request): Promise<string | null> 
   return original?.matchedPackageId ?? null;
 }
 
-/** For the customer: whether the business they chose, or booked earlier, was found or invited this time, and whether it said no. */
+/** For the customer: whether the business they chose, or booked earlier, was found or invited this time, and whether it still has to answer or said no. */
 export async function askedFirst(order: Request & {
   id: string;
   matchedWorkspaceId: string | null;
-}): Promise<{ businessName: string; asked: boolean; turnedDown: boolean } | null> {
+}): Promise<{ businessName: string; asked: boolean; waiting: boolean; turnedDown: boolean } | null> {
   const business = (await chosenPackage(order))?.workspace ?? (order.originalOrderId
     ? (await prisma.order.findUnique({
       where: { id: order.originalOrderId },
@@ -168,6 +155,7 @@ export async function askedFirst(order: Request & {
   return {
     businessName: business.name,
     asked: found || attempts.length > 0,
+    waiting: attempts.some(({ status }) => status === MatchAttemptStatus.invited || status === MatchAttemptStatus.accepted),
     turnedDown: !found && attempts.some(({ status }) => status === MatchAttemptStatus.declined || status === MatchAttemptStatus.expired),
   };
 }

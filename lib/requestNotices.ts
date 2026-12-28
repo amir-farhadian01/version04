@@ -1,8 +1,9 @@
 import { MatchAttemptStatus, OrderStatus } from '@prisma/client';
 import prisma from './db.js';
 import { expireStaleAttempts as expireAndReplace } from './matching/roundRobin.js';
-import { recordNobodyFound, searchAgain } from './matchRefusal.js';
-import { chosenPackageId } from './rebooking.js';
+import { chosenPackage } from './chosenBusiness.js';
+import { closeOtherPackages, recordNobodyFound, searchAgain } from './matchRefusal.js';
+import { SEARCHING } from './openOrder.js';
 import { businessUserIds } from './orderLifecycleNotifications.js';
 
 const OPEN_STATUSES = [OrderStatus.submitted, OrderStatus.matching, OrderStatus.matched];
@@ -59,48 +60,88 @@ export async function tellBusinessesOfRequest(orderId: string): Promise<void> {
   }
 }
 
+async function chosenOf(orderId: string) {
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { serviceCatalogId: true, customerPicks: true } });
+  return order && chosenPackage(order);
+}
+
 /** Ends invitations that ran out. The business that gets the place of another one is told. */
 export async function expireStaleAttempts(orderId: string): ReturnType<typeof expireAndReplace> {
-  const stale = await prisma.offerMatchAttempt.findFirst({
-    where: { offerId: orderId, status: MatchAttemptStatus.invited, expiresAt: { lt: new Date() } },
-    select: { offer: { select: { serviceCatalogId: true, customerPicks: true } } },
-  });
-  if (!stale) return { expiredCount: 0, replaced: 0, chosenExpired: false };
-  const chosen = await chosenPackageId(stale.offer);
-  const result = await expireAndReplace(orderId, chosen);
-  if (result.chosenExpired && chosen) await askTheOthers(orderId, chosen);
+  const result = await expireAndReplace(orderId, async () => (await chosenOf(orderId))?.id ?? null);
+  if (result.chosenExpired) await askTheOthers(orderId);
   else if (result.replaced > 0) await tellBusinessesOfRequest(orderId);
   return result;
 }
 
-/** The business that the customer chose said no, or nothing: the customer is told, and the others are searched. True when one was found. */
-export async function askTheOthers(orderId: string, chosenPackage: string): Promise<boolean> {
-  try {
-    await searchAgain(orderId);
-  } catch (err) {
-    console.error('Search after the chosen business failed:', err);
-    await recordNobodyFound(orderId, 'match_error');
+/**
+ * For the timer that closes requests. True while the request goes on from the business that was asked alone
+ * to the others, so that it is not closed; a search that somebody else has just begun gets five minutes.
+ */
+export async function goesOnFromChosen(orderId: string): Promise<boolean> {
+  const chosen = await chosenOf(orderId);
+  if (!chosen) return false;
+  const attempts = await prisma.offerMatchAttempt.findMany({
+    where: { offerId: orderId }, select: { packageId: true, workspaceId: true, status: true, respondedAt: true },
+  });
+  const alone = attempts.find(({ packageId }) => packageId === chosen.id);
+  if (!alone || attempts.some(({ workspaceId }) => workspaceId !== chosen.workspace.id)) return false;
+  if (alone.status === MatchAttemptStatus.invited) {
+    await expireStaleAttempts(orderId);
+    return true;
   }
-  await tellCustomerChosenSaidNo(orderId, chosenPackage);
-  await tellBusinessesOfRequest(orderId);
-  return (await prisma.offerMatchAttempt.count({
-    where: { offerId: orderId, status: { in: [MatchAttemptStatus.invited, MatchAttemptStatus.matched] } },
-  })) > 0;
+  if (alone.status !== MatchAttemptStatus.expired && alone.status !== MatchAttemptStatus.declined) return false;
+  if (!alone.respondedAt || alone.respondedAt.getTime() < Date.now() - 5 * 60_000) await askTheOthers(orderId);
+  return true;
 }
 
-async function tellCustomerChosenSaidNo(orderId: string, chosenPackage: string): Promise<void> {
+/**
+ * After a business said no: when it is the one that the customer chose, the others are searched.
+ * Null when it was another business; otherwise whether somebody was found.
+ */
+export async function afterNoOfChosen(orderId: string, packageId: string): Promise<boolean | null> {
+  return (await chosenOf(orderId))?.id === packageId ? askTheOthers(orderId) : null;
+}
+
+async function askTheOthers(orderId: string): Promise<boolean> {
   try {
-    const [order, pkg] = await Promise.all([
-      prisma.order.findUniqueOrThrow({ where: { id: orderId }, select: { customerId: true } }),
-      prisma.providerServicePackage.findUniqueOrThrow({ where: { id: chosenPackage }, select: { workspace: { select: { name: true } } } }),
-    ]);
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, status: { in: [...SEARCHING] }, matchedProviderId: null },
+      select: { id: true, customerId: true, serviceCatalogId: true, customerPicks: true },
+    });
+    const chosen = order && await chosenPackage(order);
+    if (!chosen) return false;
+    // None of its other packages either.
+    await prisma.$transaction((tx) => closeOtherPackages(tx, order, chosen.workspace.id, new Date()));
+    try {
+      await searchAgain(orderId);
+    } catch (err) {
+      console.error('Search after the chosen business failed:', err);
+      await recordNobodyFound(orderId, 'match_error');
+    }
+    const found = (await prisma.offerMatchAttempt.count({
+      where: { offerId: orderId, status: { in: [MatchAttemptStatus.invited, MatchAttemptStatus.matched] } },
+    })) > 0;
+    await tellCustomerChosenSaidNo(order, chosen.workspace.name, found);
+    await tellBusinessesOfRequest(orderId);
+    return found;
+  } catch (err) {
+    // The answer of the business is saved already.
+    console.error('Could not ask the other businesses:', err);
+    return false;
+  }
+}
+
+async function tellCustomerChosenSaidNo(order: { id: string; customerId: string }, businessName: string, found: boolean): Promise<void> {
+  try {
     await prisma.notification.create({
       data: {
         userId: order.customerId,
-        title: `${pkg.workspace.name} cannot take your request`,
-        message: 'We ask other businesses now. Nothing is booked before you confirm.',
+        title: `${businessName} cannot take your request`,
+        message: found
+          ? 'We asked other businesses. Nothing is booked before you confirm.'
+          : 'No other business is available right now. Your request is saved.',
         type: 'order_chosen_unavailable',
-        link: `/orders/${orderId}`,
+        link: `/orders/${order.id}`,
       },
     });
   } catch (err) {

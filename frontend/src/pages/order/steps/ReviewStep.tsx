@@ -235,7 +235,7 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
 
       {draft.packageId && draft.businessName && !draft.rebooking && (
         <p className="text-base text-nh-text">
-          {draft.businessName} is asked first. If it cannot take your time, we ask other businesses, which may have another price. Nothing is booked before you confirm.
+          We ask {draft.businessName} first. If it cannot take your request, we look for other businesses, which may have another price. Nothing is booked before you confirm.
         </p>
       )}
 

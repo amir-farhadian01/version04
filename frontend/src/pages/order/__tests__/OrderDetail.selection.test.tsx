@@ -299,7 +299,7 @@ it('says that the earlier business could not take the new request', async () => 
 it('says that the chosen business said no', async () => {
   mocks.get.mockResolvedValue({ data: { ...matchedOrder, rebookedFrom: { businessName: 'Quick Fix', asked: true, turnedDown: true } } })
   renderDetail()
-  expect(await screen.findByText('Quick Fix cannot take this request. We asked other businesses.')).toBeInTheDocument()
+  expect(await screen.findByText('Quick Fix cannot take this request. We looked for other businesses.')).toBeInTheDocument()
 })
 
 it('names the order by its service and uses the words of the order list', async () => {

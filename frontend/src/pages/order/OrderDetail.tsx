@@ -168,7 +168,7 @@ export default function OrderDetail() {
         <NHCard className="p-4">
           <p className="text-base text-nh-text">
             {order.rebookedFrom.turnedDown
-              ? `${order.rebookedFrom.businessName} cannot take this request. We asked other businesses.`
+              ? `${order.rebookedFrom.businessName} cannot take this request. We looked for other businesses.`
               : `${order.rebookedFrom.businessName} was not asked for this request; other businesses were searched.`}
           </p>
         </NHCard>
@@ -198,7 +198,7 @@ export default function OrderDetail() {
           )}
           {!candidates.isError && candidates.data?.length === 0 && (
             <p className="text-nh-muted">
-              {order.rebookedFrom?.asked && !order.rebookedFrom.turnedDown
+              {order.rebookedFrom?.waiting
                 ? `We asked ${order.rebookedFrom.businessName}. You will see the answer here.`
                 : 'No providers have accepted your request yet.'}
             </p>

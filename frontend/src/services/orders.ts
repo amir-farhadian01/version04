@@ -41,7 +41,7 @@ export type OrderDetailData = {
   viewerSide?: BookingSide | null;
   timeProposal?: TimeProposal | null;
   /** The business that this request should go to first: the one the customer chose, or the one of the earlier order. */
-  rebookedFrom?: { businessName: string; asked: boolean; turnedDown?: boolean } | null;
+  rebookedFrom?: { businessName: string; asked: boolean; waiting?: boolean; turnedDown?: boolean } | null;
   lastSubmitMatchOutcome?: 'no_eligible_providers' | 'match_error' | 'capacity_exceeded' | null;
   submittedAt: string | null;
   createdAt: string;

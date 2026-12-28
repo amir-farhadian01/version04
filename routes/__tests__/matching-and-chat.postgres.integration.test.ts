@@ -137,7 +137,7 @@ describePostgres('Looking for a business, and the order chat (PostgreSQL, opt-in
     const next = await party(BookingMode.quote_first);
     await prisma.providerServicePackage.update({ where: { id: next.pkg }, data: { serviceCatalogId: business.catalog } });
     await prisma.offerMatchAttempt.updateMany({ where: { offerId: id }, data: { expiresAt: new Date(Date.now() - 1000) } });
-    expect(await expireStaleAttempts(id)).toEqual({ expiredCount: 1, replaced: 1 });
+    expect(await expireStaleAttempts(id)).toEqual({ expiredCount: 1, replaced: 1, chosenExpired: false });
     expect(await told(id)).toEqual([business.provider, staff, next.provider].sort());
 
     const cancelled = await order(business, OrderStatus.submitted);

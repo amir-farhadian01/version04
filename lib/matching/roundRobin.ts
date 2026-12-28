@@ -77,6 +77,12 @@ async function markNobodyToInvite(orderId: string): Promise<void> {
   });
 }
 
+/** One business asked alone gets half of the time there is, so that the others can still answer after it. */
+function timeAlone(order: { matchingExpiresAt: Date | null; scheduledAt: Date | null }, now: Date, usual: number): number {
+  const left = [order.matchingExpiresAt, order.scheduledAt].map((end) => (end ? end.getTime() - now.getTime() : 0)).filter((ms) => ms > 0);
+  return Math.min(usual, ...left) / 2;
+}
+
 /**
  * Sprint J: invite top negotiation-eligible providers into a matching pool.
  */
@@ -123,7 +129,8 @@ export async function roundRobinInviteOffer(
     return { invitedCount: 0, attemptIds: [] };
   }
 
-  const expiresAt = new Date(now.getTime() + (Number.isFinite(WINDOW_MS) && WINDOW_MS > 0 ? WINDOW_MS : 86400000));
+  const usual = Number.isFinite(WINDOW_MS) && WINDOW_MS > 0 ? WINDOW_MS : 86400000;
+  const expiresAt = new Date(now.getTime() + (only ? timeAlone(order, now, usual) : usual));
   const created = await prisma.$transaction(async (tx) => {
     if (!(await holdRequest(tx, orderId))) return 'order_changed' as const;
     const invitedNow = await attemptedPackageIds(tx, orderId);
@@ -258,7 +265,7 @@ export async function replaceAttempt(
  */
 export async function expireStaleAttempts(
   orderId: string,
-  chosenPackageId: string | null = null,
+  chosenPackageId: () => Promise<string | null> = async () => null,
 ): Promise<{ expiredCount: number; replaced: number; chosenExpired: boolean }> {
   const now = new Date();
   const stale = await prisma.offerMatchAttempt.findMany({
@@ -274,6 +281,7 @@ export async function expireStaleAttempts(
 
   let replaced = 0;
   let chosenExpired = false;
+  const chosen = await chosenPackageId();
   for (const row of stale) {
     // The business may have answered in the meantime.
     const expired = await prisma.offerMatchAttempt.updateMany({
@@ -281,7 +289,7 @@ export async function expireStaleAttempts(
       data: { status: MatchAttemptStatus.expired, respondedAt: now },
     });
     if (expired.count === 0) continue;
-    if (row.packageId === chosenPackageId) {
+    if (row.packageId === chosen) {
       chosenExpired = true;
       continue;
     }

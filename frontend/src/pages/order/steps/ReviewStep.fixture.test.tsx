@@ -26,7 +26,7 @@ it('submits an isolated order fixture and continues to its detail page', async (
     </MemoryRouter>,
   )
 
-  expect(screen.getByText(/^Quick Fix is asked first/)).toBeTruthy()
+  expect(screen.getByText(/^We ask Quick Fix first/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Submit Order' }))
   await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/orders/draft/draft-fixture/submit', expect.objectContaining({ packageId: 'package-fixture' })))
   expect(await screen.findByText('Order created successfully! Redirecting...')).toBeTruthy()

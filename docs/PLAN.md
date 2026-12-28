@@ -152,7 +152,7 @@ Not done: it is seen only while the app is open, checked every minute. Email nee
 ## 28. درخواست برای کسب‌وکاری برود که مشتری انتخاب کرد — IN REVIEW
 Who: `backend`, `web`, then `reviewer`. Amir allowed the change in `lib/matching/` on 2026-12-28. Same branch as tasks 34 to 37.
 What: a customer who presses "Book" at a package is connected to that business first. A package at a fixed price is found at once; a business that sends offers is invited alone, for the usual window. When it is full, says no or does not answer, the others are searched and the customer is told, in a notice and on the order page. Nothing is booked before the customer confirms.
-How: the web form sends `packageId`, kept in `Order.customerPicks`; `lib/rebooking.ts` (`chosenPackageId`, `packageToAskFirst`, `askedFirst`), `roundRobinInviteOffer` with `onlyPackageId`, `askTheOthers` in `lib/requestNotices.ts`. The order answers with `rebookedFrom` for both cases, because the mobile app reads that name.
+How: the web form sends `packageId`, kept in `Order.customerPicks`; `lib/chosenBusiness.ts`, `packageToAskFirst` and `askedFirst` in `lib/rebooking.ts`, `roundRobinInviteOffer` with `onlyPackageId`, and in `lib/requestNotices.ts` what happens after a no or a silence (also from the timer `scripts/matchingWindowExpiry.ts`). A business asked alone has half of the usual time: 12 hours, 1 hour when urgent, and never more than half of the time until the appointment. The order answers with `rebookedFrom` for both cases, because the mobile app reads that name.
 Left out: the mobile form does not send the package yet; the order pages are English until their turn; buying goods alone does not exist.
 
 ## 29. قوانین، حریم خصوصی و صفحه‌های ساختگی — IN REVIEW, texts WAITING FOR AMIR

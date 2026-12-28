@@ -82,7 +82,7 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
     const saved = loadDraft();
     const base = saved ?? { step: 1, updatedAt: new Date().toISOString() };
     // What was saved for another choice must not name or price this one.
-    const otherChoice = preselectedPackageId ? preselectedPackageId !== base.packageId : preselectedServiceId && preselectedServiceId !== base.serviceId;
+    const otherChoice = preselectedPackageId ? preselectedPackageId !== base.packageId : preselectedServiceId && (preselectedServiceId !== base.serviceId || base.packageId);
     if (otherChoice) {
       for (const key of ['serviceId', 'serviceCatalogId', 'serviceName', 'packageId', 'packageName', 'categoryId', 'categoryName', 'businessId', 'businessName', 'budgetCents'] as const) delete base[key];
     }

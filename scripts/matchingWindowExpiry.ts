@@ -1,5 +1,6 @@
 import prisma from '../lib/db.js';
 import { OrderStatus } from '@prisma/client';
+import { goesOnFromChosen } from '../lib/requestNotices.js';
 
 /**
  * Expire orders whose matching window has passed.
@@ -31,6 +32,8 @@ export async function expireMatchingWindows(): Promise<{ expired: number; errors
 
   for (const order of expiredOrders) {
     try {
+      // A request that waited for one chosen business goes on to the others, with a new window.
+      if (await goesOnFromChosen(order.id)) continue;
       await prisma.$transaction(async (tx) => {
         // Re-read within transaction to avoid race conditions
         const current = await tx.order.findUnique({

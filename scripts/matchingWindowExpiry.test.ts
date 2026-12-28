@@ -18,6 +18,8 @@ vi.mock('../lib/db.js', () => ({
   },
 }));
 
+vi.mock('../lib/requestNotices.js', () => ({ goesOnFromChosen: vi.fn(async () => false) }));
+
 import prisma from '../lib/db.js';
 import { expireMatchingWindows } from './matchingWindowExpiry.js';
 

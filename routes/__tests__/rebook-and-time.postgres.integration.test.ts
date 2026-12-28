@@ -11,6 +11,7 @@ import ordersRoutes from '../orders.js';
 import staffScheduleRoutes from '../staffSchedule.js';
 import workspacesRoutes from '../workspaces.js';
 import { signAccessToken } from '../../lib/jwt.js';
+import { expireMatchingWindows } from '../../scripts/matchingWindowExpiry.js';
 
 // Opt-in, like orders.persistence: a disposable loopback database named cycle* only.
 const isolatedTarget = (() => {
@@ -136,12 +137,12 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
       expect((await choose(catalogId, undefined)).saved.matchedPackageId).toBe(second.pkg);
       const { id, saved } = await choose(catalogId, first.pkg);
       expect(saved).toMatchObject({ status: OrderStatus.matched, matchedPackageId: first.pkg });
-      expect(await askedFirst(id)).toEqual({ businessName: 'Business 0', asked: true, turnedDown: false });
+      expect(await askedFirst(id)).toEqual({ businessName: 'Business 0', asked: true, waiting: false, turnedDown: false });
       // Another business that is asked later does not read whom the customer wanted.
       expect((await decline(first, id)).body.reMatched).toBe(true);
       expect((await read(id)).matchedPackageId).toBe(second.pkg);
       expect((await get(id, second.owner)).body).toMatchObject({ id, customerPicks: null });
-      expect(await askedFirst(id)).toEqual({ businessName: 'Business 0', asked: true, turnedDown: true });
+      expect(await askedFirst(id)).toEqual({ businessName: 'Business 0', asked: true, waiting: false, turnedDown: true });
       expect(await told(id)).toHaveLength(1);
     });
 
@@ -154,13 +155,42 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
       expect(await askedFirst(id)).toMatchObject({ businessName: 'Business 0', asked: false });
     });
 
+    it('is not waited for when it has no room, and businesses that send offers are asked too', async () => {
+      const day = new Date('2033-05-05T15:00:00Z');
+      const time = { scheduleFlexibility: 'specific', scheduledAt: day.toISOString() };
+      const offers = await catalog([offer, offer], 1);
+      // Its own customer has this time.
+      const own = await prisma.workspaceCustomer.create({ data: { workspaceId: offers.first.workspace, name: 'Own' } });
+      await prisma.staffSlotBlock.create({ data: {
+        staffId: offers.first.owner, workspaceId: offers.first.workspace, workspaceCustomerId: own.id, startAt: day, endAt: new Date(+day + 3_600_000),
+      } });
+      expect((await choose(offers.id, offers.first.pkg, time)).saved.matchAttempts.map(({ packageId }) => packageId)).toContain(offers.second.pkg);
+
+      const mixed = await catalog([direct, offer], 1);
+      await order(mixed.id, OrderStatus.contracted, mixed.first, at(day));
+      const { saved } = await choose(mixed.id, mixed.first.pkg, time);
+      expect(saved.matchAttempts.map(({ packageId }) => packageId)).toEqual([mixed.second.pkg]);
+
+      const alone = await catalog([direct], 1);
+      await order(alone.id, OrderStatus.contracted, alone.first, at(day));
+      const draft = await order(alone.id, OrderStatus.draft);
+      const sent = await call(`draft/${draft.id}/submit`, customer, { packageId: alone.first.pkg, ...time });
+      expect([sent.status, sent.body.code, sent.body.orderSaved]).toEqual([409, 'CAPACITY_EXCEEDED', true]);
+    });
+
     it('is invited alone when it sends offers, and the others only after its no', async () => {
       const { id: catalogId, businesses, first } = await catalog([offer, offer, offer, direct]);
       const { id, saved } = await choose(catalogId, first.pkg);
       expect(saved.status).toBe(OrderStatus.matching);
       expect(saved.matchAttempts.map(({ packageId }) => packageId)).toEqual([first.pkg]);
       expect(await prisma.notification.count({ where: { userId: businesses[3]!.owner } })).toBe(0);
-      expect((await decline(first, id)).status).toBe(200);
+      expect(await askedFirst(id)).toMatchObject({ waiting: true });
+      // Its other package for the same service does not come back as another business.
+      await prisma.providerServicePackage.create({ data: {
+        providerId: first.owner, workspaceId: first.workspace, serviceCatalogId: catalogId, name: 'Cheaper', finalPrice: 1, bookingMode: direct,
+      } });
+      // The page of the business answers here; the inbox route is tried above.
+      expect((await call(`${id}/accept-invite`, first.owner, { accepted: false, declineReason: 'No time this week' })).status).toBe(200);
       expect((await read(id)).matchedPackageId).toBe(businesses[3]!.pkg);
       expect(await told(id)).toHaveLength(1);
     });
@@ -168,13 +198,36 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
     it('that does not answer in time makes room for the others, who get a full window', async () => {
       const { id: catalogId, businesses, first } = await catalog([offer, offer, offer]);
       const { id } = await choose(catalogId, first.pkg);
-      await prisma.offerMatchAttempt.updateMany({ where: { offerId: id }, data: { expiresAt: new Date(Date.now() - 1000) } });
-      await Promise.all([get(`${id}/candidates`), get(`${id}/candidates`)]);
+      expect(+(await read(id)).matchAttempts[0]!.expiresAt!).toBeLessThan(Date.now() + 12.1 * 3_600_000);
+      const past = new Date(Date.now() - 1000);
+      await prisma.offerMatchAttempt.updateMany({ where: { offerId: id }, data: { expiresAt: past } });
+      await prisma.order.update({ where: { id }, data: { matchingExpiresAt: past } });
+      await Promise.all([expireMatchingWindows(), get(`${id}/candidates`), get(`${id}/candidates`)]);
+      expect((await read(id)).status).toBe(OrderStatus.matching);
       const open = (await read(id)).matchAttempts.filter(({ status }) => status === MatchAttemptStatus.invited);
       expect(open.map(({ packageId }) => packageId).sort()).toEqual([businesses[1]!.pkg, businesses[2]!.pkg].sort());
       expect(open.every(({ expiresAt }) => +expiresAt! > Date.now() + 3_600_000)).toBe(true);
       expect(await told(id)).toHaveLength(1);
       expect(await askedFirst(id)).toMatchObject({ turnedDown: true });
+    });
+
+    it('is left behind by the timer too, also when an earlier search broke off', async () => {
+      const { id: catalogId, second, first } = await catalog([offer, offer]);
+      const past = new Date(Date.now() - 3_600_000);
+      for (const attempt of [{ expiresAt: past }, { status: MatchAttemptStatus.expired, respondedAt: past }]) {
+        const { id } = await choose(catalogId, first.pkg);
+        await prisma.offerMatchAttempt.updateMany({ where: { offerId: id }, data: attempt });
+        await prisma.order.update({ where: { id }, data: { matchingExpiresAt: past } });
+        await expireMatchingWindows();
+        const { status, matchAttempts } = await read(id);
+        expect(status).toBe(OrderStatus.matching);
+        expect(matchAttempts.filter((one) => one.status === 'invited').map(({ packageId }) => packageId)).toEqual([second.pkg]);
+        // The others had their time as well: now the request ends.
+        await prisma.offerMatchAttempt.updateMany({ where: { offerId: id }, data: { expiresAt: past } });
+        await prisma.order.update({ where: { id }, data: { matchingExpiresAt: past } });
+        await expireMatchingWindows();
+        expect((await read(id)).status).toBe(OrderStatus.expired);
+      }
     });
 
     it('is ignored when the package is of another service or unknown', async () => {
@@ -212,7 +265,7 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
       expect(saved).toMatchObject({
         status: OrderStatus.matched, matchedPackageId: first.pkg, originalOrderId: original.id, budget: null, scheduledAt: null,
       });
-      expect((await get(id)).body.rebookedFrom).toEqual({ businessName: 'Business 0', asked: true, turnedDown: false });
+      expect((await get(id)).body.rebookedFrom).toEqual({ businessName: 'Business 0', asked: true, waiting: false, turnedDown: false });
     });
 
     it('goes to another business when the earlier one is not bookable or is full', async () => {
@@ -227,7 +280,7 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
       expect((await get(`${original.id}/rebooking`)).body.business).toEqual({ name: 'Business 0', askedFirst: false, package: null });
       const { id, saved } = await again(original.id);
       expect(saved.matchedPackageId).toBe(second.pkg);
-      expect((await get(id)).body.rebookedFrom).toEqual({ businessName: 'Business 0', asked: false, turnedDown: false });
+      expect((await get(id)).body.rebookedFrom).toEqual({ businessName: 'Business 0', asked: false, waiting: false, turnedDown: false });
     });
 
     it('sends an older draft that still names its business', async () => {
