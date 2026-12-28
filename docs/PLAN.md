@@ -104,30 +104,30 @@ Done when: both reviews of one order are saved, and a test shows that the score 
 Who: `web`, `mobile`, then `tester` and `reviewer`. The business opens the contract on the card of a confirmed booking, changes the starting text and sends it.
 Done when: a business writes and sends a contract for a confirmed booking, and the customer approves or declines it, on web and mobile.
 
-## 20. ایرادهای ظاهر وب — IN REVIEW
+## 20. ایرادهای ظاهر وب — DONE
 Who: `web`, then `tester` and `reviewer`. Seen on 2026-12-27 when Amir asked to see the app: amounts 100 times too small on the dashboard and in Finance (also the monthly revenue in the mobile app), an empty client list, a bottom bar over the buttons, a painted phone frame and clock.
 Done when: these are right on screen at phone size and on a wide screen, with tests.
 Seen but not done: the general request limit is 60 a minute for each address, which someone who opens pages quickly reaches (an order then reads "Order Not Found"); long order ids as titles; the empty weather card; time fields cut off in the setup wizard; `CRMPage.tsx` and `HomeScreen.tsx` are used nowhere and still have the old amounts and clock.
 
-## 21. ساده‌تر کردن ظاهر برای مشتری — IN REVIEW
+## 21. ساده‌تر کردن ظاهر برای مشتری — DONE
 Who: `web`, then `tester` and `reviewer`. Amir asked on 2026-12-27 for a more user-friendly look. Home starts with the search and a list of services; empty cards, filters that did nothing and "Coming soon" rows are gone; the customer reaches the orders from Home and Profile; an order shows its service, time and price in place of an id and an invented progress bar; sign-in returns to the page the person came from.
 Done when: these pages are right on screen at phone size, with tests. The business pages and the mobile app come after Amir has seen this.
 Later: keep the signed-in person the same across open browser tabs; `pages/services/OrdersTab.tsx` (no link leads to it) still has its own status words.
 
-## 22. ظاهر آبی، ساده با نوشتهٔ درشت — IN REVIEW
+## 22. ظاهر آبی، ساده با نوشتهٔ درشت — DONE
 Who: `web`, then `tester` and `reviewer`. Amir did not like the look of task 21, chose this one from three pictures on 2026-12-27 and asked for a light and a dark mode. One set of colours for all pages (`frontend/src/index.css`), a choice of mode in the profile that follows the device until the person chooses, a blue home with the next booking, orders in the bottom bar, an order that starts with its day and time.
 Done when: the customer pages are right on screen in both modes at phone size, with tests, and Amir likes them.
 Next in the same look: business pages in depth (they have the colours, not yet the simpler layout), then the mobile app.
 Seen but not done: a request saved as a draft on the server has no phase, so `GET /api/orders/me` never returns it (set the phase in both places that create drafts, and match old rows). `/services/:id` shows an invented business with "Add to Cart" and must become real or go.
 
-## 23. ایرادهای اکانت، ورود و ثبت‌نام — IN REVIEW
+## 23. ایرادهای اکانت، ورود و ثبت‌نام — DONE
 Who: `backend`, `web`, `mobile`, then `tester`, `reviewer` and `security`. Amir asked for this on 2026-12-27.
 Corrected: people fell out of the mobile app after 15 minutes; a short loss of connection or a second tab ended a web session; the username check and change failed; two people could not have the same name; sign-in with a phone number written another way; the account forms on the web lay under their own shadow, so a tap closed them; forms closed and lost the text when saving failed; sign-in and sign-up lost the page the person came from; business accounts could not open their own profile. New: change the password (web and mobile), changing the email asks for the password and tells the old address, a limit on reset emails per person, a phone number in the profile, "Forgot password" in the mobile app. A reset link is sent only when the email service is set (`POSTMARK_*`, `APP_URL`); until then the page says so.
 Done when: these work on screen on web and mobile, with tests.
 Several devices at once: task 24. Needs Amir: an email service for password resets.
 Seen but not done: an access token stays valid for up to 15 minutes after a password reset; the share link of a profile opens nothing on the web; pictures of posts and stories on mobile do not resolve paths of the server (`ApiService.mediaUrl` does).
 
-## 24. چند دستگاه هم‌زمان، و حفظ اطلاعات کسب‌وکار — IN REVIEW
+## 24. چند دستگاه هم‌زمان، و حفظ اطلاعات کسب‌وکار — DONE
 Who: `backend`, `web`, `mobile`, then `tester`, `reviewer` and `security`. Amir asked on 2026-12-27 to do what is needed before starting.
 Each device has its own session (`user_sessions`, `lib/userSessions.ts`): signing in somewhere else no longer signs the first device out, at most ten devices. Signing out ends this device only; "Sign out other devices" is in the profile on web and mobile; a new password signs out everywhere. The business routes save only the listed fields of a business (`lib/companyInput.ts`).
 Done when: two devices stay signed in, the button signs out the other one, and a business can save only its own details, with tests.
@@ -135,12 +135,12 @@ Done when: two devices stay signed in, the button signs out the other one, and a
 # Before the first real business (meeting of 2026-12-27)
 A booking works with sample data. A real business cannot start yet. Tasks 25 to 30 are in this order. Which service and which part of the city come first is Amir's choice; the proposal is home cleaning in fixed packages with three to five businesses.
 
-## 25. کسب‌وکار خودش ثبت‌نام کند — IN REVIEW
+## 25. کسب‌وکار خودش ثبت‌نام کند — DONE
 Who: `web`, `backend`. `/profile/upgrade` creates a business with its place and shows what is left; `/profile/kyc` sends the documents of the person's own business, and sends them again after they were returned.
 Done when: a new person creates a business, sends it for verification, and an admin approves it, all on screen.
 Not done: the email link and the SMS code of level 1 need a service (Amir). The place of a business cannot be changed on screen yet. The search for a postal code (OpenStreetMap) has to be tried with real codes; the cloud container cannot reach it.
 
-## 26. کسب‌وکار تازه پیدا شود — IN REVIEW
+## 26. کسب‌وکار تازه پیدا شود — DONE
 Who: `web`, `backend`. A package that leaves its way of booking open is saved as `direct_booking`. Packages saved before stay as they were until somebody saves them again; there are only sample ones. `routes/__tests__/business-sign-up.postgres.integration.test.ts` goes from sign-up to the first request through the routes.
 Done when: a business that was just approved receives the request of a customer nearby, without touching the database by hand.
 
@@ -158,7 +158,7 @@ Sign-up asks people to agree to texts that are not published; `/services/:id` sh
 ## 30. جایی که اپ در اینترنت اجرا شود — WAITING FOR AMIR
 A server, a domain and an email service cost money. Nothing is bought or deployed without Amir's yes.
 
-## 31. دسترسی‌ها پیش از شروع محکم شوند — IN REVIEW
+## 31. دسترسی‌ها پیش از شروع محکم شوند — DONE
 Who: `backend`, then `tester`, `reviewer` and `security`. Found by the security review of task 24.
 Who may change which account in the admin panel (`lib/adminRights.ts`), who may change how a business is paid (its owner), what visitors see of a business (`GET /api/companies`), the password before a new way to sign in is added, and a verified business keeps its name.
 Done when: tests show each rule.
