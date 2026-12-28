@@ -25,6 +25,16 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
   }
 });
 
+// GET /api/notifications/unread-count - The number on the bell
+router.get('/unread-count', authenticate, async (req: AuthRequest, res: Response) => {
+  try {
+    res.json({ count: await prisma.notification.count({ where: { userId: req.user!.userId, read: false } }) });
+  } catch (err) {
+    console.error('Counting notifications failed:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // Helper to categorize notifications
 function getNotificationCategory(type: string): 'reminder' | 'security' | 'payment' | 'system' | 'request' {
   switch (type?.toLowerCase()) {

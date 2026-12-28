@@ -144,9 +144,10 @@ Not done: the email link and the SMS code of level 1 need a service (Amir). The 
 Who: `web`, `backend`. A package that leaves its way of booking open is saved as `direct_booking`. Packages saved before stay as they were until somebody saves them again; there are only sample ones. `routes/__tests__/business-sign-up.postgres.integration.test.ts` goes from sign-up to the first request through the routes.
 Done when: a business that was just approved receives the request of a customer nearby, without touching the database by hand.
 
-## 27. کسب‌وکار از درخواست تازه باخبر شود — TODO
-Who: `backend`. In the app first; email needs a service (Amir).
+## 27. کسب‌وکار از درخواست تازه باخبر شود — IN REVIEW
+Who: `backend`, `web`. After every search for a business, `lib/requestNotices.ts` tells each business that holds the request, once. The web shows a bell with the number of new notices, and a notice opens the request.
 Done when: a business sees a notice for each new request.
+Not done: it is seen only while the app is open, checked every minute. Email needs a service (Amir). The mobile app lists the notice, but it does not open the request.
 
 ## 28. درخواست برای کسب‌وکاری برود که مشتری انتخاب کرد — WAITING FOR AMIR
 Who: `backend`, `web`. The chosen business is not sent with the request. Touches `lib/matching/`, so Amir has to allow it.

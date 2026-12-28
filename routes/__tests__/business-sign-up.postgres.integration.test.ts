@@ -6,6 +6,7 @@ import express from 'express';
 import request from 'supertest';
 import prisma from '../../lib/db.js';
 import { signAccessToken } from '../../lib/jwt.js';
+import { tellBusinessesOfRequest } from '../../lib/requestNotices.js';
 import { buildDefaultBusinessKycFormV1 } from '../../prisma/seed-kyc.js';
 import adminKycRoutes from '../adminKyc.js';
 import companyRoutes from '../companies.js';
@@ -13,6 +14,7 @@ import contractsRoutes from '../contracts.js';
 import kycBusinessRoutes from '../kycBusiness.js';
 import kycDocumentsRoutes from '../kycDocuments.js';
 import kycUserRoutes from '../kycUser.js';
+import notificationsRoutes from '../notifications.js';
 import ordersRoutes from '../orders.js';
 import productsRoutes from '../products.js';
 import staffRoutes from '../staff.js';
@@ -36,6 +38,7 @@ app.use('/api/workspaces', workspacesRoutes);
 app.use('/api/contracts', contractsRoutes);
 app.use('/api/products', productsRoutes);
 app.use('/api/staff', staffRoutes);
+app.use('/api/notifications', notificationsRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/kyc/v2/documents', kycDocumentsRoutes);
 app.use('/api/kyc/v2', kycUserRoutes);
@@ -144,6 +147,16 @@ describePostgres('A new business, from sign-up to its first booking (PostgreSQL,
     expect(asked.status).toBe(200);
     expect(await prisma.order.findUniqueOrThrow({ where: { id: asked.body.id ?? asked.body.order?.id } }))
       .toMatchObject({ matchedWorkspaceId: id, matchedProviderId: people.owner.id, matchedPackageId: pkg.body.id });
+
+    // The business hears of it once, also when the search ends twice.
+    const link = `/business/${id}/messages?order=${asked.body.id ?? asked.body.order?.id}`;
+    const requests = async () => (await as('owner', 'get', '/notifications')).body.filter((notice: { link: string }) => notice.link === link);
+    expect(await requests()).toMatchObject([{ title: 'New request', read: false }]);
+    await Promise.all([1, 2].map(() => tellBusinessesOfRequest(asked.body.id ?? asked.body.order?.id)));
+    expect(await requests()).toHaveLength(1);
+    expect((await as('owner', 'get', '/notifications/unread-count')).body.count).toBeGreaterThan(0);
+    await as('owner', 'put', '/notifications/read-all');
+    expect((await as('owner', 'get', '/notifications/unread-count')).body).toEqual({ count: 0 });
 
     // The match still waits for the customer: no phone yet, and the distance is not the exact one.
     expect((await as('customer', 'get', `/orders/${asked.body.id ?? asked.body.order?.id}/status`)).body.data.provider).toMatchObject({ id: people.owner.id, phone: null });

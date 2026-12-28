@@ -30,10 +30,10 @@ import {
 } from '../lib/matching/eligibility.js';
 import { autoMatchOffer } from '../lib/matching/orchestrator.js';
 import {
-  expireStaleAttempts,
   roundRobinInviteOffer,
   RoundRobinValidationError,
 } from '../lib/matching/roundRobin.js';
+import { expireStaleAttempts, tellBusinessesOfRequest } from '../lib/requestNotices.js';
 import {
   actsForBusinessOf,
   assertWorkspaceCrmAccess,
@@ -785,6 +785,7 @@ async function runSubmitDraftOrderFlow(
             ? 'no_eligible_providers'
             : null
         : null;
+    await tellBusinessesOfRequest(submitted.id);
     if (lastSubmitMatchOutcome) await recordSubmitMatchOutcome(submitted, userId, lastSubmitMatchOutcome);
 
     const finalOrder = await prisma.order.findUnique({
@@ -2734,6 +2735,7 @@ router.post('/:id/refuse-match', async (req: AuthRequest, res: Response) => {
       console.error('Search after a refused match failed:', searchErr);
       await recordNobodyFound(id, 'match_error');
     }
+    await tellBusinessesOfRequest(id);
 
     const updated = await prisma.order.findUnique({ where: { id } });
     if (!updated) return res.status(500).json({ error: 'Order not found after the refusal' });

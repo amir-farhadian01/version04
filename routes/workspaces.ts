@@ -34,7 +34,8 @@ import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { phaseFromStatus } from '../lib/orderPhase.js';
 import { autoMatchOffer } from '../lib/matching/orchestrator.js';
 import { refusedPackageIds } from '../lib/matchRefusal.js';
-import { expireStaleAttempts, replaceAttempt } from '../lib/matching/roundRobin.js';
+import { replaceAttempt } from '../lib/matching/roundRobin.js';
+import { expireStaleAttempts, tellBusinessesOfRequest } from '../lib/requestNotices.js';
 import { computePackageMargin } from '../lib/packageMargin.js';
 import { closeContracts } from '../lib/orderCancellation.js';
 import { MATCH_DECLINED_ACTION } from '../lib/orderJob.js';
@@ -1074,6 +1075,8 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
         ...(repl.newAttemptId ? { attemptId: repl.newAttemptId } : {}),
       };
     }
+
+    if (rematch.matched) await tellBusinessesOfRequest(currentAttempt.offerId);
 
     try {
       await publish('attempts.declined', {

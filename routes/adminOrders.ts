@@ -18,11 +18,11 @@ import {
 } from '../lib/matching/eligibility.js';
 import { MANUAL_MATCH_STATUSES, manualMatchOffer } from '../lib/matching/orchestrator.js';
 import {
-  expireStaleAttempts,
   parseOrderPriorityWeights,
   roundRobinInviteOffer,
   RoundRobinValidationError,
 } from '../lib/matching/roundRobin.js';
+import { expireStaleAttempts, tellBusinessesOfRequest } from '../lib/requestNotices.js';
 import { closeContracts } from '../lib/orderCancellation.js';
 import { OrderNotOpenError } from '../lib/openOrder.js';
 import { invitedPackage } from '../lib/agreedPrice.js';
@@ -160,6 +160,7 @@ router.post(
       }
       try {
         const result = await roundRobinInviteOffer(id);
+        await tellBusinessesOfRequest(id);
         const snap = await prisma.order.findUnique({
           where: { id },
           select: { matchingExpiresAt: true },
@@ -512,6 +513,7 @@ router.post('/:id/match-override', requireRole('owner', 'platform_admin'), async
         // The planned job belongs to the earlier booking. With it the new business would count as picked.
         await tx.jobRecord.deleteMany({ where: { orderId: id, actualStartAt: null } });
       });
+      await tellBusinessesOfRequest(id);
       res.json({ attemptId });
     } catch (e: unknown) {
       if (e instanceof OrderNotOpenError) return res.status(409).json(MANUAL_MATCH_REFUSED);

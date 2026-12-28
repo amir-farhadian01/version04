@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../../lib/api'
 
@@ -95,6 +95,16 @@ type LoadState =
   | { status: 'ready'; items: NotificationItem[] }
 
 
+/** Notices of older versions point to pages that do not exist; only these open one. */
+const OPENS_A_PAGE = /^\/(orders|business)\/[^/]/
+
+function Row({ item, children }: { item: NotificationItem; children: ReactNode }) {
+  const className = 'bg-nh-surface rounded-xl p-3 mb-[10px] border border-nh-border flex items-start gap-3'
+  return item.link && OPENS_A_PAGE.test(item.link)
+    ? <Link to={item.link} className={`${className} no-underline hover:border-nh-primary`}>{children}</Link>
+    : <div className={className}>{children}</div>
+}
+
 /**
  * ActivityScreen — Matches Flutter's activity_screen.dart layout.
  * Header with auto_awesome_motion icon, notification list with colored icons.
@@ -113,6 +123,8 @@ export default function Activity() {
         const items = parseNotifications(response.data)
         if (!active) return
         setState({ status: 'ready', items })
+        // Seen now. The list keeps showing which ones were new.
+        if (items.some((item) => !item.read)) await api.put('/notifications/read-all').catch(() => undefined)
       } catch (error) {
         if (!active) return
         const status = (error as { response?: { status?: number } }).response?.status
@@ -184,10 +196,7 @@ export default function Activity() {
           state.items.map((item) => {
             const presentation = CATEGORY_PRESENTATION[item.category] ?? FALLBACK_PRESENTATION
             return (
-              <div
-                key={item.id}
-                className="bg-nh-surface rounded-xl p-3 mb-[10px] border border-nh-border flex items-start gap-3"
-              >
+              <Row key={item.id} item={item}>
                 <div
                   className={`w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${presentation.colorClass}`}
                 >
@@ -198,6 +207,7 @@ export default function Activity() {
                 <div className="flex-1">
                   <div className="text-base font-semibold text-nh-text leading-snug">
                     {item.title}
+                    {!item.read && <span className="ml-2 rounded-full bg-nh-primary px-2 py-0.5 text-xs font-bold text-white">New</span>}
                   </div>
                   <div className="text-sm text-nh-text-secondary mt-0.5">
                     {item.message}
@@ -213,7 +223,7 @@ export default function Activity() {
                     </div>
                   )}
                 </div>
-              </div>
+              </Row>
             )
           })}
         {/* Bottom spacing for floating nav */}

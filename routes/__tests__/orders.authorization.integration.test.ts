@@ -27,7 +27,7 @@ vi.mock('../../lib/db.js', () => ({ default: db, prisma: db }));
 vi.mock('../../lib/bus.js', () => ({ publish: vi.fn() }));
 vi.mock('../../lib/tokenBlacklist.js', () => ({ isTokenBlacklisted: vi.fn().mockResolvedValue(false) }));
 vi.mock('../../lib/matching/roundRobin.js', () => ({
-  expireStaleAttempts: vi.fn().mockResolvedValue(undefined),
+  expireStaleAttempts: vi.fn().mockResolvedValue({ expiredCount: 0, replaced: 0 }),
   roundRobinInviteOffer: vi.fn(),
   RoundRobinValidationError: class RoundRobinValidationError extends Error {},
 }));

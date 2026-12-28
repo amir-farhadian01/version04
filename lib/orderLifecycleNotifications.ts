@@ -110,7 +110,7 @@ const orderPartiesSelect = {
 } as const;
 
 /** The owner and the team of the chosen business; not its clients. */
-function businessUserIds(order: {
+export function businessUserIds(order: {
   matchedProviderId: string | null;
   matchedWorkspace: { ownerId: string; members: Array<{ userId: string; role: string }> } | null;
 }): string[] {

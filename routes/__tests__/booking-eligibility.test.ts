@@ -50,7 +50,7 @@ vi.mock('../../lib/serviceQuestionnaireValidate.js', () => ({
   validateServiceAnswers: () => ({ valid: true, errors: {} }),
 }));
 vi.mock('../../lib/matching/roundRobin.js', () => ({
-  expireStaleAttempts: vi.fn().mockResolvedValue(undefined),
+  expireStaleAttempts: async () => ({ expiredCount: 0, replaced: 0 }),
   roundRobinInviteOffer: vi.fn(),
   RoundRobinValidationError: class RoundRobinValidationError extends Error {},
 }));

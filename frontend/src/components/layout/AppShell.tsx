@@ -5,6 +5,7 @@ import { signInPath } from '../../lib/authRedirect'
 import { PhoneContainer } from '../ui/phone/PhoneContainer'
 import { BottomNav, NavIcons, ShellNavOwnershipProvider } from '../ui/phone/BottomNav'
 import { AccountAvatarBadge } from '../ui/AccountAvatarBadge'
+import { NoticeBell } from './NoticeBell'
 
 /**
  * AppShell — Persistent shared shell for all main pages.
@@ -85,7 +86,10 @@ export function AppShell() {
               <div className="flex min-h-[60px] items-center justify-between px-5 py-2">
                 <Link to="/" className={`text-lg font-extrabold no-underline ${isHomeActive ? 'text-white' : 'text-nh-text'}`}>Neighborly</Link>
                 {user ? (
-                  <AccountAvatarBadge user={user} size="sm" />
+                  <div className="flex items-center gap-2">
+                    <NoticeBell onColor={isHomeActive} />
+                    <AccountAvatarBadge user={user} size="sm" />
+                  </div>
                 ) : (
                   <Link to={signInPath(location)} className={`rounded-nh-btn px-4 py-2.5 text-sm font-bold text-white no-underline ${isHomeActive ? 'bg-nh-ink' : 'bg-nh-primary'}`}>Sign in</Link>
                 )}

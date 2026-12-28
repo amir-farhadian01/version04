@@ -18,6 +18,8 @@ vi.mock('../../lib/bus.js', () => ({ publish: vi.fn() }));
 vi.mock('../../lib/auth.middleware.js', () => ({ authenticate: (req: { user?: object }, _res: unknown, next: () => void) => { req.user = mocks.viewer; next(); } }));
 vi.mock('../../lib/matching/eligibility.js', () => ({ findEligiblePackagesForOffer: mocks.eligible, findEligibleNegotiationPackagesForOffer: vi.fn() }));
 vi.mock('../../lib/matching/orchestrator.js', () => ({ autoMatchOffer: mocks.auto }));
+const tell = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/requestNotices.js', () => ({ tellBusinessesOfRequest: tell, expireStaleAttempts: vi.fn() }));
 vi.mock('../../lib/matching/roundRobin.js', () => ({
   roundRobinInviteOffer: mocks.invite, expireStaleAttempts: vi.fn(),
   RoundRobinValidationError: class RoundRobinValidationError extends Error {},
@@ -85,6 +87,7 @@ describe('canonical draft submit receipt contract', () => {
     expect(response.body).toMatchObject({ id: 'order', status: 'matching', matchOutcome: {
       mode: 'round_robin_invited', invitedCount: 1, attemptIds: ['attempt'], windowExpiresAt: expires.toISOString(),
     } });
+    expect(tell).toHaveBeenCalledWith('order');
     expect(mocks.db.$transaction).toHaveBeenCalledOnce();
     expect(mocks.eligible).toHaveBeenCalledWith('order', [], { propagateErrors: true });
     expect(mocks.invite).toHaveBeenCalledWith('order', { propagateErrors: true });
