@@ -156,7 +156,7 @@ Who: `backend`, `web`. The chosen business is not sent with the request. Touches
 Done (`task/29-invented-pages`): the invented business at `/services/:id` is gone, old links open the request form; the link in the confirmation email opens a page that confirms it (`/verify-email`).
 Open: sign-up asks people to agree to texts that are not published. The texts need Amir.
 
-## 30. جایی که اپ در اینترنت اجرا شود — test site IN PROGRESS
+## 30. جایی که اپ در اینترنت اجرا شود — test site READY, SERVER WAITS FOR AMIR
 Amir allowed a test site on 2026-12-27, about 15 dollars a month, and buys the server and opens the accounts. `deploy/` holds the setup for one server (`deploy/README.md`): only the web server is reachable, HTTPS without a domain at first, a copy of the data before every update. Tried in a container here, from sign-up to a finished booking.
 Then, one at a time: the server, Postmark, Twilio, a domain. Real customers need a yes of their own, and before that the texts of task 29 and copies of the data kept outside the server.
 
@@ -174,6 +174,10 @@ Fixed: a request without a position was offered to businesses anywhere, now the 
 Later: separate fields for city and postal code would replace reading them out of one line.
 Not proven: real answers of OpenStreetMap for Canadian postal codes (the cloud cannot reach it). While it does not answer, a request still goes out without a position. The public `/api/places/current-location` shares its queue.
 For task 30: notices about a match, the start and the end of the work need the NATS service of `docker-compose.yml` to run.
+
+## 33. صفحهٔ وضعیت سرویس‌ها — IN REVIEW
+Who: `devops`, then `reviewer`. Amir asked on 2026-12-27 for a page that says which service is up on which port. `npm run status` on the laptop, then http://localhost:9099 (`scripts/status-page.mjs`): read-only, reachable from the laptop only. Database and Redis count as connected only when the backend says so.
+It runs on the laptop and opens in the Windows browser.
 
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.
