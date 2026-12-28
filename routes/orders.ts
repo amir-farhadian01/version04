@@ -88,8 +88,9 @@ import {
   contentToRebook,
   earlierBusiness,
   lowestPrice,
+  askedFirst,
+  chosenPackageId,
   packageToAskFirst,
-  rebookedFrom,
   RebookingRefusedError,
   requireRebookableOrder,
 } from '../lib/rebooking.js';
@@ -496,6 +497,12 @@ async function runSubmitDraftOrderFlow(
 
     const photosJson = normalizePhotosJson(photosRaw);
 
+    // The customer pressed "book" at this package; the search starts with its business.
+    if ('packageId' in body) {
+      const chosen = { ...asAnswersRecord(order.customerPicks), packageId: pickStr(body.packageId) ?? null };
+      wizardPicks = answersToJson({ ...chosen, packageId: await chosenPackageId({ serviceCatalogId: order.serviceCatalogId, customerPicks: chosen }) });
+    }
+
     let schema;
     try {
       schema = await snapshotSchemaForOrder(order.serviceCatalogId);
@@ -680,7 +687,12 @@ async function runSubmitDraftOrderFlow(
 
     try {
       const searchOptions = { propagateErrors: true };
-      const pre = await findEligiblePackagesForOffer(submitted.id, [], searchOptions);
+      const chosen = await chosenPackageId(submitted);
+      const onlyChosen = chosen
+        ? await roundRobinInviteOffer(submitted.id, { ...searchOptions, onlyPackageId: chosen })
+          .catch((inviteErr: unknown) => { console.error('Asking the chosen business failed:', inviteErr); return null; })
+        : null;
+      const pre = onlyChosen?.invitedCount ? [] : await findEligiblePackagesForOffer(submitted.id, [], searchOptions);
       if (pre.length > 0) {
         // ── Capacity validation (G1/G15) ──────────────────────────────
         const capacityResult = await checkPackageCapacity(pre, submitted.scheduledAt);
@@ -764,7 +776,7 @@ async function runSubmitDraftOrderFlow(
           }
         }
       } else {
-        const rr = await roundRobinInviteOffer(submitted.id, searchOptions);
+        const rr = onlyChosen?.invitedCount ? onlyChosen : await roundRobinInviteOffer(submitted.id, searchOptions);
         const snap = await prisma.order.findUnique({
           where: { id: submitted.id },
           select: { matchingExpiresAt: true },
@@ -2372,7 +2384,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
       timeProposal,
       viewerSide,
       ...(order.customerId === userId
-        ? { lastSubmitMatchOutcome: customerLastSubmitMatchOutcome(order), originalOrderId: order.originalOrderId ?? null, rebookedFrom: await rebookedFrom(order) }
+        ? { lastSubmitMatchOutcome: customerLastSubmitMatchOutcome(order), originalOrderId: order.originalOrderId ?? null, rebookedFrom: await askedFirst(order) }
         : {}),
       serviceCatalog: order.serviceCatalog,
       schema: resolved.schema,

@@ -1,4 +1,4 @@
-import { OrderStatus, Prisma, type Order } from '@prisma/client';
+import { MatchAttemptStatus, OrderStatus, Prisma, type Order } from '@prisma/client';
 import prisma from './db.js';
 import { resolveEffectiveBookingMode } from './matching/eligibility.js';
 import { photosJsonToUploadRows } from './orderPhotosForValidate.js';
@@ -121,9 +121,26 @@ export async function lowestPrice(serviceCatalogId: string): Promise<{ price: nu
   return pkg && { price: pkg.finalPrice, currency: pkg.currency };
 }
 
-/** The package of the old order that the search tries first, if this request is a rebooking. */
-export async function packageToAskFirst(order: { originalOrderId: string | null; customerId: string }): Promise<string | null> {
-  if (!order.originalOrderId) return null;
+type Request = { customerId: string; serviceCatalogId: string; originalOrderId: string | null; customerPicks: Prisma.JsonValue };
+
+/** The package that the customer chose for this request, with its business. */
+async function chosenPackage(order: Pick<Request, 'serviceCatalogId' | 'customerPicks'>) {
+  const id = isRecord(order.customerPicks) ? order.customerPicks.packageId : null;
+  if (typeof id !== 'string') return null;
+  return prisma.providerServicePackage.findFirst({
+    where: { id, serviceCatalogId: order.serviceCatalogId },
+    select: { id: true, workspace: { select: { id: true, name: true } } },
+  });
+}
+
+export async function chosenPackageId(order: Pick<Request, 'serviceCatalogId' | 'customerPicks'>): Promise<string | null> {
+  return (await chosenPackage(order))?.id ?? null;
+}
+
+/** The package that the search tries first: the one the customer chose, or the one of the order that is booked again. */
+export async function packageToAskFirst(order: Request): Promise<string | null> {
+  const chosen = await chosenPackageId(order);
+  if (chosen || !order.originalOrderId) return chosen;
   const original = await prisma.order.findFirst({
     where: { id: order.originalOrderId, customerId: order.customerId },
     select: { matchedPackageId: true },
@@ -131,21 +148,26 @@ export async function packageToAskFirst(order: { originalOrderId: string | null;
   return original?.matchedPackageId ?? null;
 }
 
-/** For the customer of a rebooking: whether the earlier business was found or invited this time. */
-export async function rebookedFrom(order: {
+/** For the customer: whether the business they chose, or booked earlier, was found or invited this time, and whether it said no. */
+export async function askedFirst(order: Request & {
   id: string;
-  originalOrderId: string | null;
   matchedWorkspaceId: string | null;
-}): Promise<{ businessName: string; asked: boolean } | null> {
-  if (!order.originalOrderId) return null;
-  const original = await prisma.order.findUnique({
-    where: { id: order.originalOrderId },
-    select: { matchedWorkspace: { select: { id: true, name: true } } },
-  });
-  const business = original?.matchedWorkspace;
+}): Promise<{ businessName: string; asked: boolean; turnedDown: boolean } | null> {
+  const business = (await chosenPackage(order))?.workspace ?? (order.originalOrderId
+    ? (await prisma.order.findUnique({
+      where: { id: order.originalOrderId },
+      select: { matchedWorkspace: { select: { id: true, name: true } } },
+    }))?.matchedWorkspace
+    : null);
   if (!business) return null;
-  const asked = business.id === order.matchedWorkspaceId || (await prisma.offerMatchAttempt.count({
+  const attempts = await prisma.offerMatchAttempt.findMany({
     where: { offerId: order.id, workspaceId: business.id },
-  })) > 0;
-  return { businessName: business.name, asked };
+    select: { status: true },
+  });
+  const found = business.id === order.matchedWorkspaceId;
+  return {
+    businessName: business.name,
+    asked: found || attempts.length > 0,
+    turnedDown: !found && attempts.some(({ status }) => status === MatchAttemptStatus.declined || status === MatchAttemptStatus.expired),
+  };
 }

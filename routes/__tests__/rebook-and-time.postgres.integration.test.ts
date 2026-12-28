@@ -9,6 +9,7 @@ import adminOrdersRoutes from '../adminOrders.js';
 import contractRoutes from '../orderContracts.js';
 import ordersRoutes from '../orders.js';
 import staffScheduleRoutes from '../staffSchedule.js';
+import workspacesRoutes from '../workspaces.js';
 import { signAccessToken } from '../../lib/jwt.js';
 
 // Opt-in, like orders.persistence: a disposable loopback database named cycle* only.
@@ -28,6 +29,7 @@ app.use(express.json());
 app.use('/api/admin/orders', adminOrdersRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/staff', staffScheduleRoutes);
+app.use('/api/workspaces', workspacesRoutes);
 app.use('/api/orders/:orderId/contracts', contractRoutes);
 
 describePostgres('Booking again and changing the time (PostgreSQL, opt-in disposable target only)', () => {
@@ -113,6 +115,79 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
     });
   });
 
+  describe('the business that the customer chose', () => {
+    const { direct_booking: direct, quote_first: offer } = BookingMode;
+    const choose = async (catalogId: string, packageId: unknown, body: object = {}) => {
+      const { id } = await order(catalogId, OrderStatus.draft);
+      const sent = await call(`draft/${id}/submit`, customer, { packageId, ...body });
+      expect(sent.status).toBe(200);
+      return { id, saved: await read(id) };
+    };
+    const decline = async (business: Business, orderId: string) => {
+      const attempt = (await read(orderId)).matchAttempts.find(({ workspaceId }) => workspaceId === business.workspace)!;
+      return request(app).post(`/api/workspaces/${business.workspace}/inbox/${attempt.id}/decline`)
+        .set('Authorization', token(business.owner)).send({ reason: 'No time this week' });
+    };
+    const askedFirst = async (id: string) => (await get(id)).body.rebookedFrom;
+    const told = (id: string) => notified(customer, id, 'order_chosen_unavailable');
+
+    it('is found first, although another one is cheaper', async () => {
+      const { id: catalogId, first, second } = await catalog([direct, direct]);
+      expect((await choose(catalogId, undefined)).saved.matchedPackageId).toBe(second.pkg);
+      const { id, saved } = await choose(catalogId, first.pkg);
+      expect(saved).toMatchObject({ status: OrderStatus.matched, matchedPackageId: first.pkg });
+      expect(await askedFirst(id)).toEqual({ businessName: 'Business 0', asked: true, turnedDown: false });
+      // Another business that is asked later does not read whom the customer wanted.
+      expect((await decline(first, id)).body.reMatched).toBe(true);
+      expect((await read(id)).matchedPackageId).toBe(second.pkg);
+      expect((await get(id, second.owner)).body).toMatchObject({ id, customerPicks: null });
+      expect(await askedFirst(id)).toEqual({ businessName: 'Business 0', asked: true, turnedDown: true });
+      expect(await told(id)).toHaveLength(1);
+    });
+
+    it('gives way to another one when it is full, and the customer is told', async () => {
+      const { id: catalogId, first, second } = await catalog([direct, direct], 1);
+      const day = new Date('2033-04-04T15:00:00Z');
+      await order(catalogId, OrderStatus.contracted, first, at(day));
+      const { id, saved } = await choose(catalogId, first.pkg, { scheduleFlexibility: 'specific', scheduledAt: day.toISOString() });
+      expect(saved.matchedPackageId).toBe(second.pkg);
+      expect(await askedFirst(id)).toMatchObject({ businessName: 'Business 0', asked: false });
+    });
+
+    it('is invited alone when it sends offers, and the others only after its no', async () => {
+      const { id: catalogId, businesses, first } = await catalog([offer, offer, offer, direct]);
+      const { id, saved } = await choose(catalogId, first.pkg);
+      expect(saved.status).toBe(OrderStatus.matching);
+      expect(saved.matchAttempts.map(({ packageId }) => packageId)).toEqual([first.pkg]);
+      expect(await prisma.notification.count({ where: { userId: businesses[3]!.owner } })).toBe(0);
+      expect((await decline(first, id)).status).toBe(200);
+      expect((await read(id)).matchedPackageId).toBe(businesses[3]!.pkg);
+      expect(await told(id)).toHaveLength(1);
+    });
+
+    it('that does not answer in time makes room for the others, who get a full window', async () => {
+      const { id: catalogId, businesses, first } = await catalog([offer, offer, offer]);
+      const { id } = await choose(catalogId, first.pkg);
+      await prisma.offerMatchAttempt.updateMany({ where: { offerId: id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+      await Promise.all([get(`${id}/candidates`), get(`${id}/candidates`)]);
+      const open = (await read(id)).matchAttempts.filter(({ status }) => status === MatchAttemptStatus.invited);
+      expect(open.map(({ packageId }) => packageId).sort()).toEqual([businesses[1]!.pkg, businesses[2]!.pkg].sort());
+      expect(open.every(({ expiresAt }) => +expiresAt! > Date.now() + 3_600_000)).toBe(true);
+      expect(await told(id)).toHaveLength(1);
+      expect(await askedFirst(id)).toMatchObject({ turnedDown: true });
+    });
+
+    it('is ignored when the package is of another service or unknown', async () => {
+      const other = await catalog([direct]);
+      const { id: catalogId, first } = await catalog([direct]);
+      for (const packageId of [other.first.pkg, 'nothing', { bad: true }, null]) {
+        const { id, saved } = await choose(catalogId, packageId);
+        expect(saved.matchedPackageId).toBe(first.pkg);
+        expect(await askedFirst(id)).toBeNull();
+      }
+    });
+  });
+
   describe('booking again', () => {
     const again = async (originalId: string, body: object = {}) => {
       const draft = await call(`${originalId}/reorder`, customer);
@@ -137,7 +212,7 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
       expect(saved).toMatchObject({
         status: OrderStatus.matched, matchedPackageId: first.pkg, originalOrderId: original.id, budget: null, scheduledAt: null,
       });
-      expect((await get(id)).body.rebookedFrom).toEqual({ businessName: 'Business 0', asked: true });
+      expect((await get(id)).body.rebookedFrom).toEqual({ businessName: 'Business 0', asked: true, turnedDown: false });
     });
 
     it('goes to another business when the earlier one is not bookable or is full', async () => {
@@ -152,7 +227,7 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
       expect((await get(`${original.id}/rebooking`)).body.business).toEqual({ name: 'Business 0', askedFirst: false, package: null });
       const { id, saved } = await again(original.id);
       expect(saved.matchedPackageId).toBe(second.pkg);
-      expect((await get(id)).body.rebookedFrom).toEqual({ businessName: 'Business 0', asked: false });
+      expect((await get(id)).body.rebookedFrom).toEqual({ businessName: 'Business 0', asked: false, turnedDown: false });
     });
 
     it('sends an older draft that still names its business', async () => {

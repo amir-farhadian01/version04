@@ -10,10 +10,9 @@ Updated: 2026-12-28
 **Now:** the first version for Richmond Hill, web only, sample businesses, no payment in the app. Tasks 34 (home page "today near you" in seven languages), 35 (write the job you need, an admin connects it), 36 (Explorer full on day one) and 37 (the simple business panel, with a new table that Amir allowed) are on branch `task/34-today-near-me`, not merged. The laptop runs 24ecd38 since 2026-12-27.
 **Next:** the sign-in and order pages in all languages. Every new page in all languages from the start. Then tasks 28 to 30 and the rest of task 15. Task 18 before public release; ask Amir first, it probably changes the database.
 
-**Decided by Amir:** a booking is confirmed when the customer picks the business. A contract only where the business requires it. A new time applies only when the other side accepts. The price of a confirmed booking stays the same. First version: ready package prices only. Payment by agreement or in person. Every merge needs Amir's yes.
+**Decided by Amir:** a booking is confirmed when the customer picks the business. A contract only where the business requires it. A request goes first to the business the customer chose, then to others (task 28, same branch). A new time applies only when the other side accepts. The price of a confirmed booking stays the same. First version: ready package prices only. Payment by agreement or in person. Every merge needs Amir's yes.
 
 **Waiting for Amir (one at a time):**
-- Does a request go first to the business the customer chose? (task 28)
 - Which service comes first? (The place is Richmond Hill.)
 - Which email service sends password resets?
 - Google and Apple sign-in IDs.

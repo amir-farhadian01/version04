@@ -11,6 +11,8 @@ export interface OrderDraft {
   packageId?: string;
   packageName?: string;
   businessId?: string;
+  /** Whose package was chosen: this business is asked first. */
+  businessName?: string;
   description?: string;
   photoUrls?: string[];
   address?: string;
@@ -83,6 +85,7 @@ const RESERVED_ANSWER_KEYS = new Set([
   'packageId',
   'packageName',
   'businessId',
+  'businessName',
   'description',
   'photoUrls',
   'address',

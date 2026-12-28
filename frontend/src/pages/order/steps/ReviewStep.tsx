@@ -94,6 +94,7 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
         urgency: draft.urgency === 'high' ? 'urgent' : 'standard',
       };
       if (budgetCents && budgetCents > 0) submitPayload.budget = budgetCents;
+      if (!draft.rebooking) submitPayload.packageId = draft.packageId ?? null;
       // The place on the map belongs to the earlier address.
       if (draft.rebooking && draft.address !== draft.rebooking.address) {
         Object.assign(submitPayload, { locationLat: null, locationLng: null });
@@ -231,6 +232,12 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
           />
         </div>
       </div>
+
+      {draft.packageId && draft.businessName && !draft.rebooking && (
+        <p className="text-base text-nh-text">
+          {draft.businessName} is asked first. If it cannot take your time, we ask other businesses, which may have another price. Nothing is booked before you confirm.
+        </p>
+      )}
 
       {/* Error / Success */}
       {error && (

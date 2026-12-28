@@ -149,8 +149,11 @@ Who: `backend`, `web`. After every search for a business, `lib/requestNotices.ts
 Done when: a business sees a notice for each new request.
 Not done: it is seen only while the app is open, checked every minute. Email needs a service (Amir). The mobile app lists the notice, but it does not open the request. `Notification` has no index on `userId` and `link`: add them with the next database change, before there are many notices.
 
-## 28. درخواست برای کسب‌وکاری برود که مشتری انتخاب کرد — WAITING FOR AMIR
-Who: `backend`, `web`. The chosen business is not sent with the request. Touches `lib/matching/`, so Amir has to allow it.
+## 28. درخواست برای کسب‌وکاری برود که مشتری انتخاب کرد — IN REVIEW
+Who: `backend`, `web`, then `reviewer`. Amir allowed the change in `lib/matching/` on 2026-12-28. Same branch as tasks 34 to 37.
+What: a customer who presses "Book" at a package is connected to that business first. A package at a fixed price is found at once; a business that sends offers is invited alone, for the usual window. When it is full, says no or does not answer, the others are searched and the customer is told, in a notice and on the order page. Nothing is booked before the customer confirms.
+How: the web form sends `packageId`, kept in `Order.customerPicks`; `lib/rebooking.ts` (`chosenPackageId`, `packageToAskFirst`, `askedFirst`), `roundRobinInviteOffer` with `onlyPackageId`, `askTheOthers` in `lib/requestNotices.ts`. The order answers with `rebookedFrom` for both cases, because the mobile app reads that name.
+Left out: the mobile form does not send the package yet; the order pages are English until their turn; buying goods alone does not exist.
 
 ## 29. قوانین، حریم خصوصی و صفحه‌های ساختگی — IN REVIEW, texts WAITING FOR AMIR
 Done (`task/29-invented-pages`): the invented business at `/services/:id` is gone, old links open the request form; the link in the confirmation email opens a page that confirms it (`/verify-email`).

@@ -36,7 +36,8 @@ import { phaseFromStatus } from '../lib/orderPhase.js';
 import { autoMatchOffer } from '../lib/matching/orchestrator.js';
 import { backToAdmin, refusedPackageIds } from '../lib/matchRefusal.js';
 import { replaceAttempt } from '../lib/matching/roundRobin.js';
-import { expireStaleAttempts, tellBusinessesOfRequest } from '../lib/requestNotices.js';
+import { askTheOthers, expireStaleAttempts, tellBusinessesOfRequest } from '../lib/requestNotices.js';
+import { chosenPackageId } from '../lib/rebooking.js';
 import { computePackageMargin } from '../lib/packageMargin.js';
 import { closeContracts } from '../lib/orderCancellation.js';
 import { MATCH_DECLINED_ACTION } from '../lib/orderJob.js';
@@ -1057,8 +1058,15 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
       return res.status(409).json({ error: 'The invitation changed before the response was saved' });
     }
 
+    const declinedOrder = await prisma.order.findUnique({
+      where: { id: currentAttempt.offerId }, select: { serviceCatalogId: true, customerPicks: true },
+    });
+    const wasChosen = declinedOrder !== null && (await chosenPackageId(declinedOrder)) === currentAttempt.packageId;
+
     let rematch: { matched: boolean; attemptId?: string; reason?: string } = { matched: false };
-    if (currentAttempt.status === MatchAttemptStatus.matched && !forAdmin) {
+    if (wasChosen) {
+      rematch = { matched: await askTheOthers(currentAttempt.offerId, currentAttempt.packageId) };
+    } else if (currentAttempt.status === MatchAttemptStatus.matched && !forAdmin) {
       const declinedRows = await prisma.offerMatchAttempt.findMany({
         where: { offerId: currentAttempt.offerId, status: MatchAttemptStatus.declined },
         select: { packageId: true },
@@ -1086,7 +1094,7 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
       };
     }
 
-    if (rematch.matched) await tellBusinessesOfRequest(currentAttempt.offerId);
+    if (rematch.matched && !wasChosen) await tellBusinessesOfRequest(currentAttempt.offerId);
 
     try {
       await publish('attempts.declined', {

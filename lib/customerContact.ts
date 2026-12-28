@@ -162,6 +162,8 @@ export function hideContactInOrder<T extends OrderWithPlace>(order: T): T {
     ...(has('locationLng') ? { locationLng: null } : {}),
     // With the id the profile and the reviews of the customer could be opened.
     ...(has('customerId') ? { customerId: null } : {}),
+    // It names the business that the customer chose first.
+    ...(has('customerPicks') ? { customerPicks: null } : {}),
     ...(typeof order.description === 'string' ? { description: hideInText(written ? written.text ?? '' : order.description, address) } : {}),
     ...(typeof (order as { cancelReason?: unknown }).cancelReason === 'string'
       ? { cancelReason: hideInText((order as { cancelReason?: string }).cancelReason!, address) }

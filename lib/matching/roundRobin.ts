@@ -82,8 +82,10 @@ async function markNobodyToInvite(orderId: string): Promise<void> {
  */
 export async function roundRobinInviteOffer(
   orderId: string,
-  options?: EligibilityQueryOptions,
+  /** With `onlyPackageId` nobody else is invited, and an order whose package cannot be invited stays as it is. */
+  options?: EligibilityQueryOptions & { onlyPackageId?: string },
 ): Promise<{ invitedCount: number; attemptIds: string[] }> {
+  const only = options?.onlyPackageId;
   const now = new Date();
   const order = await prisma.order.findUnique({
     where: { id: orderId },
@@ -98,6 +100,7 @@ export async function roundRobinInviteOffer(
 
   const lock = order.serviceCatalog.lockedBookingMode?.trim();
   if (lock === 'booking' || lock === 'direct_booking') {
+    if (only) return { invitedCount: 0, attemptIds: [] };
     throw new RoundRobinValidationError(
       'Round-robin matching requires a negotiation-capable catalog (not locked to booking or direct_booking only)',
     );
@@ -110,10 +113,12 @@ export async function roundRobinInviteOffer(
     select: { packageId: true },
   });
   const attempted = [...new Set(attemptedRows.map((r) => r.packageId))];
-  const eligible = await findEligibleNegotiationPackagesForOffer(orderId, attempted, weightMultipliers, options);
+  const eligible = (await findEligibleNegotiationPackagesForOffer(orderId, attempted, weightMultipliers, options))
+    .filter((row) => !only || row.package.id === only);
   const pool = Number.isFinite(POOL_SIZE) && POOL_SIZE > 0 ? POOL_SIZE : 5;
 
   if (eligible.length === 0) {
+    if (only) return { invitedCount: 0, attemptIds: [] };
     await markNobodyToInvite(orderId);
     return { invitedCount: 0, attemptIds: [] };
   }
@@ -179,6 +184,7 @@ export async function roundRobinInviteOffer(
   });
   if (created === 'order_changed') return { invitedCount: 0, attemptIds: [] };
   if (created.length === 0) {
+    if (only) return { invitedCount: 0, attemptIds: [] };
     await markNobodyToInvite(orderId);
     return { invitedCount: 0, attemptIds: [] };
   }
@@ -247,10 +253,13 @@ export async function replaceAttempt(
 
 /**
  * Lazy expiry: mark stale invited attempts expired and try one replacement each (same window end).
+ * The package that was asked alone, because the customer chose it, is not replaced: `chosenExpired`
+ * tells the caller to search among all the others, with a new window.
  */
 export async function expireStaleAttempts(
   orderId: string,
-): Promise<{ expiredCount: number; replaced: number }> {
+  chosenPackageId: string | null = null,
+): Promise<{ expiredCount: number; replaced: number; chosenExpired: boolean }> {
   const now = new Date();
   const stale = await prisma.offerMatchAttempt.findMany({
     where: {
@@ -261,9 +270,10 @@ export async function expireStaleAttempts(
     select: { id: true, packageId: true, expiresAt: true },
   });
 
-  if (stale.length === 0) return { expiredCount: 0, replaced: 0 };
+  if (stale.length === 0) return { expiredCount: 0, replaced: 0, chosenExpired: false };
 
   let replaced = 0;
+  let chosenExpired = false;
   for (const row of stale) {
     // The business may have answered in the meantime.
     const expired = await prisma.offerMatchAttempt.updateMany({
@@ -271,6 +281,10 @@ export async function expireStaleAttempts(
       data: { status: MatchAttemptStatus.expired, respondedAt: now },
     });
     if (expired.count === 0) continue;
+    if (row.packageId === chosenPackageId) {
+      chosenExpired = true;
+      continue;
+    }
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       select: { matchingExpiresAt: true },
@@ -289,5 +303,5 @@ export async function expireStaleAttempts(
     }
   }
 
-  return { expiredCount: stale.length, replaced };
+  return { expiredCount: stale.length, replaced, chosenExpired };
 }

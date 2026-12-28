@@ -84,7 +84,7 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
     // What was saved for another choice must not name or price this one.
     const otherChoice = preselectedPackageId ? preselectedPackageId !== base.packageId : preselectedServiceId && preselectedServiceId !== base.serviceId;
     if (otherChoice) {
-      for (const key of ['serviceId', 'serviceCatalogId', 'serviceName', 'packageId', 'packageName', 'categoryId', 'categoryName', 'businessId', 'budgetCents'] as const) delete base[key];
+      for (const key of ['serviceId', 'serviceCatalogId', 'serviceName', 'packageId', 'packageName', 'categoryId', 'categoryName', 'businessId', 'businessName', 'budgetCents'] as const) delete base[key];
     }
     if (preselectedServiceId) base.serviceId = preselectedServiceId;
     if (preselectedPackageId) base.packageId = preselectedPackageId;
@@ -197,6 +197,7 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
               ...(pkg.categoryId ? { categoryId: pkg.categoryId } : {}),
               ...(pkg.categoryName ? { categoryName: pkg.categoryName } : {}),
               ...(pkg.businessId ? { businessId: pkg.businessId } : {}),
+              ...(pkg.businessName ? { businessName: pkg.businessName } : {}),
               ...(pkg.price ? { budgetCents: Math.round(pkg.price * 100) } : {}), // package prices are dollars; Order.budget is stored in cents
             });
           }

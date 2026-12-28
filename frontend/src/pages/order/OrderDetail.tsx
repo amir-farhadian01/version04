@@ -164,10 +164,12 @@ export default function OrderDetail() {
         </NHCard>
       )}
 
-      {isCustomer && order.rebookedFrom?.asked === false && ['submitted', 'matching', 'matched'].includes(order.status) && (
+      {isCustomer && order.rebookedFrom && (!order.rebookedFrom.asked || order.rebookedFrom.turnedDown) && ['submitted', 'matching', 'matched'].includes(order.status) && (
         <NHCard className="p-4">
           <p className="text-base text-nh-text">
-            {order.rebookedFrom.businessName} was not asked for this request; other businesses were searched.
+            {order.rebookedFrom.turnedDown
+              ? `${order.rebookedFrom.businessName} cannot take this request. We asked other businesses.`
+              : `${order.rebookedFrom.businessName} was not asked for this request; other businesses were searched.`}
           </p>
         </NHCard>
       )}
@@ -195,7 +197,11 @@ export default function OrderDetail() {
             </div>
           )}
           {!candidates.isError && candidates.data?.length === 0 && (
-            <p className="text-nh-muted">No providers have accepted your request yet.</p>
+            <p className="text-nh-muted">
+              {order.rebookedFrom?.asked && !order.rebookedFrom.turnedDown
+                ? `We asked ${order.rebookedFrom.businessName}. You will see the answer here.`
+                : 'No providers have accepted your request yet.'}
+            </p>
           )}
           {!candidates.isError && candidates.data?.map((candidate) => (
             <div key={candidate.attemptId} className="flex flex-wrap items-center justify-between gap-3 border-t border-nh-border pt-3">

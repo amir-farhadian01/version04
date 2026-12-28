@@ -19,15 +19,16 @@ it('submits an isolated order fixture and continues to its detail page', async (
       <Routes>
         <Route
           path="/order/new"
-          element={<ReviewStep draft={{ step: 4, serviceId: 'service-fixture', description: 'A sufficiently detailed fixture order request.', address: '100 Fixture Street', scheduledDate: '2030-01-01T10:00:00.000Z', updatedAt: '2026-11-25T00:00:00.000Z' }} onUpdate={() => {}} onBack={() => {}} />}
+          element={<ReviewStep draft={{ step: 4, serviceId: 'service-fixture', packageId: 'package-fixture', businessName: 'Quick Fix', description: 'A sufficiently detailed fixture order request.', address: '100 Fixture Street', scheduledDate: '2030-01-01T10:00:00.000Z', updatedAt: '2026-11-25T00:00:00.000Z' }} onUpdate={() => {}} onBack={() => {}} />}
         />
         <Route path="/app/orders/draft-fixture" element={<h1>Fixture order page</h1>} />
       </Routes>
     </MemoryRouter>,
   )
 
+  expect(screen.getByText(/^Quick Fix is asked first/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Submit Order' }))
-  await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/orders/draft/draft-fixture/submit', expect.any(Object)))
+  await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/orders/draft/draft-fixture/submit', expect.objectContaining({ packageId: 'package-fixture' })))
   expect(await screen.findByText('Order created successfully! Redirecting...')).toBeTruthy()
   expect(await screen.findByRole('heading', { name: 'Fixture order page' }, { timeout: 2500 })).toBeTruthy()
 })
