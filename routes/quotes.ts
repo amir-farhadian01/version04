@@ -1,6 +1,7 @@
 import { Router, Response, NextFunction } from 'express';
 import { OrderStatus, Prisma, QuoteStatus } from '@prisma/client';
 import { z } from 'zod';
+import { assertProviderHasRoom, CAPACITY_EXCEEDED_RESPONSE, lockProviderCalendar, ProviderCapacityExceededError } from '../lib/bookingCapacity.js';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
@@ -98,11 +99,16 @@ async function acceptSentQuote(
   },
   orderData: { budget?: number } = {},
 ) {
-  await assertBookingPartyEligible(tx, quoteParty(quote.order, quote.workspaceId));
+  const { matchedProviderId } = quote.order;
+  const booking = await tx.order.findUniqueOrThrow({ where: { id: quote.orderId }, select: { id: true, scheduledAt: true, scheduleFlexibility: true } });
+  if (matchedProviderId) await lockProviderCalendar(tx, booking, matchedProviderId);
+  const pkg = await assertBookingPartyEligible(tx, quoteParty(quote.order, quote.workspaceId));
+  if (matchedProviderId) await assertProviderHasRoom(tx, booking, matchedProviderId, pkg);
   const claimed = await tx.order.updateMany({
     where: {
       id: quote.orderId,
       status: OrderStatus.matching,
+      scheduledAt: booking.scheduledAt,
       matchedPackageId: quote.order.matchedPackageId,
       matchedProviderId: quote.order.matchedProviderId,
       matchedWorkspaceId: quote.order.matchedWorkspaceId,
@@ -110,7 +116,7 @@ async function acceptSentQuote(
     data: { ...orderData, status: OrderStatus.contracted },
   });
   if (claimed.count !== 1) throw new QuoteAcceptConflict();
-  await scheduleJob(tx, await tx.order.findUniqueOrThrow({ where: { id: quote.orderId }, select: { id: true, scheduledAt: true } }));
+  await scheduleJob(tx, booking);
   return tx.quote.update({
     where: { id: quote.id, status: QuoteStatus.SENT },
     data: { status: QuoteStatus.ACCEPTED, respondedAt: new Date() },
@@ -660,6 +666,7 @@ router.post('/:quoteId/accept', authenticate, async (req: AuthRequest, res: Resp
     if (err instanceof ProviderNotEligibleError) {
       return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
     }
+    if (err instanceof ProviderCapacityExceededError) return res.status(409).json(CAPACITY_EXCEEDED_RESPONSE);
     if (err instanceof QuoteAcceptConflict) {
       return res.status(409).json(QUOTE_ACCEPT_CONFLICT_RESPONSE);
     }
@@ -1024,6 +1031,7 @@ router.post('/:id/respond', authenticate, async (req: AuthRequest, res: Response
     if (err instanceof ProviderNotEligibleError) {
       return res.status(409).json(PROVIDER_NOT_ELIGIBLE_RESPONSE);
     }
+    if (err instanceof ProviderCapacityExceededError) return res.status(409).json(CAPACITY_EXCEEDED_RESPONSE);
     if (err instanceof QuoteAcceptConflict) {
       return res.status(409).json(QUOTE_ACCEPT_CONFLICT_RESPONSE);
     }

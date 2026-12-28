@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useLanguage, type WordKey } from '../../../i18n'
+import { neighbourhoodTime, useLanguage, type WordKey } from '../../../i18n'
 import { apiErrorCode } from '../../../lib/apiError'
 import { panelUrl, usePanel, usePanelChange, type Appointment, type PanelCustomer } from '../../../services/businessPanel'
 import { Field, FIELD, MAIN_BUTTON, PanelPage, PanelWait, Problem, SMALL_BUTTON, SureButton, useBusiness } from './PanelPage'
@@ -46,7 +46,7 @@ function AppointmentForm({ customer, onDone }: { customer: string; onDone: (at?:
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const at = new Date(fields.at)
+    const at = neighbourhoodTime(fields.at)
     const found: WordKey | null = !fields.customerId ? 'biz.chooseCustomer' : !fields.job.trim() ? 'biz.jobNeeded' : Number.isNaN(at.getTime()) ? 'biz.timeNeeded' : null
     setProblem(found)
     if (found || save.isPending) return
@@ -78,8 +78,9 @@ function AppointmentForm({ customer, onDone }: { customer: string; onDone: (at?:
   )
 }
 
-const midnight = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
-const plusDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+/** Days are written as 2027-01-05, and start at midnight of the neighbourhood. */
+const plusDays = (day: string, days: number) => new Date(Date.parse(`${day}T12:00Z`) + days * DAY).toISOString().slice(0, 10)
+const startOf = (day: string) => neighbourhoodTime(`${day}T00:00`)
 
 export default function PanelCalendar() {
   const business = useBusiness()
@@ -87,8 +88,8 @@ export default function PanelCalendar() {
   const [params, setParams] = useSearchParams()
   const customer = params.get('customer') ?? ''
   const [adding, setAdding] = useState(customer !== '')
-  const [first, setFirst] = useState(() => midnight(new Date()))
-  const list = usePanel<Appointment[]>(business, '/calendar', { from: first.toISOString(), to: plusDays(first, 7).toISOString() })
+  const [first, setFirst] = useState(() => dayKey(new Date()))
+  const list = usePanel<Appointment[]>(business, '/calendar', { from: startOf(first).toISOString(), to: startOf(plusDays(first, 7)).toISOString() })
   const days = useMemo(() => {
     const found = new Map<string, Appointment[]>()
     for (const one of list.data ?? []) {
@@ -100,14 +101,15 @@ export default function PanelCalendar() {
   const done = (at?: Date) => {
     setAdding(false)
     setParams({}, { replace: true })
-    if (at && (at < first || at >= plusDays(first, 7))) setFirst(midnight(at))
+    const day = at && dayKey(at)
+    if (day && (day < first || day >= plusDays(first, 7))) setFirst(day)
   }
   return (
     <PanelPage title={t('biz.calendar')} back={`/business/${business}`}>
       {adding ? <AppointmentForm customer={customer} onDone={done} /> : <button type="button" onClick={() => setAdding(true)} className={`mb-5 ${MAIN_BUTTON}`}><Plus size={24} aria-hidden="true" />{t('biz.addTime')}</button>}
       <div className="flex items-center justify-between gap-2">
         <button type="button" aria-label={t('biz.weekBefore')} onClick={() => setFirst(plusDays(first, -7))} className={SMALL_BUTTON}><ChevronLeft size={22} aria-hidden="true" className="rtl:rotate-180" /></button>
-        <p aria-live="polite" className="text-center text-lg font-bold text-nh-text"><bdi>{date(first)}</bdi> – <bdi>{date(new Date(plusDays(first, 7).getTime() - DAY / 2))}</bdi></p>
+        <p aria-live="polite" className="text-center text-lg font-bold text-nh-text"><bdi>{date(startOf(first))}</bdi> – <bdi>{date(startOf(plusDays(first, 6)))}</bdi></p>
         <button type="button" aria-label={t('biz.weekAfter')} onClick={() => setFirst(plusDays(first, 7))} className={SMALL_BUTTON}><ChevronRight size={22} aria-hidden="true" className="rtl:rotate-180" /></button>
       </div>
       {!list.data ? <PanelWait of={list} /> : days.length === 0 ? <p className="py-6 text-lg text-nh-text-secondary">{t('biz.noTimes')}</p> : days.map((appointments) => (

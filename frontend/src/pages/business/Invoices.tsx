@@ -7,6 +7,7 @@ interface InvoiceRow {
   workspaceId: string
   customerId: string | null
   customer: { id: string; displayName: string; email: string; avatarUrl: string | null } | null
+  workspaceCustomer?: { name: string } | null
   orderId: string | null
   status: string
   lineItems: Array<{ description: string; quantity: number; unitPrice: number }>
@@ -230,7 +231,7 @@ export default function Invoices() {
                             {inv.customer?.avatarUrl && (
                               <img src={inv.customer.avatarUrl} alt="" className="w-6 h-6 rounded-full" />
                             )}
-                            <span className="text-nh-text">{inv.customer?.displayName ?? '—'}</span>
+                            <span className="text-nh-text">{inv.workspaceCustomer?.name ?? inv.customer?.displayName ?? '—'}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3">

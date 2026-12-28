@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Camera, CheckCircle2, X } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { JOBS } from '../../components/home/JobTiles'
-import { useLanguage, type WordKey } from '../../i18n'
+import { neighbourhoodTime, useLanguage, type WordKey } from '../../i18n'
 import api from '../../lib/api'
 import { apiErrorCode } from '../../lib/apiError'
 import { signInPath } from '../../lib/authRedirect'
@@ -74,7 +74,7 @@ export default function NewRequest() {
     mutationFn: async () => {
       const urls: string[] = []
       for (const photo of photos) urls.push(await sendPhoto(photo))
-      const body = { text: text.trim(), job, photos: urls, when, scheduledAt: when === 'specific' ? new Date(time).toISOString() : undefined, address: address.trim() }
+      const body = { text: text.trim(), job, photos: urls, when, scheduledAt: when === 'specific' ? neighbourhoodTime(time).toISOString() : undefined, address: address.trim() }
       return (await api.post<{ data: { id: string } }>('/written-requests', body)).data.data.id
     },
     onSuccess: clear,
@@ -84,7 +84,7 @@ export default function NewRequest() {
     event.preventDefault()
     if (send.isPending) return
     const found = text.trim().length < 3 ? { field: 'text', words: 'request.textShort' } as const
-      : when === 'specific' && !(new Date(time).getTime() > Date.now()) ? { field: 'time', words: 'request.timePast' } as const
+      : when === 'specific' && !(neighbourhoodTime(time).getTime() > Date.now()) ? { field: 'time', words: 'request.timePast' } as const
         : address.trim().length < 3 ? { field: 'address', words: 'request.addressShort' } as const : null
     setProblem(found)
     if (found) return document.getElementById(`request-${found.field}`)?.focus()

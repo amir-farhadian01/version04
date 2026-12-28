@@ -918,7 +918,7 @@ router.post('/:versionId/approve', async (req: AuthRequest, res: Response) => {
           providerId: match.matchedProviderId,
           workspaceId: match.matchedWorkspaceId,
         });
-        await assertProviderHasRoom(tx, order, match.matchedProviderId!, pkg?.maxDailyBookings);
+        await assertProviderHasRoom(tx, order, match.matchedProviderId!, pkg);
         if (pkg) {
           const agreed = { finalPrice: version.amount ?? pkg.finalPrice, currency: version.currency ?? pkg.currency };
           await tx.order.update({ where: { id: orderId }, data: agreeOnPrice(agreed) });

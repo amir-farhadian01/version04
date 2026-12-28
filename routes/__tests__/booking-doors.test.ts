@@ -12,6 +12,7 @@ const db = vi.hoisted(() => ({
   providerServicePackage: { findFirst: vi.fn(), findMany: vi.fn() },
   customIntakeForm: { findFirst: vi.fn() },
   workspacePipelineStage: { findFirst: vi.fn(), findUnique: vi.fn() },
+  staffSlotBlock: { findFirst: vi.fn(async (): Promise<{ id: string } | null> => null) },
   order: { create: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
   orderContract: { create: vi.fn(), update: vi.fn() },
   contractVersion: { create: vi.fn(), findMany: vi.fn() },
@@ -96,6 +97,14 @@ describe('POST /api/orders/walk-in', () => {
     expect(db.order.create.mock.calls[0][0].data).toMatchObject({
       status: OrderStatus.contracted, matchedPackageId: row.id, matchedWorkspaceId: row.workspaceId,
     });
+  });
+
+  it('refuses while the provider is with a customer of their own', async () => {
+    db.staffSlotBlock.findFirst.mockResolvedValueOnce({ id: 'appointment-1' });
+    const response = await walkIn({ packageId: row.id });
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('CAPACITY_EXCEEDED');
+    expect(db.order.create).not.toHaveBeenCalled();
   });
 
   it.each(lostBusinessEligibility)('refuses when %s', async (_name, change) => {

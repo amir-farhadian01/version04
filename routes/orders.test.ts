@@ -544,7 +544,7 @@ async function simulateWalkInOrder(
       status: 409,
       body: {
         code: 'CAPACITY_EXCEEDED',
-        message: 'Provider has reached their maximum daily bookings for today.',
+        message: 'This business has no room for a walk-in now.',
       },
     };
   }

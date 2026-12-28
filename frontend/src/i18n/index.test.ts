@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { deviceLanguage, LANGUAGES, speak, type Language } from '.'
+import { deviceLanguage, LANGUAGES, neighbourhoodTime, speak, type Language } from '.'
 import { en } from './en'
 
 const holes = (words: string) => (words.match(/\{\w+\}/g) ?? []).sort()
@@ -29,4 +29,10 @@ it('writes the day of the neighbourhood, in the calendar people use here', () =>
   expect(speak('fr').day(new Date('2026-12-29T17:00:00Z'), now)).toBe('demain')
   expect(speak('fa').date(now)).toContain('دسامبر')
   expect(speak('fa').number(147, 1)).toBe('۱۴۷٫۰')
+})
+
+it('reads a typed time on the clock of the neighbourhood, in winter and summer', () => {
+  expect(neighbourhoodTime('2027-01-05T10:00').toISOString()).toBe('2027-01-05T15:00:00.000Z')
+  expect(neighbourhoodTime('2027-07-05T00:00').toISOString()).toBe('2027-07-05T04:00:00.000Z')
+  expect(neighbourhoodTime('').getTime()).toBeNaN()
 })

@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
+import { invoiceLinesSchema, LONGEST_NOTE, MOST_CENTS, MOST_LINES } from '../lib/invoiceLimits.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { assertInvoiceTargetsInWorkspace, assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 
@@ -10,34 +11,23 @@ const router = Router();
 // Schemas
 // ---------------------------------------------------------------------------
 
-/** The money columns are 32-bit whole cents. */
-const MOST_CENTS = 2_000_000_000;
-
 const createInvoiceSchema = z.object({
   customerId: z.string().optional(),
   /** A customer the business added by hand. */
   workspaceCustomerId: z.string().optional(),
   orderId: z.string().optional(),
-  lineItems: z.array(z.object({
-    description: z.string().min(1),
-    quantity: z.number().int().positive(),
-    unitPrice: z.number().int().min(0), // cents
-  })).min(1),
+  lineItems: invoiceLinesSchema,
   tax: z.number().int().min(0).default(0),
   dueDate: z.string().datetime().optional(),
-  notes: z.string().optional(),
+  notes: z.string().max(LONGEST_NOTE).optional(),
 }).refine((input) => !(input.workspaceCustomerId && (input.customerId || input.orderId)), { message: 'Choose one customer', path: ['workspaceCustomerId'] })
   .refine((input) => computeSubtotal(input.lineItems) + input.tax <= MOST_CENTS, { message: 'The total is too high', path: ['lineItems'] });
 
 const updateInvoiceSchema = z.object({
-  lineItems: z.array(z.object({
-    description: z.string().min(1),
-    quantity: z.number().int().positive(),
-    unitPrice: z.number().int().min(0),
-  })).optional(),
+  lineItems: invoiceLinesSchema.optional(),
   tax: z.number().int().min(0).optional(),
   dueDate: z.string().datetime().nullable().optional(),
-  notes: z.string().nullable().optional(),
+  notes: z.string().max(LONGEST_NOTE).nullable().optional(),
   status: z.enum(['DRAFT', 'SENT', 'PAID', 'OVERDUE', 'CANCELLED']).optional(),
 });
 
@@ -54,6 +44,12 @@ const listInvoicesSchema = z.object({
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/** The whole error can hold customer details. */
+function failed(res: Response, err: unknown): void {
+  console.error('[invoice] failed', err instanceof Error ? err.name : 'unknown', (err as { code?: string }).code ?? '');
+  res.status(500).json({ code: 'INTERNAL_ERROR', message: 'Something went wrong.' });
+}
 
 const OWN_CUSTOMER = { id: true, name: true, email: true, phone: true, address: true } as const;
 
@@ -149,8 +145,7 @@ router.get('/:workspaceId/invoices', authenticate, async (req: AuthRequest, res:
     if (err instanceof z.ZodError) {
       return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Invalid query parameters', details: err.flatten() });
     }
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ code: 'INTERNAL_ERROR', message });
+    failed(res, err);
   }
 });
 
@@ -204,8 +199,7 @@ router.post('/:workspaceId/invoices', authenticate, async (req: AuthRequest, res
     if (err instanceof z.ZodError) {
       return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Invalid invoice data', details: err.flatten() });
     }
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ code: 'INTERNAL_ERROR', message });
+    failed(res, err);
   }
 });
 
@@ -240,8 +234,7 @@ router.get('/:workspaceId/invoices/:id', authenticate, async (req: AuthRequest, 
 
     res.json({ data: { ...serializeInvoice(invoice), workspace: invoice.workspace } });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ code: 'INTERNAL_ERROR', message });
+    failed(res, err);
   }
 });
 
@@ -283,6 +276,7 @@ router.put('/:workspaceId/invoices/:id', authenticate, async (req: AuthRequest, 
       const currentSubtotal = (data.subtotal as number) ?? invoice.subtotal;
       data.total = currentSubtotal + input.tax;
     }
+    if (typeof data.total === 'number' && data.total > MOST_CENTS) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'The total is too high' });
     if (input.dueDate !== undefined) data.dueDate = input.dueDate ? new Date(input.dueDate) : null;
     if (input.notes !== undefined) data.notes = input.notes;
     if (input.status) data.status = input.status;
@@ -301,8 +295,7 @@ router.put('/:workspaceId/invoices/:id', authenticate, async (req: AuthRequest, 
     if (err instanceof z.ZodError) {
       return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Invalid invoice data', details: err.flatten() });
     }
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ code: 'INTERNAL_ERROR', message });
+    failed(res, err);
   }
 });
 
@@ -347,8 +340,7 @@ router.post('/:workspaceId/invoices/:id/send', authenticate, async (req: AuthReq
 
     res.json({ data: serializeInvoice(updated) });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ code: 'INTERNAL_ERROR', message });
+    failed(res, err);
   }
 });
 
@@ -390,8 +382,7 @@ router.put('/:workspaceId/invoices/:id/mark-paid', authenticate, async (req: Aut
 
     res.json({ data: serializeInvoice(updated) });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ code: 'INTERNAL_ERROR', message });
+    failed(res, err);
   }
 });
 
@@ -425,8 +416,7 @@ router.delete('/:workspaceId/invoices/:id', authenticate, async (req: AuthReques
 
     res.json({ data: serializeInvoice(updated) });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ code: 'INTERNAL_ERROR', message });
+    failed(res, err);
   }
 });
 
@@ -483,8 +473,7 @@ router.get('/:workspaceId/invoices/:id/pdf', authenticate, async (req: AuthReque
     res.setHeader('Content-Disposition', `attachment; filename="invoice-${id.substring(0, 8)}.pdf"`);
     res.send(pdfBuffer);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ code: 'INTERNAL_ERROR', message });
+    failed(res, err);
   }
 });
 
@@ -562,16 +551,24 @@ async function generateStandaloneInvoicePdf(invoice: Record<string, unknown>): P
   const lineItems = invoice.lineItems as Array<{ description: string; quantity: number; unitPrice: number }>;
 
   doc.font('Helvetica').fontSize(10).fillColor('#1a202c');
-  for (const item of lineItems) {
+  const nextPageAfter = (height: number) => {
+    if (y + height <= doc.page.height - 80) return;
+    doc.addPage();
+    y = margin;
+  };
+  for (const item of lineItems.slice(0, MOST_LINES)) {
+    const height = Math.max(20, doc.heightOfString(String(item.description).slice(0, 300), { width: 240 }) + 6);
+    nextPageAfter(height);
     const amount = item.quantity * item.unitPrice;
-    doc.text(item.description, margin + 5, y, { width: 240 });
+    doc.text(String(item.description).slice(0, 300), margin + 5, y, { width: 240 });
     doc.text(String(item.quantity), margin + 250, y, { width: 50, align: 'right' });
     doc.text(`$${(item.unitPrice / 100).toFixed(2)}`, margin + 310, y, { width: 80, align: 'right' });
     doc.text(`$${(amount / 100).toFixed(2)}`, margin + 400, y, { width: 100, align: 'right' });
-    y += 20;
+    y += height;
   }
 
   y += 10;
+  nextPageAfter(75);
 
   // Totals
   doc.rect(margin + 300, y, 200, 60).stroke('#e2e8f0');
@@ -589,8 +586,10 @@ async function generateStandaloneInvoicePdf(invoice: Record<string, unknown>): P
 
   // Notes
   if (invoice.notes) {
+    const notes = `Notes: ${String(invoice.notes).slice(0, LONGEST_NOTE)}`;
     doc.font('Helvetica').fontSize(9).fillColor('#718096');
-    doc.text(`Notes: ${invoice.notes}`, margin, y);
+    nextPageAfter(Math.min(doc.heightOfString(notes, { width: 495 }), 400));
+    doc.text(notes, margin, y, { width: 495 });
   }
 
   // Footer

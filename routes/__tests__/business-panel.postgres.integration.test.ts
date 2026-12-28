@@ -30,7 +30,7 @@ app.use('/api/workspace', invoiceRoutes);
 
 describePostgres('The simple business panel (PostgreSQL, opt-in disposable target only)', () => {
   const suffix = `panel-${Date.now()}`;
-  type Who = 'owner' | 'other' | 'client' | 'buyer';
+  type Who = 'owner' | 'other' | 'client' | 'buyer' | 'staff';
   const people = {} as Record<Who, { id: string; token: string }>;
   const business = {} as Record<'owner' | 'other', string>;
   let catalog = '';
@@ -44,7 +44,7 @@ describePostgres('The simple business panel (PostgreSQL, opt-in disposable targe
   } });
 
   beforeAll(async () => {
-    for (const who of ['owner', 'other', 'client', 'buyer'] as const) {
+    for (const who of ['owner', 'other', 'client', 'buyer', 'staff'] as const) {
       const id = crypto.randomUUID();
       const email = `${id}@example.invalid`;
       await prisma.user.create({ data: { id, email, normalizedEmail: email, password: 'synthetic', firstName: who, displayName: `${who} ${suffix}`, role: 'customer', isVerified: true, status: 'active', onboardingInterests: [] } });
@@ -52,6 +52,7 @@ describePostgres('The simple business panel (PostgreSQL, opt-in disposable targe
     }
     for (const who of ['owner', 'other'] as const) business[who] = (await prisma.company.create({ data: { ownerId: people[who].id, name: `${who} ${suffix}` } })).id;
     await prisma.companyUser.create({ data: { companyId: business.owner, userId: people.client.id, role: 'client' } });
+    await prisma.companyUser.create({ data: { companyId: business.owner, userId: people.staff.id, role: 'staff' } });
     catalog = (await prisma.serviceCatalog.create({ data: { name: suffix, category: 'test', slug: suffix } })).id;
   });
 
@@ -88,6 +89,10 @@ describePostgres('The simple business panel (PostgreSQL, opt-in disposable targe
     await as('owner', 'post', '/invoices', { workspaceCustomerId: theirs, lineItems: [{ description: 'x', quantity: 1, unitPrice: 100 }] }).expect(404);
     expect(await prisma.workspaceCustomer.findUnique({ where: { id: theirs } })).toMatchObject({ name: `Their customer ${suffix}`, archivedAt: null });
 
+    await request(app).get(`/api/workspace/${business.owner}/panel/customers`).expect(401);
+    // Removed without an invoice: nothing about the person stays.
+    await as('owner', 'delete', `/panel/customers/${id}`).expect(200);
+    expect(await prisma.workspaceCustomer.findUnique({ where: { id } })).toMatchObject({ name: '—', phone: null, email: null, address: null, note: null });
     await as('owner', 'post', '/panel/customers', { name: '  ' }).expect(400);
     await as('owner', 'post', '/panel/customers', { name: 'x', email: 'no' }).expect(400);
   });
@@ -105,14 +110,21 @@ describePostgres('The simple business panel (PostgreSQL, opt-in disposable targe
     await time('2031-05-05T14:30:00.000Z').expect(409);
     await time(at(15)).expect(201);
     const booking = { id: 'new', scheduleFlexibility: 'specific' };
-    await expect(prisma.$transaction((tx) => assertProviderHasRoom(tx, { ...booking, scheduledAt: new Date('2031-05-05T10:20:00.000Z') }, people.owner.id, undefined))).rejects.toBeInstanceOf(ProviderCapacityExceededError);
-    await prisma.$transaction((tx) => assertProviderHasRoom(tx, { ...booking, scheduledAt: new Date(at(17)) }, people.owner.id, undefined));
+    const book = (time: string, durationMinutes?: number) =>
+      prisma.$transaction((tx) => assertProviderHasRoom(tx, { ...booking, scheduledAt: new Date(time) }, people.owner.id, { durationMinutes }));
+    await expect(book('2031-05-05T10:20:00.000Z')).rejects.toBeInstanceOf(ProviderCapacityExceededError);
+    // It starts before the appointment and would still be going on.
+    await expect(book('2031-05-05T09:30:00.000Z')).rejects.toBeInstanceOf(ProviderCapacityExceededError);
+    await book('2031-05-05T09:30:00.000Z', 30);
+    await book(at(17));
 
     await order(at(18), 'matched');
     const list = async () => (await as('owner', 'get', `/panel/calendar?from=${at(0)}&to=${at(23)}`).expect(200)).body.data as { id: string; from: string; job: string; customer: string }[];
     // A match that still waits for the customer is not an appointment.
     expect((await list()).map(({ from }) => from)).toEqual(['own', 'own', 'app', 'own', 'own']);
     await as('other', 'delete', `/panel/appointments/${id}`, undefined, 'other').expect(404);
+    // Staff see the calendar, but remove only what they wrote themselves.
+    await as('staff', 'delete', `/panel/appointments/${id}`).expect(404);
     await as('owner', 'delete', `/panel/appointments/${id}`).expect(200);
     expect((await list()).some((one) => one.id === id)).toBe(false);
     await as('owner', 'get', `/panel/calendar?from=${at(0)}&to=2032-05-05T00:00:00.000Z`).expect(400);
@@ -126,12 +138,22 @@ describePostgres('The simple business panel (PostgreSQL, opt-in disposable targe
     await as('owner', 'post', '/invoices', { workspaceCustomerId: id, customerId: people.buyer.id, lineItems }).expect(400);
     await as('owner', 'post', '/invoices', { workspaceCustomerId: id, lineItems: [{ description: 'x', quantity: 100_000, unitPrice: 1_000_000 }] }).expect(400);
 
+    await as('owner', 'post', '/invoices', { workspaceCustomerId: id, lineItems: Array(101).fill(lineItems[0]) }).expect(400);
+    await as('owner', 'put', `/invoices/${made.id}`, { lineItems: [{ description: 'x', quantity: 100_000, unitPrice: 1_000_000 }] }).expect(400);
+
     await as('owner', 'delete', `/panel/customers/${id}`).expect(200);
     const sheet = (await as('owner', 'get', `/invoices/${made.id}`).expect(200)).body.data;
     expect(sheet).toMatchObject({ workspace: { name: `owner ${suffix}` }, workspaceCustomer: { name: `Bill ${suffix}`, address: '9 Synthetic Road' } });
     await as('other', 'get', `/invoices/${made.id}`, undefined, 'other').expect(404);
     expect((await as('owner', 'get', `/invoices?search=${encodeURIComponent(`Bill ${suffix}`)}`)).body.total).toBe(1);
     await as('owner', 'get', `/invoices/${made.id}/pdf`).expect(200).expect('Content-Type', /pdf/);
+    // An old invoice of any size becomes a PDF of a few pages.
+    const long = await prisma.invoice.create({ data: { workspaceId: business.owner, lineItems: Array(3_000).fill({ description: 'x'.repeat(300), quantity: 1, unitPrice: 1 }), subtotal: 1, total: 1, notes: 'n'.repeat(5_000) } });
+    const pdf = await as('owner', 'get', `/invoices/${long.id}/pdf`).buffer(true).parse((res, done) => { const parts: Buffer[] = []; res.on('data', (part: Buffer) => parts.push(part)); res.on('end', () => done(null, Buffer.concat(parts))); });
+    const pages = (pdf.body as Buffer).toString('latin1').match(/\/Type \/Page\b/g)!.length;
+    expect(pages).toBeGreaterThan(5);
+    expect(pages).toBeLessThan(25);
+    await prisma.invoice.delete({ where: { id: long.id } });
 
     await as('owner', 'post', `/invoices/${made.id}/send`).expect(200);
     expect((await as('owner', 'get', '/panel')).body.data).toMatchObject({ name: `owner ${suffix}`, unpaid: { count: 1, cents: 10_283 }, requests: 0 });

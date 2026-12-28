@@ -29,12 +29,29 @@ export async function lockProviderCalendar(
   await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
 }
 
+/** A booking whose package has no length counts as one hour. */
+export const USUAL_MINUTES = 60;
+
+/** Whether the provider is with a customer the business added by hand during a booking that starts then. */
+export async function hasOwnAppointment(
+  tx: Prisma.TransactionClient,
+  providerId: string,
+  startAt: Date,
+  durationMinutes: number | null | undefined,
+): Promise<boolean> {
+  const endAt = new Date(startAt.getTime() + (durationMinutes ?? USUAL_MINUTES) * 60_000);
+  return (await tx.staffSlotBlock.findFirst({
+    where: { staffId: providerId, workspaceCustomerId: { not: null }, startAt: { lt: endAt }, endAt: { gt: startAt } },
+    select: { id: true },
+  })) !== null;
+}
+
 /** Needs `lockProviderCalendar` in the same transaction. The order itself does not count. */
 export async function assertProviderHasRoom(
   tx: Prisma.TransactionClient,
   order: TimedOrder,
   providerId: string,
-  maxDailyBookings: number | undefined,
+  pkg: { maxDailyBookings?: number; durationMinutes?: number | null } | null | undefined,
 ): Promise<void> {
   if (!hasFixedTime(order)) return;
   const dayStart = new Date(order.scheduledAt);
@@ -53,16 +70,12 @@ export async function assertProviderHasRoom(
   };
   const dailyCount = await tx.order.count({ where: { ...taken, scheduledAt: { gte: dayStart, lt: dayEnd } } });
   if (
-    (maxDailyBookings !== undefined && dailyCount >= maxDailyBookings) ||
+    (pkg?.maxDailyBookings !== undefined && dailyCount >= pkg.maxDailyBookings) ||
     (await tx.order.findFirst({
       where: { ...taken, scheduledAt: { gte: slotStart, lt: slotEnd } },
       select: { id: true },
     })) ||
-    // An appointment with a customer the business added by hand.
-    (await tx.staffSlotBlock.findFirst({
-      where: { staffId: providerId, workspaceCustomerId: { not: null }, startAt: { lt: slotEnd }, endAt: { gt: slotStart } },
-      select: { id: true },
-    }))
+    (await hasOwnAppointment(tx, providerId, order.scheduledAt, pkg?.durationMinutes))
   ) {
     throw new ProviderCapacityExceededError();
   }

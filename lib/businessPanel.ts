@@ -1,7 +1,7 @@
 import { InvoiceStatus, MatchAttemptStatus, OrderStatus, type Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { FIRST_JOB_RATE, splitPrice } from './appFee.js';
-import { lockProviderCalendar } from './bookingCapacity.js';
+import { lockProviderCalendar, USUAL_MINUTES } from './bookingCapacity.js';
 import { customerNameForBusiness, pickedWorkspaceWhere } from './customerContact.js';
 import prisma from './db.js';
 import { lockStaffTime } from './staffTime.js';
@@ -12,8 +12,9 @@ import { workspaceCrmCustomerScope } from './workspaceAccess.js';
 const LONGEST_LIST = 500;
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
-/** An app booking without a length counts as one hour. */
-const USUAL_MINUTES = 60;
+/** Far above a small business; stops a flood. */
+const MOST_CUSTOMERS = 10_000;
+const MOST_COMING_APPOINTMENTS = 5_000;
 const LONGEST_MINUTES = 12 * 60;
 
 const optionalText = (longest: number) => z.string().trim().max(longest).nullish().transform((value) => value || null);
@@ -41,7 +42,7 @@ export const calendarRangeSchema = z.object({
 }).refine(({ from, to }) => Date.parse(to) > Date.parse(from) && Date.parse(to) - Date.parse(from) <= 32 * DAY, { path: ['to'], message: 'Ask for one month or less' });
 
 export class PanelRefusedError extends Error {
-  constructor(readonly status: 404 | 409, readonly code: 'NOT_FOUND' | 'TIME_TAKEN') { super(code); }
+  constructor(readonly status: 404 | 409, readonly code: 'NOT_FOUND' | 'TIME_TAKEN' | 'TOO_MANY') { super(code); }
 }
 
 const OWN_FIELDS = { id: true, name: true, phone: true, email: true, address: true, note: true } as const;
@@ -71,11 +72,24 @@ export async function panelCustomers(workspaceId: string, search: string) {
   return { customers, total: ownTotal + appTotal };
 }
 
-export function addOwnCustomer(workspaceId: string, customer: OwnCustomer) {
+export async function addOwnCustomer(workspaceId: string, customer: OwnCustomer) {
+  if (await prisma.workspaceCustomer.count({ where: { workspaceId } }) >= MOST_CUSTOMERS) throw new PanelRefusedError(409, 'TOO_MANY');
   return prisma.workspaceCustomer.create({ data: { workspaceId, ...customer }, select: OWN_FIELDS });
 }
 
-export async function changeOwnCustomer(workspaceId: string, id: string, data: OwnCustomer | { archivedAt: Date }): Promise<void> {
+/** Takes the customer off the list and erases their details, except what an invoice or a coming appointment still needs. */
+export async function removeOwnCustomer(workspaceId: string, id: string): Promise<void> {
+  const needed = { OR: [{ invoices: { some: {} } }, { appointments: { some: { endAt: { gt: new Date() } } } }] };
+  const own = { id, workspaceId, archivedAt: null };
+  await prisma.$transaction(async (tx) => {
+    const kept = await tx.workspaceCustomer.updateMany({ where: { ...own, ...needed }, data: { archivedAt: new Date(), note: null } });
+    if (kept.count > 0) return;
+    const erased = await tx.workspaceCustomer.updateMany({ where: own, data: { archivedAt: new Date(), name: '—', phone: null, email: null, address: null, note: null } });
+    if (erased.count === 0) throw new PanelRefusedError(404, 'NOT_FOUND');
+  });
+}
+
+export async function changeOwnCustomer(workspaceId: string, id: string, data: OwnCustomer): Promise<void> {
   const { count } = await prisma.workspaceCustomer.updateMany({ where: { id, workspaceId, archivedAt: null }, data });
   if (count === 0) throw new PanelRefusedError(404, 'NOT_FOUND');
 }
@@ -130,6 +144,8 @@ export async function addAppointment(workspaceId: string, staffId: string, { cus
       select: { scheduledAt: true, matchedPackage: { select: { durationMinutes: true } } },
     });
     const booked = orders.some((order) => order.scheduledAt!.getTime() + (order.matchedPackage?.durationMinutes ?? USUAL_MINUTES) * MINUTE > start.getTime());
+    const coming = await tx.staffSlotBlock.count({ where: { workspaceId, workspaceCustomerId: { not: null }, endAt: { gt: new Date() } } });
+    if (coming >= MOST_COMING_APPOINTMENTS) throw new PanelRefusedError(409, 'TOO_MANY');
     if (block || booked) throw new PanelRefusedError(409, 'TIME_TAKEN');
     return tx.staffSlotBlock.create({
       data: { staffId, workspaceId, startAt: start, endAt: end, reason: job, workspaceCustomerId: customer.id }, select: { id: true },
@@ -137,8 +153,9 @@ export async function addAppointment(workspaceId: string, staffId: string, { cus
   });
 }
 
-export async function removeAppointment(workspaceId: string, id: string): Promise<void> {
-  const { count } = await prisma.staffSlotBlock.deleteMany({ where: { id, workspaceId, workspaceCustomerId: { not: null } } });
+/** Staff remove their own appointments; an owner or admin (`staffId` null) every one. */
+export async function removeAppointment(workspaceId: string, id: string, staffId: string | null): Promise<void> {
+  const { count } = await prisma.staffSlotBlock.deleteMany({ where: { id, workspaceId, workspaceCustomerId: { not: null }, ...(staffId ? { staffId } : {}) } });
   if (count === 0) throw new PanelRefusedError(404, 'NOT_FOUND');
 }
 

@@ -9,6 +9,7 @@ import { MatchAttemptStatus, OrderStatus, QuoteStatus } from '@prisma/client';
 const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn(), count: vi.fn() },
   company: { count: vi.fn(), findUniqueOrThrow: vi.fn() },
+  staffSlotBlock: { findFirst: vi.fn(async (): Promise<{ id: string } | null> => null) },
   order: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
   providerServicePackage: { findFirst: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), count: vi.fn() },
   serviceCatalog: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },

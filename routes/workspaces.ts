@@ -28,6 +28,7 @@
  */
 import { Router, Response } from 'express';
 import { BookingMode, MatchAttemptStatus, OrderStatus, Prisma } from '@prisma/client';
+import { invoiceTooLarge } from '../lib/invoiceLimits.js';
 import prisma from '../lib/db.js';
 import { publish } from '../lib/bus.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
@@ -2392,6 +2393,7 @@ router.get('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
         where,
         include: {
           customer: { select: { id: true, displayName: true, email: true } },
+          workspaceCustomer: { select: { id: true, name: true, email: true } },
           order: { select: { id: true, status: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -2429,6 +2431,7 @@ router.post('/:id/crm/invoices', async (req: AuthRequest, res: Response) => {
     if (!customerId || !lineItems || subtotal === undefined || total === undefined) {
       return res.status(400).json({ error: 'customerId, lineItems, subtotal, and total are required' });
     }
+    if (invoiceTooLarge(lineItems, notes)) return res.status(400).json({ error: 'The invoice is too long' });
     // Only this workspace's own customers and orders can be invoiced.
     await assertInvoiceTargetsInWorkspace(req.params.id, customerId, orderId);
 
@@ -2479,6 +2482,7 @@ router.put('/:id/crm/invoices/:invoiceId', async (req: AuthRequest, res: Respons
       notes?: string;
     };
 
+    if (invoiceTooLarge(lineItems, notes)) return res.status(400).json({ error: 'The invoice is too long' });
     const invoice = await prisma.invoice.update({
       where: { id: req.params.invoiceId },
       data: {

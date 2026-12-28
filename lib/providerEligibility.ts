@@ -28,7 +28,7 @@ export const PROVIDER_NOT_ELIGIBLE_RESPONSE = {
 const ELIGIBLE_WORKSPACE = { kycStatus: 'verified' } satisfies Prisma.CompanyWhereInput;
 const ELIGIBLE_PROVIDER = { isVerified: true, status: 'active' } satisfies Prisma.UserWhereInput;
 
-type BookablePackage = { maxDailyBookings: number; finalPrice: number; currency: string };
+type BookablePackage = { maxDailyBookings: number; durationMinutes: number | null; finalPrice: number; currency: string };
 
 /**
  * A suspension or a change of the package at the same moment is saved before this check
@@ -59,7 +59,7 @@ export async function requireBookablePackage(
       workspace: ELIGIBLE_WORKSPACE,
       provider: ELIGIBLE_PROVIDER,
     },
-    select: { maxDailyBookings: true, finalPrice: true, currency: true },
+    select: { maxDailyBookings: true, durationMinutes: true, finalPrice: true, currency: true },
   });
   if (!pkg) throw new ProviderNotEligibleError();
   return pkg;

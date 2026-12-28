@@ -40,6 +40,15 @@ export function deviceLanguage(wanted: readonly string[] = navigator.languages ?
 const ZONE = 'America/Toronto'
 const dayKey = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: ZONE })
 
+/** How far the clock of the neighbourhood is from UTC at a moment. */
+const zoneOffset = (ms: number) => Date.parse(`${new Date(ms).toLocaleString('sv-SE', { timeZone: ZONE }).replace(' ', 'T')}Z`) - Math.floor(ms / 1000) * 1000
+
+/** The moment of a time typed as `2027-01-05T10:00`, on the clock of the neighbourhood wherever the phone is. */
+export function neighbourhoodTime(typed: string): Date {
+  const asUtc = Date.parse(`${typed}Z`)
+  return Number.isNaN(asUtc) ? new Date(NaN) : new Date(asUtc - zoneOffset(asUtc - zoneOffset(asUtc)))
+}
+
 /** Words, numbers and times of one language. Times are those of the neighbourhood, wherever the phone is. */
 export function speak(language: Language) {
   const { locale, dir, words } = LANGUAGES[language]

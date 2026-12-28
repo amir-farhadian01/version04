@@ -103,7 +103,7 @@ it('writes an appointment for the chosen customer and explains a busy time', asy
   fireEvent.change(screen.getByLabelText('Day and time'), { target: { value: '2027-01-05T10:00' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('You are busy at that time.')
-  expect(api.post).toHaveBeenCalledWith('/workspace/w1/panel/appointments', { customerId: 'c1', job: 'Tap', startAt: new Date('2027-01-05T10:00').toISOString(), minutes: 60 })
+  expect(api.post).toHaveBeenCalledWith('/workspace/w1/panel/appointments', { customerId: 'c1', job: 'Tap', startAt: '2027-01-05T15:00:00.000Z', minutes: 60 })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByRole('button', { name: 'Add an appointment' })).toBeInTheDocument()
 })

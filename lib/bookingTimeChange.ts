@@ -172,9 +172,9 @@ async function moveBooking(tx: Prisma.TransactionClient, order: TimeChangeOrder,
   if (order.matchedProviderId) {
     // Also for a package that is no longer offered: this booking stays valid.
     const pkg = order.matchedPackageId
-      ? await tx.providerServicePackage.findUnique({ where: { id: order.matchedPackageId }, select: { maxDailyBookings: true } })
+      ? await tx.providerServicePackage.findUnique({ where: { id: order.matchedPackageId }, select: { maxDailyBookings: true, durationMinutes: true } })
       : null;
-    await assertProviderHasRoom(tx, moved, order.matchedProviderId, pkg?.maxDailyBookings);
+    await assertProviderHasRoom(tx, moved, order.matchedProviderId, pkg);
   }
   await tx.jobRecord.updateMany({ where: { orderId: order.id }, data: { scheduledStartAt: startAt } });
 

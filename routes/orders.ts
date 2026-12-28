@@ -65,6 +65,7 @@ import {
 import {
   assertProviderHasRoom,
   CAPACITY_EXCEEDED_RESPONSE,
+  hasOwnAppointment,
   lockProviderCalendar,
   ProviderCapacityExceededError,
 } from '../lib/bookingCapacity.js';
@@ -952,6 +953,7 @@ router.post('/walk-in', async (req: AuthRequest, res: Response) => {
         },
       });
       if (dailyCount >= providerPackage.maxDailyBookings) return null;
+      if (await hasOwnAppointment(tx, providerId, scheduledAt, currentPackage.durationMinutes)) return null;
 
       const order = await tx.order.create({
         data: {
@@ -1024,7 +1026,7 @@ router.post('/walk-in', async (req: AuthRequest, res: Response) => {
     if (!result) {
       return res.status(409).json({
         code: 'CAPACITY_EXCEEDED',
-        message: 'Provider has reached their maximum daily bookings for today.',
+        message: 'This business has no room for a walk-in now.',
       });
     }
 
@@ -2538,7 +2540,7 @@ router.post('/:id/select-provider', async (req: AuthRequest, res: Response) => {
       await lockProviderCalendar(tx, order, chosen.providerId);
       // Checked for every order: the business may have lost eligibility since it was invited.
       const currentPackage = await requireBookablePackage(tx, chosen);
-      await assertProviderHasRoom(tx, order, chosen.providerId, currentPackage.maxDailyBookings);
+      await assertProviderHasRoom(tx, order, chosen.providerId, currentPackage);
 
       const claimed = await tx.order.updateMany({
         where: {
@@ -2683,7 +2685,7 @@ router.post('/:id/confirm-booking', async (req: AuthRequest, res: Response) => {
       const pkg = await assertBookingPartyEligible(tx, {
         packageId, providerId: order.matchedProviderId, workspaceId: order.matchedWorkspaceId,
       });
-      await assertProviderHasRoom(tx, order, order.matchedProviderId!, pkg?.maxDailyBookings);
+      await assertProviderHasRoom(tx, order, order.matchedProviderId!, pkg);
       if (pkg) await tx.order.update({ where: { id }, data: agreeOnPrice(pkg, req.body) });
       await scheduleJob(tx, order);
       await tx.auditLog.create({
