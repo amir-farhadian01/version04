@@ -27,7 +27,7 @@ beforeEach(() => {
   useUiStore.setState({ language: 'en' })
   answers = {
     '/workspace/w1/panel': { data: { name: 'Yonge Plumbing', next: null, unpaid: { count: 1, cents: 10283 }, requests: 2 } },
-    '/workspace/w1/panel/customers': { data: { customers: [own, booked], total: 2 } },
+    '/workspace/w1/panel/customers': { data: { customers: [own, booked], total: 2, canRemove: true } },
     '/workspace/w1/panel/calendar': { data: [] },
     '/workspace/w1/panel/prices': { data: { rate: 0.1, prices: [{ id: 'p1', name: 'Tap repair', service: 'Plumbing', price: 150, active: true, fee: 15, share: 135 }] } },
     '/workspace/w1/invoices': { data: [invoice], total: 1, pageSize: 20 },

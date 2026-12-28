@@ -111,7 +111,7 @@ export const en = {
   'biz.moreCustomers': 'There are more. Search to find them.',
   'biz.fromApp': 'From the app',
   'biz.orders': 'Bookings',
-  'biz.removeSure': 'Remove {name} from your list? Invoices and appointments stay.',
+  'biz.removeSure': 'Remove {name}? Their details and coming appointments are deleted and cannot be brought back. Invoices stay.',
   'biz.customerFirst': 'Add a customer first.',
   'biz.addTime': 'Add an appointment',
   'biz.customer': 'Customer',

@@ -90,9 +90,13 @@ describePostgres('The simple business panel (PostgreSQL, opt-in disposable targe
     expect(await prisma.workspaceCustomer.findUnique({ where: { id: theirs } })).toMatchObject({ name: `Their customer ${suffix}`, archivedAt: null });
 
     await request(app).get(`/api/workspace/${business.owner}/panel/customers`).expect(401);
-    // Removed without an invoice: nothing about the person stays.
+    // Removed without an invoice: nothing about the person stays, nor a coming appointment.
+    await as('owner', 'post', '/panel/appointments', { customerId: id, job: 'x', startAt: at(5), minutes: 30 }).expect(201);
+    await as('staff', 'delete', `/panel/customers/${id}`).expect(403);
+    expect((await as('staff', 'get', '/panel/customers')).body.data.canRemove).toBe(false);
     await as('owner', 'delete', `/panel/customers/${id}`).expect(200);
     expect(await prisma.workspaceCustomer.findUnique({ where: { id } })).toMatchObject({ name: '—', phone: null, email: null, address: null, note: null });
+    expect(await prisma.staffSlotBlock.count({ where: { workspaceCustomerId: id } })).toBe(0);
     await as('owner', 'post', '/panel/customers', { name: '  ' }).expect(400);
     await as('owner', 'post', '/panel/customers', { name: 'x', email: 'no' }).expect(400);
   });
@@ -118,11 +122,18 @@ describePostgres('The simple business panel (PostgreSQL, opt-in disposable targe
     await book('2031-05-05T09:30:00.000Z', 30);
     await book(at(17));
 
+    const walkIn = await order(at(7));
+    await prisma.order.update({ where: { id: walkIn.id }, data: { scheduleFlexibility: 'asap', entryPoint: 'direct' } });
+    await time('2031-05-05T07:15:00.000Z').expect(409);
+    await prisma.order.delete({ where: { id: walkIn.id } });
+
     await order(at(18), 'matched');
     const list = async () => (await as('owner', 'get', `/panel/calendar?from=${at(0)}&to=${at(23)}`).expect(200)).body.data as { id: string; from: string; job: string; customer: string }[];
     // A match that still waits for the customer is not an appointment.
     expect((await list()).map(({ from }) => from)).toEqual(['own', 'own', 'app', 'own', 'own']);
     await as('other', 'delete', `/panel/appointments/${id}`, undefined, 'other').expect(404);
+    const theirs = (await as('staff', 'post', '/panel/appointments', { customerId, job: 'Mine', startAt: at(21), minutes: 30 }).expect(201)).body.data.id;
+    await as('staff', 'delete', `/panel/appointments/${theirs}`).expect(200);
     // Staff see the calendar, but remove only what they wrote themselves.
     await as('staff', 'delete', `/panel/appointments/${id}`).expect(404);
     await as('owner', 'delete', `/panel/appointments/${id}`).expect(200);

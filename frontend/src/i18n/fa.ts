@@ -171,7 +171,7 @@ export const fa: Words = {
   'biz.moreCustomers': 'بیشتر از این هم هست. جستجو کنید.',
   'biz.fromApp': 'از اپ',
   'biz.orders': 'رزروها',
-  'biz.removeSure': '{name} از فهرست حذف شود؟ فاکتورها و وقت‌ها می‌مانند.',
+  'biz.removeSure': '{name} حذف شود؟ مشخصات و وقت‌های آینده او برای همیشه پاک می‌شود. فاکتورها می‌مانند.',
   'biz.customerFirst': 'اول یک مشتری اضافه کنید.',
   'biz.addTime': 'گذاشتن وقت',
   'biz.customer': 'مشتری',

@@ -5,7 +5,7 @@ import api from '../lib/api'
 export type From = 'own' | 'app'
 export interface CustomerFields { name: string; phone: string | null; email: string | null; address: string | null; note: string | null }
 export interface PanelCustomer extends CustomerFields { id: string; from: From }
-export interface Appointment { id: string; from: From; startAt: string; endAt: string | null; job: string; customer: string; phone: string | null; address: string | null }
+export interface Appointment { id: string; from: From; startAt: string; endAt: string | null; job: string; customer: string; phone: string | null; address: string | null; canRemove: boolean }
 export interface PanelHome { name: string; next: Appointment | null; unpaid: { count: number; cents: number }; requests: number }
 export interface PanelPrice { id: string; name: string; service: string; price: number; active: boolean; fee: number; share: number }
 export type InvoiceStatus = 'DRAFT' | 'SENT' | 'PAID' | 'OVERDUE' | 'CANCELLED'

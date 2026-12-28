@@ -3,14 +3,14 @@ import type { z } from 'zod';
 import { authenticate, type AuthRequest } from '../lib/auth.middleware.js';
 import {
   addAppointment, addOwnCustomer, appointmentSchema, calendarRangeSchema, changeOwnCustomer, ownCustomerSchema, panelCalendar, panelCustomers,
-  panelHome, panelPrices, PanelRefusedError, removeAppointment, removeOwnCustomer,
+  panelHome, panelPrices, PanelRefusedError, removeAppointment, removeOwnCustomer, type Viewer,
 } from '../lib/businessPanel.js';
-import { assertWorkspaceCrmAccess, WorkspaceAccessError, type WorkspaceMemberRole } from '../lib/workspaceAccess.js';
+import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 
 /** /api/workspace/:workspaceId/panel: for the owner and the business-side members only. */
 const router = Router();
 
-type Answer = (workspaceId: string, req: AuthRequest, role: WorkspaceMemberRole) => Promise<unknown>;
+type Answer = (workspaceId: string, req: AuthRequest, viewer: Viewer) => Promise<unknown>;
 
 class InputError extends Error {
   constructor(readonly fields: unknown) { super('VALIDATION_ERROR'); }
@@ -26,7 +26,7 @@ const answer = (work: Answer, status = 200) => async (req: AuthRequest, res: Res
   try {
     const { workspaceId } = req.params;
     const { role } = await assertWorkspaceCrmAccess(req.user!.userId, workspaceId);
-    res.status(status).json({ data: (await work(workspaceId, req, role)) ?? null });
+    res.status(status).json({ data: (await work(workspaceId, req, { userId: req.user!.userId, manages: role === 'owner' || role === 'admin' })) ?? null });
   } catch (error) {
     if (error instanceof WorkspaceAccessError) return res.status(error.statusCode).json({ code: 'FORBIDDEN', message: 'This business is not yours.' });
     if (error instanceof InputError) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Check what you wrote.', fields: error.fields });
@@ -38,21 +38,23 @@ const answer = (work: Answer, status = 200) => async (req: AuthRequest, res: Res
 };
 
 const base = '/:workspaceId/panel';
-router.get(base, authenticate, answer((workspaceId) => panelHome(workspaceId)));
+router.get(base, authenticate, answer((workspaceId, _req, viewer) => panelHome(workspaceId, viewer)));
 router.get(`${base}/prices`, authenticate, answer((workspaceId) => panelPrices(workspaceId)));
 
-router.get(`${base}/customers`, authenticate, answer((workspaceId, req) =>
-  panelCustomers(workspaceId, typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '')));
+router.get(`${base}/customers`, authenticate, answer((workspaceId, req, viewer) =>
+  panelCustomers(workspaceId, typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '', viewer.manages)));
 router.post(`${base}/customers`, authenticate, answer((workspaceId, req) => addOwnCustomer(workspaceId, read(ownCustomerSchema, req.body)), 201));
 router.put(`${base}/customers/:id`, authenticate, answer((workspaceId, req) => changeOwnCustomer(workspaceId, req.params.id, read(ownCustomerSchema, req.body))));
-router.delete(`${base}/customers/:id`, authenticate, answer((workspaceId, req) => removeOwnCustomer(workspaceId, req.params.id)));
+router.delete(`${base}/customers/:id`, authenticate, answer((workspaceId, req, viewer) => {
+  if (!viewer.manages) throw new WorkspaceAccessError(403, 'Only an owner or admin removes a customer');
+  return removeOwnCustomer(workspaceId, req.params.id);
+}));
 
-router.get(`${base}/calendar`, authenticate, answer((workspaceId, req) => {
+router.get(`${base}/calendar`, authenticate, answer((workspaceId, req, viewer) => {
   const { from, to } = read(calendarRangeSchema, req.query);
-  return panelCalendar(workspaceId, new Date(from), new Date(to));
+  return panelCalendar(workspaceId, new Date(from), new Date(to), viewer);
 }));
 router.post(`${base}/appointments`, authenticate, answer((workspaceId, req) => addAppointment(workspaceId, req.user!.userId, read(appointmentSchema, req.body)), 201));
-router.delete(`${base}/appointments/:id`, authenticate, answer((workspaceId, req, role) =>
-  removeAppointment(workspaceId, req.params.id, role === 'owner' || role === 'admin' ? null : req.user!.userId)));
+router.delete(`${base}/appointments/:id`, authenticate, answer((workspaceId, req, viewer) => removeAppointment(workspaceId, req.params.id, viewer)));
 
 export default router;

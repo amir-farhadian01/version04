@@ -171,7 +171,7 @@ export const hi: Words = {
   'biz.moreCustomers': 'और भी हैं। ढूँढने के लिए खोजें।',
   'biz.fromApp': 'ऐप से',
   'biz.orders': 'बुकिंग',
-  'biz.removeSure': '{name} को सूची से हटाएँ? बिल और अपॉइंटमेंट बने रहेंगे।',
+  'biz.removeSure': '{name} को हटाएँ? उनकी जानकारी और आने वाली अपॉइंटमेंट हमेशा के लिए मिट जाएँगी। बिल बने रहेंगे।',
   'biz.customerFirst': 'पहले एक ग्राहक जोड़ें।',
   'biz.addTime': 'अपॉइंटमेंट जोड़ें',
   'biz.customer': 'ग्राहक',

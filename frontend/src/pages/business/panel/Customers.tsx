@@ -37,7 +37,7 @@ function CustomerForm({ customer, onDone }: { customer?: PanelCustomer; onDone: 
   )
 }
 
-function CustomerCard({ customer }: { customer: PanelCustomer }) {
+function CustomerCard({ customer, canRemove }: { customer: PanelCustomer; canRemove: boolean }) {
   const business = useBusiness()
   const { t } = useLanguage()
   const [open, setOpen] = useState<'no' | 'more' | 'edit'>('no')
@@ -62,7 +62,7 @@ function CustomerCard({ customer }: { customer: PanelCustomer }) {
             {own
               ? <button type="button" onClick={() => setOpen('edit')} className={SMALL_BUTTON}>{t('biz.edit')}</button>
               : <Link to={`/business/${business}/clients/${customer.id}`} className={SMALL_BUTTON}>{t('biz.orders')}</Link>}
-            {own && <SureButton label={t('biz.remove')} question={t('biz.removeSure', { name: customer.name })} disabled={remove.isPending}
+            {own && canRemove && <SureButton label={t('biz.remove')} question={t('biz.removeSure', { name: customer.name })} disabled={remove.isPending}
               onSure={() => remove.mutate({ method: 'delete', url: panelUrl.customers(business, customer.id) })} />}
           </div>
           <Problem>{remove.isError && t('biz.failed')}</Problem>
@@ -78,14 +78,14 @@ export default function PanelCustomers() {
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
   const wanted = useDeferredValue(search.trim())
-  const list = usePanel<{ customers: PanelCustomer[]; total: number }>(business, '/customers', { search: wanted })
+  const list = usePanel<{ customers: PanelCustomer[]; total: number; canRemove: boolean }>(business, '/customers', { search: wanted })
   return (
     <PanelPage title={t('biz.customers')} back={`/business/${business}`}>
       {adding ? <CustomerForm onDone={() => setAdding(false)} /> : <button type="button" onClick={() => setAdding(true)} className={`mb-5 ${MAIN_BUTTON}`}><Plus size={24} aria-hidden="true" />{t('biz.addCustomer')}</button>}
       <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label={t('biz.search')} placeholder={t('biz.search')} dir={search ? 'auto' : dir} maxLength={100} className={FIELD} />
       {!list.data ? <PanelWait of={list} /> : list.data.customers.length === 0
         ? <p className="py-6 text-lg text-nh-text-secondary">{t(wanted ? 'biz.notFound' : 'biz.noCustomers')}</p>
-        : <ul className="m-0 mt-2 list-none p-0">{list.data.customers.map((customer) => <CustomerCard key={`${customer.from}${customer.id}`} customer={customer} />)}</ul>}
+        : <ul className="m-0 mt-2 list-none p-0">{list.data.customers.map((customer) => <CustomerCard key={`${customer.from}${customer.id}`} customer={customer} canRemove={list.data.canRemove} />)}</ul>}
       {list.data && list.data.total > list.data.customers.length && <p className="py-3 text-base text-nh-text-secondary">{t('biz.moreCustomers')}</p>}
     </PanelPage>
   )

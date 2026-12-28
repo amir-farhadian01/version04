@@ -171,7 +171,7 @@ export const zhHant: Words = {
   'biz.moreCustomers': '還有更多，請搜尋查找。',
   'biz.fromApp': '來自應用程式',
   'biz.orders': '預訂',
-  'biz.removeSure': '從清單中移除 {name}？發票和預約會保留。',
+  'biz.removeSure': '移除 {name}？其資料和今後的預約將被刪除，無法復原。發票會保留。',
   'biz.customerFirst': '請先新增客戶。',
   'biz.addTime': '新增預約',
   'biz.customer': '客戶',

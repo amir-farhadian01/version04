@@ -593,7 +593,7 @@ async function generateStandaloneInvoicePdf(invoice: Record<string, unknown>): P
   }
 
   // Footer
-  y = doc.page.height - 60;
+  y = doc.page.height - 72;
   doc.rect(margin, y - 10, 495, 0.5).fill('#e2e8f0');
   doc.font('Helvetica').fontSize(9).fillColor('#718096');
   doc.text('Thank you for your business!', margin, y, { width: 495, align: 'center' });

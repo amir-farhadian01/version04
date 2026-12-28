@@ -737,7 +737,7 @@ describe('POST /orders/walk-in', () => {
 
     expect(result.status).toBe(409);
     expect(result.body.code).toBe('CAPACITY_EXCEEDED');
-    expect(result.body.message).toContain('maximum daily bookings');
+    expect(result.body.message).toContain('no room for a walk-in');
   });
 
   it('should return 401 when unauthenticated (no userId)', async () => {

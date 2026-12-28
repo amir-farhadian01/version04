@@ -24,7 +24,7 @@ export function AppointmentRow({ appointment, withDay = false }: { appointment: 
       {!withDay && <div className="mt-2">
         {appointment.from === 'app'
           ? <Link to={`/orders/${appointment.id}`} className={SMALL_BUTTON}>{t('biz.openBooking')}</Link>
-          : <SureButton label={t('biz.remove')} question={t('biz.removeTimeSure')} disabled={remove.isPending} onSure={() => remove.mutate({ method: 'delete', url: panelUrl.appointments(business, appointment.id) })} />}
+          : appointment.canRemove && <SureButton label={t('biz.remove')} question={t('biz.removeTimeSure')} disabled={remove.isPending} onSure={() => remove.mutate({ method: 'delete', url: panelUrl.appointments(business, appointment.id) })} />}
         <Problem>{remove.isError && t('biz.failed')}</Problem>
       </div>}
     </li>

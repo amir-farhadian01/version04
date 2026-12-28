@@ -1,4 +1,4 @@
-import { InvoiceStatus, MatchAttemptStatus, OrderStatus, type Prisma } from '@prisma/client';
+import { InvoiceStatus, MatchAttemptStatus, OrderEntryPoint, OrderStatus, type Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { FIRST_JOB_RATE, splitPrice } from './appFee.js';
 import { lockProviderCalendar, USUAL_MINUTES } from './bookingCapacity.js';
@@ -49,7 +49,7 @@ const OWN_FIELDS = { id: true, name: true, phone: true, email: true, address: tr
 const APP_FIELDS = { id: true, displayName: true, firstName: true, lastName: true, phone: true, email: true, address: true } as const;
 
 /** Customers added by hand and customers who booked in the app, by name. */
-export async function panelCustomers(workspaceId: string, search: string) {
+export async function panelCustomers(workspaceId: string, search: string, canRemove: boolean) {
   const text = { contains: search, mode: 'insensitive' } as const;
   const ownWhere: Prisma.WorkspaceCustomerWhereInput = {
     workspaceId, archivedAt: null, ...(search ? { OR: [{ name: text }, { phone: text }, { email: text }] } : {}),
@@ -69,7 +69,7 @@ export async function panelCustomers(workspaceId: string, search: string) {
       id: user.id, name: customerNameForBusiness(user, true), phone: user.phone, email: user.email, address: null, note: null, from: 'app' as const,
     })),
   ].sort((a, b) => a.name.localeCompare(b.name));
-  return { customers, total: ownTotal + appTotal };
+  return { customers, total: ownTotal + appTotal, canRemove };
 }
 
 export async function addOwnCustomer(workspaceId: string, customer: OwnCustomer) {
@@ -77,15 +77,14 @@ export async function addOwnCustomer(workspaceId: string, customer: OwnCustomer)
   return prisma.workspaceCustomer.create({ data: { workspaceId, ...customer }, select: OWN_FIELDS });
 }
 
-/** Takes the customer off the list and erases their details, except what an invoice or a coming appointment still needs. */
+/** Takes the customer off the list, with their coming appointments, and erases their details, except what an invoice still needs. */
 export async function removeOwnCustomer(workspaceId: string, id: string): Promise<void> {
-  const needed = { OR: [{ invoices: { some: {} } }, { appointments: { some: { endAt: { gt: new Date() } } } }] };
-  const own = { id, workspaceId, archivedAt: null };
   await prisma.$transaction(async (tx) => {
-    const kept = await tx.workspaceCustomer.updateMany({ where: { ...own, ...needed }, data: { archivedAt: new Date(), note: null } });
-    if (kept.count > 0) return;
-    const erased = await tx.workspaceCustomer.updateMany({ where: own, data: { archivedAt: new Date(), name: '—', phone: null, email: null, address: null, note: null } });
-    if (erased.count === 0) throw new PanelRefusedError(404, 'NOT_FOUND');
+    const invoiced = await tx.invoice.count({ where: { workspaceId, workspaceCustomerId: id } });
+    const erased = invoiced > 0 ? { note: null } : { name: '—', phone: null, email: null, address: null, note: null };
+    const { count } = await tx.workspaceCustomer.updateMany({ where: { id, workspaceId, archivedAt: null }, data: { ...erased, archivedAt: new Date() } });
+    if (count === 0) throw new PanelRefusedError(404, 'NOT_FOUND');
+    await tx.staffSlotBlock.deleteMany({ where: { workspaceId, workspaceCustomerId: id, endAt: { gt: new Date() } } });
   });
 }
 
@@ -94,12 +93,15 @@ export async function changeOwnCustomer(workspaceId: string, id: string, data: O
   if (count === 0) throw new PanelRefusedError(404, 'NOT_FOUND');
 }
 
+/** Who looks: the owner and admins manage everything, staff what they wrote themselves. */
+export interface Viewer { userId: string; manages: boolean }
+
 /** Appointments made by hand and confirmed app bookings with a time, by time. */
-export async function panelCalendar(workspaceId: string, from: Date, to: Date) {
+export async function panelCalendar(workspaceId: string, from: Date, to: Date, viewer: Viewer) {
   const [blocks, orders] = await Promise.all([
     prisma.staffSlotBlock.findMany({
       where: { workspaceId, workspaceCustomerId: { not: null }, startAt: { gte: from, lt: to } },
-      select: { id: true, startAt: true, endAt: true, reason: true, workspaceCustomer: { select: { name: true, phone: true, address: true } } },
+      select: { id: true, staffId: true, startAt: true, endAt: true, reason: true, workspaceCustomer: { select: { name: true, phone: true, address: true } } },
       orderBy: { startAt: 'asc' },
       take: LONGEST_LIST,
     }),
@@ -115,12 +117,12 @@ export async function panelCalendar(workspaceId: string, from: Date, to: Date) {
     }),
   ]);
   return [
-    ...blocks.map(({ id, startAt, endAt, reason, workspaceCustomer }) => ({
-      id, from: 'own' as const, startAt, endAt, job: reason ?? '', customer: workspaceCustomer!.name, phone: workspaceCustomer!.phone, address: workspaceCustomer!.address,
+    ...blocks.map(({ id, staffId, startAt, endAt, reason, workspaceCustomer }) => ({
+      id, from: 'own' as const, startAt, endAt, job: reason ?? '', customer: workspaceCustomer!.name, phone: workspaceCustomer!.phone, address: workspaceCustomer!.address, canRemove: viewer.manages || staffId === viewer.userId,
     })),
     ...orders.map((order) => ({
       id: order.id, from: 'app' as const, startAt: order.scheduledAt!, endAt: null, job: order.matchedPackage?.name ?? order.serviceCatalog.name,
-      customer: customerNameForBusiness(order.customer, true), phone: order.customer.phone, address: order.address,
+      customer: customerNameForBusiness(order.customer, true), phone: order.customer.phone, address: order.address, canRemove: false,
     })),
   ].sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
 }
@@ -138,7 +140,8 @@ export async function addAppointment(workspaceId: string, staffId: string, { cus
     const block = await tx.staffSlotBlock.findFirst({ where: { staffId, startAt: { lt: end }, endAt: { gt: start } }, select: { id: true } });
     const orders = await tx.order.findMany({
       where: {
-        matchedProviderId: staffId, scheduleFlexibility: 'specific', scheduledAt: { gt: new Date(start.getTime() - DAY), lt: end },
+        // A walk-in has no fixed time, but takes the time from when it was made.
+        matchedProviderId: staffId, OR: [{ scheduleFlexibility: 'specific' }, { scheduleFlexibility: 'asap', entryPoint: OrderEntryPoint.direct }], scheduledAt: { gt: new Date(start.getTime() - DAY), lt: end },
         status: { in: [OrderStatus.contracted, OrderStatus.paid, OrderStatus.in_progress] },
       },
       select: { scheduledAt: true, matchedPackage: { select: { durationMinutes: true } } },
@@ -153,9 +156,8 @@ export async function addAppointment(workspaceId: string, staffId: string, { cus
   });
 }
 
-/** Staff remove their own appointments; an owner or admin (`staffId` null) every one. */
-export async function removeAppointment(workspaceId: string, id: string, staffId: string | null): Promise<void> {
-  const { count } = await prisma.staffSlotBlock.deleteMany({ where: { id, workspaceId, workspaceCustomerId: { not: null }, ...(staffId ? { staffId } : {}) } });
+export async function removeAppointment(workspaceId: string, id: string, viewer: Viewer): Promise<void> {
+  const { count } = await prisma.staffSlotBlock.deleteMany({ where: { id, workspaceId, workspaceCustomerId: { not: null }, ...(viewer.manages ? {} : { staffId: viewer.userId }) } });
   if (count === 0) throw new PanelRefusedError(404, 'NOT_FOUND');
 }
 
@@ -171,11 +173,11 @@ export async function panelPrices(workspaceId: string) {
   };
 }
 
-export async function panelHome(workspaceId: string) {
+export async function panelHome(workspaceId: string, viewer: Viewer) {
   const now = new Date();
   const [company, calendar, unpaid, requests] = await Promise.all([
     prisma.company.findUniqueOrThrow({ where: { id: workspaceId }, select: { name: true } }),
-    panelCalendar(workspaceId, now, new Date(now.getTime() + 7 * DAY)),
+    panelCalendar(workspaceId, now, new Date(now.getTime() + 7 * DAY), viewer),
     prisma.invoice.aggregate({ where: { workspaceId, archivedAt: null, status: { in: [InvoiceStatus.SENT, InvoiceStatus.OVERDUE] } }, _count: true, _sum: { total: true } }),
     prisma.offerMatchAttempt.count({ where: { workspaceId, status: MatchAttemptStatus.invited, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } }),
   ]);
