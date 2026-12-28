@@ -24,7 +24,7 @@ it('keeps the link of the confirmation email through the sign-in', async () => {
 it('opens the confirmation page for somebody who is signed in', async () => {
   useAuthStore.setState({ token: 'synthetic', user: { id: 'u1', email: 'person@example.invalid', roles: ['customer'] } as never })
   await visit('/verify-email?token=synthetic')
-  expect(await screen.findByText(/signed in as person@example\.invalid/)).toBeTruthy()
+  expect(await screen.findByText('person@example.invalid')).toBeTruthy()
 })
 
 it('leads an old link of a service to its request form', async () => {

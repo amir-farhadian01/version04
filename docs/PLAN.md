@@ -218,3 +218,9 @@ Left out: the search in `lib/matching/` still offers a business that is busy wit
 
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.
+
+## 38. صفحه‌های ورود و سفارش به هفت زبان — IN PROGRESS
+Who: `web`, then `reviewer` and `security`. Same branch as tasks 34 to 37.
+Done: sign in, sign up, forgotten and new password, confirm email, each with a language choice on the page and right to left for Urdu and Persian. Answers of the server become words by their `code` (`frontend/src/lib/authErrorWord.ts`); an unknown answer gets a general sentence, never the English text of the server.
+Next: the order pages (form, list, detail), then the public page of a business.
+Left out: the terms and privacy pages and the emails are still English.

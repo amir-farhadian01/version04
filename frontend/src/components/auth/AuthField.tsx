@@ -1,5 +1,6 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
+import { useLanguage } from '../../i18n'
 
 interface AuthFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> {
   label: string
@@ -51,14 +52,15 @@ export function passwordScore(password: string): number {
 }
 
 const STRENGTH = [
-  { label: 'Too short', color: 'bg-nh-danger' },
-  { label: 'Okay', color: 'bg-nh-warning' },
-  { label: 'Good', color: 'bg-nh-warning' },
-  { label: 'Strong', color: 'bg-nh-success' },
-  { label: 'Very strong', color: 'bg-nh-success' },
-]
+  { label: 'auth.strength0', color: 'bg-nh-danger' },
+  { label: 'auth.strength1', color: 'bg-nh-warning' },
+  { label: 'auth.strength2', color: 'bg-nh-warning' },
+  { label: 'auth.strength3', color: 'bg-nh-success' },
+  { label: 'auth.strength4', color: 'bg-nh-success' },
+] as const
 
 export function PasswordField({ showStrength = false, ...props }: Omit<AuthFieldProps, 'type' | 'trailing'> & { showStrength?: boolean }) {
+  const { t } = useLanguage()
   const [visible, setVisible] = useState(false)
   const value = typeof props.value === 'string' ? props.value : ''
   const score = passwordScore(value)
@@ -67,12 +69,13 @@ export function PasswordField({ showStrength = false, ...props }: Omit<AuthField
     <AuthField
       {...props}
       type={visible ? 'text' : 'password'}
+      dir={visible ? 'ltr' : undefined}
       trailing={
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="-mr-1 grid h-9 w-9 place-items-center rounded-lg text-nh-text-muted transition-colors hover:bg-nh-surface-elevated hover:text-nh-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-nh-primary"
-          aria-label={visible ? 'Hide password' : 'Show password'}
+          className="-me-1 grid h-9 w-9 place-items-center rounded-lg text-nh-text-muted transition-colors hover:bg-nh-surface-elevated hover:text-nh-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-nh-primary"
+          aria-label={t(visible ? 'auth.hide' : 'auth.show')}
           aria-pressed={visible}
         >
           {visible ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -86,7 +89,7 @@ export function PasswordField({ showStrength = false, ...props }: Omit<AuthField
                 <span key={step} className={`h-1 flex-1 rounded-full transition-colors ${score >= step ? strength.color : 'bg-nh-border-elevated'}`} />
               ))}
             </div>
-            <span className="w-20 text-right">{strength.label}</span>
+            <span className="min-w-20 text-end">{t(strength.label)}</span>
           </div>
         ) : (
           props.hint

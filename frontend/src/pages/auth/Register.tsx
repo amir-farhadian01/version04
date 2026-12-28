@@ -2,10 +2,12 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Lock, Mail, Phone, User } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore.js'
-import { apiErrorMessage } from '../../lib/apiError.js'
+import { authErrorWord } from '../../lib/authErrorWord.js'
+import { useLanguage } from '../../i18n'
 import { authPagePath, resolveRedirect, returnPath } from '../../lib/authRedirect.js'
 import { AuthShell } from '../../components/auth/AuthShell.js'
 import { AuthField, PasswordField } from '../../components/auth/AuthField.js'
+import { Say } from '../../components/auth/Say.js'
 import { FormAlert, SubmitButton } from '../../components/auth/SubmitButton.js'
 import { SocialSignIn } from '../../components/auth/SocialSignIn.js'
 
@@ -13,6 +15,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const MIN_PASSWORD = 8
 
 export default function Register() {
+  const { t, number } = useLanguage()
   const register = useAuthStore((state) => state.register)
   const navigate = useNavigate()
   const location = useLocation()
@@ -23,11 +26,11 @@ export default function Register() {
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', phone: '' })
 
-  const firstNameError = touched.firstName && !form.firstName.trim() ? 'Enter your first name.' : null
-  const lastNameError = touched.lastName && !form.lastName.trim() ? 'Enter your last name.' : null
+  const firstNameError = touched.firstName && !form.firstName.trim() ? t('auth.needFirst') : null
+  const lastNameError = touched.lastName && !form.lastName.trim() ? t('auth.needLast') : null
   const emailError = !touched.email || EMAIL_PATTERN.test(form.email.trim()) ? null
-    : form.email.trim() ? 'Enter a valid email address.' : 'Enter your email address.'
-  const passwordError = touched.password && form.password && form.password.length < MIN_PASSWORD ? `Use at least ${MIN_PASSWORD} characters.` : null
+    : form.email.trim() ? t('auth.badEmail') : t('auth.needEmail')
+  const passwordError = touched.password && form.password && form.password.length < MIN_PASSWORD ? t('auth.useAtLeast', { n: number(MIN_PASSWORD) }) : null
   const ready = form.firstName.trim() && form.lastName.trim() && EMAIL_PATTERN.test(form.email.trim()) && form.password.length >= MIN_PASSWORD
 
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value })
@@ -52,7 +55,7 @@ export default function Register() {
       await register({ ...form, firstName: form.firstName.trim(), lastName: form.lastName.trim(), email: form.email.trim(), phone: form.phone.trim() })
       goOn()
     } catch (err: unknown) {
-      setError(apiErrorMessage(err, 'Could not create your account. Please try again.'))
+      setError(t(authErrorWord(err, 'auth.registerFailed')))
     } finally {
       pending.current = false
       setLoading(false)
@@ -61,27 +64,31 @@ export default function Register() {
 
   return (
     <AuthShell
-      title="Create your account"
-      subtitle="Join your neighbours. It takes less than a minute."
-      footer={<>Already have an account? <Link to={authPagePath('login', next)} className="font-semibold text-nh-primary hover:underline">Sign in</Link></>}
+      title={t('auth.registerTitle')}
+      subtitle={t('auth.registerNote')}
+      footer={<Say text="auth.haveAccount" link={<Link to={authPagePath('login', next)} className="font-semibold text-nh-primary hover:underline">{t('nav.signIn')}</Link>} />}
     >
       <SocialSignIn mode="signup" onSignedIn={goOn} onError={setError} />
       <form onSubmit={submit} noValidate>
         <fieldset disabled={loading} className="space-y-4">
           {error && <FormAlert message={error} />}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <AuthField label="First name" icon={<User size={18} />} autoComplete="given-name" required value={form.firstName} onChange={set('firstName')} onBlur={blur('firstName')} error={firstNameError} placeholder="Sara" />
-            <AuthField label="Last name" autoComplete="family-name" required value={form.lastName} onChange={set('lastName')} onBlur={blur('lastName')} error={lastNameError} placeholder="Karimi" />
+            <AuthField label={t('auth.firstName')} icon={<User size={18} />} autoComplete="given-name" required value={form.firstName} onChange={set('firstName')} onBlur={blur('firstName')} error={firstNameError} placeholder="Sara" />
+            <AuthField label={t('auth.lastName')} autoComplete="family-name" required value={form.lastName} onChange={set('lastName')} onBlur={blur('lastName')} error={lastNameError} placeholder="Karimi" />
           </div>
-          <AuthField label="Email" icon={<Mail size={18} />} type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required
+          <AuthField label={t('auth.email')} icon={<Mail size={18} />} dir="ltr" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required
             value={form.email} onChange={set('email')} onBlur={blur('email')} error={emailError} placeholder="you@example.com" />
-          <PasswordField label="Password" icon={<Lock size={18} />} autoComplete="new-password" required showStrength
+          <PasswordField label={t('auth.password')} icon={<Lock size={18} />} autoComplete="new-password" required showStrength
             value={form.password} onChange={set('password')} onBlur={blur('password')} error={passwordError}
-            placeholder={`At least ${MIN_PASSWORD} characters`} />
-          <AuthField label="Phone (optional)" icon={<Phone size={18} />} type="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} placeholder="+1 416 555 0100" />
-          <SubmitButton loading={loading} loadingText="Creating account…">Create account</SubmitButton>
+            placeholder={t('auth.atLeast', { n: number(MIN_PASSWORD) })} />
+          <AuthField label={t('auth.phone')} icon={<Phone size={18} />} dir="ltr" type="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} placeholder="+1 416 555 0100" />
+          <SubmitButton loading={loading} loadingText={t('auth.creating')}>{t('auth.create')}</SubmitButton>
           <p className="text-center text-sm leading-relaxed text-nh-text-secondary">
-            By creating an account you agree to our <Link to="/terms" target="_blank" className="underline hover:text-nh-text">Terms</Link> and <Link to="/privacy" target="_blank" className="underline hover:text-nh-text">Privacy Policy</Link>.
+            <Say
+              text="auth.agree"
+              terms={<Link to="/terms" target="_blank" className="underline hover:text-nh-text">{t('auth.terms')}</Link>}
+              privacy={<Link to="/privacy" target="_blank" className="underline hover:text-nh-text">{t('auth.privacy')}</Link>}
+            />
           </p>
         </fieldset>
       </form>

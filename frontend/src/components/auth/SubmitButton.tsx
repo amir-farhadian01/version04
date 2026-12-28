@@ -20,7 +20,7 @@ export function SubmitButton({ loading, disabled, children, loadingText }: {
       ) : (
         <>
           {children}
-          <ArrowRight size={18} className="transition-transform group-hover:translate-x-0.5 group-disabled:translate-x-0" aria-hidden="true" />
+          <ArrowRight size={18} className="transition-transform rtl:rotate-180 group-hover:translate-x-0.5 group-disabled:translate-x-0" aria-hidden="true" />
         </>
       )}
     </button>

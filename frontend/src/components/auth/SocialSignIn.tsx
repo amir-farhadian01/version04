@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore.js'
-import { apiErrorMessage } from '../../lib/apiError.js'
+import { authErrorWord } from '../../lib/authErrorWord.js'
+import { useLanguage } from '../../i18n'
 import {
   fetchAuthProviders,
   requestAppleCredential,
@@ -41,6 +42,7 @@ export function SocialSignIn({ onSignedIn, onError, mode = 'signin' }: {
   onError: (message: string) => void
   mode?: 'signin' | 'signup'
 }) {
+  const { t } = useLanguage()
   const socialLogin = useAuthStore((state) => state.socialLogin)
   const [providers, setProviders] = useState<AuthProviders | null>(null)
   const [busy, setBusy] = useState<Provider | null>(null)
@@ -72,14 +74,14 @@ export function SocialSignIn({ onSignedIn, onError, mode = 'signin' }: {
       onSignedIn(result)
     } catch (err) {
       if (!(err instanceof SignInCancelled)) {
-        onError(apiErrorMessage(err, `${provider === 'google' ? 'Google' : 'Apple'} sign-in failed. Please try again.`))
+        onError(t(authErrorWord(err, 'auth.withFailed'), { provider: provider === 'google' ? 'Google' : 'Apple' }))
       }
     } finally {
       setBusy(null)
     }
   }
 
-  const verb = mode === 'signup' ? 'Sign up' : 'Continue'
+  const verb = mode === 'signup' ? 'auth.signUpWith' : 'auth.with'
   const base = 'relative flex h-12 w-full items-center justify-center gap-3 rounded-xl text-[15px] font-semibold transition-all active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nh-primary'
 
   return (
@@ -89,11 +91,11 @@ export function SocialSignIn({ onSignedIn, onError, mode = 'signin' }: {
           type="button"
           onClick={() => run('google')}
           disabled={!providers?.google.enabled || busy !== null}
-          title={providers?.google.enabled ? undefined : 'Google sign-in is not set up yet'}
+          title={providers?.google.enabled ? undefined : t('auth.notSetUp', { provider: 'Google' })}
           className={`${base} border border-nh-border-elevated bg-white text-[#1f1f1f] hover:bg-[#f2f2f2]`}
         >
           {busy === 'google' ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : <GoogleLogo />}
-          {verb} with Google
+          {t(verb, { provider: 'Google' })}
         </button>
       )}
       {showApple && (
@@ -101,11 +103,11 @@ export function SocialSignIn({ onSignedIn, onError, mode = 'signin' }: {
           type="button"
           onClick={() => run('apple')}
           disabled={!providers?.apple.enabled || busy !== null}
-          title={providers?.apple.enabled ? undefined : 'Apple sign-in is not set up yet'}
+          title={providers?.apple.enabled ? undefined : t('auth.notSetUp', { provider: 'Apple' })}
           className={`${base} border border-white/15 bg-black text-white hover:bg-[#111]`}
         >
           {busy === 'apple' ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : <AppleLogo />}
-          {verb} with Apple
+          {t(verb, { provider: 'Apple' })}
         </button>
       )}
       {preview && providers && (!providers.google.enabled || !providers.apple.enabled) && (
@@ -114,7 +116,7 @@ export function SocialSignIn({ onSignedIn, onError, mode = 'signin' }: {
         </p>
       )}
       <div className="flex items-center gap-4 py-2 text-[12px] font-medium uppercase tracking-wider text-nh-text-secondary">
-        <span className="h-px flex-1 bg-nh-border" /> or with email <span className="h-px flex-1 bg-nh-border" />
+        <span className="h-px flex-1 bg-nh-border" /> {t('auth.orEmail')} <span className="h-px flex-1 bg-nh-border" />
       </div>
     </div>
   )

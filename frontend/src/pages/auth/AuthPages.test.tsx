@@ -25,6 +25,8 @@ vi.mock('../../services/authProviders.js', async (importOriginal) => {
   }
 })
 
+import { useUiStore } from '../../store/uiStore.js'
+import { LANGUAGES, type Language } from '../../i18n'
 import Login from './Login.js'
 import ResetPassword from './ResetPassword.js'
 import ForgotPassword from './ForgotPassword.js'
@@ -46,7 +48,7 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => { providers.value = ON })
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); useUiStore.setState({ language: null }) })
 
 it('signs in with email and password and opens the role home', async () => {
   store.login.mockResolvedValue(undefined)
@@ -68,7 +70,7 @@ it('returns to a safe ?next path after sign-in', async () => {
 })
 
 it('shows the server error and keeps what was typed', async () => {
-  store.login.mockRejectedValue({ response: { data: { error: 'Email or password is incorrect.' } } })
+  store.login.mockRejectedValue({ response: { data: { error: 'From the server', code: 'INVALID_CREDENTIALS' } } })
   renderAt('/auth/login')
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sara@example.test' } })
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong-pass' } })
@@ -120,4 +122,23 @@ it('requires matching passwords before resetting', async () => {
   fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'new-password-1' } })
   fireEvent.click(screen.getByRole('button', { name: 'Update password' }))
   await waitFor(() => expect(post).toHaveBeenCalledWith('/auth/reset-password', { token: 'abc', newPassword: 'new-password-1' }))
+})
+
+it.each(Object.keys(LANGUAGES) as Language[])('speaks %s, also when the server refuses, and in its direction', async (language) => {
+  useUiStore.setState({ language })
+  const { words, dir } = LANGUAGES[language]
+  store.login.mockRejectedValue({ response: { data: { error: 'From the server', code: 'INVALID_CREDENTIALS' } } })
+  renderAt('/auth/login')
+  expect(screen.getByRole('heading', { level: 1 }).closest('[dir]')).toHaveAttribute('dir', dir)
+  fireEvent.change(screen.getByLabelText(words['auth.email']), { target: { value: 'sara@example.test' } })
+  fireEvent.change(screen.getByLabelText(words['auth.password']), { target: { value: 'wrong-pass' } })
+  fireEvent.click(screen.getByRole('button', { name: words['nav.signIn'] }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(words['auth.wrong'])
+  expect(screen.getByRole('link', { name: words['auth.createLink'] })).toHaveAttribute('href', '/auth/register')
+})
+
+it('changes the language on the page itself', () => {
+  renderAt('/auth/login')
+  fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fa' } })
+  expect(screen.getByRole('heading', { name: LANGUAGES.fa.words['auth.loginTitle'] })).toBeTruthy()
 })

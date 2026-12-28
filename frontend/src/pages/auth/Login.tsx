@@ -2,15 +2,18 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Lock, Mail } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore.js'
-import { apiErrorMessage } from '../../lib/apiError.js'
+import { authErrorWord } from '../../lib/authErrorWord.js'
+import { useLanguage } from '../../i18n'
 import { authPagePath, resolveRedirect, returnPath } from '../../lib/authRedirect.js'
 import { AuthShell } from '../../components/auth/AuthShell.js'
 import { AuthField, PasswordField } from '../../components/auth/AuthField.js'
+import { Say } from '../../components/auth/Say.js'
 import { FormAlert, SubmitButton } from '../../components/auth/SubmitButton.js'
 import { SocialSignIn } from '../../components/auth/SocialSignIn.js'
 
 /** Sign in with email (or username/phone) and password, Google, or Apple. */
 export default function Login() {
+  const { t } = useLanguage()
   const navigate = useNavigate()
   const location = useLocation()
   const [params] = useSearchParams()
@@ -38,7 +41,7 @@ export default function Login() {
       await login({ email: identifier.trim(), password })
       goOn()
     } catch (err: unknown) {
-      setError(apiErrorMessage(err, 'Sign-in failed. Please try again.'))
+      setError(t(authErrorWord(err, 'auth.loginFailed')))
     } finally {
       pending.current = false
       setLoading(false)
@@ -47,19 +50,20 @@ export default function Login() {
 
   return (
     <AuthShell
-      title="Welcome back"
-      subtitle="Sign in to see what’s happening around you."
-      footer={<>New to Neighborly? <Link to={authPagePath('register', next)} className="font-semibold text-nh-primary hover:underline">Create an account</Link></>}
+      title={t('auth.loginTitle')}
+      subtitle={t('auth.loginNote')}
+      footer={<Say text="auth.newHere" link={<Link to={authPagePath('register', next)} className="font-semibold text-nh-primary hover:underline">{t('auth.createLink')}</Link>} />}
     >
       <SocialSignIn onSignedIn={goOn} onError={setError} />
       <form onSubmit={submit} noValidate>
         <fieldset disabled={loading} className="space-y-4">
-          {justReset && !error && <FormAlert tone="success" message="Your password was updated. Sign in with your new password." />}
+          {justReset && !error && <FormAlert tone="success" message={t('auth.wasReset')} />}
           {error && <FormAlert message={error} />}
           <AuthField
-            label="Email"
+            label={t('auth.email')}
             icon={<Mail size={18} />}
             type="text"
+            dir="ltr"
             inputMode="email"
             autoComplete="username"
             autoCapitalize="none"
@@ -67,22 +71,22 @@ export default function Login() {
             placeholder="you@example.com"
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
-            hint="You can also use your username or phone number."
+            hint={t('auth.emailHint')}
           />
           <div>
             <PasswordField
-              label="Password"
+              label={t('auth.password')}
               icon={<Lock size={18} />}
               autoComplete="current-password"
-              placeholder="Your password"
+              placeholder={t('auth.yourPassword')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <div className="mt-2 text-right">
-              <Link to={authPagePath('forgot-password', next)} className="text-[13px] font-medium text-nh-primary hover:underline">Forgot password?</Link>
+            <div className="mt-2 text-end">
+              <Link to={authPagePath('forgot-password', next)} className="text-[13px] font-medium text-nh-primary hover:underline">{t('auth.forgot')}</Link>
             </div>
           </div>
-          <SubmitButton loading={loading} disabled={!identifier.trim() || !password} loadingText="Signing in…">Sign in</SubmitButton>
+          <SubmitButton loading={loading} disabled={!identifier.trim() || !password} loadingText={t('auth.signingIn')}>{t('nav.signIn')}</SubmitButton>
         </fieldset>
       </form>
     </AuthShell>

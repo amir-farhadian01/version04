@@ -21,9 +21,9 @@ it('registers through the existing customer contract and opens home', async () =
   expect(register).toHaveBeenCalledWith({ firstName: 'New', lastName: 'Customer', email: 'qa@example.invalid', password: 'synthetic-password', phone: '' })
 })
 it('preserves input and displays a server registration conflict', async () => {
-  register.mockRejectedValue({ response: { data: { error: 'Email already registered' } } }); setup()
+  register.mockRejectedValue({ response: { data: { error: 'From the server', code: 'EMAIL_TAKEN' } } }); setup()
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Email already registered')
+  expect(await screen.findByRole('alert')).toHaveTextContent('An account with this email already exists')
   expect(screen.getByLabelText('Email')).toHaveValue('qa@example.invalid')
 })
 it('blocks duplicate submits while registration is pending', async () => {
