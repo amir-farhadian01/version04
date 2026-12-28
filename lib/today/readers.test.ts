@@ -104,6 +104,11 @@ it('knows the weekend, also in the middle of it', () => {
   expect(weekend(Date.parse('2027-01-03T15:00:00Z'))).toEqual({ first: '2027-01-03', last: '2027-01-03' });
 });
 
+it('tells two events with the same name and hour apart', () => {
+  const events = read(event('Storytime', [MORNING]), event('Storytime', [MORNING], {}, { location_name: 'Library' }));
+  expect(new Set(comingEvents(events, NOW).map(({ id }) => id)).size).toBe(2);
+});
+
 it('drops a link that is no web address', () => {
   expect(read(event('Bad', [MORNING], { event_website: 'javascript:alert(1)' }))[0].url).toBeNull();
 });

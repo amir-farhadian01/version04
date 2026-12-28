@@ -28,7 +28,7 @@ const SIDEBAR_LINKS = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/admin' },
   { label: 'Users', icon: Users, path: '/admin/users' },
   { label: 'KYC', icon: ShieldCheck, path: '/admin/kyc' },
-  { label: 'Requests to connect', icon: MessageSquareText, Compass, path: '/admin/requests' },
+  { label: 'Requests to connect', icon: MessageSquareText, path: '/admin/requests' },
   { label: 'Explorer posts', icon: Compass, path: '/admin/explore' },
   { label: 'Orders', icon: ShoppingCart, path: '/admin/orders' },
   { label: 'Contracts', icon: FileText, path: '/admin/contracts' },

@@ -90,7 +90,9 @@ export function readEvent(raw: unknown, now: number): KeptEvent | null {
 }
 
 export const lastKeptDay = (now = Date.now()) => dayOf(now + (DAYS_KEPT - 1) * DAY);
-export const dayOf = (time: number) => new Date(time).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+// Made once: making it is slow, and every visit needs it for every event.
+const LOCAL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' });
+export const dayOf = (time: number) => LOCAL_DAY.format(time);
 
 /** The Saturday and Sunday of this week as local days; on a Sunday, that Sunday. */
 export function weekend(now = Date.now()): { first: string; last: string } {
@@ -123,7 +125,7 @@ export function comingEvents(events: KeptEvent[], now = Date.now(), { from, firs
     if (!next) return [];
     const daysAway = Math.round((Date.parse(dayOf(next.at)) - Date.parse(today)) / DAY);
     return [{ order: far + daysAway * KM_PER_DAY, event: {
-      id: `${event.title}@${next.at}`, title: event.title, place: event.place, at: event.at, kind: event.kind, distanceKm: far,
+      id: `${event.title}|${event.place}@${next.at}`, title: event.title, place: event.place, at: event.at, kind: event.kind, distanceKm: far,
       free: event.free, url: event.url, start: new Date(next.at).toISOString(), allDay: next.allDay,
     } }];
   }).sort((a, b) => a.order - b.order).filter(({ event }) => {

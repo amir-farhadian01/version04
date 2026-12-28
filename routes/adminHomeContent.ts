@@ -372,7 +372,7 @@ router.put('/news/:id', async (req: AuthRequest, res: Response) => {
     }
 
     const existing = await prisma.homeNewsArticle.findUnique({ where: { id: req.params.id } });
-    if (!existing) {
+    if (!existing || existing.category === PICKS) {
       return res.status(404).json({ code: 'NOT_FOUND', message: 'News article not found' });
     }
 
@@ -405,7 +405,7 @@ router.put('/news/:id', async (req: AuthRequest, res: Response) => {
 router.delete('/news/:id', async (req: AuthRequest, res: Response) => {
   try {
     const existing = await prisma.homeNewsArticle.findUnique({ where: { id: req.params.id } });
-    if (!existing) {
+    if (!existing || existing.category === PICKS) {
       return res.status(404).json({ code: 'NOT_FOUND', message: 'News article not found' });
     }
 
@@ -720,7 +720,7 @@ router.get('/utility-links', async (req: AuthRequest, res: Response) => {
     const category = req.query.category as string | undefined;
     const includeArchived = req.query.includeArchived === 'true';
 
-    const where: Record<string, unknown> = { NOT: { category: PICKS } };
+    const where: Record<string, unknown> = {};
     if (!includeArchived) where.archivedAt = null;
     if (category) where.category = category;
 

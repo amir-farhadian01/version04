@@ -23,8 +23,8 @@ const pickedEvent = z.object({
 });
 const pickBody = z.object({
   type: z.enum(PICK_TYPES),
-  events: z.array(pickedEvent),
-  source: z.object({ name: z.string(), url: z.string().url() }),
+  events: z.array(pickedEvent).max(DRAFT_CHOICE),
+  source: z.object({ name: z.string(), url: z.string().regex(/^https?:/) }),
   updatedAt: z.string(),
 });
 export type PickBody = z.infer<typeof pickBody>;
@@ -33,12 +33,20 @@ export class PickError extends Error {
   constructor(readonly code: 'NOTHING_FOUND' | 'NOT_A_DRAFT' | 'WRONG_CHOICE') { super(code); }
 }
 
+const record = (resourceId: string, actorId: string, action: string) => prisma.auditLog.create({ data: { actorId, action, resourceType: 'explorePost', resourceId } });
+
 function readBody(text: string): PickBody | null {
   try {
     return pickBody.parse(JSON.parse(text));
   } catch {
     return null;
   }
+}
+
+/** Null when too few events are still to come. */
+function withoutPast(body: PickBody | null, now: Date): PickBody | null {
+  const events = body?.events.filter((event) => dayOf(Date.parse(event.start)) >= dayOf(now.getTime())) ?? [];
+  return body && events.length >= FEWEST ? { ...body, events } : null;
 }
 
 /** A draft with more events than the post will have, so that the admin can choose. */
@@ -62,17 +70,17 @@ export async function adminPicks(now = new Date()) {
     take: 50,
   });
   return rows.flatMap((row) => {
-    const body = readBody(row.body);
+    const body = withoutPast(readBody(row.body), now);
     return body ? [{ id: row.id, published: row.isActive, publishedAt: row.publishedAt, ...body }] : [];
   });
 }
 
 /** Shows the chosen events to everybody, until the day of the last one is over. */
-export async function publishPick(id: string, eventIds: string[], now = new Date()): Promise<void> {
+export async function publishPick(id: string, eventIds: string[], adminId: string, now = new Date()): Promise<void> {
   const draft = await prisma.homeNewsArticle.findFirst({ where: { id, category: PICKS, isActive: false, archivedAt: null } });
-  const body = draft && readBody(draft.body);
+  const body = draft && withoutPast(readBody(draft.body), now);
   if (!body) throw new PickError('NOT_A_DRAFT');
-  const events = body.events.filter((event) => eventIds.includes(event.id) && dayOf(Date.parse(event.start)) >= dayOf(now.getTime()));
+  const events = body.events.filter((event) => eventIds.includes(event.id));
   if (events.length < FEWEST || events.length > MOST || events.length !== new Set(eventIds).size) throw new PickError('WRONG_CHOICE');
   const { count } = await prisma.homeNewsArticle.updateMany({
     where: { id, isActive: false, archivedAt: null },
@@ -84,10 +92,12 @@ export async function publishPick(id: string, eventIds: string[], now = new Date
     },
   });
   if (count !== 1) throw new PickError('NOT_A_DRAFT');
+  await record(id, adminId, 'EXPLORE_POST_PUBLISHED');
 }
 
-export async function removePick(id: string): Promise<boolean> {
+export async function removePick(id: string, adminId: string): Promise<boolean> {
   const { count } = await prisma.homeNewsArticle.updateMany({ where: { id, category: PICKS, archivedAt: null }, data: { archivedAt: new Date(), isActive: false } });
+  if (count === 1) await record(id, adminId, 'EXPLORE_POST_REMOVED');
   return count === 1;
 }
 
@@ -100,11 +110,9 @@ export async function publishedPicks(now = new Date()) {
   });
   const seen = new Set<PickType>();
   return rows.flatMap((row) => {
-    const body = readBody(row.body);
+    const body = withoutPast(readBody(row.body), now);
     if (!body || seen.has(body.type)) return [];
-    const events = body.events.filter((event) => dayOf(Date.parse(event.start)) >= dayOf(now.getTime()));
-    if (events.length < FEWEST) return [];
     seen.add(body.type);
-    return [{ id: row.id, ...body, events, publishedAt: row.publishedAt!.toISOString() }];
+    return [{ id: row.id, ...body, publishedAt: row.publishedAt!.toISOString() }];
   });
 }

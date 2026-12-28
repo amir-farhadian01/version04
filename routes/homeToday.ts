@@ -36,8 +36,16 @@ router.post('/places', (req: Request, res: Response) => {
   res.json({ data: placesNear(position.success ? position.data : null) });
 });
 
+const visitLimit = (windowMs: number, max: number, message: string) => rateLimit({
+  windowMs,
+  max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+  handler: (_req, res) => { res.status(429).json({ code: 'RATE_LIMIT_EXCEEDED', message }); },
+});
 /** What is on around the person, for Explore. The position is optional and not kept. */
-router.post('/explore', async (req: Request, res: Response) => {
+router.post('/explore', visitLimit(60_000, 60, 'Please wait a minute.'), async (req: Request, res: Response) => {
   const position = positionSchema.safeParse(req.body);
   try {
     res.json({ data: await readExplore(position.success ? position.data : null) });
@@ -47,16 +55,8 @@ router.post('/explore', async (req: Request, res: Response) => {
   }
 });
 
-const askLimit = (windowMs: number, max: number, message: string) => rateLimit({
-  windowMs,
-  max,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: () => process.env.NODE_ENV === 'test',
-  handler: (_req, res) => { res.status(429).json({ code: 'RATE_LIMIT_EXCEEDED', message }); },
-});
 // The second one keeps a single visitor from using up the questions of everybody.
-const askLimiters = [askLimit(60_000, 5, 'Too many questions. Please wait a minute.'), askLimit(86_400_000, 30, 'Too many questions today.')];
+const askLimiters = [visitLimit(60_000, 5, 'Too many questions. Please wait a minute.'), visitLimit(86_400_000, 30, 'Too many questions today.')];
 const askSchema = z.object({ question: z.string().trim().min(3).max(300) });
 
 router.post('/ask', ...askLimiters, async (req: Request, res: Response) => {

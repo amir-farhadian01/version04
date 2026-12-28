@@ -32,6 +32,6 @@ it('says when there is nothing to make a post from', async () => {
   vi.mocked(api.get).mockResolvedValue({ data: { data: [] } })
   vi.mocked(api.post).mockRejectedValue(new Error('409'))
   render(<ExplorePosts />)
-  fireEvent.click(await screen.findByRole('button', { name: 'New: Things nearby this week' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'New: Things near Richmond Hill' }))
   expect((await screen.findByRole('alert')).textContent).toBe('Could not make a draft')
 })

@@ -38,7 +38,7 @@ const events = { data: [...['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map((t
 describePostgres('Explore and the posts of the app (PostgreSQL, opt-in disposable target only)', () => {
   const made: string[] = [];
   const people: Record<string, string> = {};
-  const as = (role: 'customer' | 'support' | 'platform_admin', method: 'get' | 'post' | 'delete', url: string, body?: object) =>
+  const as = (role: 'customer' | 'support' | 'platform_admin', method: 'get' | 'post' | 'put' | 'delete', url: string, body?: object) =>
     request(app)[method](`/api/${url}`).set('Authorization', `Bearer ${signAccessToken({ userId: people[role]!, role, email: 'x@example.invalid' })}`).send(body);
   const explore = async (position = {}) => (await request(app).post('/api/home/explore').send(position).expect(200)).body.data;
   const draft = async (type = 'freeWeek') => {
@@ -91,9 +91,24 @@ describePostgres('Explore and the posts of the app (PostgreSQL, opt-in disposabl
     await request(app).get(`/api/home/news/${post.id}`).expect(404);
     expect(JSON.stringify((await as('platform_admin', 'get', 'admin/home/news?pageSize=100').expect(200)).body)).not.toContain(post.id);
 
+    // Support may edit articles, but not what an admin checked.
+    await as('support', 'put', `admin/home/news/${post.id}`, { body: '{}' }).expect(404);
+    await as('support', 'delete', `admin/home/news/${post.id}`).expect(404);
     await as('platform_admin', 'delete', `admin/explore-posts/${post.id}`).expect(200);
+    expect((await prisma.auditLog.findMany({ where: { resourceId: post.id } })).map(({ action }) => action).sort()).toEqual(['EXPLORE_POST_PUBLISHED', 'EXPLORE_POST_REMOVED']);
     expect((await explore()).picks).toEqual([]);
     await as('platform_admin', 'delete', `admin/explore-posts/${post.id}`).expect(404);
+  });
+
+  it('leaves out of a draft what is over', async () => {
+    const { id } = await draft();
+    const row = await prisma.homeNewsArticle.findUniqueOrThrow({ where: { id } });
+    const body = JSON.parse(row.body);
+    body.events[0].start = '2026-01-01T12:00:00.000Z';
+    await prisma.homeNewsArticle.update({ where: { id }, data: { body: JSON.stringify(body) } });
+    const list = (await as('platform_admin', 'get', 'admin/explore-posts').expect(200)).body.data as { id: string; events: object[] }[];
+    expect(list.find((post) => post.id === id)!.events).toHaveLength(body.events.length - 1);
+    await as('platform_admin', 'delete', `admin/explore-posts/${id}`).expect(200);
   });
 
   it('invents nothing when the list is silent', async () => {

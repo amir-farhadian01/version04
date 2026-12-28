@@ -4,7 +4,7 @@ import api, { getApiError } from '../lib/api'
 interface PickedEvent { id: string; title: string; place: string; start: string; allDay: boolean; free: boolean; url: string | null; distanceKm: number }
 interface ExplorePost { id: string; type: PostType; published: boolean; events: PickedEvent[]; source: { name: string; url: string } }
 
-const TYPES = { freeWeekend: 'Free things this weekend', freeWeek: 'Free things this week', closest: 'Things nearby this week' }
+const TYPES = { freeWeekend: 'Free things this weekend', freeWeek: 'Free things in the next days', closest: 'Things near Richmond Hill' }
 type PostType = keyof typeof TYPES
 const MOST = 5
 const FEWEST = 2

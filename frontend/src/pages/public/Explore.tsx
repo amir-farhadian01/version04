@@ -32,7 +32,7 @@ export default function Explore() {
         ))}
       </div>
       {/* The posts are not in the language files yet: English, left to right. */}
-      {tab === 'nearby' ? <ExploreNearby /> : <div dir="ltr" lang="en" className="flex-1 flex flex-col"><SocialFeed key={tab} businessOnly={tab === 'business'} /></div>}
+      {tab === 'nearby' ? <ExploreNearby /> : <div dir="ltr" lang="en" className="flex-1 flex flex-col"><SocialFeed businessOnly={tab === 'business'} /></div>}
     </div>
   )
 }

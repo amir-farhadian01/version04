@@ -195,7 +195,14 @@ How: `lib/writtenRequests.ts`. An ordinary order under the hidden service `writt
 The address: before the customer confirms, the business reads only the text and the area that the admin wrote (`hideContactInOrder`), because no rule finds a street in every language. Photos are written again without the place of the camera (`removePhotoDetails`, package `sharp`).
 Done when: writing takes under a minute, the admin sees it, and the exact address reaches only the chosen business.
 Left out: the sign-in page and the order page are still English; the mobile app says "no business is available" for a request that waits for an admin; HEIC photos from the mobile app are not cleaned; photos of older uploads still have their details (changing them needs Amir's yes); a photo link keeps working for a business that was refused; free text of ordinary orders in Persian, Chinese, Hindi or Urdu can still show a street before the choice; a booking can be confirmed after its chosen time has passed.
-Next: 36 Explorer full on day one, 37 the simple business panel. One at a time.
+
+## 36. اکسپلور پر از روز اول — IN REVIEW
+Who: `backend`, `web`, then `reviewer` and `security`. Part 3 of the first version. Same branch. No database change.
+What: `/explore` opens with "Around you" in seven languages: city events of the next 9 days by day and distance, with a filter. Above them the posts of the app itself, such as "5 free things this weekend". The posts of people stay in the other two tabs, in English for now.
+How: `lib/today/explore.ts` (`POST /api/home/explore`) and `lib/today/picks.ts`. A post is a `HomeNewsArticle` of the category `picks` with JSON as its body, which every news list leaves out. An owner or platform_admin makes a draft from the event list at `admin/explore`, chooses 2 to 5 events and publishes. The title is written in the language of the reader.
+Done when: Explore is full without any user, and every item has a source. No accounts or posts in the name of people, no photos or texts of others.
+Left out: drafts come from the event list by rules, not from AI, so they cost nothing; the "translate" button for posts and requests waits for the AI key; nothing from Richmond Hill itself until the city gives permission. After a start with an empty Redis the first visits see no events for about a minute, until the city's file is read.
+Next: 37 the simple business panel.
 
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.
