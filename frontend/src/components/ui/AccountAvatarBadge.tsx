@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useLanguage } from '../../i18n'
 import { cn } from '../../lib/cn'
 import type { User } from '../../store/authStore'
 
@@ -22,6 +23,7 @@ export interface AccountAvatarBadgeProps {
  * Circular framed account photo (or initials) for persistent top-bar identity.
  */
 export function AccountAvatarBadge({ user, className, size = 'md' }: AccountAvatarBadgeProps) {
+  const { t } = useLanguage()
   const href = '/profile'
   const label = [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || user.email
   const box = size === 'sm' ? 'h-9 w-9 min-h-9 min-w-9' : 'h-10 w-10 min-h-10 min-w-10'
@@ -31,7 +33,7 @@ export function AccountAvatarBadge({ user, className, size = 'md' }: AccountAvat
     <Link
       to={href}
       title={label}
-      aria-label={`Account: ${label}`}
+      aria-label={t('nav.account', { name: label })}
       className={cn(
         'shrink-0 rounded-full border border-nh-border-elevated bg-nh-surface no-underline',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nh-text',

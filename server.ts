@@ -78,6 +78,7 @@ import staffRoutes from "./routes/staff.js";
 import schedulesRoutes from "./routes/schedules.js";
 import homeIntelligenceRoutes from "./routes/homeIntelligence.js";
 import homeContentRoutes from "./routes/homeContent.js";
+import homeTodayRoutes from "./routes/homeToday.js";
 import homeScreenRoutes from "./routes/homeScreen.js";
 import adminHomeContentRoutes from "./routes/adminHomeContent.js";
 import adminDisputesRouter from "./routes/adminDisputes.js";
@@ -159,6 +160,7 @@ function mountApiRoutes(app: Express) {
   app.use("/api/staff", staffScheduleRoutes);
   app.use("/api/schedules", schedulesRoutes);
   app.use("/api/home-intelligence", homeIntelligenceRoutes);
+  app.use("/api/home", homeTodayRoutes);
   app.use("/api/home", homeContentRoutes);
   app.use("/api/pages", publicPagesRoutes);
   app.use("/api/home-screen", homeScreenRoutes);

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { bookingTime } from '../../lib/bookingTime'
+import { useLanguage, type WordKey } from '../../i18n'
 import { getMyOrders, type OrderListItem, type OrderStatus } from '../../services/orders'
 import { useAuthStore } from '../../store/authStore'
 
@@ -25,9 +25,11 @@ export function nextOrder(orders: OrderListItem[], now = Date.now()): OrderListI
   )
 }
 
-const TITLES: Partial<Record<OrderListItem['status'], string>> = { matched: 'Needs your answer', in_progress: 'In progress now' }
+const TITLES: Partial<Record<OrderListItem['status'], WordKey>> = { matched: 'booking.answer', in_progress: 'booking.running' }
+const FLEXIBLE: Record<string, WordKey> = { asap: 'booking.asap', this_week: 'booking.thisWeek' }
 
 export default function NextBooking() {
+  const { t, dayTime } = useLanguage()
   const userId = useAuthStore((state) => state.user?.id)
   const { data } = useQuery({
     queryKey: ['orders', 'next', userId],
@@ -41,11 +43,11 @@ export default function NextBooking() {
   return (
     <Link to={`/orders/${order.id}`} className="flex items-center gap-3 bg-nh-ink px-5 py-4 text-white no-underline">
       <span className="min-w-0 flex-1">
-        <span className="block text-sm">{TITLES[order.status] ?? 'Next booking'}</span>
-        <span className="mt-0.5 block text-lg font-bold leading-snug">{order.serviceCatalog?.name ?? 'Your order'}</span>
-        <span className="block text-base">{bookingTime(order.scheduledAt, order.scheduleFlexibility)}</span>
+        <span className="block text-sm">{t(TITLES[order.status] ?? 'booking.next')}</span>
+        <span className="mt-0.5 block text-lg font-bold leading-snug">{order.serviceCatalog?.name ?? t('booking.order')}</span>
+        <span className="block text-base">{order.scheduledAt ? dayTime(new Date(order.scheduledAt)) : t(FLEXIBLE[order.scheduleFlexibility ?? ''] ?? 'booking.open')}</span>
       </span>
-      <ChevronRight size={24} aria-hidden="true" className="shrink-0" />
+      <ChevronRight size={24} aria-hidden="true" className="shrink-0 rtl:rotate-180" />
     </Link>
   )
 }

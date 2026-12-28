@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import type { Language } from '../i18n'
 
 export type Theme = 'light' | 'dark' | 'system'
 
@@ -15,11 +16,14 @@ interface Notification {
 interface UiState {
   sidebarOpen: boolean
   theme: Theme
+  /** Null until the person chooses: the app follows the language of the device. */
+  language: Language | null
   notifications: Notification[]
   unreadCount: number
   toggleSidebar: () => void
   setSidebarOpen: (open: boolean) => void
   setTheme: (theme: Theme) => void
+  setLanguage: (language: Language) => void
   addNotification: (notif: Omit<Notification, 'id' | 'read' | 'createdAt'>) => void
   markNotificationRead: (id: string) => void
   clearNotifications: () => void
@@ -30,6 +34,7 @@ export const useUiStore = create<UiState>()(
     (set) => ({
       sidebarOpen: false,
       theme: 'system',
+      language: null,
       notifications: [],
       unreadCount: 0,
 
@@ -38,6 +43,8 @@ export const useUiStore = create<UiState>()(
       setSidebarOpen: (open) => set({ sidebarOpen: open }),
 
       setTheme: (theme) => set({ theme }),
+
+      setLanguage: (language) => set({ language }),
 
       addNotification: (notif) =>
         set((s) => {
@@ -67,7 +74,7 @@ export const useUiStore = create<UiState>()(
       // Before version 1 nobody could choose, and 'dark' was only the default.
       version: 1,
       migrate: (saved) => ({ ...(saved as Partial<UiState>), theme: 'system' }) as UiState,
-      partialize: (state) => ({ theme: state.theme, sidebarOpen: state.sidebarOpen }),
+      partialize: (state) => ({ theme: state.theme, language: state.language, sidebarOpen: state.sidebarOpen }),
     }
   )
 )

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useLanguage } from '../../../i18n'
 import { useAuthStore } from '../../../store/authStore'
 import { cn } from '../../../lib/cn'
 
@@ -46,6 +47,7 @@ export function ShellNavOwnershipProvider({ children }: { children: React.ReactN
 export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
   const navigate = useNavigate()
   const { user } = useAuthStore()
+  const { t } = useLanguage()
   const shellOwnsNav = useContext(ShellNavOwnershipContext)
 
   // Page-owned duplicate inside the shell: the shell already renders the one
@@ -116,7 +118,7 @@ export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
   }
 
   return (
-    <nav className={isShellOwned ? undefined : 'px-10 pb-6'} aria-label="Main">
+    <nav className={isShellOwned ? undefined : 'px-10 pb-6'} aria-label={t('nav.main')}>
       <div
         className={isShellOwned ? undefined : 'relative rounded-[28px] backdrop-blur-[20px]'}
         style={isShellOwned ? undefined : {

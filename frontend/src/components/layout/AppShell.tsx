@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useLanguage } from '../../i18n'
 import { useAuthStore } from '../../store/authStore'
 import { signInPath } from '../../lib/authRedirect'
 import { PhoneContainer } from '../ui/phone/PhoneContainer'
 import { BottomNav, NavIcons, ShellNavOwnershipProvider } from '../ui/phone/BottomNav'
 import { AccountAvatarBadge } from '../ui/AccountAvatarBadge'
+import { LanguagePicker } from './LanguagePicker'
 import { NoticeBell } from './NoticeBell'
 
 /**
@@ -56,6 +58,7 @@ export function AppShell() {
   const { user, token, refreshUser } = useAuthStore()
   const location = useLocation()
   const { pathname } = location
+  const { t, dir, language } = useLanguage()
 
   // Active route indication (R2): the shell nav is the only bar inside the
   // shell, so the shell derives each item's active state from the current
@@ -80,24 +83,28 @@ export function AppShell() {
     <div className="flex min-h-dvh items-center justify-center bg-nh-bg sm:px-4 sm:py-5 font-sans">
       <PhoneContainer>
         <ShellNavOwnershipProvider>
-          <div className="relative h-full flex flex-col bg-nh-bg">
+          <div dir={dir} lang={language} className="relative h-full flex flex-col bg-nh-bg">
             {/* ── Header ── */}
             <div className={`sticky top-0 z-50 shrink-0 ${isHomeActive ? 'bg-nh-primary' : 'border-b border-nh-border bg-nh-bg'}`}>
               <div className="flex min-h-[60px] items-center justify-between px-5 py-2">
                 <Link to="/" className={`text-lg font-extrabold no-underline ${isHomeActive ? 'text-white' : 'text-nh-text'}`}>Neighborly</Link>
+                <div className="flex items-center gap-2">
+                <LanguagePicker onColor={isHomeActive} />
                 {user ? (
-                  <div className="flex items-center gap-2">
+                  <>
                     <NoticeBell onColor={isHomeActive} />
                     <AccountAvatarBadge user={user} size="sm" />
-                  </div>
+                  </>
                 ) : (
-                  <Link to={signInPath(location)} className={`rounded-nh-btn px-4 py-2.5 text-sm font-bold text-white no-underline ${isHomeActive ? 'bg-nh-ink' : 'bg-nh-primary'}`}>Sign in</Link>
+                  <Link to={signInPath(location)} className={`rounded-nh-btn px-4 py-2.5 text-sm font-bold text-white no-underline ${isHomeActive ? 'bg-nh-ink' : 'bg-nh-primary'}`}>{t('nav.signIn')}</Link>
                 )}
+                </div>
               </div>
             </div>
 
             {/* ── Content ── */}
-            <div className="flex-1 overflow-auto">
+            {/* Pages whose words are not in the language files yet stay English, left to right. */}
+            <div className="flex-1 overflow-auto" {...(isHomeActive ? {} : { dir: 'ltr', lang: 'en' })}>
               <Outlet />
             </div>
 
@@ -106,11 +113,11 @@ export function AppShell() {
               <BottomNav
                 isShellOwned
                 items={[
-                  { id: 'home', label: 'Home', icon: NavIcons.home, active: isHomeActive },
-                  { id: 'social', label: 'Explore', icon: NavIcons.social, active: isExplorerActive },
-                  { id: 'orders', label: 'Orders', icon: NavIcons.orders, active: isOrdersActive },
-                  { id: 'profile', label: 'Profile', icon: NavIcons.profile, active: isProfileActive },
-                  { id: 'biz', label: 'Business', isBiz: true, icon: NavIcons.business, active: isBusinessActive },
+                  { id: 'home', label: t('nav.home'), icon: NavIcons.home, active: isHomeActive },
+                  { id: 'social', label: t('nav.explore'), icon: NavIcons.social, active: isExplorerActive },
+                  { id: 'orders', label: t('nav.orders'), icon: NavIcons.orders, active: isOrdersActive },
+                  { id: 'profile', label: t('nav.profile'), icon: NavIcons.profile, active: isProfileActive },
+                  { id: 'biz', label: t('nav.business'), isBiz: true, icon: NavIcons.business, active: isBusinessActive },
                 ]}
               />
             </div>
