@@ -4,7 +4,7 @@ import { Lock } from 'lucide-react'
 import api from '../../lib/api.js'
 import { useAuthStore } from '../../store/authStore.js'
 import { authErrorWord } from '../../lib/authErrorWord.js'
-import { useLanguage } from '../../i18n'
+import { useLanguage, type WordKey } from '../../i18n'
 import { AuthShell } from '../../components/auth/AuthShell.js'
 import { PasswordField } from '../../components/auth/AuthField.js'
 import { FormAlert, SubmitButton } from '../../components/auth/SubmitButton.js'
@@ -20,7 +20,7 @@ export default function ResetPassword() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<WordKey | null>(null)
 
   const mismatch = confirm.length > 0 && confirm !== password
   const ready = password.length >= MIN_PASSWORD && confirm === password
@@ -29,14 +29,14 @@ export default function ResetPassword() {
     event.preventDefault()
     if (loading || !ready) return
     setLoading(true)
-    setError('')
+    setError(null)
     try {
       await api.post('/auth/reset-password', { token, newPassword: password })
       // The new password ended every session, so a session in this browser ends too.
       logout()
       navigate('/auth/login?reset=1', { replace: true })
     } catch (err) {
-      setError(t(authErrorWord(err, 'auth.failed')))
+      setError(authErrorWord(err, 'auth.failed'))
     } finally {
       setLoading(false)
     }
@@ -56,7 +56,7 @@ export default function ResetPassword() {
     <AuthShell title={t('auth.chooseTitle')} subtitle={t('auth.chooseNote')} footer={footer}>
       <form onSubmit={submit} noValidate>
         <fieldset disabled={loading} className="space-y-4">
-          {error && <FormAlert message={error} />}
+          {error && <FormAlert message={t(error)} />}
           <PasswordField label={t('auth.newPassword')} icon={<Lock size={18} />} autoComplete="new-password" showStrength
             value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('auth.atLeast', { n: number(MIN_PASSWORD) })} />
           <PasswordField label={t('auth.confirmPassword')} icon={<Lock size={18} />} autoComplete="new-password"

@@ -308,7 +308,6 @@ export const hi: Words = {
   'auth.strength4': 'बहुत मज़बूत',
   'auth.with': '{provider} से जारी रखें',
   'auth.signUpWith': '{provider} से खाता बनाएँ',
-  'auth.withFailed': '{provider} से साइन इन नहीं हो सका। फिर से कोशिश करें।',
   'auth.notSetUp': '{provider} से साइन इन अभी चालू नहीं है',
   'auth.orEmail': 'या ईमेल से',
   'auth.home': 'Neighborly का होम',

@@ -308,7 +308,6 @@ export const ur: Words = {
   'auth.strength4': 'بہت مضبوط',
   'auth.with': '{provider} سے جاری رکھیں',
   'auth.signUpWith': '{provider} سے اکاؤنٹ بنائیں',
-  'auth.withFailed': '{provider} سے سائن اِن نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
   'auth.notSetUp': '{provider} سے سائن اِن ابھی چالو نہیں ہے',
   'auth.orEmail': 'یا ای میل سے',
   'auth.home': 'Neighborly کا ہوم',

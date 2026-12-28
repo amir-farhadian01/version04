@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import api from '../../lib/api.js'
 import { useAuthStore } from '../../store/authStore.js'
 import { authErrorWord } from '../../lib/authErrorWord.js'
-import { useLanguage } from '../../i18n'
+import { useLanguage, type WordKey } from '../../i18n'
 import { AuthShell } from '../../components/auth/AuthShell.js'
 import { Say } from '../../components/auth/Say.js'
 import { FormAlert, SubmitButton } from '../../components/auth/SubmitButton.js'
@@ -15,19 +15,19 @@ export default function VerifyEmail() {
   const email = useAuthStore((state) => state.user?.email)
   const logout = useAuthStore((state) => state.logout)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<WordKey | null>(null)
   const [done, setDone] = useState(false)
 
   async function confirm() {
     if (loading) return
     setLoading(true)
-    setError('')
+    setError(null)
     try {
       await api.post('/kyc/v2/level1/verify-email/confirm', { token })
       setDone(true)
     } catch (err) {
       const refused = (err as { response?: { status?: number } }).response?.status === 400
-      setError(t(refused ? 'auth.verifyOld' : authErrorWord(err, 'auth.verifyFailed')))
+      setError(refused ? 'auth.verifyOld' : authErrorWord(err, 'auth.verifyFailed'))
     } finally {
       setLoading(false)
     }
@@ -40,7 +40,7 @@ export default function VerifyEmail() {
   return (
     <AuthShell title={t('auth.verifyTitle')} subtitle={email ? <Say text="auth.verifyAs" email={address} /> : t('auth.verifyNote')} footer={footer}>
       <form onSubmit={(event) => { event.preventDefault(); void confirm() }} className="space-y-4">
-        {error && <FormAlert message={error} />}
+        {error && <FormAlert message={t(error)} />}
         <SubmitButton loading={loading} loadingText={t('auth.confirming')}>{t('auth.confirm')}</SubmitButton>
         {/* Signing out leads to the sign-in page, which comes back here. */}
         <button type="button" onClick={logout} className="w-full py-2 font-semibold text-nh-primary hover:underline">{t('auth.otherAccount')}</button>

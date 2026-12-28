@@ -135,10 +135,26 @@ it.each(Object.keys(LANGUAGES) as Language[])('speaks %s, also when the server r
   fireEvent.click(screen.getByRole('button', { name: words['nav.signIn'] }))
   expect(await screen.findByRole('alert')).toHaveTextContent(words['auth.wrong'])
   expect(screen.getByRole('link', { name: words['auth.createLink'] })).toHaveAttribute('href', '/auth/register')
+  // A message that is already there follows a change of language.
+  const other = language === 'fr' ? 'hi' : 'fr'
+  fireEvent.change(screen.getByLabelText(words['nav.language']), { target: { value: other } })
+  expect(screen.getByRole('alert')).toHaveTextContent(LANGUAGES[other].words['auth.wrong'])
 })
 
 it('changes the language on the page itself', () => {
   renderAt('/auth/login')
   fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fa' } })
   expect(screen.getByRole('heading', { name: LANGUAGES.fa.words['auth.loginTitle'] })).toBeTruthy()
+})
+
+it.each([
+  ['ACCOUNT_SUSPENDED', /suspended/], ['RATE_LIMIT_EXCEEDED', /Too many tries/], ['PASSWORD_ACCOUNT_EXISTS', /with your password/],
+  ['TOKEN_EXPIRED', /invalid or has expired/], ['EMAIL_NOT_CONFIGURED', /unavailable right now/], ['constructor', /Sign-in failed/], [undefined, /Sign-in failed/],
+])('has its own words for the answer %s, and never shows the text of the server', async (code, text) => {
+  store.login.mockRejectedValue({ response: { data: { error: 'From the server', code } } })
+  renderAt('/auth/login')
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sara@example.test' } })
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'some-pass' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(text)
 })

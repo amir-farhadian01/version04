@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { ArrowLeft, Mail, MailCheck } from 'lucide-react'
 import api from '../../lib/api.js'
 import { authErrorWord } from '../../lib/authErrorWord.js'
-import { useLanguage } from '../../i18n'
+import { useLanguage, type WordKey } from '../../i18n'
 import { authPagePath, returnPath } from '../../lib/authRedirect.js'
 import { AuthShell } from '../../components/auth/AuthShell.js'
 import { AuthField } from '../../components/auth/AuthField.js'
@@ -16,18 +16,18 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<WordKey | null>(null)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (loading || !email.trim()) return
     setLoading(true)
-    setError('')
+    setError(null)
     try {
       await api.post('/auth/forgot-password', { email: email.trim() })
       setSent(true)
     } catch (err) {
-      setError(t(authErrorWord(err, 'auth.failed')))
+      setError(authErrorWord(err, 'auth.failed'))
     } finally {
       setLoading(false)
     }
@@ -52,7 +52,7 @@ export default function ForgotPassword() {
     <AuthShell title={t('auth.resetTitle')} subtitle={t('auth.resetNote')} footer={back}>
       <form onSubmit={submit} noValidate>
         <fieldset disabled={loading} className="space-y-4">
-          {error && <FormAlert message={error} />}
+          {error && <FormAlert message={t(error)} />}
           <AuthField label={t('auth.email')} icon={<Mail size={18} />} dir="ltr" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
             value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           <SubmitButton loading={loading} disabled={!email.trim()} loadingText={t('auth.sendingLink')}>{t('auth.sendLink')}</SubmitButton>

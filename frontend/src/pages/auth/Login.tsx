@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { Lock, Mail } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore.js'
 import { authErrorWord } from '../../lib/authErrorWord.js'
-import { useLanguage } from '../../i18n'
+import { useLanguage, type WordKey } from '../../i18n'
 import { authPagePath, resolveRedirect, returnPath } from '../../lib/authRedirect.js'
 import { AuthShell } from '../../components/auth/AuthShell.js'
 import { AuthField, PasswordField } from '../../components/auth/AuthField.js'
@@ -21,7 +21,7 @@ export default function Login() {
   const pending = useRef(false)
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState<WordKey | null>(null)
   const [loading, setLoading] = useState(false)
   const next = returnPath(location.search, location.state)
   const justReset = params.get('reset') === '1'
@@ -36,12 +36,12 @@ export default function Login() {
     if (pending.current || !identifier.trim() || !password) return
     pending.current = true
     setLoading(true)
-    setError('')
+    setError(null)
     try {
       await login({ email: identifier.trim(), password })
       goOn()
     } catch (err: unknown) {
-      setError(t(authErrorWord(err, 'auth.loginFailed')))
+      setError(authErrorWord(err, 'auth.loginFailed'))
     } finally {
       pending.current = false
       setLoading(false)
@@ -58,7 +58,7 @@ export default function Login() {
       <form onSubmit={submit} noValidate>
         <fieldset disabled={loading} className="space-y-4">
           {justReset && !error && <FormAlert tone="success" message={t('auth.wasReset')} />}
-          {error && <FormAlert message={error} />}
+          {error && <FormAlert message={t(error)} />}
           <AuthField
             label={t('auth.email')}
             icon={<Mail size={18} />}

@@ -308,7 +308,6 @@ export const zhHant: Words = {
   'auth.strength4': '很強',
   'auth.with': '使用 {provider} 繼續',
   'auth.signUpWith': '使用 {provider} 註冊',
-  'auth.withFailed': '{provider} 登入失敗，請再試一次。',
   'auth.notSetUp': '{provider} 登入尚未開通',
   'auth.orEmail': '或使用電郵',
   'auth.home': 'Neighborly 首頁',

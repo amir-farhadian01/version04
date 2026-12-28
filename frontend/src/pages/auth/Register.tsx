@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Lock, Mail, Phone, User } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore.js'
 import { authErrorWord } from '../../lib/authErrorWord.js'
-import { useLanguage } from '../../i18n'
+import { useLanguage, type WordKey } from '../../i18n'
 import { authPagePath, resolveRedirect, returnPath } from '../../lib/authRedirect.js'
 import { AuthShell } from '../../components/auth/AuthShell.js'
 import { AuthField, PasswordField } from '../../components/auth/AuthField.js'
@@ -22,7 +22,7 @@ export default function Register() {
   const next = returnPath(location.search, location.state)
   const pending = useRef(false)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<WordKey | null>(null)
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', phone: '' })
 
@@ -50,12 +50,12 @@ export default function Register() {
     }
     pending.current = true
     setLoading(true)
-    setError('')
+    setError(null)
     try {
       await register({ ...form, firstName: form.firstName.trim(), lastName: form.lastName.trim(), email: form.email.trim(), phone: form.phone.trim() })
       goOn()
     } catch (err: unknown) {
-      setError(t(authErrorWord(err, 'auth.registerFailed')))
+      setError(authErrorWord(err, 'auth.registerFailed'))
     } finally {
       pending.current = false
       setLoading(false)
@@ -71,7 +71,7 @@ export default function Register() {
       <SocialSignIn mode="signup" onSignedIn={goOn} onError={setError} />
       <form onSubmit={submit} noValidate>
         <fieldset disabled={loading} className="space-y-4">
-          {error && <FormAlert message={error} />}
+          {error && <FormAlert message={t(error)} />}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <AuthField label={t('auth.firstName')} icon={<User size={18} />} autoComplete="given-name" required value={form.firstName} onChange={set('firstName')} onBlur={blur('firstName')} error={firstNameError} placeholder="Sara" />
             <AuthField label={t('auth.lastName')} autoComplete="family-name" required value={form.lastName} onChange={set('lastName')} onBlur={blur('lastName')} error={lastNameError} placeholder="Karimi" />

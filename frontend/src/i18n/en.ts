@@ -249,7 +249,6 @@ export const en = {
   'auth.strength4': 'Very strong',
   'auth.with': 'Continue with {provider}',
   'auth.signUpWith': 'Sign up with {provider}',
-  'auth.withFailed': '{provider} sign-in failed. Please try again.',
   'auth.notSetUp': '{provider} sign-in is not set up yet',
   'auth.orEmail': 'or with email',
   'auth.home': 'Neighborly home',

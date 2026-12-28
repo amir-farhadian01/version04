@@ -308,7 +308,6 @@ export const zhHans: Words = {
   'auth.strength4': '很强',
   'auth.with': '使用 {provider} 继续',
   'auth.signUpWith': '使用 {provider} 注册',
-  'auth.withFailed': '{provider} 登录失败，请重试。',
   'auth.notSetUp': '{provider} 登录尚未开通',
   'auth.orEmail': '或使用邮箱',
   'auth.home': 'Neighborly 首页',

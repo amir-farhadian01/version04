@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore.js'
 import { authErrorWord } from '../../lib/authErrorWord.js'
-import { useLanguage } from '../../i18n'
+import { useLanguage, type WordKey } from '../../i18n'
 import {
   fetchAuthProviders,
   requestAppleCredential,
@@ -39,7 +39,7 @@ type Provider = 'google' | 'apple'
  */
 export function SocialSignIn({ onSignedIn, onError, mode = 'signin' }: {
   onSignedIn: (result: { needsOnboarding: boolean }) => void
-  onError: (message: string) => void
+  onError: (word: WordKey | null) => void
   mode?: 'signin' | 'signup'
 }) {
   const { t } = useLanguage()
@@ -61,7 +61,7 @@ export function SocialSignIn({ onSignedIn, onError, mode = 'signin' }: {
   async function run(provider: Provider) {
     if (busy || !providers || !socialLogin) return
     setBusy(provider)
-    onError('')
+    onError(null)
     try {
       let result: { needsOnboarding: boolean }
       if (provider === 'google') {
@@ -74,7 +74,7 @@ export function SocialSignIn({ onSignedIn, onError, mode = 'signin' }: {
       onSignedIn(result)
     } catch (err) {
       if (!(err instanceof SignInCancelled)) {
-        onError(t(authErrorWord(err, 'auth.withFailed'), { provider: provider === 'google' ? 'Google' : 'Apple' }))
+        onError(authErrorWord(err, 'auth.loginFailed'))
       }
     } finally {
       setBusy(null)

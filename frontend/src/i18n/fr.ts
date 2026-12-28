@@ -308,7 +308,6 @@ export const fr: Words = {
   'auth.strength4': 'Très fort',
   'auth.with': 'Continuer avec {provider}',
   'auth.signUpWith': 'S’inscrire avec {provider}',
-  'auth.withFailed': 'La connexion avec {provider} a échoué. Réessayez.',
   'auth.notSetUp': 'La connexion avec {provider} n’est pas encore configurée',
   'auth.orEmail': 'ou par courriel',
   'auth.home': 'Accueil de Neighborly',
