@@ -18,6 +18,7 @@ export default defineConfig({
     testTimeout: 15_000,
     hookTimeout: 15_000,
     include: ['src/**/*.test.{ts,tsx}', 'routes/**/*.test.{ts,tsx}', 'lib/**/*.test.{ts,tsx}', 'scripts/**/*.test.{ts,tsx,mjs}'],
+    setupFiles: ['lib/test-support/noPlaceSearch.ts'],
     pool: 'forks',
   },
 });

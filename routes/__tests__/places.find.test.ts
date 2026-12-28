@@ -33,6 +33,11 @@ describe('GET /api/places/find', () => {
     expect((await find('m6p  1a1')).body.label).toBe('M6P, Toronto');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+  it('remembers for a while that a place is unknown', async () => {
+    const fetchMock = answer([]);
+    expect([(await find('X9X 9X9')).status, (await find('X9X 9X9')).status]).toEqual([404, 404]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it('says so when nothing is found, the text is too short, or the source does not answer', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     answer([]);

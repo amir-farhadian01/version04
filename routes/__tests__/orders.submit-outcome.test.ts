@@ -99,6 +99,10 @@ describe('where the request is', () => {
     expect([response.status, response.body.code]).toEqual([400, 'ADDRESS_NOT_FOUND']);
     expect(mocks.db.$transaction).not.toHaveBeenCalled();
   });
+  it('refuses a text that is too long for an address', async () => {
+    expect((await request(app).post(url).send({ address: 'a'.repeat(301) })).status).toBe(400);
+    expect(findOrderPlace).not.toHaveBeenCalled();
+  });
   it('still sends the request when the search is down', async () => {
     expect((await request(app).post(url).send({})).status).toBe(200);
     expect(savedPlace()).toEqual([null, null]);

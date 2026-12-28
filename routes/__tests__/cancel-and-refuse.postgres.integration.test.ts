@@ -131,7 +131,10 @@ describePostgres('Cancelling and refusing (PostgreSQL, opt-in disposable target 
     const { id } = await order(catalogId, OrderStatus.matching);
     const invitation = await attempt(id, waiting!, MatchAttemptStatus.invited);
     await attempt(id, silent!, MatchAttemptStatus.invited);
-    expect((await call(`workspaces/${waiting!.workspace}/inbox/${invitation.id}/accept`, waiting!.owner)).status).toBe(200);
+    await prisma.offerMatchAttempt.update({ where: { id: invitation.id }, data: { score: 1.234, distanceKm: 1.234, metadata: { distanceTerm: 1.234 } } });
+    const accepted = await call(`workspaces/${waiting!.workspace}/inbox/${invitation.id}/accept`, waiting!.owner);
+    expect(accepted.status).toBe(200);
+    expect(accepted.body).toMatchObject({ score: null, metadata: null, distanceKm: 1 });
     expect(await prisma.auditLog.count({ where: { resourceId: id, action: 'ORDER_PROVIDER_ACCEPTED_INVITE', actorId: waiting!.owner } })).toBe(1);
 
     expect((await call(`orders/${id}/cancel`, customer, reason)).status).toBe(200);

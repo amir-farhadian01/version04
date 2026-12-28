@@ -130,6 +130,9 @@ describePostgres('Contact details of the customer and contracts of the business 
       // The contract page keeps the id of the customer: it decides who may approve.
       expect([path, leaks(body).filter((secret) => !(path.endsWith('/context') && secret === customer))]).toEqual([path, []]);
     }
+    // The score is made from the exact distance.
+    const inbox = await get(`workspaces/${workspace}/inbox?status=invited,accepted,matched`);
+    expect([inbox.body.items[0].score, (await get(`workspaces/${workspace}/inbox/${attemptId}`)).body.score]).toEqual([null, null]);
     const [item] = (await get('orders/provider/me?phases=offer,order,job')).body.items;
     expect(item).toMatchObject({ id, invitationStatus, address: 'Toronto, ON', answers: { q2: 'Blue car' }, customer: { displayName: 'Firstname' } });
     if (attempt === MatchAttemptStatus.matched) {
@@ -149,7 +152,7 @@ describePostgres('Contact details of the customer and contracts of the business 
     };
     const full = `${street}, Toronto, ON M5V 2T6`;
     expect(await exact()).toEqual([full, 'Firstname Lastname', full]);
-    expect((await get(`workspaces/${workspace}/inbox/${attemptId}`)).body).toMatchObject({ order: { address: full } });
+    expect((await get(`workspaces/${workspace}/inbox/${attemptId}`)).body).toMatchObject({ score: 1, order: { address: full } });
     expect(JSON.stringify((await get(`workspaces/${workspace}/crm/customers`)).body)).toContain(phone);
     expect((await post(`orders/${id}/cancel`, customer, { reason: 'Changed my plans' })).status).toBe(200);
     expect((await get(`orders/${id}`)).body.address).toBe(full);

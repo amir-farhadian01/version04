@@ -6,7 +6,8 @@ import { isWorkspaceOpenForWalkIn } from '../lib/businessHours.js';
 import { recalculateWorkspaceTrustScore } from '../lib/trustScore.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { setOrderLocation } from '../lib/locationCache.js';
-import { findOrderPlace } from '../lib/orderPlace.js';
+import { findOrderPlace, LONGEST_ADDRESS } from '../lib/orderPlace.js';
+import { placeSearchLimiter } from '../lib/placeSearch.js';
 import { categoryBreadcrumbs } from '../lib/categoryBreadcrumbs.js';
 import { snapshotSchemaForOrder, withOrderTraceIds } from '../lib/orderSnapshot.js';
 import { photosJsonToUploadRows } from '../lib/orderPhotosForValidate.js';
@@ -529,6 +530,10 @@ async function runSubmitDraftOrderFlow(
       res.status(400).json({ error: 'address is required' });
       return;
     }
+    if (address.length > LONGEST_ADDRESS) {
+      res.status(400).json({ error: `address must be at most ${LONGEST_ADDRESS} characters` });
+      return;
+    }
     if (!SCHEDULE_FLEX.has(scheduleFlexibility)) {
       res.status(400).json({ error: 'Invalid scheduleFlexibility' });
       return;
@@ -563,7 +568,7 @@ async function runSubmitDraftOrderFlow(
       const place = await findOrderPlace(address);
       if (place === 'not_found') {
         res.status(400).json({
-          error: 'We could not find this address. Check the street, the city and the postal code.',
+          error: 'We could not find this address. Write the street, the city and the postal code, such as 123 Main St, Toronto, ON M5V 1A1.',
           code: 'ADDRESS_NOT_FOUND',
         });
         return;
@@ -1265,12 +1270,12 @@ router.put('/draft/:id', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.post('/draft/:id/submit', async (req: AuthRequest, res: Response) => {
+router.post('/draft/:id/submit', placeSearchLimiter, async (req: AuthRequest, res: Response) => {
   await runSubmitDraftOrderFlow(res, req.user!.userId, req.params.id, req.body as Record<string, unknown>);
 });
 
 /** F5 wizard final submit (same lifecycle as `/draft/:id/submit` with extra validation + body merge). */
-router.post('/:id/submit', async (req: AuthRequest, res: Response) => {
+router.post('/:id/submit', placeSearchLimiter, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user!.userId;
     const { id } = req.params;

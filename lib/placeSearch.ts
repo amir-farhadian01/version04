@@ -10,6 +10,7 @@ import { getRedis } from './redis.js';
 export type FoundPlace = { lat: number; lng: number; label: string };
 
 const KEEP_SECONDS = 30 * 24 * 60 * 60;
+const KEEP_UNKNOWN_SECONDS = 60 * 60;
 const GAP_MS = 1100;
 const LONGEST_WAIT_MS = 5000;
 let nextSlot = 0;
@@ -22,7 +23,7 @@ export const placeSearchLimiter = rateLimit({
   legacyHeaders: false,
   skip: () => process.env.NODE_ENV === 'test',
   keyGenerator: (req) => (req as AuthRequest).user!.userId,
-  handler: (_req, res) => { res.status(429).json({ error: 'Too many searches. Please wait a minute.' }); },
+  handler: (_req, res) => { res.status(429).json({ error: 'Too many tries. Please wait a minute.' }); },
 });
 
 /** Every request to OpenStreetMap waits here first. Throws when too many wait already. */
@@ -38,7 +39,7 @@ export async function waitForSlot(): Promise<void> {
 export async function searchPlace(text: string): Promise<FoundPlace | null> {
   const key = `geocode:search:${text.toLowerCase().replace(/\s+/g, ' ')}`;
   const kept = await getRedis().get(key).catch(() => null);
-  if (kept) return JSON.parse(kept) as FoundPlace;
+  if (kept) return JSON.parse(kept) as FoundPlace | null;
 
   await waitForSlot();
   const url = new URL('https://nominatim.openstreetmap.org/search');
@@ -50,7 +51,10 @@ export async function searchPlace(text: string): Promise<FoundPlace | null> {
   if (!answer.ok) throw new Error(`place search answered ${answer.status}`);
   const [found] = (await answer.json()) as Array<{ lat: string; lon: string; display_name: string }>;
   const place = { lat: Number(found?.lat), lng: Number(found?.lon), label: found?.display_name ?? '' };
-  if (!found || !Number.isFinite(place.lat) || !Number.isFinite(place.lng)) return null;
+  if (!found || !Number.isFinite(place.lat) || !Number.isFinite(place.lng)) {
+    await getRedis().set(key, 'null', 'EX', KEEP_UNKNOWN_SECONDS).catch(() => undefined);
+    return null;
+  }
   await getRedis().set(key, JSON.stringify(place), 'EX', KEEP_SECONDS).catch(() => undefined);
   return place;
 }

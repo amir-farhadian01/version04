@@ -166,5 +166,12 @@ Before online payment: a payout can be sent twice (`stripe-payout` in `routes/ad
 Second part, with task 25: old contracts (`routes/contracts.ts`) only for their two people; a `client` of a business sees nothing of its inside; customers get a rough distance and, only after booking, the phone; lists of staff hold no email or phone.
 Not done: a person is added to a business without being asked (an invitation to accept needs the database); a customer who moves a draft around can still learn an address from where the business stops being found (`lib/matching/`, needs Amir); the order chat still accepts a `client` member (chat, needs Amir); an admin can review their own verification; other routes still answer with the text of an internal error; tell the person when a way to sign in is added.
 
+## 32. یک رزرو کامل، از ثبت‌نام کسب‌وکار تا پایان کار — IN REVIEW
+Who: `web`, `backend`, then `reviewer` and `security`. Done on screen with sample people: sign-up, documents, admin approval, a package, a request, the notice, the confirmed booking, start, finish. Only the confirmation of email and phone was set by hand, because both services are missing (task 30).
+Fixed: a request without a position was offered to businesses anywhere, now the postal code or city is looked up (`lib/orderPlace.ts`); a new package shows at once; the form says "From" before the lowest price; the match score, made from the exact distance, is hidden until the customer picks the business.
+Later: separate fields for city and postal code would replace reading them out of one line.
+Not proven: real answers of OpenStreetMap for Canadian postal codes (the cloud cannot reach it). While it does not answer, a request still goes out without a position. The public `/api/places/current-location` shares its queue.
+For task 30: notices about a match, the start and the end of the work need the NATS service of `docker-compose.yml` to run.
+
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.

@@ -21,7 +21,7 @@ export interface OfferMatchAttempt {
   providerId: string
   workspaceId: string
   status: string
-  score: number
+  score: number | null
   distanceKm: number | null
   invitedAt: string
   matchedAt: string | null

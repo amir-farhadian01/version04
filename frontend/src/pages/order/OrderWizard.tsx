@@ -282,7 +282,7 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
               )}
               {selected.price !== undefined && selected.price > 0 && (
                 <div className="mt-1 text-xl font-bold text-nh-text">
-                  {draft.packageId ? '' : 'From '}${selected.price}
+                  {preselectedPackageId ? '' : 'From '}${selected.price}
                 </div>
               )}
             </div>

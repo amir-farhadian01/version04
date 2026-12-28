@@ -65,10 +65,14 @@ export default function LocationStep({ draft, onUpdate, onNext, onBack }: Locati
           id="order-address"
           type="text"
           className="w-full rounded-nh-input bg-nh-surface px-4 py-2.5 text-base text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary"
+          aria-describedby="order-address-hint"
           placeholder="123 Main St, Toronto, ON M5V 1A1"
           value={address}
           onChange={(e) => setAddress(e.target.value)}
         />
+        <p id="order-address-hint" className="mt-1 text-sm text-nh-text-secondary">
+          Write the city and the postal code too. We look them up at OpenStreetMap to find businesses near you.
+        </p>
         {errors.address && (
           <p className="text-sm text-nh-danger mt-1">{errors.address}</p>
         )}

@@ -64,6 +64,12 @@ describe('OrderWizard entry', () => {
     },
   )
 
+  it('says that the price of a service is only the lowest one', async () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ id: 'svc-1', name: 'Cleaning', price: 55 })))
+    renderWizard('?serviceId=svc-1')
+    expect(await screen.findByText('From $55')).toBeDefined()
+  })
+
   it('does not name a new choice after the one that was saved', async () => {
     saveDraftLocally({ step: 2, serviceId: 'svc-a', serviceName: 'Service A', packageId: 'pkg-a', packageName: 'Package A', updatedAt: new Date().toISOString() })
     globalThis.fetch = vi.fn(async () => { throw new Error('offline') })

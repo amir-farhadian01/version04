@@ -561,6 +561,11 @@ function distanceForInbox(picked: boolean, km: number | null): number | null {
   return km === null || picked ? km : Math.round(km);
 }
 
+/** A match for a business the customer did not pick: its score and details come from the exact distance. */
+function withoutExactPlace<T extends { distanceKm: number | null }>(attempt: T) {
+  return { ...attempt, score: null, metadata: null, distanceKm: distanceForInbox(false, attempt.distanceKm) };
+}
+
 /** The schema tells which answers are contact details; the list itself does not send it. */
 function orderForInbox<T extends object>(picked: boolean, order: T, schemaSnapshot: unknown): T {
   if (picked) return order;
@@ -646,7 +651,8 @@ async function getWorkspaceInboxAttemptsList(req: AuthRequest, res: Response) {
         providerId: a.providerId,
         workspaceId: a.workspaceId,
         status: a.status,
-        score: a.score,
+        // Made from the exact distance, so it would give the place of the customer away.
+        score: picked ? a.score : null,
         distanceKm: distanceForInbox(picked, a.distanceKm),
         invitedAt: a.invitedAt.toISOString(),
         matchedAt: a.matchedAt?.toISOString() ?? null,
@@ -761,7 +767,7 @@ router.get('/:id/inbox/:attemptId', async (req: AuthRequest, res: Response) => {
       providerId: row.providerId,
       workspaceId: row.workspaceId,
       status: row.status,
-      score: row.score,
+      score: picked ? row.score : null,
       distanceKm: distanceForInbox(picked, row.distanceKm),
       invitedAt: row.invitedAt.toISOString(),
       matchedAt: row.matchedAt?.toISOString() ?? null,
@@ -961,7 +967,7 @@ router.post('/:id/inbox/:attemptId/accept', async (req: AuthRequest, res: Respon
     } catch {
       /* optional */
     }
-    res.json(updated);
+    res.json(updated && withoutExactPlace(updated));
   } catch (err: unknown) {
     if (isWorkspaceAccessError(err)) {
       return res.status(err.statusCode).json(err.body ?? { error: err.message });
@@ -1168,7 +1174,7 @@ router.post('/:id/inbox/:attemptId/lost-feedback', async (req: AuthRequest, res:
     } catch {
       /* optional */
     }
-    res.json(updated);
+    res.json(updated && withoutExactPlace(updated));
   } catch (err: unknown) {
     if (isWorkspaceAccessError(err)) {
       return res.status(err.statusCode).json(err.body ?? { error: err.message });
