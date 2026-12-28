@@ -156,6 +156,7 @@ How: the web form sends `packageId`, kept in `Order.customerPicks`; `lib/chosenB
 Left out: the mobile form does not send the package yet; the order pages are English until their turn; buying goods alone does not exist.
 Third round (Amir's yes on 2026-12-28): `fullPackagesOfChosen` in `lib/chosenBusiness.ts` is read before every invitation, so the chosen business is not invited while it is full, not with another package either and not after a later no. Nothing is saved for it, so it does not see the request.
 Known and small: the extra day after an accept is saved just after the accept, not in the same transaction.
+Small, older, open: after a no, the search for a fixed price package (`search` in `lib/matchRefusal.ts`, inbox decline in `routes/workspaces.ts`) does not look at the business's own appointments, so it can offer a business that is busy with its own customer; confirming is then refused.
 
 ## 29. قوانین، حریم خصوصی و صفحه‌های ساختگی — IN REVIEW, texts WAITING FOR AMIR
 Done (`task/29-invented-pages`): the invented business at `/services/:id` is gone, old links open the request form; the link in the confirmation email opens a page that confirms it (`/verify-email`).
