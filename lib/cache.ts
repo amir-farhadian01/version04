@@ -65,6 +65,14 @@ const memoryCache = {
     return 'OK';
   },
 
+  async incr(key: string): Promise<number> {
+    const entry = store.get(key);
+    const kept = entry && !isExpired(entry) ? entry : null;
+    const next = (Number(kept?.value) || 0) + 1;
+    store.set(key, { value: String(next), expiresAt: kept?.expiresAt ?? null });
+    return next;
+  },
+
   async del(...keys: string[]): Promise<number> {
     let count = 0;
     for (const key of keys) {

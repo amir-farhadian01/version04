@@ -31,6 +31,8 @@ export const zhHans: Words = {
   'today.perLitre': '每升，普通汽油',
   'today.gasNote': '多伦多平均价，{date}当周。调查不包括列治文山。',
   'today.news': '本地新闻',
+  'alert.critical': '紧急', 'alert.warning': '警告', 'alert.info': '通知',
+
   'sky.sunny': '晴',
   'sky.clear': '晴朗',
   'sky.mixed': '晴间多云',
@@ -67,7 +69,7 @@ export const zhHans: Words = {
   'jobs.garden': '园艺与铲雪',
   'jobs.other': '其他',
   'ask.title': '提问',
-  'ask.note': '用你自己的语言。AI 根据本页内容回答，可能有误。',
+  'ask.note': '用你自己的语言。问题会发送给 Google 的 AI 服务，请不要写个人信息。回答根据本页内容，可能有误。',
   'ask.label': '你的问题',
   'ask.example': '今晚可以带孩子做什么？',
   'ask.send': '提问',

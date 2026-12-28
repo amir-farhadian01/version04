@@ -6,7 +6,7 @@ import api from '../../lib/api'
 
 /** The jobs people look for most. The pattern finds the service in the catalogue, which has English names. */
 const JOBS = [
-  { label: 'jobs.car', Icon: Car, service: /oil change|vehicle|car repair|\bauto\b/i },
+  { label: 'jobs.car', Icon: Car, service: /(car|auto|automotive|vehicle) repair|mechanic/i },
   { label: 'jobs.hair', Icon: Scissors, service: /hair|barber|beauty/i },
   { label: 'jobs.plumber', Icon: Wrench, service: /plumb/i },
   { label: 'jobs.cleaning', Icon: Sparkles, service: /clean/i },

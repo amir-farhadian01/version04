@@ -31,6 +31,8 @@ export const ur: Words = {
   'today.perLitre': 'فی لیٹر، ریگولر',
   'today.gasNote': 'ٹورنٹو کی اوسط، {date} والا ہفتہ۔ سروے میں رچمنڈ ہل شامل نہیں۔',
   'today.news': 'مقامی خبریں',
+  'alert.critical': 'فوری', 'alert.warning': 'انتباہ', 'alert.info': 'اطلاع',
+
   'sky.sunny': 'دھوپ',
   'sky.clear': 'صاف آسمان',
   'sky.mixed': 'دھوپ اور بادل',
@@ -67,7 +69,7 @@ export const ur: Words = {
   'jobs.garden': 'باغبانی اور برف ہٹانا',
   'jobs.other': 'کچھ اور',
   'ask.title': 'پوچھیں',
-  'ask.note': 'اپنی زبان میں۔ AI اس صفحے کی معلومات سے جواب دیتا ہے اور غلط ہو سکتا ہے۔',
+  'ask.note': 'اپنی زبان میں۔ سوال Google کی AI سروس کو جاتا ہے، اس لیے ذاتی معلومات نہ لکھیں۔ جواب اسی صفحے سے بنتا ہے اور غلط ہو سکتا ہے۔',
   'ask.label': 'آپ کا سوال',
   'ask.example': 'آج رات بچوں کے ساتھ کیا کر سکتے ہیں؟',
   'ask.send': 'پوچھیں',

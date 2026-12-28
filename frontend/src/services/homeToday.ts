@@ -45,7 +45,6 @@ export function usePlaces(position: Position | null) {
     queryKey: ['home', 'places', position],
     queryFn: async () => (await api.post<{ data: Section<Record<PlaceKind, Place[]>> & { fromPerson: boolean } }>('/home/places', position ?? {})).data.data,
     staleTime: Infinity,
-    placeholderData: (before) => before,
   })
 }
 

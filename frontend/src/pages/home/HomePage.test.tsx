@@ -101,6 +101,32 @@ it('lists places by kind and sends only a rough position', async () => {
   expect(api.post).toHaveBeenLastCalledWith('/home/places', { lat: 43.877, lng: -79.439 })
 })
 
+it('keeps the list, and claims nothing about the person, while and after a position fails to be used', async () => {
+  answer()
+  vi.stubGlobal('navigator', { ...navigator, languages: ['en'], geolocation: { getCurrentPosition: (done: (at: unknown) => void) => done({ coords: { latitude: 43.87, longitude: -79.43 } }) } })
+  show()
+  await screen.findByText('Noodle House')
+  let fail = () => {}
+  vi.mocked(api.post).mockImplementation(() => new Promise((_, reject) => { fail = () => reject(new Error('429')) }))
+  fireEvent.click(screen.getByRole('button', { name: 'Use my location' }))
+  await vi.waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/home/places', { lat: 43.87, lng: -79.43 }))
+  expect(screen.queryByText(/outside Richmond Hill/)).toBeNull()
+  fail()
+  expect(await screen.findByText('We could not get your location.')).toBeInTheDocument()
+  expect(screen.getByText('Noodle House')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Use my location' })).toBeInTheDocument()
+})
+
+it('shows an alert with how serious it is, its source and time', async () => {
+  answer()
+  const get = vi.mocked(api.get).getMockImplementation()!
+  vi.mocked(api.get).mockImplementation(async (url: string) => (url === '/home/alerts' ? { data: { data: [{ id: 'a1', title: 'Water main break', description: null, severity: 'critical', source: 'York Region', updatedAt: at }] } } : get(url)))
+  show()
+  const alert = await screen.findByRole('region', { name: 'Urgent' })
+  expect(alert).toHaveTextContent('Water main break')
+  expect(alert).toHaveTextContent(/York Region · updated today/)
+})
+
 it('keeps the list when the position is refused', async () => {
   answer()
   vi.stubGlobal('navigator', { ...navigator, languages: ['en'], geolocation: { getCurrentPosition: (_: unknown, fail: () => void) => fail() } })

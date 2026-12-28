@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { getRedis } from '../redis.js';
 
 const MODEL = 'gemini-3-flash-preview';
@@ -17,19 +17,26 @@ const apiKey = () => {
 
 export const canAsk = (): boolean => apiKey() !== null;
 
+/** The model reads the clock of the neighbourhood, not UTC. */
+export function localTimes(_key: string, value: unknown): unknown {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(value)) return value;
+  return new Date(value).toLocaleString('en-CA', { timeZone: 'America/Toronto', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
 /** Null when there is no service, the day is used up, or it gave no answer. */
 export async function askAboutToday(question: string, facts: unknown): Promise<string | null> {
   const key = apiKey();
   if (!key) return null;
   const countKey = `today:asked:${new Date().toISOString().slice(0, 10)}`;
   const redis = getRedis();
-  const count = Number(await redis.get(countKey)) || 0;
-  if (count >= PER_DAY) return null;
-  await redis.set(countKey, String(count + 1), 'EX', 2 * 24 * 60 * 60);
+  // Counted in one step before the paid call, so that questions at the same moment cannot pass the limit.
+  const count = await redis.incr(countKey);
+  if (count === 1) await redis.expire(countKey, 2 * 24 * 60 * 60);
+  if (count > PER_DAY) return null;
   const answer = await new GoogleGenAI({ apiKey: key }).models.generateContent({
     model: MODEL,
-    contents: `FACTS\n${JSON.stringify(facts)}\n\nNOW ${new Date().toISOString()} (the neighbourhood is in America/Toronto)\n\nQUESTION\n${question}`,
-    config: { systemInstruction: RULES, maxOutputTokens: 800, abortSignal: AbortSignal.timeout(20_000) },
+    contents: `FACTS\n${JSON.stringify(facts, localTimes)}\n\nNOW ${localTimes('', new Date().toISOString())}\n\nQUESTION\n${question}`,
+    config: { systemInstruction: RULES, maxOutputTokens: 2000, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }, abortSignal: AbortSignal.timeout(20_000) },
   });
   return answer.text?.trim() || null;
 }

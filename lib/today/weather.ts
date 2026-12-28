@@ -11,7 +11,7 @@ export interface Weather {
   station: string;
   forecast: ForecastPart[];
   /** In the words of Environment Canada, which writes them in English and French only. */
-  warnings: { en: string; fr: string; url: string | null }[];
+  warnings: { en: string; fr: string; url: string | null; until: string | null }[];
 }
 
 /** The numbers of Environment Canada's pictures, so that every language can name the sky itself. */
@@ -23,6 +23,8 @@ const SKY: Record<number, Sky> = {
   40: 'heavySnow', 43: 'windy', 44: 'smoke',
 };
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+const OLDEST_MS = 4 * 3_600_000;
 
 const both = <T extends z.ZodTypeAny>(value: T) => z.object({ en: value, fr: value });
 const icon = z.object({ value: z.number().nullish() });
@@ -60,7 +62,7 @@ function dateOf(weekday: string, from: Date): string | null {
 export function parseWeather(json: unknown, now = Date.now()): Section<Weather> {
   const { currentConditions: current, forecastGroup, warnings } = Answer.parse(json).properties;
   // A station that stopped measuring says nothing about today.
-  if (now - Date.parse(current.timestamp.en) > 4 * 3_600_000) throw new Error('the measurement is old');
+  if (now - Date.parse(current.timestamp.en) > OLDEST_MS) throw new Error('the measurement is old');
   const written = new Date(forecastGroup.timestamp.en);
   const forecast = forecastGroup.forecasts.slice(0, 5).flatMap((part): ForecastPart[] => {
     const words = part.period.value.en.toLowerCase().split(' ');
@@ -82,7 +84,7 @@ export function parseWeather(json: unknown, now = Date.now()): Section<Weather> 
       forecast,
       warnings: (warnings ?? [])
         .filter((warning) => warning.type?.en !== 'ended' && !(warning.expiryTime && Date.parse(warning.expiryTime.en) < now))
-        .map((warning) => ({ en: warning.description.en, fr: warning.description.fr, url: warning.url?.en.startsWith('https://') ? warning.url.en : null })),
+        .map((warning) => ({ en: warning.description.en, fr: warning.description.fr, url: warning.url?.en.startsWith('https://') ? warning.url.en : null, until: warning.expiryTime?.en ?? null })),
     },
     source: { name: 'Environment and Climate Change Canada', url: 'https://weather.gc.ca/en/location/index.html?coords=43.87,-79.43' },
     updatedAt: new Date(current.timestamp.en).toISOString(),
@@ -93,5 +95,8 @@ export const weatherSource: Source<Weather> = {
   key: `weather:${AREA.weatherId}`,
   freshSeconds: 15 * 60,
   usableSeconds: 3 * 3600,
+  stillTrue: (section, now) => (now - Date.parse(section.updatedAt) > OLDEST_MS ? null : {
+    ...section, data: { ...section.data, warnings: section.data.warnings.filter(({ until }) => !until || Date.parse(until) >= now) },
+  }),
   read: async () => parseWeather(await (await getSource(`https://api.weather.gc.ca/collections/citypageweather-realtime/items/${AREA.weatherId}?f=json&lang=en`)).json()),
 };

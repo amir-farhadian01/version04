@@ -18,11 +18,14 @@ export default function NearMe() {
   const [kind, setKind] = useState<PlaceKind>('food')
   const [position, setPosition] = useState<Position | null>(null)
   const [failed, setFailed] = useState(false)
-  const { data: places } = usePlaces(position)
+  const centre = usePlaces(null)
+  const near = usePlaces(position)
+  const places = near.data ?? centre.data
   if (!places) return null
 
   const locate = () => {
     setFailed(false)
+    if (position) return void near.refetch()
     if (!navigator.geolocation) return setFailed(true)
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => setPosition({ lat: rough(coords.latitude), lng: rough(coords.longitude) }),
@@ -35,9 +38,9 @@ export default function NearMe() {
     <section aria-labelledby="near-me">
       <h2 id="near-me" className="text-2xl font-extrabold text-nh-text">{t('near.title')}</h2>
       <p role="status" className="mt-1 text-base text-nh-text-secondary">
-        {failed ? t('near.noLocation') : places.fromPerson ? t('near.fromYou') : position ? t('near.tooFar') : t('near.fromCentre')}
+        {failed || near.isError ? t('near.noLocation') : places.fromPerson ? t('near.fromYou') : position && near.data ? t('near.tooFar') : t('near.fromCentre')}
       </p>
-      {!position && (
+      {(!position || near.isError) && (
         <button type="button" onClick={locate} className="flex min-h-11 items-center gap-1.5 border-0 bg-transparent p-0 text-base font-bold text-nh-primary cursor-pointer">
           <MapPin size={18} aria-hidden="true" />{t('near.useLocation')}
         </button>

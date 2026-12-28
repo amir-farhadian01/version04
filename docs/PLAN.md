@@ -179,5 +179,15 @@ For task 30: notices about a match, the start and the end of the work need the N
 Who: `devops`, then `reviewer`. Amir asked on 2026-12-27 for a page that says which service is up on which port. `npm run status` on the laptop, then http://localhost:9099 (`scripts/status-page.mjs`): read-only, reachable from the laptop only. Database and Redis count as connected only when the backend says so.
 It runs on the laptop and opens in the Windows browser.
 
+## 34. صفحهٔ اول «امروز نزدیک من» به هفت زبان — IN REVIEW
+Who: `backend`, `web`, then `reviewer` and `security`. Part 1 of the first version for Richmond Hill, asked by Amir on 2026-12-28. Branch `task/34-today-near-me`.
+Languages: words in `frontend/src/i18n/`, `useLanguage()` in a component, no page text in the code. The shell and the home page are done; every other page stays English and left-to-right until it is moved. New pages use it from the start. The words were translated by AI: a fluent person reads money and legal texts before real users.
+Data: `lib/today/`, public at `/api/home/today`, `/places` and `/ask`. Every section has a source and a time, and is hidden when the source is silent. Weather: Environment Canada. Gas: Ontario, average of Toronto. Events: City of Toronto, up to 25 km. Places: Overture Maps, a file written by `scripts/build-places.py`; run it again for newer places.
+Done when: a person without an account sees real data on a phone in each language, with no text left over.
+Left out: closed roads (the feed of York Region answers 404) and events of Richmond Hill itself (the city refuses automatic reading and asks for permission). The question box stays hidden until `GEMINI_API_KEY` is set, which costs money: Amir decides. It was never tried with the real service.
+Changed on the home page: the search moved out (it is in Explore) and the admin's utility links are no longer shown. `ServiceList`, `SearchBox`, `NeighbourhoodBanner` and `UtilityIconsRow` are unused; delete them when Amir agrees.
+Seen but not done: after Redis stops for a second, `lib/redis.ts` gives up until the server restarts.
+Next: 35 write the job you need, 36 Explorer full on day one, 37 the simple business panel. One at a time.
+
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.

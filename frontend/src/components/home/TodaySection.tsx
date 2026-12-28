@@ -9,6 +9,7 @@ import type { ForecastPart, HomeToday, Sky } from '../../services/homeToday'
 import SourceNote from './SourceNote'
 
 const SHORT = 3
+const ALERT_COLOR = { critical: 'bg-nh-danger/15', warning: 'bg-nh-warning/15', info: 'bg-nh-primary/10' }
 const ICONS: Record<Sky, LucideIcon> = {
   sunny: Sun, clear: Moon, mixed: CloudSun, cloudy: Cloud, drizzle: CloudDrizzle, rain: CloudRain, heavyRain: CloudRainWind, storm: CloudLightning, freezingRain: CloudHail,
   rainSnow: CloudSnow, snow: CloudSnow, heavySnow: Snowflake, icePellets: CloudHail, fog: CloudFog, smoke: CloudFog, windy: Wind,
@@ -94,14 +95,18 @@ function Events({ events }: { events: NonNullable<HomeToday['events']> }) {
 }
 
 export default function TodaySection({ today }: { today: HomeToday }) {
-  const { t, number, date } = useLanguage()
+  const { t, number, date, dayTime } = useLanguage()
   const { data: alerts = [] } = useActiveAlerts()
   const { gas } = today
 
   return (
     <div className="space-y-9">
       {alerts.map((alert) => (
-        <p key={alert.id} dir="auto" className="rounded-xl bg-nh-warning/15 p-3 text-base text-nh-text"><strong>{alert.title}</strong>{alert.description && <> {alert.description}</>}</p>
+        <section key={alert.id} aria-label={t(`alert.${alert.severity}`)} className={`rounded-xl p-3 text-base text-nh-text ${ALERT_COLOR[alert.severity]}`}>
+          <strong className="block">{t(`alert.${alert.severity}`)}</strong>
+          <span dir="auto" className="block"><strong>{alert.title}</strong>{alert.description && <> {alert.description}</>}</span>
+          <span className="mt-1 block text-sm text-nh-text-secondary">{alert.source && <><bdi>{alert.source}</bdi> · </>}<bdi>{t('today.updated', { time: dayTime(new Date(alert.updatedAt)) })}</bdi></span>
+        </section>
       ))}
       {today.weather && <Forecast weather={today.weather} />}
       {gas && (

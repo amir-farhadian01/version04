@@ -35,17 +35,19 @@ router.post('/places', (req: Request, res: Response) => {
   res.json({ data: placesNear(position.success ? position.data : null) });
 });
 
-const askLimiter = rateLimit({
-  windowMs: 60_000,
-  max: 5,
+const askLimit = (windowMs: number, max: number, message: string) => rateLimit({
+  windowMs,
+  max,
   standardHeaders: true,
   legacyHeaders: false,
   skip: () => process.env.NODE_ENV === 'test',
-  handler: (_req, res) => { res.status(429).json({ code: 'RATE_LIMIT_EXCEEDED', message: 'Too many questions. Please wait a minute.' }); },
+  handler: (_req, res) => { res.status(429).json({ code: 'RATE_LIMIT_EXCEEDED', message }); },
 });
+// The second one keeps a single visitor from using up the questions of everybody.
+const askLimiters = [askLimit(60_000, 5, 'Too many questions. Please wait a minute.'), askLimit(86_400_000, 30, 'Too many questions today.')];
 const askSchema = z.object({ question: z.string().trim().min(3).max(300) });
 
-router.post('/ask', askLimiter, async (req: Request, res: Response) => {
+router.post('/ask', ...askLimiters, async (req: Request, res: Response) => {
   const body = askSchema.safeParse(req.body);
   if (!body.success) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Write a question of 3 to 300 letters.' });
   try {

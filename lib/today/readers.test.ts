@@ -3,7 +3,7 @@ import { comingEvents, mergeEvent, readEvent } from './events.js';
 import { parseGas } from './gas.js';
 import { jsonItems } from './jsonItems.js';
 import { placesNear } from './places.js';
-import { parseWeather } from './weather.js';
+import { parseWeather, weatherSource } from './weather.js';
 
 const both = (value: unknown) => ({ en: value, fr: value });
 const NOW = Date.parse('2026-12-28T19:10:00Z');
@@ -72,6 +72,14 @@ it('covers the days up to Sunday, and lists a repeated event once', () => {
   const merged = new Map();
   for (const one of read(event('Market', [['2027-01-02T10:00:00Z', 'Jan 02, 2027 - 5 a.m.']]), event('Market', [['2027-01-03T10:00:00Z', 'Jan 03, 2027 - 5 a.m.']]), event('Next week', [['2027-01-04T15:00:00Z', 'Jan 04, 2027 - 10 a.m.']]), event('Lights', [['2026-12-28T05:00:00Z', 'Dec 28, 2026']]))) mergeEvent(merged, one);
   expect(comingEvents([...merged.values()], NOW)).toMatchObject([{ title: 'Lights', allDay: true }, { title: 'Market', start: '2027-01-02T10:00:00.000Z' }]);
+});
+
+it('stops showing a kept measurement and warning when they are out of date', () => {
+  const section = parseWeather(weather(), NOW);
+  expect(weatherSource.stillTrue!(section, NOW + 3 * 3_600_000)?.data.warnings).toHaveLength(1);
+  expect(weatherSource.stillTrue!(section, NOW + 5 * 3_600_000)).toBeNull();
+  const late = { ...section, updatedAt: '2026-12-29T05:00:00Z' };
+  expect(weatherSource.stillTrue!(late, Date.parse('2026-12-29T06:30:00Z'))?.data.warnings).toEqual([]);
 });
 
 it('shows no more than two events of one place', () => {

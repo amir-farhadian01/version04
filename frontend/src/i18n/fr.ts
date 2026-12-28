@@ -31,6 +31,8 @@ export const fr: Words = {
   'today.perLitre': 'le litre, ordinaire',
   'today.gasNote': 'Moyenne à Toronto, semaine du {date}. L’enquête ne couvre pas Richmond Hill.',
   'today.news': 'Nouvelles locales',
+  'alert.critical': 'Urgent', 'alert.warning': 'Avertissement', 'alert.info': 'Avis',
+
   'sky.sunny': 'Ensoleillé',
   'sky.clear': 'Dégagé',
   'sky.mixed': 'Soleil et nuages',
@@ -67,7 +69,7 @@ export const fr: Words = {
   'jobs.garden': 'Jardin et neige',
   'jobs.other': 'Autre chose',
   'ask.title': 'Demander',
-  'ask.note': 'Dans votre langue. Une IA répond à partir de cette page et peut se tromper.',
+  'ask.note': 'Dans votre langue. La question est envoyée à un service d’IA de Google : n’écrivez rien de personnel. La réponse vient de cette page et peut être fausse.',
   'ask.label': 'Votre question',
   'ask.example': 'Que faire avec des enfants ce soir ?',
   'ask.send': 'Demander',

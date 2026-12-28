@@ -14,6 +14,10 @@ export interface Source<T> {
   /** How old an answer may get while the source is silent. After that the section disappears. */
   usableSeconds: number;
   read: () => Promise<Section<T> | null>;
+  /** How long to leave a source alone after it failed. */
+  retrySeconds?: number;
+  /** Takes out of a kept answer what is no longer true. */
+  stillTrue?: (section: Section<T>, now: number) => Section<T> | null;
 }
 
 interface Kept<T> { at: number; section: Section<T> | null }
@@ -22,15 +26,19 @@ const RETRY_SECONDS = 300;
 /** A page does not wait longer than this for a source; the answer is there for the next visit. */
 const PAGE_WAIT_MS = 4000;
 const running = new Map<string, Promise<unknown>>();
+// Also here, so that a silent Redis does not send every visit to the sources. Redis is for after a restart.
+const memory = new Map<string, Kept<unknown>>();
+const pausedUntil = new Map<string, number>();
 
 async function ask<T>(source: Source<T>, key: string, now: number): Promise<Section<T> | null> {
   try {
     const section = await source.read();
+    memory.set(key, { at: now, section });
     await getRedis().set(key, JSON.stringify({ at: now, section }), 'EX', source.usableSeconds).catch(() => undefined);
     return section;
   } catch (err) {
     console.error(`[today] ${source.key} did not answer`, err instanceof Error ? err.message : err);
-    await getRedis().set(`${key}:failed`, '1', 'EX', RETRY_SECONDS).catch(() => undefined);
+    pausedUntil.set(key, now + (source.retrySeconds ?? RETRY_SECONDS) * 1000);
     return null;
   } finally {
     running.delete(key);
@@ -43,17 +51,21 @@ async function ask<T>(source: Source<T>, key: string, now: number): Promise<Sect
  */
 export async function readSection<T>(source: Source<T>, now = Date.now()): Promise<Section<T> | null> {
   const key = `today:${source.key}`;
-  const text = await getRedis().get(key).catch(() => null);
-  const kept = text ? (JSON.parse(text) as Kept<T>) : null;
+  if (!memory.has(key)) {
+    const text = await getRedis().get(key).catch(() => null);
+    if (text && !memory.has(key)) memory.set(key, JSON.parse(text) as Kept<T>);
+  }
+  const kept = memory.get(key) as Kept<T> | undefined;
+  const section = kept?.section ? (source.stillTrue ? source.stillTrue(kept.section, now) : kept.section) : null;
   const age = kept ? (now - kept.at) / 1000 : Infinity;
-  if (kept && age < source.freshSeconds) return kept.section;
-  const usable = kept && age < source.usableSeconds ? kept.section : null;
+  if (kept && age < source.freshSeconds) return section;
+  const usable = age < source.usableSeconds ? section : null;
 
   let reading = running.get(key) as Promise<Section<T> | null> | undefined;
   if (!reading) {
-    if (await getRedis().get(`${key}:failed`).catch(() => null)) return usable;
+    if (now < (pausedUntil.get(key) ?? 0)) return usable;
     // Many visitors at one moment ask the source once.
-    reading = (running.get(key) as typeof reading) ?? ask(source, key, now);
+    reading = ask(source, key, now);
     running.set(key, reading);
   }
   if (usable) return usable;

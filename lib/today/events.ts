@@ -73,8 +73,8 @@ export function readEvent(raw: unknown, now: number): KeptEvent | null {
     distanceKm: far,
     free: event.free_event === 'Yes',
     url: webLink(event.event_website),
-    // The list gives the end only for the first day; three hours when it gives none.
-    hours: from != null && to != null && to > from ? to - from : 3,
+    // The list gives the end only for the first day; three hours when it gives none. An end before the start is after midnight.
+    hours: from == null || to == null || to === from ? 3 : (to - from + 24) % 24,
     times,
   };
 }
@@ -133,4 +133,4 @@ async function readEvents(): Promise<Section<KeptEvent[]>> {
   };
 }
 
-export const eventsSource: Source<KeptEvent[]> = { key: 'events:toronto', freshSeconds: 86_400, usableSeconds: 4 * 86_400, read: readEvents };
+export const eventsSource: Source<KeptEvent[]> = { key: 'events:toronto', freshSeconds: 86_400, usableSeconds: 4 * 86_400, retrySeconds: 6 * 3600, read: readEvents };

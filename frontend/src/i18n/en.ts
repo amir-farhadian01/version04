@@ -9,6 +9,8 @@ export const en = {
   'today.showAll': 'Show all {count}', 'today.showFewer': 'Show fewer', 'today.gas': 'Gas', 'today.perLitre': 'a litre, regular',
   'today.gasNote': 'Average in Toronto, week of {date}. The survey does not cover Richmond Hill.', 'today.news': 'Local news',
 
+  'alert.critical': 'Urgent', 'alert.warning': 'Warning', 'alert.info': 'Notice',
+
   'sky.sunny': 'Sunny', 'sky.clear': 'Clear', 'sky.mixed': 'Sun and cloud', 'sky.mixedNight': 'Partly cloudy', 'sky.cloudy': 'Cloudy', 'sky.drizzle': 'Drizzle', 'sky.rain': 'Rain', 'sky.heavyRain': 'Heavy rain',
   'sky.storm': 'Thunderstorm', 'sky.freezingRain': 'Freezing rain', 'sky.rainSnow': 'Rain and snow', 'sky.snow': 'Snow', 'sky.heavySnow': 'Heavy snow', 'sky.icePellets': 'Ice pellets',
   'sky.fog': 'Fog', 'sky.smoke': 'Haze or smoke', 'sky.windy': 'Windy', 'sky.chance': '{sky} possible',
@@ -19,7 +21,7 @@ export const en = {
 
   'jobs.title': 'What do you need done?', 'jobs.car': 'Car repair', 'jobs.hair': 'Hair and beauty', 'jobs.plumber': 'Plumber', 'jobs.cleaning': 'Cleaning', 'jobs.garden': 'Garden and snow', 'jobs.other': 'Something else',
 
-  'ask.title': 'Ask', 'ask.note': 'In your own language. An AI answers from what is on this page and can be wrong.', 'ask.label': 'Your question',
+  'ask.title': 'Ask', 'ask.note': 'In your own language. The question goes to an AI service of Google, so leave out personal details. The answer comes from this page and can be wrong.', 'ask.label': 'Your question',
   'ask.example': 'What can I do with kids tonight?', 'ask.send': 'Ask', 'ask.sending': 'Asking…', 'ask.failed': 'No answer right now. Try again in a minute.',
 
   'booking.next': 'Next booking', 'booking.answer': 'Needs your answer', 'booking.running': 'In progress now', 'booking.order': 'Your order',

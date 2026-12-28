@@ -1,18 +1,19 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
-const kept = vi.hoisted(() => new Map<string, string>());
+const { kept, redis } = vi.hoisted(() => ({ kept: new Map<string, string>(), redis: { down: false } }));
 vi.mock('../redis.js', () => ({ getRedis: () => ({
-  get: async (key: string) => kept.get(key) ?? null,
-  set: async (key: string, value: string) => { kept.set(key, value); },
+  get: async (key: string) => { if (redis.down) throw new Error('no redis'); return kept.get(key) ?? null; },
+  set: async (key: string, value: string) => { if (redis.down) throw new Error('no redis'); kept.set(key, value); },
 }) }));
 
 import { distanceKm } from './area.js';
 import { readSection } from './source.js';
 
 const section = (data: number) => ({ data, source: { name: 'Test', url: 'https://example.invalid' }, updatedAt: '2026-12-28T12:00:00.000Z' });
-const source = (read: () => Promise<ReturnType<typeof section> | null>) => ({ key: 'test', freshSeconds: 60, usableSeconds: 600, read });
+let name = 0;
+const source = (read: () => Promise<ReturnType<typeof section> | null>) => ({ key: `test${name}`, freshSeconds: 60, usableSeconds: 600, read });
 
-beforeEach(() => { kept.clear(); vi.spyOn(console, 'error').mockImplementation(() => undefined); });
+beforeEach(() => { name += 1; redis.down = false; vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 
 it('asks the source again only when the answer is old', async () => {
   const read = vi.fn(async () => section(1));
@@ -45,6 +46,33 @@ it('shows nothing, and waits before asking again, when the source never answered
   expect(await readSection(source(read), 0)).toBeNull();
   expect(await readSection(source(read), 1000)).toBeNull();
   expect(read).toHaveBeenCalledTimes(1);
+});
+
+it('uses what Redis kept after a restart', async () => {
+  kept.set(`today:test${name}`, JSON.stringify({ at: 0, section: section(7) }));
+  const read = vi.fn(async () => section(8));
+  expect((await readSection(source(read), 1000))?.data).toBe(7);
+  expect(read).not.toHaveBeenCalled();
+});
+
+it('does not ask the source at every visit when Redis is down', async () => {
+  redis.down = true;
+  const read = vi.fn(async () => section(1));
+  await readSection(source(read), 0);
+  expect((await readSection(source(read), 1000))?.data).toBe(1);
+  expect(read).toHaveBeenCalledTimes(1);
+  name += 1000;
+  const silent = vi.fn(async () => { throw new Error('silent'); });
+  await readSection(source(silent), 0);
+  await readSection(source(silent), 1000);
+  expect(silent).toHaveBeenCalledTimes(1);
+});
+
+it('takes out of a kept answer what is no longer true', async () => {
+  const short = { ...source(async () => section(1)), stillTrue: (kept: ReturnType<typeof section>, now: number) => (now > 30_000 ? null : kept) };
+  await readSection(short, 0);
+  expect((await readSection(short, 20_000))?.data).toBe(1);
+  expect(await readSection(short, 40_000)).toBeNull();
 });
 
 it('does not let a page wait for a slow source', async () => {

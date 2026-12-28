@@ -31,6 +31,8 @@ export const zhHant: Words = {
   'today.perLitre': '每公升，普通汽油',
   'today.gasNote': '多倫多平均價，{date}當週。調查不包括列治文山。',
   'today.news': '本地新聞',
+  'alert.critical': '緊急', 'alert.warning': '警告', 'alert.info': '通知',
+
   'sky.sunny': '晴',
   'sky.clear': '晴朗',
   'sky.mixed': '晴間多雲',
@@ -67,7 +69,7 @@ export const zhHant: Words = {
   'jobs.garden': '園藝與剷雪',
   'jobs.other': '其他',
   'ask.title': '提問',
-  'ask.note': '用你自己的語言。AI 根據本頁內容回答，可能有誤。',
+  'ask.note': '用你自己的語言。問題會傳送給 Google 的 AI 服務，請不要寫個人資料。回答根據本頁內容，可能有誤。',
   'ask.label': '你的問題',
   'ask.example': '今晚可以帶孩子做什麼？',
   'ask.send': '提問',
