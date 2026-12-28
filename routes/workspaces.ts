@@ -34,8 +34,9 @@ import { publish } from '../lib/bus.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { phaseFromStatus } from '../lib/orderPhase.js';
 import { autoMatchOffer } from '../lib/matching/orchestrator.js';
-import { backToAdmin, refusedPackageIds } from '../lib/matchRefusal.js';
+import { backToAdmin, turnedDownPackageIds } from '../lib/matchRefusal.js';
 import { replaceAttempt } from '../lib/matching/roundRobin.js';
+import { giveTimeToChoose } from '../lib/openOrder.js';
 import { afterNoOfChosen, expireStaleAttempts, tellBusinessesOfRequest } from '../lib/requestNotices.js';
 import { computePackageMargin } from '../lib/packageMargin.js';
 import { closeContracts } from '../lib/orderCancellation.js';
@@ -896,6 +897,7 @@ router.post('/:id/inbox/:attemptId/acknowledge', async (req: AuthRequest, res: R
       if (!(await acceptWorkspaceInvite(fresh, req.params.id, req.user!.userId, now))) {
         return res.status(409).json({ error: 'The invitation changed before the response was saved' });
       }
+      await giveTimeToChoose(fresh.offerId, now);
       try {
         await publish('attempts.accepted', {
           attemptId: fresh.id,
@@ -943,6 +945,7 @@ router.post('/:id/inbox/:attemptId/accept', async (req: AuthRequest, res: Respon
     if (!(await acceptWorkspaceInvite(fresh, req.params.id, req.user!.userId, now))) {
       return res.status(409).json({ error: 'The invitation changed before the response was saved' });
     }
+    await giveTimeToChoose(attempt.offerId, now);
     const updated = await prisma.offerMatchAttempt.findUnique({
       where: { id: fresh.id },
       include: {
@@ -1063,14 +1066,7 @@ router.post('/:id/inbox/:attemptId/decline', async (req: AuthRequest, res: Respo
     if (othersFound !== null) {
       rematch = { matched: othersFound };
     } else if (currentAttempt.status === MatchAttemptStatus.matched && !forAdmin) {
-      const declinedRows = await prisma.offerMatchAttempt.findMany({
-        where: { offerId: currentAttempt.offerId, status: MatchAttemptStatus.declined },
-        select: { packageId: true },
-      });
-      const excludePackageIds = [...new Set([
-        ...declinedRows.map((d) => d.packageId),
-        ...(await refusedPackageIds(currentAttempt.offerId)),
-      ])];
+      const excludePackageIds = await turnedDownPackageIds(currentAttempt.offerId);
       try {
         rematch = await autoMatchOffer(currentAttempt.offerId, { excludePackageIds, depth: nextDepth });
       } catch (reErr: unknown) {

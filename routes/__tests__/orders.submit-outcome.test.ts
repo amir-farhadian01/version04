@@ -122,7 +122,7 @@ describe('canonical draft submit receipt contract', () => {
     expect(tell).toHaveBeenCalledWith('order');
     expect(mocks.db.$transaction).toHaveBeenCalledOnce();
     expect(mocks.eligible).toHaveBeenCalledWith('order', [], { propagateErrors: true });
-    expect(mocks.invite).toHaveBeenCalledWith('order', { propagateErrors: true });
+    expect(mocks.invite).toHaveBeenCalledWith('order', { propagateErrors: true, excludePackageIds: [] });
     expect(mocks.db.order.updateMany).not.toHaveBeenCalled();
   });
   it('reports an empty eligible result separately from matching failure', async () => {

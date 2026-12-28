@@ -1,4 +1,5 @@
 import { OrderStatus, type Prisma } from '@prisma/client';
+import prisma from './db.js';
 
 /** The order was cancelled, chosen or started while a business was being looked for. */
 export class OrderNotOpenError extends Error {
@@ -32,4 +33,15 @@ export async function holdRequest(
 ): Promise<boolean> {
   const order = await holdOrder(tx, orderId, SEARCHING);
   return order !== null && order.matchedProviderId === null;
+}
+
+const DAY = 24 * 3600 * 1000;
+
+/** A business accepted: the customer gets at least a day to choose it before the request is closed. */
+export async function giveTimeToChoose(orderId: string, now: Date): Promise<void> {
+  const until = new Date(now.getTime() + DAY);
+  await prisma.order.updateMany({
+    where: { id: orderId, status: OrderStatus.matching, matchingExpiresAt: { lt: until } },
+    data: { matchingExpiresAt: until },
+  });
 }

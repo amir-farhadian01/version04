@@ -164,7 +164,7 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
       await prisma.staffSlotBlock.create({ data: {
         staffId: offers.first.owner, workspaceId: offers.first.workspace, workspaceCustomerId: own.id, startAt: day, endAt: new Date(+day + 3_600_000),
       } });
-      expect((await choose(offers.id, offers.first.pkg, time)).saved.matchAttempts.map(({ packageId }) => packageId)).toContain(offers.second.pkg);
+      expect((await choose(offers.id, offers.first.pkg, time)).saved.matchAttempts.map(({ packageId }) => packageId)).toEqual([offers.second.pkg]);
 
       const mixed = await catalog([direct, offer], 1);
       await order(mixed.id, OrderStatus.contracted, mixed.first, at(day));
@@ -228,6 +228,26 @@ describePostgres('Booking again and changing the time (PostgreSQL, opt-in dispos
         await expireMatchingWindows();
         expect((await read(id)).status).toBe(OrderStatus.expired);
       }
+    });
+
+    it('leaves the customer time to choose when it accepts at the last moment', async () => {
+      const { id: catalogId, first } = await catalog([offer]);
+      const { id } = await choose(catalogId, first.pkg);
+      await prisma.order.update({ where: { id }, data: { matchingExpiresAt: new Date(Date.now() + 1000) } });
+      expect((await call(`${id}/accept-invite`, first.owner, { accepted: true })).status).toBe(200);
+      expect(+(await read(id)).matchingExpiresAt!).toBeGreaterThan(Date.now() + 23 * 3_600_000);
+    });
+
+    it('does not come back with another package when a later business says no', async () => {
+      const { id: catalogId, first, second } = await catalog([direct, direct]);
+      await prisma.providerServicePackage.create({ data: {
+        providerId: first.owner, workspaceId: first.workspace, serviceCatalogId: catalogId, name: 'Other', finalPrice: 2000, bookingMode: direct,
+      } });
+      const { id } = await choose(catalogId, first.pkg);
+      await decline(first, id);
+      expect((await read(id)).matchedPackageId).toBe(second.pkg);
+      expect((await decline(second, id)).body.reMatched).toBe(false);
+      expect((await read(id)).matchedPackageId).toBeNull();
     });
 
     it('is ignored when the package is of another service or unknown', async () => {

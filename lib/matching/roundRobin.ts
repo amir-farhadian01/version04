@@ -89,7 +89,7 @@ function timeAlone(order: { matchingExpiresAt: Date | null; scheduledAt: Date | 
 export async function roundRobinInviteOffer(
   orderId: string,
   /** With `onlyPackageId` nobody else is invited, and an order whose package cannot be invited stays as it is. */
-  options?: EligibilityQueryOptions & { onlyPackageId?: string },
+  options?: EligibilityQueryOptions & { onlyPackageId?: string; excludePackageIds?: string[] },
 ): Promise<{ invitedCount: number; attemptIds: string[] }> {
   const only = options?.onlyPackageId;
   const now = new Date();
@@ -118,7 +118,7 @@ export async function roundRobinInviteOffer(
     where: { offerId: orderId },
     select: { packageId: true },
   });
-  const attempted = [...new Set(attemptedRows.map((r) => r.packageId))];
+  const attempted = [...new Set([...attemptedRows.map((r) => r.packageId), ...(options?.excludePackageIds ?? [])])];
   const eligible = (await findEligibleNegotiationPackagesForOffer(orderId, attempted, weightMultipliers, options))
     .filter((row) => !only || row.package.id === only);
   const pool = Number.isFinite(POOL_SIZE) && POOL_SIZE > 0 ? POOL_SIZE : 5;

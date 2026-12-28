@@ -169,7 +169,7 @@ export default function OrderDetail() {
           <p className="text-base text-nh-text">
             {order.rebookedFrom.turnedDown
               ? `${order.rebookedFrom.businessName} cannot take this request. We looked for other businesses.`
-              : `${order.rebookedFrom.businessName} was not asked for this request; other businesses were searched.`}
+              : `${order.rebookedFrom.businessName} is not available for this request, so we looked for other businesses.`}
           </p>
         </NHCard>
       )}
@@ -264,7 +264,7 @@ export default function OrderDetail() {
           )}
           {order.status === 'matched' && isCustomer && (
             <div className="space-y-2">
-              <p className="text-base text-nh-text">This business was found for you. The booking is confirmed only after you accept it.</p>
+              <p className="text-base text-nh-text">{order.rebookedFrom?.businessName === order.matchedSummary.workspace.name ? 'This is the business you chose.' : 'This business was found for you.'} The booking is confirmed only after you accept it.</p>
               {confirmation.isError && (
                 <p role="alert" className="text-base text-nh-danger">
                   {apiErrorCode(confirmation.error) === 'CAPACITY_EXCEEDED'

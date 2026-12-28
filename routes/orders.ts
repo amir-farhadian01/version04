@@ -36,6 +36,7 @@ import {
   RoundRobinValidationError,
 } from '../lib/matching/roundRobin.js';
 import { afterNoOfChosen, expireStaleAttempts, tellBusinessesOfRequest } from '../lib/requestNotices.js';
+import { giveTimeToChoose } from '../lib/openOrder.js';
 import { chosenPackage, chosenPackageId, hasRoom } from '../lib/chosenBusiness.js';
 import {
   actsForBusinessOf,
@@ -758,7 +759,7 @@ async function runSubmitDraftOrderFlow(
               windowExpiresAt: snap?.matchingExpiresAt?.toISOString() ?? null,
             };
           } else {
-            const rr = await roundRobinInviteOffer(submitted.id, searchOptions);
+            const rr = await roundRobinInviteOffer(submitted.id, { ...searchOptions, excludePackageIds: full });
             const snap = await prisma.order.findUnique({
               where: { id: submitted.id },
               select: { matchingExpiresAt: true },
@@ -780,7 +781,7 @@ async function runSubmitDraftOrderFlow(
           }
         }
       } else {
-        const rr = onlyChosen?.invitedCount ? onlyChosen : await roundRobinInviteOffer(submitted.id, searchOptions);
+        const rr = onlyChosen?.invitedCount ? onlyChosen : await roundRobinInviteOffer(submitted.id, { ...searchOptions, excludePackageIds: full });
         const snap = await prisma.order.findUnique({
           where: { id: submitted.id },
           select: { matchingExpiresAt: true },
@@ -2878,6 +2879,7 @@ router.post('/:id/accept-invite', async (req: AuthRequest, res: Response) => {
     }
 
     if (accepted) {
+      await giveTimeToChoose(id, now);
       try {
         await publish('orders.invite_accepted', {
           orderId: id,

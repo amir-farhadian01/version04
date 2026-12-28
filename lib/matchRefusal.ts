@@ -111,6 +111,18 @@ export async function refusedPackageIds(orderId: string): Promise<string[]> {
   return packages.map((pkg) => pkg.id);
 }
 
+/** Every package of the businesses that this search leaves out: refused by the customer, declined, or silent. */
+export async function turnedDownPackageIds(orderId: string): Promise<string[]> {
+  const silent = await prisma.offerMatchAttempt.findMany({
+    where: { offerId: orderId, status: { in: [MatchAttemptStatus.declined, MatchAttemptStatus.expired] } },
+    select: { workspaceId: true },
+  });
+  const theirs = await prisma.providerServicePackage.findMany({
+    where: { workspaceId: { in: silent.map(({ workspaceId }) => workspaceId) } }, select: { id: true },
+  });
+  return [...new Set([...(await refusedPackageIds(orderId)), ...theirs.map(({ id }) => id)])];
+}
+
 /** The order may have been cancelled or matched while the search was running. */
 const stillOpen = (orderId: string): Prisma.OrderWhereInput => ({
   id: orderId,
@@ -144,14 +156,9 @@ async function search(orderId: string): Promise<void> {
   const strict = { propagateErrors: true };
   const attempts = await prisma.offerMatchAttempt.findMany({
     where: { offerId: orderId },
-    select: { packageId: true, workspaceId: true, status: true },
+    select: { packageId: true },
   });
-  // Who declined this order, or did not answer, is not asked again either, with any package.
-  const silent = attempts.filter(({ status }) => status === MatchAttemptStatus.declined || status === MatchAttemptStatus.expired);
-  const theirs = await prisma.providerServicePackage.findMany({
-    where: { workspaceId: { in: silent.map(({ workspaceId }) => workspaceId) } }, select: { id: true },
-  });
-  const excludePackageIds = [...new Set([...(await refusedPackageIds(orderId)), ...theirs.map(({ id }) => id)])];
+  const excludePackageIds = await turnedDownPackageIds(orderId);
   let outcome = 'no_eligible_providers';
 
   if ((await findEligiblePackagesForOffer(orderId, excludePackageIds, strict)).length > 0) {
