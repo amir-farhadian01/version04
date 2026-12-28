@@ -22,11 +22,11 @@ async function maskContactFieldsIfNeeded(
   if (viewerId && isAdminRole(viewerRole)) {
     return;
   }
+  company.location = roughLocation(company.location);
   if (!viewerId) {
     for (const field of CONTACT_FIELDS) {
       company[field] = null;
     }
-    company.location = roughLocation(company.location);
     company.contactHidden = true;
     return;
   }
@@ -35,7 +35,6 @@ async function maskContactFieldsIfNeeded(
     for (const field of CONTACT_FIELDS) {
       company[field] = null;
     }
-    company.location = roughLocation(company.location);
     company.contactHidden = true;
   }
 }

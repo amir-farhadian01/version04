@@ -5,10 +5,15 @@ import { publish } from '../lib/bus.js';
 
 const router = Router();
 
+const isStaff = (role: string) => ['owner', 'platform_admin', 'support', 'finance'].includes(role);
+/** A contract of somebody else answers as if it did not exist. */
+const mayUse = (user: { userId: string; role: string }, contract: { customerId: string; providerId: string } | null) =>
+  !!contract && (isStaff(user.role) || contract.customerId === user.userId || contract.providerId === user.userId);
+
 // GET /api/contracts
 router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
   const { userId, role } = req.user!;
-  const isAdmin = ['owner', 'platform_admin', 'support', 'finance'].includes(role);
+  const isAdmin = isStaff(role);
   try {
     const where: any = isAdmin ? {} : { OR: [{ customerId: userId }, { providerId: userId }] };
     const contracts = await prisma.contract.findMany({
@@ -37,15 +42,17 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
         request: { include: { service: true } },
       },
     });
-    if (!contract) return res.status(404).json({ error: 'Not found' });
+    if (!mayUse(req.user!, contract)) return res.status(404).json({ error: 'Not found' });
     res.json(contract);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST /api/contracts
+// POST /api/contracts: it names both people and shows them each other's contact details, so only the platform makes one.
+// The contract of an order is made in routes/orderContracts.ts.
 router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
+  if (!isStaff(req.user!.role)) return res.status(403).json({ error: 'Forbidden' });
   const { requestId, customerId, providerId, amount, terms, paymentMethod } = req.body;
   if (!customerId || !providerId || amount === undefined)
     return res.status(400).json({ error: 'Missing required fields' });
@@ -105,6 +112,8 @@ router.put('/:id/sign', authenticate, async (req: AuthRequest, res: Response) =>
 router.put('/:id/status', authenticate, async (req: AuthRequest, res: Response) => {
   const { status, checkInTime, checkOutTime } = req.body;
   try {
+    const contract = await prisma.contract.findUnique({ where: { id: req.params.id }, select: { customerId: true, providerId: true } });
+    if (!mayUse(req.user!, contract)) return res.status(404).json({ error: 'Not found' });
     const updated = await prisma.contract.update({
       where: { id: req.params.id },
       data: { status, checkInTime, checkOutTime },

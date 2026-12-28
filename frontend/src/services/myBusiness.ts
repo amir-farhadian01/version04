@@ -6,29 +6,37 @@ export type ReviewStatus = 'none' | 'draft' | 'pending' | 'approved' | 'rejected
 export interface MyBusiness {
   id: string
   name: string
+  /** False for somebody who works in a business of somebody else. */
+  isOwner: boolean
   verified: boolean
   review: ReviewStatus
   reviewNote: string | null
   hasPackage: boolean
 }
 
-/** The business this person owns. Somebody who only works in one has none here. */
+type Package = { bookingMode: string; serviceCatalog?: { lockedBookingMode: string | null } | null }
+/** Only these are given to a request of a customer (lib/matching). */
+const canBeFound = ({ bookingMode, serviceCatalog }: Package) =>
+  ['direct_booking', 'quote_first'].includes(serviceCatalog?.lockedBookingMode?.trim() || bookingMode)
+
+/** The business this person owns, or else the one they work in. */
 export async function getMyBusiness(): Promise<MyBusiness | null> {
   const [{ data: workspaces }, { companies }] = await Promise.all([
-    api.get<Array<{ id: string; name: string; isOwner: boolean }>>('/workspaces/me'),
+    api.get<Array<{ id: string; name: string; isOwner: boolean; role: string }>>('/workspaces/me'),
     getBusinessKycStatus(),
   ])
-  const own = workspaces.find((workspace) => workspace.isOwner)
+  const own = workspaces.find((workspace) => workspace.isOwner) ?? workspaces.find((workspace) => workspace.role !== 'client')
   if (!own) return null
-  const packages = await api.get<unknown[]>(`/workspaces/${own.id}/service-packages`).catch(() => null)
+  const packages = await api.get<Package[]>(`/workspaces/${own.id}/service-packages`).catch(() => null)
   const status = companies.find((company) => company.companyId === own.id)
   return {
     id: own.id,
     name: own.name,
+    isOwner: own.isOwner,
     verified: status?.kycStatus === 'verified',
     review: (status?.submission?.status as ReviewStatus | undefined) ?? 'none',
     reviewNote: status?.submission?.reviewNote ?? null,
-    hasPackage: Array.isArray(packages?.data) && packages.data.length > 0,
+    hasPackage: Array.isArray(packages?.data) && packages.data.some(canBeFound),
   }
 }
 

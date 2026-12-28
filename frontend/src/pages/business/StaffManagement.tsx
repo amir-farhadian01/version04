@@ -8,8 +8,6 @@ interface StaffMember {
   firstName: string | null
   lastName: string | null
   avatarUrl: string | null
-  email: string
-  phone: string | null
   bio: string | null
   role: string
   staffRole: string | null

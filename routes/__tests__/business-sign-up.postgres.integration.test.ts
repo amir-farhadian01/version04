@@ -9,10 +9,13 @@ import { signAccessToken } from '../../lib/jwt.js';
 import { buildDefaultBusinessKycFormV1 } from '../../prisma/seed-kyc.js';
 import adminKycRoutes from '../adminKyc.js';
 import companyRoutes from '../companies.js';
+import contractsRoutes from '../contracts.js';
 import kycBusinessRoutes from '../kycBusiness.js';
 import kycDocumentsRoutes from '../kycDocuments.js';
 import kycUserRoutes from '../kycUser.js';
 import ordersRoutes from '../orders.js';
+import productsRoutes from '../products.js';
+import staffRoutes from '../staff.js';
 import workspacesRoutes from '../workspaces.js';
 
 // Opt-in, like orders.persistence: a disposable loopback database named cycle* only.
@@ -30,6 +33,9 @@ const app = express();
 app.use(express.json());
 app.use('/api/companies', companyRoutes);
 app.use('/api/workspaces', workspacesRoutes);
+app.use('/api/contracts', contractsRoutes);
+app.use('/api/products', productsRoutes);
+app.use('/api/staff', staffRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/kyc/v2/documents', kycDocumentsRoutes);
 app.use('/api/kyc/v2', kycUserRoutes);
@@ -39,10 +45,11 @@ app.use('/api/admin/kyc', adminKycRoutes);
 /** Every step of the business and of the customer goes through the routes the screens use. */
 describePostgres('A new business, from sign-up to its first booking (PostgreSQL, opt-in disposable target only)', () => {
   const suffix = `signup-${Date.now()}`;
-  const people = {} as Record<'owner' | 'customer' | 'admin', { id: string; token: string }>;
+  const people = {} as Record<'owner' | 'customer' | 'admin' | 'stranger', { id: string; token: string }>;
   let catalog = '';
   let form = '';
-  const as = (who: keyof typeof people, method: 'get' | 'post' | 'put', url: string, body?: object) =>
+  let business = '';
+  const as = (who: keyof typeof people, method: 'get' | 'post' | 'put' | 'delete', url: string, body?: object) =>
     request(app)[method](`/api${url}`).set('Authorization', `Bearer ${people[who].token}`).send(body);
   const upload = async () => (await request(app).post('/api/kyc/v2/documents').set('Authorization', `Bearer ${people.owner.token}`)
     .attach('file', Buffer.from('synthetic'), { filename: 'synthetic.png', contentType: 'image/png' })).body.reference as string;
@@ -69,7 +76,7 @@ describePostgres('A new business, from sign-up to its first booking (PostgreSQL,
   }
 
   beforeAll(async () => {
-    for (const [who, role] of [['owner', 'customer'], ['customer', 'customer'], ['admin', 'platform_admin']] as const) {
+    for (const [who, role] of [['owner', 'customer'], ['customer', 'customer'], ['stranger', 'customer'], ['admin', 'platform_admin']] as const) {
       const id = crypto.randomUUID();
       const email = `${id}@example.invalid`;
       await prisma.user.create({ data: {
@@ -97,6 +104,7 @@ describePostgres('A new business, from sign-up to its first booking (PostgreSQL,
     const created = await as('owner', 'post', '/companies', { name: `Business ${suffix}`, type: 'solo', phone: null, about: null, location: place });
     expect(created.status).toBeLessThan(300);
     const id = created.body.id as string;
+    business = id;
     expect((await as('owner', 'get', '/workspaces/me')).body).toMatchObject([{ id, isOwner: true }]);
 
     // The web sends `inherit_from_catalog` for a service whose way of booking is open.
@@ -136,5 +144,48 @@ describePostgres('A new business, from sign-up to its first booking (PostgreSQL,
     expect(asked.status).toBe(200);
     expect(await prisma.order.findUniqueOrThrow({ where: { id: asked.body.id ?? asked.body.order?.id } }))
       .toMatchObject({ matchedWorkspaceId: id, matchedProviderId: people.owner.id, matchedPackageId: pkg.body.id });
+
+    // The match still waits for the customer: no phone yet, and the distance is not the exact one.
+    expect((await as('customer', 'get', `/orders/${asked.body.id ?? asked.body.order?.id}/status`)).body.data.provider).toMatchObject({ id: people.owner.id, phone: null });
+    const draft = await as('customer', 'post', '/orders/draft', { serviceCatalogId: catalog, entryPoint: 'explorer', prefill: { locationLat: 43.65, locationLng: -79.47 } });
+    const [offer] = (await as('customer', 'get', `/orders/${draft.body.id}/matched-providers`)).body.providers;
+    expect(offer).toMatchObject({ providerId: people.owner.id, distanceKm: 0 });
+    const invited = await prisma.order.create({ data: {
+      customerId: people.customer.id, serviceCatalogId: catalog, schemaSnapshot: {}, answers: {}, photos: [], description: 'A synthetic request.',
+      scheduleFlexibility: 'asap', address: 'Synthetic', locationLat: 43.65, locationLng: -79.47, status: 'matching',
+      matchAttempts: { create: { packageId: pkg.body.id, providerId: people.owner.id, workspaceId: id, status: 'accepted', score: 1, distanceKm: 0.555, expiresAt: new Date(Date.now() + 60_000) } },
+    } });
+    const [candidate] = (await as('customer', 'get', `/orders/${invited.id}/candidates`)).body.candidates;
+    expect(candidate).toMatchObject({ distanceKm: 0 });
+    expect(candidate).not.toHaveProperty('score');
+  });
+
+  it('shows no contact details of a person who was only added, and nothing of the business to a client', async () => {
+    const { id: stranger } = people.stranger;
+    expect((await as('owner', 'post', `/staff/${business}/invite`, { userId: stranger, role: 'client' })).status).toBe(201);
+    const { email, phone } = await prisma.user.findUniqueOrThrow({ where: { id: stranger } });
+    for (const url of [`/staff/${business}`, `/workspaces/${business}/members`]) {
+      const answer = await as('owner', 'get', url);
+      expect(answer.status).toBe(200);
+      expect(answer.text).toContain(stranger);
+      expect(answer.text).not.toContain(email);
+      expect(answer.text).not.toContain(phone);
+    }
+    for (const url of ['', '/members', '/service-packages', '/products']) {
+      expect([url, (await as('stranger', 'get', `/workspaces/${business}${url}`)).status]).toEqual([url, 403]);
+    }
+    expect((await as('stranger', 'get', '/products')).status).toBe(403);
+    expect((await as('owner', 'delete', `/staff/${business}/${stranger}`)).status).toBe(200);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: stranger } })).toMatchObject({ companyId: null });
+  });
+
+  it('keeps a contract between its two people', async () => {
+    const parties = { customerId: people.customer.id, providerId: people.owner.id, amount: 10 };
+    expect((await as('stranger', 'post', '/contracts', { ...parties, providerId: people.stranger.id })).status).toBe(403);
+    const made = await as('admin', 'post', '/contracts', parties);
+    expect(made.status).toBe(201);
+    expect((await as('customer', 'get', `/contracts/${made.body.id}`)).status).toBe(200);
+    expect((await as('stranger', 'get', `/contracts/${made.body.id}`)).status).toBe(404);
+    expect((await as('stranger', 'put', `/contracts/${made.body.id}/status`, { status: 'confirmed' })).status).toBe(404);
   });
 });

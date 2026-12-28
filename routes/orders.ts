@@ -91,6 +91,7 @@ import {
   requireRebookableOrder,
 } from '../lib/rebooking.js';
 import { customerForBusiness, customerPickedBusiness, hideContactInOrder } from '../lib/customerContact.js';
+import { roughDistanceKm } from '../lib/profileVisibility.js';
 import { MatchChangedError, recordNobodyFound, refuseMatch, searchAgain } from '../lib/matchRefusal.js';
 import { generateInvoicePdf, getInvoiceFilename } from '../lib/invoiceGenerator.js';
 import { z } from 'zod';
@@ -1610,7 +1611,8 @@ router.get('/:id/status', async (req: AuthRequest, res: Response, next) => {
           ? {
               id: order.matchedProvider.id,
               businessName: order.matchedWorkspace?.name ?? null,
-              phone: order.matchedProvider.phone ?? null,
+              // A match waits for the customer; the phone comes with the booking.
+              phone: customerPickedBusiness(order) ? order.matchedProvider.phone ?? null : null,
             }
           : null,
       },
@@ -2265,7 +2267,7 @@ router.get('/:id/matched-providers', async (req: AuthRequest, res: Response) => 
         avatarUrl: p.avatarUrl ?? null,
         rating: st?.rating ?? null,
         reviewsCount: typeof st?.reviewsCount === 'number' ? st.reviewsCount : 0,
-        distanceKm: row.distanceKm,
+        distanceKm: roughDistanceKm(order, row.package.workspace.location),
         packageId: row.package.id,
         packageName: row.package.name,
         workspaceName: row.package.workspace.name,
@@ -2414,7 +2416,7 @@ router.get('/:id/candidates', async (req: AuthRequest, res: Response) => {
       orderBy: [{ score: 'asc' }, { respondedAt: 'asc' }],
       include: {
         provider: { select: { id: true, displayName: true, firstName: true, lastName: true, avatarUrl: true } },
-        workspace: { select: { id: true, name: true, logoUrl: true } },
+        workspace: { select: { id: true, name: true, logoUrl: true, location: true } },
         package: {
           select: {
             id: true,
@@ -2465,8 +2467,7 @@ router.get('/:id/candidates', async (req: AuthRequest, res: Response) => {
         packageFinalPrice: a.package.finalPrice,
         packageCurrency: a.package.currency,
         packageDuration: a.package.durationMinutes,
-        distanceKm: a.distanceKm,
-        score: a.score,
+        distanceKm: roughDistanceKm(fresh, a.workspace.location),
         respondedAt: a.respondedAt?.toISOString() ?? null,
       })),
     });

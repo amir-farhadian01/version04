@@ -26,6 +26,10 @@ const needsAgain = (status: ReviewStatus) => status === 'rejected' || status ===
 /** What the review of a level says, in place of its form when there is nothing to send. */
 const REVIEW_TEXT: Partial<Record<ReviewStatus, string>> = { pending: 'We are checking your documents.', approved: 'Verified.' }
 
+function SendAgain({ note }: { note: string | null }) {
+  return <p className="rounded-lg border border-nh-border-elevated bg-nh-bg p-3">Please send your documents again.{note ? ` ${note}` : ''}</p>
+}
+
 export default function KycVerification() {
   const [level1, setLevel1] = useState<Level1 | null>(null)
   const [emailToken, setEmailToken] = useState('')
@@ -35,6 +39,7 @@ export default function KycVerification() {
   const [businessUploads, setBusinessUploads] = useState<UploadRow[]>([])
   const [business, setBusiness] = useState<MyBusiness | null>(null)
   const [identity, setIdentity] = useState<ReviewStatus>('none')
+  const [identityNote, setIdentityNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -44,11 +49,12 @@ export default function KycVerification() {
       api.get<Level1>('/kyc/v2/level1/me'),
       api.get<{ version: number; schema: BusinessSchema }>('/kyc/v2/business/schema/active').catch(() => null),
       getMyBusiness(),
-      api.get<{ submission: { status: ReviewStatus } | null }>('/kyc/v2/level2/me'),
+      api.get<{ submission: { status: ReviewStatus; reviewNote: string | null } | null }>('/kyc/v2/level2/me'),
     ])
     setLevel1(l1.data)
-    setBusiness(own)
+    setBusiness(own?.isOwner ? own : null)
     setIdentity(person.data.submission?.status ?? 'none')
+    setIdentityNote(person.data.submission?.reviewNote ?? null)
     if (form) { setSchema(form.data.schema) }
   }
 
@@ -115,6 +121,7 @@ export default function KycVerification() {
       {REVIEW_TEXT[identity] ? <section className="rounded-xl border border-nh-border bg-nh-surface p-4"><h2 className="text-lg font-semibold">Level 2 · Identity and Canadian address</h2><p>{REVIEW_TEXT[identity]}</p></section> :
       <form onSubmit={submitLevel2} className="space-y-3 rounded-xl border border-nh-border bg-nh-surface p-4" aria-disabled={!level1?.complete}>
         <h2 className="text-lg font-semibold">Level 2 · Identity and Canadian address</h2>
+        {needsAgain(identity) && <SendAgain note={identityNote} />}
         <div className="grid gap-3 sm:grid-cols-2">
           <label>Legal name<input required name="legalName" className="mt-1 w-full rounded border border-nh-border-elevated bg-nh-bg p-2" /></label>
           <label>Document type<select required name="documentType" className="mt-1 w-full rounded border border-nh-border-elevated bg-nh-bg p-2"><option value="national_id">Identity card</option><option value="passport">Passport</option><option value="drivers_license">Driver’s licence</option></select></label>
@@ -132,6 +139,7 @@ export default function KycVerification() {
       </section> :
       <form onSubmit={submitBusiness} className="space-y-3 rounded-xl border border-nh-border bg-nh-surface p-4">
         <h2 className="text-lg font-semibold">Level 3 · {business.name}</h2>
+        {needsAgain(business.review) && <SendAgain note={business.reviewNote} />}
         <div className="grid gap-3 sm:grid-cols-2">{schema?.fields.filter(visible).map((field) => (
           <label key={field.id}>{field.label}{field.type === 'file' ? <input required={field.required} type="file" accept={field.accept?.join(',')} onChange={(e) => e.target.files?.[0] && uploadBusinessFile(field, e.target.files[0])} className="mt-1 block w-full" /> : field.type === 'select' ? <select required={field.required} value={String(answers[field.id] ?? '')} onChange={(e) => setAnswers({ ...answers, [field.id]: e.target.value })} className="mt-1 w-full rounded border border-nh-border-elevated bg-nh-bg p-2"><option value="">Select…</option>{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : field.type === 'boolean' ? <input type="checkbox" checked={answers[field.id] === true} onChange={(e) => setAnswers({ ...answers, [field.id]: e.target.checked })} className="ml-2" /> : <input required={field.required} type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'} value={String(answers[field.id] ?? '')} onChange={(e) => setAnswers({ ...answers, [field.id]: e.target.value })} className="mt-1 w-full rounded border border-nh-border-elevated bg-nh-bg p-2" />}</label>
         ))}</div>

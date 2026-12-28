@@ -44,18 +44,19 @@ const publicCompany = {
 } satisfies Prisma.CompanySelect;
 type PublicCompany = Prisma.CompanyGetPayload<{ select: typeof publicCompany }>;
 
-/** Contact details and the exact place are for the business itself, admins and customers with a confirmed booking. */
+/** The exact place is for the business itself and admins. Contact details also for customers with a confirmed booking. */
 async function forViewer(company: PublicCompany, viewer: AuthRequest['user']) {
   const { userId, role } = viewer ?? {};
   const inside = !!userId && (isAdminRole(role) || company.ownerId === userId
     || company.members.some((member) => member.userId === userId && member.role !== 'client'));
-  if (inside || (userId && await hasContractedOrderWithWorkspace(userId, company.id))) return company;
+  if (inside) return company;
+  const isCustomer = !!userId && await hasContractedOrderWithWorkspace(userId, company.id);
   return {
     ...company,
-    ...Object.fromEntries(CONTACT_FIELDS.map((field) => [field, null])),
+    ...(isCustomer ? {} : Object.fromEntries(CONTACT_FIELDS.map((field) => [field, null]))),
     location: roughLocation(company.location),
     members: company.members.filter((member) => member.role !== 'client'),
-    contactHidden: true,
+    ...(isCustomer ? {} : { contactHidden: true }),
   };
 }
 
@@ -174,7 +175,8 @@ router.post('/:id/members', authenticate, async (req: AuthRequest, res: Response
       return res.status(403).json({ code: 'FORBIDDEN', message: 'Not authorized to manage workspace members' });
     }
     await prisma.companyUser.create({ data: { companyId: req.params.id, userId } });
-    await prisma.user.update({ where: { id: userId }, data: { companyId: req.params.id } });
+    // Somebody who already has a business keeps it as their own.
+    await prisma.user.updateMany({ where: { id: userId, companyId: null }, data: { companyId: req.params.id } });
     res.status(201).json({ success: true });
   } catch (err) {
     sendError(res, err);
@@ -204,6 +206,7 @@ router.delete('/:id/members/:userId', authenticate, async (req: AuthRequest, res
     await prisma.companyUser.delete({
       where: { companyId_userId: { companyId: req.params.id, userId: req.params.userId } },
     });
+    await prisma.user.updateMany({ where: { id: req.params.userId, companyId: req.params.id }, data: { companyId: null } });
     res.json({ success: true });
   } catch (err) {
     sendError(res, err);

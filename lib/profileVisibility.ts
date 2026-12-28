@@ -1,3 +1,4 @@
+import { haversineDistance } from './locationCache.js';
 import prisma from './db.js';
 
 /**
@@ -104,4 +105,17 @@ export function roughLocation(location: unknown): { lat: number | null; lng: num
   const { lat, lng } = location as { lat?: unknown; lng?: unknown };
   const round = (value: unknown) => (typeof value === 'number' ? Math.round(value * 100) / 100 : null);
   return { lat: round(lat), lng: round(lng) };
+}
+
+/**
+ * How far a business is from the place of a request, for the customer. Measured from the rough place:
+ * exact distances from a few places of their choice would give the exact address away.
+ */
+export function roughDistanceKm(
+  order: { locationLat: number | null; locationLng: number | null },
+  location: unknown,
+): number | null {
+  const place = roughLocation(location);
+  if (order.locationLat == null || order.locationLng == null || place?.lat == null || place.lng == null) return null;
+  return haversineDistance(order.locationLat, order.locationLng, place.lat, place.lng) / 1000;
 }

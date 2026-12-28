@@ -135,12 +135,13 @@ Done when: two devices stay signed in, the button signs out the other one, and a
 # Before the first real business (meeting of 2026-12-27)
 A booking works with sample data. A real business cannot start yet. Tasks 25 to 30 are in this order. Which service and which part of the city come first is Amir's choice; the proposal is home cleaning in fixed packages with three to five businesses.
 
-## 25. کسب‌وکار خودش ثبت‌نام کند — NEXT
-Who: `web`, `backend`. No screen creates a business: `UpgradeToBusiness.tsx` only lists existing ones and submits to a route that does not exist.
+## 25. کسب‌وکار خودش ثبت‌نام کند — IN REVIEW
+Who: `web`, `backend`. `/profile/upgrade` creates a business with its place and shows what is left; `/profile/kyc` sends the documents of the person's own business, and sends them again after they were returned.
 Done when: a new person creates a business, sends it for verification, and an admin approves it, all on screen.
+Not done: the email link and the SMS code of level 1 need a service (Amir). The place of a business cannot be changed on screen yet. The search for a postal code (OpenStreetMap) has to be tried with real codes; the cloud container cannot reach it.
 
-## 26. کسب‌وکار تازه پیدا شود — TODO
-Who: `web`, `backend`. Matching needs a place on the map, which no business screen asks for, and a new package gets a way of booking that matching does not use.
+## 26. کسب‌وکار تازه پیدا شود — IN REVIEW
+Who: `web`, `backend`. A package that leaves its way of booking open is saved as `direct_booking`. Packages saved before stay as they were until somebody saves them again; there are only sample ones. `routes/__tests__/business-sign-up.postgres.integration.test.ts` goes from sign-up to the first request through the routes.
 Done when: a business that was just approved receives the request of a customer nearby, without touching the database by hand.
 
 ## 27. کسب‌وکار از درخواست تازه باخبر شود — TODO
@@ -161,7 +162,8 @@ Who: `backend`, then `tester`, `reviewer` and `security`. Found by the security 
 Who may change which account in the admin panel (`lib/adminRights.ts`), who may change how a business is paid (its owner), what visitors see of a business (`GET /api/companies`), the password before a new way to sign in is added, and a verified business keeps its name.
 Done when: tests show each rule.
 Before online payment: a payout can be sent twice (`stripe-payout` in `routes/adminPayments.ts` records nothing and sends no idempotency key).
-Not done: an admin can review their own verification; other routes still answer with the text of an internal error; tell the person when a way to sign in is added.
+Second part, with task 25: old contracts (`routes/contracts.ts`) only for their two people; a `client` of a business sees nothing of its inside; customers get a rough distance and, only after booking, the phone; lists of staff hold no email or phone.
+Not done: a person is added to a business without being asked (an invitation to accept needs the database); a customer who moves a draft around can still learn an address from where the business stops being found (`lib/matching/`, needs Amir); the order chat still accepts a `client` member (chat, needs Amir); an admin can review their own verification; other routes still answer with the text of an internal error; tell the person when a way to sign in is added.
 
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.

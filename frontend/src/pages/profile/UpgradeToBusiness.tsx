@@ -46,7 +46,7 @@ function BusinessForm({ onCreated }: { onCreated: () => Promise<void> }) {
     event.preventDefault()
     if (saving) return
     setNameError(name.trim() ? '' : 'Enter the name of your business.')
-    if (!place) setPlaceError('Choose where you work, so customers near you can find you.')
+    if (!place) setPlaceError('Choose where you work, so customers near you can book you.')
     if (!name.trim() || !place) return
     setSaving(true)
     setError('')
@@ -88,7 +88,7 @@ function BusinessForm({ onCreated }: { onCreated: () => Promise<void> }) {
             onChange={(e) => { setQuery(e.target.value); setPlace(null); setPlaceError('') }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void search() } }}
             error={placeError}
-            hint="Customers see only the area, never your exact address."
+            hint="Customers see only the area, never your exact place. We look it up at OpenStreetMap."
             trailing={<button type="button" onClick={search} disabled={finding} className="min-h-11 px-2 text-base font-bold text-nh-primary disabled:opacity-60">{finding ? 'Finding…' : 'Find'}</button>} />
           {place
             ? <p role="status" className="flex items-center gap-2 text-base font-semibold text-nh-text"><MapPin size={18} className="shrink-0 text-nh-success" aria-hidden="true" />{place.label}</p>
@@ -128,13 +128,23 @@ function Step({ done, number, title, text, to }: { done: boolean; number: number
   return <li>{to ? <Link to={to} className={`${className} no-underline hover:border-nh-primary`}>{body}</Link> : <div className={className}>{body}</div>}</li>
 }
 
+const OPEN = 'mt-5 flex min-h-12 items-center justify-center rounded-nh-btn bg-nh-primary text-base font-bold text-white no-underline hover:bg-nh-primary-hover'
+
 function NextSteps({ business }: { business: MyBusiness }) {
   const waiting = !business.verified && business.review === 'pending'
   const again = business.review === 'rejected' || business.review === 'resubmit_requested'
   const review = business.verified ? 'Verified.'
     : waiting ? 'We are checking your documents.'
     : again ? `Please send your documents again.${business.reviewNote ? ` ${business.reviewNote}` : ''}`
-    : 'Send your ID and business documents. Customers see you once we have checked them.'
+    : 'First your ID, then your business documents. Customers can book you once we have checked both.'
+  if (!business.isOwner) {
+    return (
+      <>
+        <p className="mb-4 text-base text-nh-text-secondary">You work at {business.name}.</p>
+        <Link to={`/business/${business.id}`} className={OPEN}>Open {business.name}</Link>
+      </>
+    )
+  }
   return (
     <>
       <p className="mb-4 text-base text-nh-text-secondary">
@@ -145,7 +155,7 @@ function NextSteps({ business }: { business: MyBusiness }) {
         <Step done={business.verified} number={2} title="Get verified" text={review} to={business.verified || waiting ? undefined : '/profile/kyc'} />
         <Step done={business.hasPackage} number={3} title="Services and prices" text="Add what customers can book, with a fixed price." to={`/business/${business.id}/packages`} />
       </ol>
-      <Link to={`/business/${business.id}`} className="mt-5 flex min-h-12 items-center justify-center rounded-nh-btn bg-nh-primary text-base font-bold text-white no-underline hover:bg-nh-primary-hover">Open my business</Link>
+      <Link to={`/business/${business.id}`} className={OPEN}>Open my business</Link>
     </>
   )
 }

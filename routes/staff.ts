@@ -59,8 +59,6 @@ router.get('/:workspaceId', authenticate, async (req: AuthRequest, res: Response
             firstName: true,
             lastName: true,
             avatarUrl: true,
-            email: true,
-            phone: true,
             bio: true,
           },
         },
@@ -95,14 +93,13 @@ router.get('/:workspaceId', authenticate, async (req: AuthRequest, res: Response
     });
     const upcomingMap = new Map(upcomingOrders.map((o) => [o.assignedStaffId, o._count]));
 
+    // Without email and phone: a person is added without being asked first.
     const staff = members.map((m) => ({
       id: m.user.id,
       displayName: m.user.displayName,
       firstName: m.user.firstName,
       lastName: m.user.lastName,
       avatarUrl: m.user.avatarUrl,
-      email: m.user.email,
-      phone: m.user.phone,
       bio: m.user.bio,
       role: m.role,
       staffRole: (m as any).staffRole ?? null,
@@ -251,6 +248,7 @@ router.delete('/:workspaceId/:userId', authenticate, async (req: AuthRequest, re
     await prisma.companyUser.delete({
       where: { companyId_userId: { companyId: workspaceId, userId } },
     });
+    await prisma.user.updateMany({ where: { id: userId, companyId: workspaceId }, data: { companyId: null } });
 
     res.json({ success: true });
   } catch (err: unknown) {

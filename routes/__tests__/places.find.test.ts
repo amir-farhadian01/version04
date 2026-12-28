@@ -5,6 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signAccessToken } from '../../lib/jwt.js';
 
 vi.mock('../../lib/db.js', () => ({ default: { user: { findUnique: vi.fn(async () => ({ id: 'u1', role: 'customer', status: 'active' })) } } }));
+const kept = vi.hoisted(() => new Map<string, string>());
+vi.mock('../../lib/redis.js', () => ({ getRedis: () => ({
+  get: async (key: string) => kept.get(key) ?? null,
+  set: async (key: string, value: string) => { kept.set(key, value); },
+}) }));
 const { default: placesRoutes } = await import('../places.js');
 
 const app = express().use('/api/places', placesRoutes);
@@ -15,7 +20,7 @@ const answer = (body: unknown, status = 200) => {
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 };
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); kept.clear(); });
 
 describe('GET /api/places/find', () => {
   it('returns the place of a postal code, in Canada only', async () => {
@@ -24,6 +29,9 @@ describe('GET /api/places/find', () => {
     expect(res.body).toEqual({ lat: 43.65, lng: -79.46, label: 'M6P, Toronto' });
     const url = fetchMock.mock.calls[0]![0];
     expect([url.searchParams.get('q'), url.searchParams.get('countrycodes')]).toEqual(['M6P 1A1', 'ca']);
+    // The same question again is answered from memory.
+    expect((await find('m6p  1a1')).body.label).toBe('M6P, Toronto');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
   it('says so when nothing is found, the text is too short, or the source does not answer', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});

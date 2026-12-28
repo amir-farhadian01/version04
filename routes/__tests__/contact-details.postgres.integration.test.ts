@@ -297,7 +297,8 @@ describePostgres('Contact details of the customer and contracts of the business 
       const [sent, cancelled] = await Promise.all([
         post(`orders/${id}/contracts/${version.id}/send`, owner), post(`orders/${id}/cancel`, customer, { reason: 'Changed my plans' }),
       ]);
-      expect([200, 409]).toContain(sent.status);
+      // 400: the cancellation was saved before the sending started.
+      expect([200, 400, 409]).toContain(sent.status);
       if (cancelled.status === 200) {
         const { status } = await prisma.contractVersion.findUniqueOrThrow({ where: { id: version.id } });
         expect(status).toBe('superseded');

@@ -59,7 +59,7 @@ const REVERSE_GEO_TTL_SECONDS = parseInt(process.env.LOCATION_REVERSE_GEO_TTL ||
 /**
  * Calculate distance in meters between two lat/lng points using Haversine formula.
  */
-function haversineDistance(
+export function haversineDistance(
   lat1: number, lng1: number,
   lat2: number, lng2: number,
 ): number {

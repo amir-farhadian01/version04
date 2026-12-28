@@ -1,11 +1,11 @@
 /**
  * GET /api/products — inventory for the authenticated user's default workspace
- * (User.companyId) or an explicit ?workspaceId= after membership check.
+ * (User.companyId) or an explicit ?workspaceId=, both after a membership check.
  */
 import { Router, Response } from "express";
 import prisma from "../lib/db.js";
 import { authenticate, AuthRequest } from "../lib/auth.middleware.js";
-import { assertWorkspaceMember, WorkspaceAccessError } from "../lib/workspaceAccess.js";
+import { assertWorkspaceCrmAccess, WorkspaceAccessError } from "../lib/workspaceAccess.js";
 
 const router = Router();
 
@@ -28,9 +28,7 @@ router.get("/", async (req: AuthRequest, res: Response) => {
         error: "No workspace context: set User.companyId or pass workspaceId query parameter",
       });
     }
-    if (qWs) {
-      await assertWorkspaceMember(req.user!.userId, workspaceId);
-    }
+    await assertWorkspaceCrmAccess(req.user!.userId, workspaceId);
 
     const items = await prisma.product.findMany({
       where: { workspaceId, archivedAt: null },

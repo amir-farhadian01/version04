@@ -222,7 +222,7 @@ workspaceCustomFormsRoutes.get(
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const { workspaceId } = req.params;
-      await assertWorkspaceMember(req.user!.userId, workspaceId);
+      await assertWorkspaceCrmAccess(req.user!.userId, workspaceId);
 
       const stages = await prisma.workspacePipelineStage.findMany({
         where: { workspaceId },

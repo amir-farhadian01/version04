@@ -10,15 +10,18 @@ vi.mock('../../../store/authStore.js', () => ({ useAuthStore: (pick: (state: unk
 
 let workspaces: unknown[] = []
 let companies: unknown[] = []
+let packages: unknown[] = []
 const open = () => render(<MemoryRouter><UpgradeToBusiness /></MemoryRouter>)
 
 beforeEach(() => {
   vi.clearAllMocks()
   workspaces = []
   companies = []
+  packages = []
   api.get.mockImplementation(async (url: string) => {
     if (url === '/workspaces/me') return { data: workspaces }
     if (url === '/places/find') return { data: { lat: 43.65, lng: -79.46, label: 'M6P, Toronto' } }
+    if (url.endsWith('/service-packages')) return { data: packages }
     return { data: { companies } }
   })
 })
@@ -44,10 +47,19 @@ describe('UpgradeToBusiness', () => {
     expect(screen.getByText(/Choose where you work/)).toBeInTheDocument()
     expect(api.post).not.toHaveBeenCalled()
   })
-  it('does not take the business of somebody else for the person’s own', async () => {
-    workspaces = [{ id: 'w9', name: 'Employer', isOwner: false }]
+  it('does not offer a second business to somebody who works in one', async () => {
+    workspaces = [{ id: 'w9', name: 'Employer', isOwner: false, role: 'staff' }]
     open()
-    expect(await screen.findByLabelText('Name of your business')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Open Employer' })).toHaveAttribute('href', '/business/w9')
+    expect(screen.queryByLabelText('Name of your business')).not.toBeInTheDocument()
+  })
+  it.each([['booking', false], ['direct_booking', true]])('counts a service saved as %s: %s', async (bookingMode, counts) => {
+    workspaces = [{ id: 'w1', name: 'Clean Co', isOwner: true }]
+    companies = [{ companyId: 'w1', kycStatus: 'verified', submission: null }]
+    packages = [{ bookingMode, serviceCatalog: { lockedBookingMode: null } }]
+    open()
+    await screen.findByText('Verified.')
+    expect(screen.queryAllByText('Customers can book the services you have added.')).toHaveLength(counts ? 1 : 0)
   })
   it('shows why documents were sent back', async () => {
     workspaces = [{ id: 'w1', name: 'Clean Co', isOwner: true }]

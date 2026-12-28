@@ -47,7 +47,6 @@ import {
 } from '../lib/customerContact.js';
 import {
   assertBookingModeAllowedForCatalog,
-  assertWorkspaceMember,
   assertWorkspaceCrmAccess,
   assertInvoiceTargetsInWorkspace,
   listMyWorkspaces,
@@ -192,7 +191,7 @@ router.get('/me', async (req: AuthRequest, res: Response) => {
 
 router.get('/:id', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const company = await prisma.company.findUnique({
       where: { id: req.params.id },
       select: {
@@ -230,21 +229,20 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
 
 router.get('/:id/members', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
+    // Without email and phone: a person is added without being asked first.
     const members = await prisma.companyUser.findMany({
       where: { companyId: req.params.id },
       include: {
         user: {
           select: {
             id: true,
-            email: true,
             displayName: true,
             firstName: true,
             lastName: true,
             avatarUrl: true,
             role: true,
             status: true,
-            phone: true,
           },
         },
       },
@@ -1181,7 +1179,7 @@ router.post('/:id/inbox/:attemptId/lost-feedback', async (req: AuthRequest, res:
 
 router.get('/:id/products', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const { skip, pageSize, page } = parseProductPage(req);
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const category =
@@ -1239,7 +1237,7 @@ router.get('/:id/products', async (req: AuthRequest, res: Response) => {
 
 router.post('/:id/products/reorder', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const orderedIds = (req.body as { orderedIds?: unknown })?.orderedIds;
     if (!Array.isArray(orderedIds) || !orderedIds.every((x): x is string => typeof x === 'string')) {
       return res.status(400).json({ error: 'orderedIds: string[] required' });
@@ -1276,7 +1274,7 @@ router.post('/:id/products/reorder', async (req: AuthRequest, res: Response) => 
 
 router.get('/:id/products/:productId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const row = await prisma.product.findFirst({
       where: { id: req.params.productId, workspaceId: req.params.id },
       include: { _count: { select: { bomLines: true } } },
@@ -1298,7 +1296,7 @@ router.get('/:id/products/:productId', async (req: AuthRequest, res: Response) =
 
 router.post('/:id/products', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const b = req.body as Record<string, unknown>;
     const name = typeof b.name === 'string' ? b.name.trim() : '';
     if (!name) {
@@ -1366,7 +1364,7 @@ router.post('/:id/products', async (req: AuthRequest, res: Response) => {
 
 router.put('/:id/products/:productId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const existing = await prisma.product.findFirst({
       where: { id: req.params.productId, workspaceId: req.params.id },
     });
@@ -1448,7 +1446,7 @@ router.put('/:id/products/:productId', async (req: AuthRequest, res: Response) =
 
 router.post('/:id/products/:productId/archive', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const row = await prisma.product.findFirst({
       where: { id: req.params.productId, workspaceId: req.params.id },
     });
@@ -1474,7 +1472,7 @@ router.post('/:id/products/:productId/archive', async (req: AuthRequest, res: Re
 
 router.post('/:id/products/:productId/unarchive', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const row = await prisma.product.findFirst({
       where: { id: req.params.productId, workspaceId: req.params.id },
     });
@@ -1510,7 +1508,7 @@ router.delete('/:id/products/:productId', async (req: AuthRequest, res: Response
       return res.status(403).json({ error: 'Only the company owner or a platform admin can delete products' });
     }
     if (!['owner', 'platform_admin'].includes(userRole)) {
-      await assertWorkspaceMember(userId, req.params.id);
+      await assertWorkspaceCrmAccess(userId, req.params.id);
     }
     const row = await prisma.product.findFirst({
       where: { id: req.params.productId, workspaceId: req.params.id },
@@ -1546,7 +1544,7 @@ router.delete('/:id/products/:productId', async (req: AuthRequest, res: Response
 
 router.get('/:id/service-packages', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const serviceCatalogId =
       typeof req.query.serviceCatalogId === 'string' && req.query.serviceCatalogId
         ? req.query.serviceCatalogId
@@ -1588,7 +1586,7 @@ router.get('/:id/service-packages', async (req: AuthRequest, res: Response) => {
 
 router.get('/:id/service-packages/:pkgId', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const row = await prisma.providerServicePackage.findFirst({
       where: { id: req.params.pkgId, workspaceId: req.params.id },
       include: {
@@ -1960,7 +1958,7 @@ async function assertPackageInWorkspace(workspaceId: string, pkgId: string) {
 
 router.get('/:id/service-packages/:pkgId/bom', async (req: AuthRequest, res: Response) => {
   try {
-    await assertWorkspaceMember(req.user!.userId, req.params.id);
+    await assertWorkspaceCrmAccess(req.user!.userId, req.params.id);
     const pkg = await assertPackageInWorkspace(req.params.id, req.params.pkgId);
     if (!pkg) {
       return res.status(404).json({ error: 'Package not found' });
