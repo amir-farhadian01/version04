@@ -54,11 +54,14 @@ export function speak(language: Language) {
     dir,
     t: (key: WordKey, values: Record<string, string | number> = {}) => words[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? '')),
     number: (value: number, digits = 0) => value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }),
+    /** Canadian dollars. */
+    money: (dollars: number) => dollars.toLocaleString(locale, { style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol' }),
     day,
     time,
     /** The same text for every moment of one day. */
     dayKey,
     date: (date: Date) => date.toLocaleDateString(locale, { timeZone: ZONE, month: 'long', day: 'numeric' }),
+    fullDate: (date: Date) => date.toLocaleDateString(locale, { timeZone: ZONE, year: 'numeric', month: 'long', day: 'numeric' }),
     dayTime: (date: Date, now = new Date()) => `${day(date, now)}${dir === 'rtl' ? '،' : ','} ${time(date)}`,
   }
 }

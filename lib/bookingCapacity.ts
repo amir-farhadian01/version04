@@ -57,6 +57,11 @@ export async function assertProviderHasRoom(
     (await tx.order.findFirst({
       where: { ...taken, scheduledAt: { gte: slotStart, lt: slotEnd } },
       select: { id: true },
+    })) ||
+    // An appointment with a customer the business added by hand.
+    (await tx.staffSlotBlock.findFirst({
+      where: { staffId: providerId, workspaceCustomerId: { not: null }, startAt: { lt: slotEnd }, endAt: { gt: slotStart } },
+      select: { id: true },
     }))
   ) {
     throw new ProviderCapacityExceededError();

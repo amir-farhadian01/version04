@@ -32,25 +32,28 @@
     --c-danger-fill: 196 32 32;
   }
 
-  [data-theme='dark'] {
-    color-scheme: dark;
-    --c-bg: 12 18 38;
-    --c-surface: 20 28 56;
-    --c-raised: 31 41 77;
-    --c-text: 255 255 255;
-    --c-text-2: 190 199 224;
-    --c-text-3: 150 160 192;
-    --c-line: 43 54 94;
-    --c-line-2: 62 75 122;
-    --c-primary: 127 166 255;
-    --c-primary-2: 158 188 255;
-    --c-tint: 31 48 104;
-    --c-success: 82 214 160;
-    --c-accent: 255 156 102;
-    --c-warning: 255 200 92;
-    --c-danger: 255 138 138;
-    --c-purple: 184 160 255;
-    --c-ink: 27 38 80;
+  /* Paper is always light: a browser does not print the dark background. */
+  @media screen {
+    [data-theme='dark'] {
+      color-scheme: dark;
+      --c-bg: 12 18 38;
+      --c-surface: 20 28 56;
+      --c-raised: 31 41 77;
+      --c-text: 255 255 255;
+      --c-text-2: 190 199 224;
+      --c-text-3: 150 160 192;
+      --c-line: 43 54 94;
+      --c-line-2: 62 75 122;
+      --c-primary: 127 166 255;
+      --c-primary-2: 158 188 255;
+      --c-tint: 31 48 104;
+      --c-success: 82 214 160;
+      --c-accent: 255 156 102;
+      --c-warning: 255 200 92;
+      --c-danger: 255 138 138;
+      --c-purple: 184 160 255;
+      --c-ink: 27 38 80;
+    }
   }
 
   /* The same colours for inline styles */

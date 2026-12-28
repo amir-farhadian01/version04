@@ -89,14 +89,19 @@ export async function actsForBusinessOf(
 }
 
 /**
- * An invoice may only name a customer who has ordered from this workspace and an
+ * An invoice may only name a customer who has ordered from this workspace, or one it added by hand, and an
  * order matched to it (and, when both are given, that customer's order).
  */
 export async function assertInvoiceTargetsInWorkspace(
   workspaceId: string,
   customerId?: string | null,
   orderId?: string | null,
+  workspaceCustomerId?: string | null,
 ): Promise<void> {
+  if (workspaceCustomerId) {
+    const own = await prisma.workspaceCustomer.findFirst({ where: { id: workspaceCustomerId, workspaceId, archivedAt: null }, select: { id: true } });
+    if (!own) throw new WorkspaceAccessError(404, 'Customer not found in this workspace');
+  }
   if (customerId) {
     const customer = await prisma.user.findFirst({
       where: { AND: [{ id: customerId }, workspaceCrmCustomerScope(workspaceId)] },

@@ -32,6 +32,13 @@ const Clients = lazy(() => import('../pages/business/Clients'))
 const ClientDetail = lazy(() => import('../pages/business/ClientDetail'))
 const Finance = lazy(() => import('../pages/business/Finance'))
 const Invoices = lazy(() => import('../pages/business/Invoices'))
+const PanelHome = lazy(() => import('../pages/business/panel/Home'))
+const PanelCustomers = lazy(() => import('../pages/business/panel/Customers'))
+const PanelCalendar = lazy(() => import('../pages/business/panel/Calendar'))
+const PanelInvoices = lazy(() => import('../pages/business/panel/Invoices'))
+const PanelPrices = lazy(() => import('../pages/business/panel/Prices'))
+const NewInvoice = lazy(() => import('../pages/business/panel/NewInvoice'))
+const InvoiceSheet = lazy(() => import('../pages/business/panel/InvoiceSheet'))
 const SocialMediaManager = lazy(() => import('../pages/business/SocialMediaManager'))
 const MyPostsPage = lazy(() => import('../pages/profile/MyPostsPage'))
 const UpgradeToBusiness = lazy(() => import('../pages/profile/UpgradeToBusiness'))
@@ -143,19 +150,32 @@ export const router = createBrowserRouter([
       { path: '/profile/kyc', element: <KycVerification /> },
     ],
   },
+  // An invoice to print, without the frame of the app
+  {
+    path: '/business/:workspaceId/invoices/:invoiceId',
+    element: <RequireAuth orBusiness roles={['BUSINESS_OWNER', 'SOLO_PROVIDER', 'EMPLOYEE', 'provider', 'owner', 'staff']}><InvoiceSheet /></RequireAuth>,
+    errorElement: <ErrorBoundary />,
+  },
   // Business routes (auth required)
   {
     path: '/business/:workspaceId',
     element: <RequireAuth orBusiness roles={['BUSINESS_OWNER', 'SOLO_PROVIDER', 'EMPLOYEE', 'provider', 'owner', 'staff']}><BusinessLayout /></RequireAuth>,
     errorElement: <ErrorBoundary />,
     children: [
-      { index: true, element: <BusinessDashboard /> },
+      // The simple panel of the first version. The pages under it stay, but no menu of the panel shows them.
+      { index: true, element: <PanelHome /> },
+      { path: 'clients', element: <PanelCustomers /> },
+      { path: 'calendar', element: <PanelCalendar /> },
+      { path: 'invoices', element: <PanelInvoices /> },
+      { path: 'invoices/new', element: <NewInvoice /> },
+      { path: 'prices', element: <PanelPrices /> },
+      { path: 'full', element: <BusinessDashboard /> },
+      { path: 'full/calendar', element: <CalendarManager /> },
+      { path: 'full/clients', element: <Clients /> },
+      { path: 'full/invoices', element: <Invoices /> },
       { path: 'staff', element: <StaffManagement /> },
-      { path: 'calendar', element: <CalendarManager /> },
-      { path: 'clients', element: <Clients /> },
       { path: 'clients/:customerId', element: <ClientDetail /> },
       { path: 'finance', element: <Finance /> },
-      { path: 'invoices', element: <Invoices /> },
       { path: 'social', element: <SocialMediaManager /> },
       { path: 'messages', element: <BusinessMessages /> },
       { path: 'services', element: <MyServicesPage /> },

@@ -490,6 +490,7 @@ model Company {
   businessHoursSchema BusinessHours[]
   quotes              Quote[]
   customerNotes       WorkspaceCustomerNote[]
+  ownCustomers        WorkspaceCustomer[]
   primeAssignments    SubcontractorAssignment[] @relation("PrimeContracts")
   subAssignments      SubcontractorAssignment[] @relation("SubContracts")
   staffSlotBlocks     StaffSlotBlock[]
@@ -1663,6 +1664,8 @@ model Invoice {
   workspace   Company       @relation(fields: [workspaceId], references: [id])
   customerId  String?
   customer    User?         @relation("InvoiceCustomer", fields: [customerId], references: [id])
+  workspaceCustomerId String?
+  workspaceCustomer   WorkspaceCustomer? @relation(fields: [workspaceCustomerId], references: [id])
   orderId     String?       @unique
   order       Order?        @relation(fields: [orderId], references: [id])
   status      InvoiceStatus @default(DRAFT)
@@ -1678,6 +1681,8 @@ model Invoice {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   archivedAt  DateTime?
+
+  @@index([workspaceCustomerId])
 }
 
 model Quote {
@@ -1712,6 +1717,26 @@ model Quote {
   @@index([orderId])
   @@index([workspaceId, status])
   @@map("quotes")
+}
+
+/// A customer the business added by hand. Not an account of the app, and seen by this business only.
+model WorkspaceCustomer {
+  id           String           @id @default(cuid())
+  workspaceId  String           @map("workspace_id")
+  workspace    Company          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name         String
+  phone        String?
+  email        String?
+  address      String?
+  note         String?
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+  archivedAt   DateTime?        @map("archived_at")
+  invoices     Invoice[]
+  appointments StaffSlotBlock[]
+
+  @@index([workspaceId, name])
+  @@map("workspace_customers")
 }
 
 model WorkspaceCustomerNote {
@@ -1948,8 +1973,12 @@ model StaffSlotBlock {
   reason      String?
   orderId     String?  @map("order_id")
   createdAt   DateTime @default(now()) @map("created_at")
+  /// An appointment with a customer the business added by hand: `reason` is then the job.
+  workspaceCustomerId String? @map("workspace_customer_id")
+  workspaceCustomer   WorkspaceCustomer? @relation(fields: [workspaceCustomerId], references: [id])
   deliveryAssignment DeliveryAssignment?
 
+  @@index([workspaceCustomerId])
   @@index([staffId, startAt, endAt])
   @@index([workspaceId, startAt])
   @@index([orderId])

@@ -10,8 +10,13 @@ const router = Router();
 // Schemas
 // ---------------------------------------------------------------------------
 
+/** The money columns are 32-bit whole cents. */
+const MOST_CENTS = 2_000_000_000;
+
 const createInvoiceSchema = z.object({
   customerId: z.string().optional(),
+  /** A customer the business added by hand. */
+  workspaceCustomerId: z.string().optional(),
   orderId: z.string().optional(),
   lineItems: z.array(z.object({
     description: z.string().min(1),
@@ -21,7 +26,8 @@ const createInvoiceSchema = z.object({
   tax: z.number().int().min(0).default(0),
   dueDate: z.string().datetime().optional(),
   notes: z.string().optional(),
-});
+}).refine((input) => !(input.workspaceCustomerId && (input.customerId || input.orderId)), { message: 'Choose one customer', path: ['workspaceCustomerId'] })
+  .refine((input) => computeSubtotal(input.lineItems) + input.tax <= MOST_CENTS, { message: 'The total is too high', path: ['lineItems'] });
 
 const updateInvoiceSchema = z.object({
   lineItems: z.array(z.object({
@@ -49,6 +55,8 @@ const listInvoicesSchema = z.object({
 // Helpers
 // ---------------------------------------------------------------------------
 
+const OWN_CUSTOMER = { id: true, name: true, email: true, phone: true, address: true } as const;
+
 function computeSubtotal(lineItems: { quantity: number; unitPrice: number }[]): number {
   return lineItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
 }
@@ -59,6 +67,8 @@ function serializeInvoice(invoice: Record<string, unknown>) {
     workspaceId: invoice.workspaceId,
     customerId: invoice.customerId,
     customer: invoice.customer ?? null,
+    workspaceCustomerId: invoice.workspaceCustomerId ?? null,
+    workspaceCustomer: invoice.workspaceCustomer ?? null,
     orderId: invoice.orderId,
     status: invoice.status,
     lineItems: invoice.lineItems,
@@ -108,12 +118,11 @@ router.get('/:workspaceId/invoices', authenticate, async (req: AuthRequest, res:
       if (query.dateTo) (where.createdAt as Record<string, unknown>).lte = new Date(query.dateTo);
     }
     if (query.search) {
-      where.customer = {
-        OR: [
-          { displayName: { contains: query.search, mode: 'insensitive' } },
-          { email: { contains: query.search, mode: 'insensitive' } },
-        ],
-      };
+      const text = { contains: query.search, mode: 'insensitive' };
+      where.OR = [
+        { customer: { OR: [{ displayName: text }, { email: text }] } },
+        { workspaceCustomer: { OR: [{ name: text }, { email: text }] } },
+      ];
     }
 
     const [invoices, total] = await Promise.all([
@@ -121,6 +130,7 @@ router.get('/:workspaceId/invoices', authenticate, async (req: AuthRequest, res:
         where: where as any,
         include: {
           customer: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
+          workspaceCustomer: { select: OWN_CUSTOMER },
         },
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
@@ -161,7 +171,7 @@ router.post('/:workspaceId/invoices', authenticate, async (req: AuthRequest, res
 
     const input = createInvoiceSchema.parse(req.body);
     try {
-      await assertInvoiceTargetsInWorkspace(workspaceId, input.customerId, input.orderId);
+      await assertInvoiceTargetsInWorkspace(workspaceId, input.customerId, input.orderId, input.workspaceCustomerId);
     } catch (e) {
       if (e instanceof WorkspaceAccessError) return res.status(404).json({ code: 'NOT_FOUND', message: e.message });
       throw e;
@@ -173,6 +183,7 @@ router.post('/:workspaceId/invoices', authenticate, async (req: AuthRequest, res
       data: {
         workspaceId,
         customerId: input.customerId ?? null,
+        workspaceCustomerId: input.workspaceCustomerId ?? null,
         orderId: input.orderId ?? null,
         lineItems: input.lineItems,
         subtotal,
@@ -184,6 +195,7 @@ router.post('/:workspaceId/invoices', authenticate, async (req: AuthRequest, res
       },
       include: {
         customer: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
+        workspaceCustomer: { select: OWN_CUSTOMER },
       },
     });
 
@@ -216,6 +228,7 @@ router.get('/:workspaceId/invoices/:id', authenticate, async (req: AuthRequest, 
       where: { id },
       include: {
         customer: { select: { id: true, displayName: true, email: true, avatarUrl: true, address: true, phone: true } },
+        workspaceCustomer: { select: OWN_CUSTOMER },
         order: { select: { id: true, status: true, serviceCatalog: { select: { name: true } } } },
         workspace: { select: { id: true, name: true, logoUrl: true, address: true, phone: true } },
       },
@@ -225,7 +238,7 @@ router.get('/:workspaceId/invoices/:id', authenticate, async (req: AuthRequest, 
       return res.status(404).json({ code: 'NOT_FOUND', message: 'Invoice not found' });
     }
 
-    res.json({ data: serializeInvoice(invoice) });
+    res.json({ data: { ...serializeInvoice(invoice), workspace: invoice.workspace } });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     res.status(500).json({ code: 'INTERNAL_ERROR', message });
@@ -279,6 +292,7 @@ router.put('/:workspaceId/invoices/:id', authenticate, async (req: AuthRequest, 
       data,
       include: {
         customer: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
+        workspaceCustomer: { select: OWN_CUSTOMER },
       },
     });
 
@@ -324,6 +338,7 @@ router.post('/:workspaceId/invoices/:id/send', authenticate, async (req: AuthReq
       },
       include: {
         customer: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
+        workspaceCustomer: { select: OWN_CUSTOMER },
       },
     });
 
@@ -369,6 +384,7 @@ router.put('/:workspaceId/invoices/:id/mark-paid', authenticate, async (req: Aut
       },
       include: {
         customer: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
+        workspaceCustomer: { select: OWN_CUSTOMER },
       },
     });
 
@@ -433,6 +449,7 @@ router.get('/:workspaceId/invoices/:id/pdf', authenticate, async (req: AuthReque
       where: { id },
       include: {
         customer: { select: { id: true, displayName: true, email: true, address: true, phone: true } },
+        workspaceCustomer: { select: OWN_CUSTOMER },
         workspace: { select: { id: true, name: true, logoUrl: true, address: true, phone: true, website: true, licenseNumber: true } },
       },
     });
@@ -505,7 +522,8 @@ async function generateStandaloneInvoicePdf(invoice: Record<string, unknown>): P
 
   // From / To
   const ws = invoice.workspace as Record<string, unknown> | undefined;
-  const cust = invoice.customer as Record<string, unknown> | undefined;
+  const own = invoice.workspaceCustomer as { name: string; email: string | null; address: string | null } | null | undefined;
+  const cust = (own ? { ...own, displayName: own.name } : invoice.customer) as Record<string, unknown> | undefined;
 
   if (ws) {
     doc.font('Helvetica-Bold').fontSize(11).fillColor('#1a202c');

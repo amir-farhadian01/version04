@@ -90,6 +90,7 @@ import guestCheckoutRouter from "./routes/guestCheckout.js";
 import gdprRoutes from "./routes/gdpr.js";
 import kycBusinessRoutes from "./routes/kycBusiness.js";
 import workspaceCrmRoutes from "./routes/workspaceCrm.js";
+import businessPanelRoutes from "./routes/businessPanel.js";
 import stripeWebhookRoutes from "./routes/stripeWebhook.js";
 import invoiceRoutes from "./routes/invoices.js";
 import workspaceFinanceRoutes from "./routes/workspaceFinance.js";
@@ -171,6 +172,7 @@ function mountApiRoutes(app: Express) {
   app.use("/api/kyc/business", kycBusinessRoutes);
   // Workspace routers own their sub-paths (/:workspaceId/... or /social/...); mount at /api/workspace only.
   app.use("/api/workspace", workspaceCrmRoutes);
+  app.use("/api/workspace", businessPanelRoutes);
   app.use("/api/workspace", invoiceRoutes);
   app.use("/api/workspace", workspaceFinanceRoutes);
   app.use("/api/workspace", workspaceSocialRoutes);
