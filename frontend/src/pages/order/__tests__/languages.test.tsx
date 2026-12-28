@@ -28,6 +28,8 @@ const rebooking = {
 
 let shown: object
 beforeEach(() => {
+  // A phone far from the neighbourhood.
+  vi.stubEnv('TZ', 'Asia/Tehran')
   shown = order
   useAuthStore.setState({ token: 'test-token', user: { id: 'customer-1' } } as never)
   post.mockRejectedValue({ response: { status: 409, data: { code: 'ORDER_CHANGED', error: 'Text of the server.' } } })
@@ -39,7 +41,7 @@ beforeEach(() => {
     return { data: { data: [shown], items: [shown], orders: [shown], total: 1 } }
   })
 })
-afterEach(() => useUiStore.setState({ language: undefined } as never))
+afterEach(() => { vi.unstubAllEnvs(); useUiStore.setState({ language: undefined } as never) })
 
 function open(language: Language, path: string) {
   useUiStore.setState({ language })
@@ -65,11 +67,16 @@ function english(page: HTMLElement, language: Language): string[] {
     ...[...node.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE).map((child) => child.textContent ?? ''),
     node.getAttribute('aria-label') ?? '', node.getAttribute('placeholder') ?? '',
   ])
-  const own = new Set(Object.values(words))
-  // What is left: names of the languages, the example address, the name of the app and codes.
-  return texts.map((text) => text.trim()).filter((text) => /[A-Za-z]{3,}/.test(text) && !/X{2,}|Main St|ABC123|abc123/.test(text)
-    && !page.querySelector(`option[lang]`)?.parentElement?.textContent?.includes(text)
-    && !own.has(text as never) && !(language === 'fr' && !(Object.values(en) as string[]).includes(text)))
+  const pattern = (word: string) => new RegExp(`^${word.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.*')}$`)
+  const own = Object.values(words).map(pattern)
+  const inEnglish = Object.values(en).map(pattern)
+  const names = Object.values(LANGUAGES).map(({ name }) => name)
+  const isEnglish = (text: string) => language === 'fr'
+    ? /\b(the|your|with|select|not|by|from|for|again|until|waiting|send|time)\b/i.test(text) || inEnglish.some((word) => word.test(text))
+    : /[A-Za-z]{3,}/.test(text)
+  return texts.map((text) => text.replace(/X{2,}|ABC123|order-abc123/g, '').trim())
+    // What stays is written so everywhere: names of the languages and the example address.
+    .filter((text) => text && !names.includes(text) && !text.includes('Main St') && isEnglish(text) && !own.some((word) => word.test(text)))
 }
 
 const others = (Object.keys(LANGUAGES) as Language[]).filter((language) => language !== 'en')

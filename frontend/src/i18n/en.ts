@@ -487,5 +487,8 @@ export const en = {
   'order.badAddress': 'We could not find this address. Write the street, the city and the postal code, such as 123 Main St, Toronto, ON M5V 1A1.',
   'order.ctPrice': 'The price in this contract is not the price of your booking. The business has to write a new version.',
   'order.serviceGone': 'This service cannot be booked right now. Choose another one.',
+  'order.ctFull': 'The business is full at this time, so this contract cannot be approved. Write to it in the chat, or look for another business.',
+  'order.ctOther': 'This contract does not come from the business of this order. Ask the business for a new one.',
+  'order.rbNotYet': 'This order is not finished yet. You can book it again afterwards.',
 }
 export type Words = Record<keyof typeof en, string>

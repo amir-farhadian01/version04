@@ -178,7 +178,7 @@ function OrderCard({ order, compact = false }: { order: OrderListItem; compact?:
           ) : (
             <p className="text-base text-nh-text-secondary">
               {bookingTime(order.scheduledAt, order.scheduleFlexibility)}
-              {order.matchedSummary && ` · ${money(order.matchedSummary.package.finalPrice, order.matchedSummary.package.currency)}`}
+              {order.matchedSummary && <span className="block">{money(order.matchedSummary.package.finalPrice, order.matchedSummary.package.currency)}</span>}
             </p>
           )}
           {order.status === 'matched' && (

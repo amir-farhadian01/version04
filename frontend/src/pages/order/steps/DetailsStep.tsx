@@ -170,7 +170,8 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
         </label>
         <textarea
           id="order-desc"
-          dir="auto"
+          // Empty, the example is in the language of the page.
+          dir={description ? 'auto' : undefined}
           maxLength={MAX_DESC_LENGTH}
           className="w-full rounded-nh-input bg-nh-surface px-4 py-3 text-base text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary min-h-[100px] resize-y"
           placeholder={draft.serviceName

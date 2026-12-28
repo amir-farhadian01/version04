@@ -11,7 +11,7 @@ const STEPS_DONE: Partial<Record<OrderStatus, number>> = {
 
 /** The blue top of an order: when it happens, what it is and how far it got. */
 export default function OrderHero({ order, status, onBack }: { order: OrderDetailData; status: string; onBack?: () => void }) {
-  const { t, dir, weekday, time, fullDate, bookingTime } = useLanguage();
+  const { t, comma, weekday, time, fullDate, bookingTime } = useLanguage();
   const service = order.serviceCatalog?.name ?? t('booking.order');
   const start = order.scheduledAt ? new Date(order.scheduledAt) : null;
   const done = STEPS_DONE[order.status];
@@ -28,7 +28,7 @@ export default function OrderHero({ order, status, onBack }: { order: OrderDetai
         <h1 className="text-[40px] font-extrabold leading-tight">
           {start ? (
             <>
-              {weekday(start)}{dir === 'rtl' ? '،' : ','}<br />
+              {weekday(start)}{comma}<br />
               {time(start)}
             </>
           ) : service}

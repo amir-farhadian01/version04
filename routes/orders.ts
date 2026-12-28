@@ -509,6 +509,7 @@ async function runSubmitDraftOrderFlow(
       schema = await snapshotSchemaForOrder(order.serviceCatalogId);
     } catch {
       res.status(400).json({
+        code: 'SERVICE_UNAVAILABLE',
         error:
           'This service type is unavailable or inactive. Please pick another service from the catalog or try again later.',
       });

@@ -95,7 +95,7 @@ function InfoRow({
   return (
     <div className="flex items-center justify-between py-1">
       <span className="text-nh-muted text-base">{label}</span>
-      <span className={cn('text-nh-text text-base max-w-[60%] text-end truncate', mono && 'font-mono text-xs')}>
+      <span className={cn('text-nh-text text-base max-w-[60%] text-end [overflow-wrap:anywhere]', mono && 'font-mono text-xs')}>
         <bdi>{value}</bdi>
       </span>
     </div>

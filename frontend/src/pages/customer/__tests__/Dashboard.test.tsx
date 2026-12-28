@@ -236,7 +236,8 @@ describe('CustomerDashboard', () => {
 
     renderDashboard()
 
-    expect(await screen.findByText('As soon as possible · $149.00')).toBeInTheDocument()
+    expect(await screen.findByText('As soon as possible')).toBeInTheDocument()
+    expect(screen.getByText('$149.00')).toBeInTheDocument()
     expect(screen.queryByText(/completed|remaining/)).toBeNull()
   })
 

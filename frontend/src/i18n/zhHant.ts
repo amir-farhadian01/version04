@@ -545,4 +545,7 @@ export const zhHant: Words = {
   'order.badAddress': '找不到此地址。請填寫街道、城市和郵編，例如 123 Main St, Toronto, ON M5V 1A1。',
   'order.ctPrice': '此合約的價格與您預約的價格不同。商戶需要重新擬定合約。',
   'order.serviceGone': '目前無法預約此服務，請選擇其他服務。',
+  'order.ctFull': '該商戶在此時間已滿，因此無法批准此合約。請在聊天中聯絡商戶，或尋找其他商戶。',
+  'order.ctOther': '此合約不是由本訂單的商戶發送的。請向商戶索取新合約。',
+  'order.rbNotYet': '此訂單尚未完成。完成後可以再次預約。',
 }

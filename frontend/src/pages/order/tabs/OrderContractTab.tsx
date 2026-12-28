@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLanguage, type WordKey } from '../../../i18n/index.js';
+import { apiErrorCode } from '../../../lib/apiError.js';
 import { orderErrorWord } from '../../../lib/orderErrorWord.js';
 import { NHCard } from '../../../components/ui/NHCard.js';
 import { NHButton } from '../../../components/ui/NHButton.js';
@@ -37,7 +38,7 @@ export default function OrderContractTab({ orderId, order }: Props) {
   const approve = useMutation({
     mutationFn: (vid: string) => approveContract(orderId, vid),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['order-contract', orderId] }); qc.invalidateQueries({ queryKey: ['order', orderId] }); setMsg('order.ctApproved'); setTimeout(() => setMsg(null), 4000); },
-    onError: (e: unknown) => { setMsg(orderErrorWord(e, 'order.ctFailed')); setTimeout(() => setMsg(null), 4000); },
+    onError: (e: unknown) => { setMsg(apiErrorCode(e) === 'CAPACITY_EXCEEDED' ? 'order.ctFull' : orderErrorWord(e, 'order.ctFailed')); setTimeout(() => setMsg(null), 4000); },
   });
 
   const reject = useMutation({

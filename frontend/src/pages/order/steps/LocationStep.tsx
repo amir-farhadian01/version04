@@ -75,7 +75,7 @@ export default function LocationStep({ draft, onUpdate, onNext, onBack }: Locati
           aria-describedby="order-address-hint"
           placeholder="123 Main St, Toronto, ON M5V 1A1"
           value={address}
-          onChange={(e) => setAddress(e.target.value)}
+          onChange={(e) => { setAddress(e.target.value); setErrors((now) => ({ ...now, address: undefined })); }}
         />
         <p id="order-address-hint" className="mt-1 text-sm text-nh-text-secondary">
           {t('order.lHint')}
@@ -96,7 +96,7 @@ export default function LocationStep({ draft, onUpdate, onNext, onBack }: Locati
           className="w-full rounded-nh-input bg-nh-surface px-4 py-2.5 text-base text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary"
           value={scheduledDate}
           min={minDate}
-          onChange={(e) => setScheduledDate(e.target.value)}
+          onChange={(e) => { setScheduledDate(e.target.value); setErrors((now) => ({ ...now, scheduledDate: undefined })); }}
         />
         {errors.scheduledDate && (
           <p className="text-sm text-nh-danger mt-1">{t(errors.scheduledDate)}</p>

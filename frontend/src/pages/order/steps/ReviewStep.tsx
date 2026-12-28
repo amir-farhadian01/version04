@@ -142,12 +142,12 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
           </h3>
 
           {/* Category */}
-          <div className="flex justify-between items-center gap-4">
-            <span className="text-sm text-nh-text-muted">{t('order.wCategory')}</span>
-            <span className="text-base text-nh-text">
-              {draft.categoryName ?? draft.categoryId ?? t('order.notSet')}
-            </span>
-          </div>
+          {draft.categoryName && (
+            <div className="flex justify-between items-center gap-4">
+              <span className="text-sm text-nh-text-muted">{t('order.wCategory')}</span>
+              <span className="text-base text-nh-text">{draft.categoryName}</span>
+            </div>
+          )}
 
           {/* Description */}
           <div>

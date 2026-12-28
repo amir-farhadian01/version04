@@ -545,4 +545,7 @@ export const fr: Words = {
   'order.badAddress': 'Nous n’avons pas trouvé cette adresse. Écrivez la rue, la ville et le code postal, par exemple 123 Main St, Toronto, ON M5V 1A1.',
   'order.ctPrice': 'Le prix de ce contrat n’est pas celui de votre réservation. L’entreprise doit écrire une nouvelle version.',
   'order.serviceGone': 'Ce service ne peut pas être réservé pour le moment. Choisissez-en un autre.',
+  'order.ctFull': 'L’entreprise est complète à cette heure : ce contrat ne peut pas être approuvé. Écrivez-lui dans la discussion ou cherchez une autre entreprise.',
+  'order.ctOther': 'Ce contrat ne vient pas de l’entreprise de cette commande. Demandez-lui un nouveau contrat.',
+  'order.rbNotYet': 'Cette commande n’est pas encore terminée. Vous pourrez réserver de nouveau ensuite.',
 }

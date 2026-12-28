@@ -61,10 +61,12 @@ export function speak(language: Language) {
     return date.toLocaleDateString(locale, { timeZone: ZONE, weekday: 'long', month: 'short', day: 'numeric' })
   }
   const time = (date: Date) => date.toLocaleTimeString(locale, { timeZone: ZONE, hour: 'numeric', minute: '2-digit' })
+  const comma = dir === 'rtl' ? '، ' : language.startsWith('zh') ? '，' : ', '
   const dateTime = (date: Date) => date.toLocaleString(locale, { timeZone: ZONE, dateStyle: 'medium', timeStyle: 'short' })
   return {
     language,
     dir,
+    comma,
     t: (key: WordKey, values: Record<string, string | number> = {}) => words[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? '')),
     number: (value: number, digits = 0) => value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }),
     /** Canadian dollars are only `$`; another currency says which one it is. */
@@ -80,7 +82,7 @@ export function speak(language: Language) {
     /** The agreed time of a booking, or how flexible the customer is when no time is set. */
     bookingTime: (scheduledAt: string | null | undefined, flexibility?: string | null) =>
       scheduledAt ? dateTime(new Date(scheduledAt)) : words[flexibility === 'asap' ? 'booking.asap' : flexibility === 'this_week' ? 'booking.thisWeek' : 'booking.open'],
-    dayTime: (date: Date, now = new Date()) => `${day(date, now)}${dir === 'rtl' ? '،' : ','} ${time(date)}`,
+    dayTime: (date: Date, now = new Date()) => `${day(date, now)}${comma}${time(date)}`,
   }
 }
 
