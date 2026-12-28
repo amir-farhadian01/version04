@@ -20,6 +20,7 @@ Status meanings:
 | local development | Node admin server / built admin SPA | 9090 | host runtime | `server.ts` `ADMIN_PORT` | This is not the admin Vite port. |
 | local development | customer Vite | 5173 | host runtime | `frontend/vite.config.ts` | Proxies API and uploads to 8080. |
 | local development | admin Vite | 9091 | host runtime | `frontend/admin/vite.config.ts` | Proxies `/api` to 9090. |
+| local development | status page | 9099 | host runtime | `scripts/status-page.mjs` | `npm run status`. Read-only, listens on 127.0.0.1 only. |
 | local development | Flutter web conventional route | 7357 | documentation/test-only | E2E and helper scripts | Used by existing browser scripts; not the active IDE task. |
 | IDE task | Flutter web | 9088 | host runtime | `.vscode/tasks.json`, `.vscode/launch.json` | Binds `0.0.0.0`; distinct from the 7357 convention. |
 | IDE task | Flutter API target | 8077 | reserved/non-usable | `.vscode/tasks.json` | Current task value; `CLAUDE.md` marks 8077 legacy. No matching project API launcher is defined. |

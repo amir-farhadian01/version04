@@ -174,5 +174,9 @@ Later: separate fields for city and postal code would replace reading them out o
 Not proven: real answers of OpenStreetMap for Canadian postal codes (the cloud cannot reach it). While it does not answer, a request still goes out without a position. The public `/api/places/current-location` shares its queue.
 For task 30: notices about a match, the start and the end of the work need the NATS service of `docker-compose.yml` to run.
 
+## 33. صفحهٔ وضعیت سرویس‌ها — IN REVIEW
+Who: `devops`, then `reviewer`. Amir asked on 2026-12-27 for a page that says which service is up on which port. `npm run status` on the laptop, then http://localhost:9099 (`scripts/status-page.mjs`): read-only, reachable from the laptop only. Database and Redis count as connected only when the backend says so.
+Not proven: the page through Windows on the laptop itself.
+
 ## Conditions for later work
 - Online payment: a payment that arrives late never moves started, finished or cancelled work back to `paid`, and is returned when the order was cancelled. A refund entry is written only after the money was really returned. The states are done (task 15, fourth part); a payment that arrives after a cancellation is recorded, but nothing returns it yet. The provider gets the amount in cents while a contract holds dollars: convert once in `routes/orderPayments.ts`. Two payment pages of one order at the same moment must use one payment. Add these rules and their tests before any online payment work.

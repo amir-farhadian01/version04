@@ -6,8 +6,8 @@ Updated: 2026-12-27
 
 **Newest code:** `main` = version 5, repo `amir-farhadian01/version5` (was `version04`).
 **Where we work:** in the cloud since 2026-12-27, so the laptop can be off. The laptop copy is `/home/amir/version05`, sample data only.
-**Done and in `main` (2026-12-27, PR 48 to 57, with Amir's yes):** tasks 1 to 17, 19 to 27, 31 and 32 of `docs/PLAN.md`, except what task 15 still lists: a booking from request to finish on web and mobile, the blue look on the customer pages, accounts and several devices, access rules, and a business that signs itself up, is found, is told of a request and finishes a booking.
-**Now:** task 29 (`task/29-invented-pages`): invented and missing pages.
+**Done and in `main` (2026-12-27, PR 48 to 58, with Amir's yes):** tasks 1 to 17, 19 to 27, 31 and 32 of `docs/PLAN.md`, except what task 15 still lists: a booking from request to finish on web and mobile, the blue look on the customer pages, accounts and several devices, access rules, and a business that signs itself up, is found, is told of a request and finishes a booking.
+**Now:** task 33 (`task/33-status-page`): a page with the state and port of every service. Task 30, a test site, was allowed by Amir on 2026-12-27 and is being prepared; first the app runs on the laptop.
 **Next:** no new features before the first real booking: only tasks 28 to 30, then the rest of task 15. Task 18 (separate reviews) before public release; ask Amir first, it probably changes the database.
 
 **Decided by Amir:** a booking is confirmed when the customer picks the business. A contract only where the business requires it. A new time applies only when the other side accepts. The price of a confirmed booking stays the same. First version: ready package prices only. Payment by agreement or in person. Every merge needs Amir's yes.
