@@ -5,6 +5,7 @@ import multer from 'multer';
 import { Router, type Response } from 'express';
 import prisma from '../lib/db.js';
 import { authenticate, type AuthRequest } from '../lib/auth.middleware.js';
+import { uploadLimiter } from '../lib/rateLimiter.js';
 
 const router = Router();
 const privateDir = path.join(process.cwd(), 'private-uploads', 'kyc');
@@ -59,7 +60,7 @@ export async function assertKycDocumentsOwned(userId: string, references: string
   return true;
 }
 
-router.post('/', authenticate, upload.single('file'), async (req: AuthRequest, res: Response) => {
+router.post('/', uploadLimiter, authenticate, upload.single('file'), async (req: AuthRequest, res: Response) => {
   if (!req.file) return res.status(400).json({ error: 'A JPEG, PNG, WebP, or PDF document is required' });
   try {
     const id = randomUUID();

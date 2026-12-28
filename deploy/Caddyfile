@@ -1,6 +1,10 @@
 # Two addresses: the site and the admin panel. Caddy gets and renews the HTTPS certificates.
 (common) {
 	encode zstd gzip
+	# One visitor must not fill the disk.
+	request_body {
+		max_size 50MB
+	}
 	header {
 		# A test site: search engines stay out.
 		X-Robots-Tag "noindex, nofollow"
@@ -24,7 +28,7 @@
 {$SITE_ADDRESS} {
 	import common
 	# Numbers for operators, not for visitors.
-	handle /api/metrics {
+	handle /api/metrics* {
 		respond 404
 	}
 	@api path /api/* /uploads/*
@@ -39,7 +43,7 @@
 
 {$ADMIN_ADDRESS} {
 	import common
-	handle /api/metrics {
+	handle /api/metrics* {
 		respond 404
 	}
 	@api path /api/* /uploads/*

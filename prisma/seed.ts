@@ -5,7 +5,7 @@ import { runSeedKyc } from "./seed-kyc.js";
 import { seedProviderInventoryAndPackages } from "./seed-provider-inventory.js";
 import { seedPosts } from "./seed-posts.js";
 import { seedComprehensive } from "./seed-comprehensive.js";
-import { samplePassword } from "../scripts/lib/required-env.mjs";
+import { sampleAdminPassword, samplePassword } from "../scripts/lib/required-env.mjs";
 
 const prisma = new PrismaClient();
 
@@ -14,15 +14,16 @@ const SAMPLE_LOCATION = { lat: 49.2827, lng: -123.1207 };
 
 async function main() {
   const passwordHash = await bcrypt.hash(samplePassword(), 10);
+  const adminPasswordHash = await bcrypt.hash(sampleAdminPassword(), 10);
 
   const owner = await prisma.user.upsert({
     where: { email: "owner@neighborly.local" },
-    update: { displayName: "Owner Admin", role: "owner", password: passwordHash, isVerified: true },
+    update: { displayName: "Owner Admin", role: "owner", password: adminPasswordHash, isVerified: true },
     create: {
       email: "owner@neighborly.local",
       displayName: "Owner Admin",
       role: "owner",
-      password: passwordHash,
+      password: adminPasswordHash,
       isVerified: true,
       status: "active",
     },
@@ -58,12 +59,12 @@ async function main() {
 
   await prisma.user.upsert({
     where: { email: "support@neighborly.local" },
-    update: { displayName: "Support Team", role: "support", password: passwordHash },
+    update: { displayName: "Support Team", role: "support", password: adminPasswordHash },
     create: {
       email: "support@neighborly.local",
       displayName: "Support Team",
       role: "support",
-      password: passwordHash,
+      password: adminPasswordHash,
       status: "active",
     },
   });
@@ -264,7 +265,7 @@ async function main() {
   await runSeedKyc(prisma);
 
   console.log("Seed complete.");
-  console.log("Sample accounts, all with the password in SAMPLE_PASSWORD:");
+  console.log("Sample accounts, all with the password in SAMPLE_PASSWORD (owner and support: SAMPLE_ADMIN_PASSWORD, when set):");
   console.log("Owner: owner@neighborly.local");
   console.log("Provider: provider@neighborly.local");
   console.log("Customer: customer@neighborly.local");

@@ -11,7 +11,12 @@ export function requiredEnv(name, env = process.env) {
   return value;
 }
 
-/** The one password of all sample accounts of the seed. */
+/** The password of the sample owner and support, who can open the admin panel. Same as the others unless set. */
+export function sampleAdminPassword(env = process.env) {
+  return env.SAMPLE_ADMIN_PASSWORD?.trim() ? samplePassword({ SAMPLE_PASSWORD: env.SAMPLE_ADMIN_PASSWORD }) : samplePassword(env);
+}
+
+/** The one password of all other sample accounts of the seed. */
 export function samplePassword(env = process.env) {
   const value = requiredEnv('SAMPLE_PASSWORD', env);
   if (value.length < 8) throw new Error('SAMPLE_PASSWORD is too short. Use at least 8 characters.');

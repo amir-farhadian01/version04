@@ -4,11 +4,13 @@ name: neighborly_site
 x-service: &service
   restart: unless-stopped
   networks: [inside]
+  security_opt: [no-new-privileges:true]
   logging:
     driver: json-file
     options: { max-size: 10m, max-file: "5" }
 
 x-app: &app
+  cap_drop: [ALL]
   image: neighborly-api:${GIT_SHA:?run deploy/site.sh}
   build:
     context: ..
@@ -40,9 +42,8 @@ services:
       POSTGRES_DB: neighborly
     volumes:
       - db:/var/lib/postgresql/data
-      - ./db-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U neighborly -d neighborly_media]
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U neighborly -d neighborly]
       interval: 5s
       retries: 20
 

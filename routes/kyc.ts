@@ -261,60 +261,6 @@ router.post("/verify-email", authenticate, async (req: AuthRequest, res: Respons
   }
 });
 
-// POST /api/kyc/verify-phone - Verify phone number with code
-router.post("/verify-phone", authenticate, async (req: AuthRequest, res: Response) => {
-  const { code } = req.body;
-
-  if (!code || code.length < 4) {
-    return res.status(400).json({ error: 'Valid verification code is required' });
-  }
-
-  try {
-    const isDev = process.env.NODE_ENV === 'development';
-    const isValidCode = isDev
-      ? code.length === 6 && /^\d+$/.test(code)
-      : code === '123456';
-
-    if (!isValidCode) {
-      return res.status(400).json({ error: 'Invalid verification code' });
-    }
-
-    const userId = req.user!.userId;
-    const now = new Date();
-    await prisma.kycLevel0Profile.upsert({
-      where: { userId },
-      create: { userId, phoneVerifiedAt: now },
-      update: { phoneVerifiedAt: now },
-    });
-
-    const kyc = await prisma.kYC.findUnique({
-      where: { userId },
-    });
-
-    if (kyc) {
-      await prisma.kYC.update({
-        where: { id: kyc.id },
-        data: {
-          details: {
-            ...(kyc.details && typeof kyc.details === "object" && !Array.isArray(kyc.details)
-              ? (kyc.details as Record<string, unknown>)
-              : {}),
-            phoneVerified: true,
-            phoneVerifiedAt: new Date().toISOString(),
-          },
-        },
-      });
-    }
-
-    res.json({
-      success: true,
-      message: 'Phone number verified successfully.',
-    });
-  } catch (err: unknown) {
-    res.status(500).json({ error: err instanceof Error ? err.message : "Error" });
-  }
-});
-
 // Admin endpoint: Verify or reject KYC
 router.put("/:id/status", authenticate, async (req: AuthRequest, res: Response) => {
   const { status, rejectionReason } = req.body;
