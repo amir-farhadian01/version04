@@ -53,6 +53,7 @@ import ordersRoutes from "./routes/orders.js";
 import orderSessionsRoutes from "./routes/orderSessions.js";
 import groupSessionsRoutes from "./routes/groupSessions.js";
 import writtenRequestsRoutes from "./routes/writtenRequests.js";
+import adminPicksRoutes from "./routes/adminPicks.js";
 import adminWrittenRequestsRoutes from "./routes/adminWrittenRequests.js";
 import adminOrdersRoutes from "./routes/adminOrders.js";
 import workspacesRoutes from "./routes/workspaces.js";
@@ -192,6 +193,7 @@ function mountAdminApiRoutes(app: Express) {
   app.use("/api/admin/service-definitions", adminServiceDefinitionsRoutes);
   app.use("/api/admin/categories-tree", adminCategoriesTreeRoutes);
   app.use("/api/admin/orders", adminOrdersRoutes);
+  app.use("/api/admin/explore-posts", adminPicksRoutes);
   app.use("/api/admin/written-requests", adminWrittenRequestsRoutes);
   app.use("/api/admin/contracts", adminContractsRoutes);
   app.use("/api/admin/payments", adminPaymentsRoutes);

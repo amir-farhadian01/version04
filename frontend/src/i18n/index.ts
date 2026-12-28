@@ -48,14 +48,18 @@ export function speak(language: Language) {
     if (away === 0 || away === 1) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(away, 'day')
     return date.toLocaleDateString(locale, { timeZone: ZONE, weekday: 'long', month: 'short', day: 'numeric' })
   }
+  const time = (date: Date) => date.toLocaleTimeString(locale, { timeZone: ZONE, hour: 'numeric', minute: '2-digit' })
   return {
     language,
     dir,
     t: (key: WordKey, values: Record<string, string | number> = {}) => words[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? '')),
     number: (value: number, digits = 0) => value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }),
     day,
+    time,
+    /** The same text for every moment of one day. */
+    dayKey,
     date: (date: Date) => date.toLocaleDateString(locale, { timeZone: ZONE, month: 'long', day: 'numeric' }),
-    dayTime: (date: Date, now = new Date()) => `${day(date, now)}${dir === 'rtl' ? '،' : ','} ${date.toLocaleTimeString(locale, { timeZone: ZONE, hour: 'numeric', minute: '2-digit' })}`,
+    dayTime: (date: Date, now = new Date()) => `${day(date, now)}${dir === 'rtl' ? '،' : ','} ${time(date)}`,
   }
 }
 

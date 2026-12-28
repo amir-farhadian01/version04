@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { comingEvents, mergeEvent, readEvent } from './events.js';
+import { comingEvents, mergeEvent, readEvent, weekend } from './events.js';
 import { parseGas } from './gas.js';
 import { jsonItems } from './jsonItems.js';
 import { placesNear } from './places.js';
@@ -85,6 +85,23 @@ it('stops showing a kept measurement and warning when they are out of date', () 
 it('shows no more than two events of one place', () => {
   const events = ['One', 'Two', 'Three'].flatMap((title) => read(event(title, [MORNING])));
   expect(comingEvents(events, Date.parse('2026-12-28T05:30:00Z'))).toHaveLength(2);
+});
+
+it('measures from the person, keeps to the days and the free ones that were asked for, and knows the kind', () => {
+  const events = read(
+    event('Paid', [MORNING], { free_event: 'No', event_category: ['Family/Children'] }),
+    event('Concert', [['2027-01-02T23:00:00Z', 'Jan 02, 2027 - 6 p.m.']], { event_category: ['Cultural', 'Music'] }),
+  );
+  expect(comingEvents(events, NOW, { from: { lat: 43.76, lng: -79.41 } }).map(({ title, kind, distanceKm }) => [title, kind, distanceKm])).toEqual([['Paid', 'family', 0], ['Concert', 'shows', 0]]);
+  expect(comingEvents(events, NOW, { freeOnly: true }).map(({ title }) => title)).toEqual(['Concert']);
+  expect(comingEvents(events, NOW, { first: '2027-01-02', last: '2027-01-03' }).map(({ title }) => title)).toEqual(['Concert']);
+  expect(read(event('Odd', [MORNING], { event_category: 'x' }))[0].kind).toBe('other');
+});
+
+it('knows the weekend, also in the middle of it', () => {
+  expect(weekend(NOW)).toEqual({ first: '2027-01-02', last: '2027-01-03' });
+  expect(weekend(Date.parse('2027-01-02T15:00:00Z'))).toEqual({ first: '2027-01-02', last: '2027-01-03' });
+  expect(weekend(Date.parse('2027-01-03T15:00:00Z'))).toEqual({ first: '2027-01-03', last: '2027-01-03' });
 });
 
 it('drops a link that is no web address', () => {

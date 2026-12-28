@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { optionalAuthenticate } from '../lib/auth.middleware.js';
 import prisma from '../lib/db.js';
+import { PICKS } from '../lib/today/picks.js';
 
 const router = Router();
 
@@ -14,6 +15,8 @@ export function publishedNewsWhere(now: Date): Record<string, unknown> {
   return {
     isActive: true,
     archivedAt: null,
+    // Their text is for Explore, not for reading.
+    NOT: { category: PICKS },
     publishedAt: { not: null, lte: now },
     OR: [
       { expiresAt: null },

@@ -4,22 +4,46 @@ import { useAuthStore } from '../../store/authStore'
 import StoriesRow from '../../components/social/StoriesRow'
 import PostCard from '../../components/social/PostCard'
 import CreatePostModal from '../../components/social/CreatePostModal'
+import ExploreNearby from './ExploreNearby'
+import { useLanguage } from '../../i18n'
 import FeedFilters from '../../components/social/FeedFilters'
 import { useFeedPostsInfinite, type FeedQueryParams, type FeedPost } from '../../services/socialFeedApi'
 
 const PILL_TABS = [
-  { key: 'general' as const, label: 'Everyone' },
-  { key: 'business' as const, label: 'Businesses' },
-]
+  { key: 'nearby', label: 'explore.nearby' },
+  { key: 'general', label: 'explore.everyone' },
+  { key: 'business', label: 'explore.businesses' },
+] as const
+type Tab = (typeof PILL_TABS)[number]['key']
+
+/** Explore opens with what is on around the person; the posts of people are beside it. */
+export default function Explore() {
+  const { t, dir, language } = useLanguage()
+  const [searchParams] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(searchParams.has('category') ? 'general' : 'nearby')
+  return (
+    <div className="flex-1 flex flex-col">
+      <div dir={dir} lang={language} className="flex bg-nh-bg border-b border-nh-border">
+        {PILL_TABS.map(({ key, label }) => (
+          <button type="button" key={key} onClick={() => setTab(key)} aria-pressed={tab === key}
+            className={`min-h-12 flex-1 border-x-0 border-t-0 bg-transparent px-1 text-center text-base font-bold cursor-pointer border-b-[3px] ${tab === key ? 'text-nh-primary border-b-nh-primary' : 'text-nh-text-secondary border-b-transparent'}`}>
+            {t(label)}
+          </button>
+        ))}
+      </div>
+      {/* The posts are not in the language files yet: English, left to right. */}
+      {tab === 'nearby' ? <ExploreNearby /> : <div dir="ltr" lang="en" className="flex-1 flex flex-col"><SocialFeed key={tab} businessOnly={tab === 'business'} /></div>}
+    </div>
+  )
+}
 
 /**
- * ExplorerPage — Social feed with General/Business sub-tabs.
+ * The posts of people, or only those of businesses.
  * Uses the /api/social/posts/feed endpoint via TanStack Query.
  */
-export default function Explore() {
+function SocialFeed({ businessOnly }: { businessOnly: boolean }) {
   const { user } = useAuthStore()
   const [searchParams] = useSearchParams()
-  const [activeTab, setActiveTab] = useState<'general' | 'business'>('general')
   const [sort, setSort] = useState<'recent' | 'popular'>('recent')
   const [showCreatePost, setShowCreatePost] = useState(false)
   const createPostTriggerRef = useRef<HTMLElement | null>(null)
@@ -32,7 +56,7 @@ export default function Explore() {
   const params: Omit<FeedQueryParams, 'page'> = {
     pageSize: 10,
     sort: sort,
-    businessOnly: activeTab === 'business',
+    businessOnly,
     followingOnly: followingOnly || undefined,
     city: city || undefined,
     categoryId: selectedCategoryId,
@@ -126,28 +150,6 @@ export default function Explore() {
 
   return (
     <div className="flex-1 flex flex-col">
-      {/* Tabs: General | Business */}
-      <div className="flex bg-nh-bg border-b border-nh-border">
-        {PILL_TABS.map((tab) => {
-          const active = activeTab === tab.key
-          return (
-            <button
-              type="button"
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              aria-pressed={active}
-              className={`flex-1 border-x-0 border-t-0 bg-transparent px-0 py-[14px] text-center text-sm font-medium cursor-pointer transition-all duration-200 border-b-[2.5px] ${
-                active
-                  ? 'text-nh-primary border-b-nh-primary'
-                  : 'text-nh-text-muted border-b-transparent'
-              }`}
-            >
-              {tab.label}
-            </button>
-          )
-        })}
-      </div>
-
       <ExploreSearchBox />
       <FeedFilters
         followingOnly={followingOnly}

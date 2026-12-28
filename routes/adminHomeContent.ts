@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import { authenticate, isAdmin, AuthRequest } from '../lib/auth.middleware.js';
 import prisma from '../lib/db.js';
+import { PICKS } from '../lib/today/picks.js';
 
 const router = Router();
 
@@ -301,7 +302,7 @@ router.get('/news', async (req: AuthRequest, res: Response) => {
     const category = req.query.category as string | undefined;
     const includeArchived = req.query.includeArchived === 'true';
 
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { NOT: { category: PICKS } };
     if (!includeArchived) where.archivedAt = null;
     if (category) where.category = category;
 
@@ -719,7 +720,7 @@ router.get('/utility-links', async (req: AuthRequest, res: Response) => {
     const category = req.query.category as string | undefined;
     const includeArchived = req.query.includeArchived === 'true';
 
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { NOT: { category: PICKS } };
     if (!includeArchived) where.archivedAt = null;
     if (category) where.category = category;
 

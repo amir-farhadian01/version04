@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronRight, Coffee, MapPin, ShoppingBasket, Utensils } from 'lucide-react'
 import { useLanguage } from '../../i18n'
-import { usePlaces, type PlaceKind, type Position } from '../../services/homeToday'
+import { useMyPosition, usePlaces, type PlaceKind } from '../../services/homeToday'
 import SourceNote from './SourceNote'
 
 const KINDS = [
@@ -10,29 +10,14 @@ const KINDS = [
   { key: 'groceries', label: 'near.groceries', Icon: ShoppingBasket },
 ] as const
 
-/** About 100 metres: enough to sort places, and not the front door of the person. */
-const rough = (value: number) => Math.round(value * 1000) / 1000
-
 export default function NearMe() {
   const { t, number } = useLanguage()
   const [kind, setKind] = useState<PlaceKind>('food')
-  const [position, setPosition] = useState<Position | null>(null)
-  const [failed, setFailed] = useState(false)
+  const { position, failed, locate } = useMyPosition()
   const centre = usePlaces(null)
   const near = usePlaces(position)
   const places = near.data ?? centre.data
   if (!places) return null
-
-  const locate = () => {
-    setFailed(false)
-    if (position) return void near.refetch()
-    if (!navigator.geolocation) return setFailed(true)
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => setPosition({ lat: rough(coords.latitude), lng: rough(coords.longitude) }),
-      () => setFailed(true),
-      { timeout: 10_000, maximumAge: 300_000 },
-    )
-  }
 
   return (
     <section aria-labelledby="near-me">
@@ -41,7 +26,7 @@ export default function NearMe() {
         {failed || near.isError ? t('near.noLocation') : places.fromPerson ? t('near.fromYou') : position && near.data ? t('near.tooFar') : t('near.fromCentre')}
       </p>
       {(!position || near.isError) && (
-        <button type="button" onClick={locate} className="flex min-h-11 items-center gap-1.5 border-0 bg-transparent p-0 text-base font-bold text-nh-primary cursor-pointer">
+        <button type="button" onClick={() => (position ? void near.refetch() : locate())} className="flex min-h-11 items-center gap-1.5 border-0 bg-transparent p-0 text-base font-bold text-nh-primary cursor-pointer">
           <MapPin size={18} aria-hidden="true" />{t('near.useLocation')}
         </button>
       )}

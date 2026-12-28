@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AREA } from '../lib/today/area.js';
 import { askAboutToday, canAsk } from '../lib/today/ask.js';
 import { comingEvents, eventsSource } from '../lib/today/events.js';
+import { readExplore } from '../lib/today/explore.js';
 import { gasSource } from '../lib/today/gas.js';
 import { placesNear } from '../lib/today/places.js';
 import { readSection } from '../lib/today/source.js';
@@ -33,6 +34,17 @@ const positionSchema = z.object({ lat: z.coerce.number().min(-90).max(90), lng: 
 router.post('/places', (req: Request, res: Response) => {
   const position = positionSchema.safeParse(req.body);
   res.json({ data: placesNear(position.success ? position.data : null) });
+});
+
+/** What is on around the person, for Explore. The position is optional and not kept. */
+router.post('/explore', async (req: Request, res: Response) => {
+  const position = positionSchema.safeParse(req.body);
+  try {
+    res.json({ data: await readExplore(position.success ? position.data : null) });
+  } catch (err) {
+    console.error('[explore] failed', err instanceof Error ? err.message : err);
+    res.status(500).json({ code: 'INTERNAL_ERROR', message: 'Explore is not available right now' });
+  }
 });
 
 const askLimit = (windowMs: number, max: number, message: string) => rateLimit({

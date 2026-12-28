@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AREA, distanceKm } from './area.js';
+import { AREA, distanceKm, type Position } from './area.js';
 import { jsonItems } from './jsonItems.js';
 import { getSource, type Section, type Source } from './source.js';
 
@@ -7,22 +7,30 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const DAYS_KEPT = 9;
 const FARTHEST_KM = 25;
-const SHOWN = 12;
-/** One museum can have ten events a day. */
-const PER_PLACE = 2;
 /** For sorting: something tomorrow is as good as something today that is this much farther. */
 const KM_PER_DAY = 8;
 const PACKAGE = 'https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/package_show?id=festivals-events';
 const FILE_HOST = 'https://ckan0.cf.opendata.inter.prod-toronto.ca/';
 
-interface KeptEvent { title: string; place: string; distanceKm: number; free: boolean; url: string | null; hours: number; times: { at: number; allDay: boolean }[] }
-export interface CityEvent { id: string; title: string; place: string; distanceKm: number; free: boolean; url: string | null; start: string; allDay: boolean }
+/** For the picture beside an event, and to choose from. The first that fits counts. */
+const KINDS = [
+  ['family', ['Family/Children']],
+  ['food', ['Food/Culinary', "Farmers' Market"]],
+  ['shows', ['Music', 'Live Performances', 'Theatre', 'Dance', 'Comedy', 'Film', 'Nightlife']],
+  ['arts', ['Arts/Exhibits', 'Museum', 'History', 'Cultural', 'Artisan']],
+  ['sports', ['Sports', 'Run/Walk']],
+] as const;
+export type EventKind = (typeof KINDS)[number][0] | 'other';
+
+interface KeptEvent { title: string; place: string; at: Position; kind: EventKind; distanceKm: number; free: boolean; url: string | null; hours: number; times: { at: number; allDay: boolean }[] }
+export interface CityEvent { id: string; title: string; place: string; at: Position; kind: EventKind; distanceKm: number; free: boolean; url: string | null; start: string; allDay: boolean }
 
 const Raw = z.object({
   event_name: z.string().min(1),
   event_status: z.string().nullish(),
   event_website: z.string().nullish(),
   free_event: z.string().nullish(),
+  event_category: z.array(z.string()).nullish().catch(null),
   event_dates: z.array(z.object({ date: z.number(), sdate: z.string() })),
   event_locations: z.array(z.object({ location_name: z.string().nullish(), location_address: z.string().nullish(), location_gps: z.string().nullish(), location_dates: z.string().nullish() })).min(1),
 });
@@ -70,6 +78,8 @@ export function readEvent(raw: unknown, now: number): KeptEvent | null {
   return {
     title: event.event_name.trim(),
     place: [location.location_name, location.location_address].filter(Boolean).join(', '),
+    at,
+    kind: KINDS.find(([, names]) => names.some((name) => event.event_category?.includes(name)))?.[0] ?? 'other',
     distanceKm: far,
     free: event.free_event === 'Yes',
     url: webLink(event.event_website),
@@ -79,29 +89,48 @@ export function readEvent(raw: unknown, now: number): KeptEvent | null {
   };
 }
 
-const dayOf = (time: number) => new Date(time).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+export const lastKeptDay = (now = Date.now()) => dayOf(now + (DAYS_KEPT - 1) * DAY);
+export const dayOf = (time: number) => new Date(time).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
 
-/** What is still to come, from today to the end of the next Sunday, nearest in time and place first. */
-export function comingEvents(events: KeptEvent[], now = Date.now()): CityEvent[] {
+/** The Saturday and Sunday of this week as local days; on a Sunday, that Sunday. */
+export function weekend(now = Date.now()): { first: string; last: string } {
+  const daysToSunday = (7 - new Date(`${dayOf(now)}T12:00:00Z`).getUTCDay()) % 7;
+  return { first: dayOf(now + Math.max(daysToSunday - 1, 0) * DAY), last: dayOf(now + daysToSunday * DAY) };
+}
+
+interface Wanted {
+  /** Distances from here instead of from the centre. */
+  from?: Position;
+  /** Local days, both included. */
+  first?: string;
+  last?: string;
+  shown?: number;
+  /** One museum can have ten events a day. */
+  perPlace?: number;
+  freeOnly?: boolean;
+}
+
+/** What is still to come, nearest in time and place first. Without a last day: to the end of the next Sunday. */
+export function comingEvents(events: KeptEvent[], now = Date.now(), { from, first = '', last = weekend(now).last, shown = 12, perPlace: most = 2, freeOnly = false }: Wanted = {}): CityEvent[] {
   const today = dayOf(now);
-  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
-  const last = dayOf(now + ((7 - weekday) % 7) * DAY);
   const perPlace = new Map<string, number>();
   return events.flatMap((event) => {
+    if (freeOnly && !event.free) return [];
+    const far = from ? distanceKm(from, event.at) : event.distanceKm;
     const next = event.times
-      .filter(({ at, allDay }) => (allDay ? dayOf(at) >= today : at + event.hours * HOUR > now) && dayOf(at) <= last)
+      .filter(({ at, allDay }) => (allDay ? dayOf(at) >= today : at + event.hours * HOUR > now) && dayOf(at) <= last && dayOf(at) >= first)
       .sort((a, b) => a.at - b.at)[0];
     if (!next) return [];
     const daysAway = Math.round((Date.parse(dayOf(next.at)) - Date.parse(today)) / DAY);
-    return [{ order: event.distanceKm + daysAway * KM_PER_DAY, event: {
-      id: `${event.title}@${next.at}`, title: event.title, place: event.place, distanceKm: event.distanceKm,
+    return [{ order: far + daysAway * KM_PER_DAY, event: {
+      id: `${event.title}@${next.at}`, title: event.title, place: event.place, at: event.at, kind: event.kind, distanceKm: far,
       free: event.free, url: event.url, start: new Date(next.at).toISOString(), allDay: next.allDay,
     } }];
   }).sort((a, b) => a.order - b.order).filter(({ event }) => {
     const count = (perPlace.get(event.place) ?? 0) + 1;
     perPlace.set(event.place, count);
-    return count <= PER_PLACE;
-  }).slice(0, SHOWN).map(({ event }) => event);
+    return count <= most;
+  }).slice(0, shown).map(({ event }) => event);
 }
 
 /** The city lists an event once for every day it takes place. */
@@ -133,4 +162,4 @@ async function readEvents(): Promise<Section<KeptEvent[]>> {
   };
 }
 
-export const eventsSource: Source<KeptEvent[]> = { key: 'events:toronto', freshSeconds: 86_400, usableSeconds: 4 * 86_400, retrySeconds: 6 * 3600, read: readEvents };
+export const eventsSource: Source<KeptEvent[]> = { key: 'events:toronto:2', freshSeconds: 86_400, usableSeconds: 4 * 86_400, retrySeconds: 6 * 3600, read: readEvents };

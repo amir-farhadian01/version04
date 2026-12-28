@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { optionalAuthenticate } from '../lib/auth.middleware.js';
 import prisma from '../lib/db.js';
+import { PICKS } from '../lib/today/picks.js';
 import { isDataSafe } from '../lib/privacyThreshold.js';
 
 const router = Router();
@@ -60,6 +61,7 @@ router.get('/', optionalAuthenticate, async (req: Request, res: Response) => {
         publishedAt: { not: null, lte: new Date() },
         archivedAt: null,
         isActive: true,
+        NOT: { category: PICKS },
       },
       orderBy: [{ publishedAt: 'desc' }],
       take: 10,

@@ -6,6 +6,7 @@ import {
 import { useLanguage } from '../../i18n'
 import { useActiveAlerts } from '../../services/homeContentApi.js'
 import type { ForecastPart, HomeToday, Sky } from '../../services/homeToday'
+import EventRow from './EventRow'
 import SourceNote from './SourceNote'
 
 const SHORT = 3
@@ -62,27 +63,14 @@ function Forecast({ weather }: { weather: NonNullable<HomeToday['weather']> }) {
 }
 
 function Events({ events }: { events: NonNullable<HomeToday['events']> }) {
-  const { t, number, day, dayTime } = useLanguage()
+  const { t, number } = useLanguage()
   const [all, setAll] = useState(false)
   return (
     <section aria-labelledby="today-events">
       <h2 id="today-events" className="flex items-center gap-2 text-2xl font-extrabold text-nh-text"><CalendarDays size={24} aria-hidden="true" className="shrink-0 text-nh-primary" />{t('today.events')}</h2>
       <p className="mt-1 text-base text-nh-text-secondary">{t('today.eventsNote')}</p>
       <ul className="m-0 list-none p-0">
-        {(all ? events.data : events.data.slice(0, SHORT)).map((event) => {
-          const start = new Date(event.start)
-          return (
-            <li key={event.id} className="border-b border-nh-border py-3">
-              {/* Titles and places stay in the words of the organizer. */}
-              {event.url
-                ? <a href={event.url} target="_blank" rel="noopener noreferrer" lang="en" className="text-lg font-bold leading-snug text-nh-text hover:text-nh-primary"><bdi>{event.title}</bdi></a>
-                : <bdi lang="en" className="text-lg font-bold leading-snug text-nh-text">{event.title}</bdi>}
-              {/* Each part on its own, or right-to-left text swaps the time and the distance. */}
-              <span className="mt-0.5 block text-base text-nh-text-secondary first-letter:uppercase"><bdi>{event.allDay ? day(start) : dayTime(start)}</bdi>{event.free && <> · <bdi>{t('today.free')}</bdi></>} · <bdi>{t('near.km', { km: number(event.distanceKm) })}</bdi></span>
-              <span className="block text-base text-nh-text-secondary"><bdi lang="en">{event.place}</bdi></span>
-            </li>
-          )
-        })}
+        {(all ? events.data : events.data.slice(0, SHORT)).map((event) => <EventRow key={event.id} event={event} />)}
       </ul>
       {events.data.length > SHORT && (
         <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="min-h-11 w-full border-0 bg-transparent py-2 text-start text-base font-bold text-nh-primary cursor-pointer">
