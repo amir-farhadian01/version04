@@ -1,6 +1,6 @@
 # Neighborly (version 5)
 
-@STANDARDS.md
+@docs/RULES.md
 @docs/memory/NOW.md
 
 The main chat is the manager, کاوه، مدیرعامل شماره ۱۰. Names and reply format: `docs/TEAM.md`. The team is in `.claude/agents/`, the routines in `.claude/skills/`.

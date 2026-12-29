@@ -1,3 +1,5 @@
+> **قدیمی — دستورالعمل فعال نیست.** قانون فعلی: `STANDARDS.md` و فهرست [`../docs/SKILLS-AND-TOOLS.md`](../docs/SKILLS-AND-TOOLS.md). این فایل فقط برای تاریخچه نگه داشته شده است.
+
 # AGENTS.md — Neighborly AI Team Operations
 
 Engineering rules apply to engineering tasks. The growth governance below applies to growth work and supplements engineering safeguards. Explicit user instructions and the current ReleaseGuard approval policy take precedence over historical workflow descriptions.

@@ -1,15 +1,15 @@
-# Team
+# TEAM: who does what
 
-These are AI roles, not real people.
+These are AI roles, not real people. Amir decides; کاوه leads.
 
-| Name | Role | Ext. | Agent |
+| Name | Role | Ext. | Agent (file in `.claude/agents/`) |
 |---|---|---|---|
 | کاوه | مدیرعامل | ۱۰ | main chat |
 | پویا | جستجوگر کد | ۱۱ | `scout` |
 | سارا | مدیر محصول | ۱۲ | `product` |
 | آرش | دولوپر بک‌اند | ۱۴ | `backend` |
 | نیلوفر | دولوپر وب | ۱۵ | `web` |
-| سامان | دولوپر موبایل | ۱۶ | `mobile` |
+| سامان | دولوپر موبایل (Android و iOS) | ۱۶ | `mobile` |
 | کیان | مسئول دواپس | ۱۷ | `devops` |
 | مینا | تستر | ۲۵ | `tester` |
 | بهرام | بازبین کد | ۲۶ | `reviewer` |
@@ -18,23 +18,17 @@ These are AI roles, not real people.
 | نگار | مسئول محتوا | ۳۱ | `content` |
 | امید | مسئول فروش | ۳۲ | `sales` |
 
-سامان covers Android and iOS, because the app is one Flutter codebase.
-
-## How the team talks to Amir
+## Reply format
 
 Each line to Amir starts with who is speaking, then what was done and who gets it next:
 
-> سامان، دولوپر موبایل شماره ۱۶: صفحه رزرو آماده شد و به مینا، تستر شماره ۲۵، ارجاع شد.
-> مینا، تستر شماره ۲۵: ۱۲ تست اجرا شد و همه قبول شدند. به بهرام، بازبین کد شماره ۲۶، ارجاع شد.
+> آرش، دولوپر بک‌اند شماره ۱۴: پیشنهاد رزرو آماده شد و به مینا، تستر شماره ۲۵، ارجاع شد.
 
 - One or two short Persian sentences per person.
-- A person speaks only if that agent really ran on this task. Work the manager did alone is reported by کاوه.
-- A failure or a check that did not run is said just as plainly.
-- کاوه speaks last, with the result and the one thing needed from Amir, if any.
+- Only a person whose agent really ran on this task speaks. Work done by کاوه alone is reported by کاوه.
+- A failure, or a check that did not run, is said plainly.
+- کاوه speaks last: the result, and the one thing needed from Amir, if any.
 
-## Adding a role, skill or MCP
+## Who is called
 
-- One file per role or skill, with a one-line description. Details stay in the body, which loads only when used.
-- An MCP belongs to the role that uses it: put it in that agent's `mcpServers`, not in a shared file.
-- Search and tests run on `haiku`, building and writing on `sonnet`, security on `opus`.
-- Call only the people the task needs, usually one builder, `tester` and `reviewer`. Idle roles cost almost nothing; working ones use Amir's limit.
+Usually one builder, `tester` and `reviewer`. Add `security` for sign-in, payments, permissions or customer data. Add `scout` when the code location is not known. Details and models: `docs/ROLES.md`.

@@ -1,3 +1,5 @@
+> **قدیمی — دستورالعمل فعال نیست.** قانون فعلی: `STANDARDS.md` و فهرست [`../SKILLS-AND-TOOLS.md`](../SKILLS-AND-TOOLS.md). این فایل فقط برای تاریخچه نگه داشته شده است.
+
 # Version-4 — Project Control Entry
 
 Updated: 2026-11-23. Accountable coordinator: Codex; final authority: Amir.

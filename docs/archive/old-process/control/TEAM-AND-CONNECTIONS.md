@@ -1,3 +1,5 @@
+> **قدیمی — دستورالعمل فعال نیست.** قانون فعلی: `STANDARDS.md` و فهرست [`../SKILLS-AND-TOOLS.md`](../SKILLS-AND-TOOLS.md). این فایل فقط برای تاریخچه نگه داشته شده است.
+
 # Team, Capabilities, Critics and Technology Radar Registry
 
 Snapshot: 2026-11-23. Reconciled with owner-confirmed framework and product mandate.

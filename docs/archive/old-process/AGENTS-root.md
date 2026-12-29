@@ -1,3 +1,5 @@
+> **قدیمی — دستورالعمل فعال نیست.** قانون فعلی: `STANDARDS.md` و فهرست [`docs/SKILLS-AND-TOOLS.md`](docs/SKILLS-AND-TOOLS.md). این فایل فقط برای تاریخچه نگه داشته شده است.
+
 > **Read [STANDARDS.md](STANDARDS.md) first**, then [docs/memory/NOW.md](docs/memory/NOW.md). They apply to every tool and agent, and win over older process rules.
 
 # Codex DevOps and Release Role
