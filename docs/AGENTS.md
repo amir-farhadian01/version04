@@ -1,3 +1,5 @@
+> **قدیمی — دستورالعمل فعال نیست.** قانون فعلی: `STANDARDS.md` و فهرست [`SKILLS-AND-TOOLS.md`](SKILLS-AND-TOOLS.md). این فایل فقط برای تاریخچه نگه داشته شده است.
+
 # Neighborly — AGENTS.md
 **Version:** 3.1.0 | **Updated:** 2026-05-23
 **Historical status (2026-05-23):** The dashboards and services below were

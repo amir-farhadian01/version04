@@ -1,3 +1,5 @@
+> **قدیمی — دستورالعمل فعال نیست.** قانون فعلی: `STANDARDS.md` و فهرست [`../docs/SKILLS-AND-TOOLS.md`](../docs/SKILLS-AND-TOOLS.md). این فایل فقط برای تاریخچه نگه داشته شده است.
+
 # 02 — Roles (how to wear each hat)
 
 You may switch hats for analysis and self-review within one task. Announce a

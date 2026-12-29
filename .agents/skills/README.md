@@ -1,3 +1,5 @@
+> **قدیمی — دستورالعمل فعال نیست.** قانون فعلی: `STANDARDS.md` و فهرست [`../../docs/SKILLS-AND-TOOLS.md`](../../docs/SKILLS-AND-TOOLS.md). این فایل فقط برای تاریخچه نگه داشته شده است.
+
 # Neighborly Growth Skill Catalog
 
 These project-scoped Agent Skills use Antigravity's `.agents/skills/<name>/SKILL.md` convention. Each skill is independently discoverable through YAML metadata and defines inputs, procedure, output, quality, failure, and escalation rules.
