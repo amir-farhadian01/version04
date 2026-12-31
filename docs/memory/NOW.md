@@ -2,7 +2,7 @@
 
 Under 30 lines. Replace old lines instead of adding. History belongs in `decision-history.md` and `lessons-learned.md`.
 
-Updated: 2026-12-27
+Updated: 2026-12-31
 
 **Newest code:** `main` = version 5, repo `amir-farhadian01/version5` (was `version04`).
 **Where we work:** in the cloud since 2026-12-27, so the laptop can be off. The laptop copy is `/home/amir/version05`, sample data only.
@@ -13,6 +13,7 @@ Updated: 2026-12-27
 **Decided by Amir:** a booking is confirmed when the customer picks the business. A contract only where the business requires it. A new time applies only when the other side accepts. The price of a confirmed booking stays the same. First version: ready package prices only. Payment by agreement or in person. Every merge needs Amir's yes.
 
 **Waiting for Amir (one at a time):**
+- Is "the people who get my life done are in it" the reason to install? Test it by hand with 10 businesses before any income plan (Amir, 2026-12-31). New routine for such questions: `big-question`.
 - Does a request go first to the business the customer chose? (task 28)
 - Which service and part of the city come first?
 - Which email service sends password resets?
