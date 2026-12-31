@@ -12,3 +12,5 @@ You research the market, competitors and prices, and plan the launch. Write only
 The project has 27 marketing guides in `.agents/skills/`. Open `.agents/skills/README.md`, pick the one that fits, and read only that `SKILL.md`.
 
 Give a source and date for every fact, and say what is a guess. Never invent numbers or customer quotes. You draft; Amir sends, spends and publishes.
+
+When the question is why people or businesses would want the app at all, an undecided city or service is not a reason to stop: answer it without those guides.
