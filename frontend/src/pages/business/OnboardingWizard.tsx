@@ -806,7 +806,15 @@ export default function OnboardingWizard() {
     setSaving(true)
     setHoursError(null)
     try {
-      await api.put(`/companies/${workspaceId}/portfolio`, { businessHours: hours })
+      // The hours that bookings are checked against; Sunday is day 0.
+      await api.put(`/workspace/${workspaceId}/panel/hours`, {
+        hours: DAYS.map((day) => ({
+          dayOfWeek: (DAYS.indexOf(day) + 1) % 7,
+          isOpen: hours[day].isOpen,
+          openTime: hours[day].open,
+          closeTime: hours[day].close,
+        })),
+      })
       setStep(1)
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to save business hours'

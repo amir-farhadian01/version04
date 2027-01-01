@@ -22,12 +22,8 @@ import type { Mock } from 'vitest'
 const mockedApi = api as unknown as { get: Mock; put: Mock; post: Mock }
 
 /**
- * Regression tests for ONBOARD-HOURS-001.
- *
- * The business-hours save previously issued PUT /companies/:id with a
- * snake_case `business_hours` payload, which the backend rejects with 500.
- * The wizard must save via PUT /companies/:id/portfolio with a
- * `{ businessHours }` camelCase payload instead.
+ * The wizard saves the week where bookings read it (PUT /workspace/:id/panel/hours),
+ * the same place the business panel edits.
  */
 
 describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
@@ -39,7 +35,7 @@ describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
     localStorage.setItem('workspace_id', 'test-workspace-id')
   })
 
-  it('saves hours via PUT /companies/:id/portfolio with a businessHours payload', async () => {
+  it('saves hours where bookings read them', async () => {
     mockedApi.put.mockResolvedValueOnce({ data: { success: true } })
 
     render(<OnboardingWizard />)
@@ -51,11 +47,11 @@ describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
       expect(mockedApi.put).toHaveBeenCalledTimes(1)
     })
     const [url, body] = mockedApi.put.mock.calls[0]
-    expect(url).toBe('/companies/test-workspace-id/portfolio')
-    expect((body as { businessHours?: unknown }).businessHours).toBeDefined()
+    expect(url).toBe('/workspace/test-workspace-id/panel/hours')
+    expect((body as { hours?: unknown }).hours).toBeDefined()
   })
 
-  it('serializes all seven lowercase day keys in the businessHours payload', async () => {
+  it('sends all seven days, with Sunday as day 0', async () => {
     mockedApi.put.mockResolvedValueOnce({ data: { success: true } })
 
     render(<OnboardingWizard />)
@@ -67,12 +63,11 @@ describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
       expect(mockedApi.put).toHaveBeenCalledTimes(1)
     })
     const [url, body] = mockedApi.put.mock.calls[0]
-    expect(url).toBe('/companies/test-workspace-id/portfolio')
-    const hours = (body as { businessHours: Record<string, { isOpen: boolean }> }).businessHours
-    expect(Object.keys(hours)).toHaveLength(7)
-    expect(hours).toHaveProperty('monday')
-    expect(hours).toHaveProperty('sunday')
-    expect(typeof hours.monday.isOpen).toBe('boolean')
+    expect(url).toBe('/workspace/test-workspace-id/panel/hours')
+    const { hours } = body as { hours: { dayOfWeek: number; isOpen: boolean; openTime: string }[] }
+    expect(hours.map((day) => day.dayOfWeek)).toEqual([1, 2, 3, 4, 5, 6, 0])
+    expect(hours[0]).toMatchObject({ isOpen: true, openTime: '09:00' })
+    expect(hours[6]).toMatchObject({ isOpen: false })
   })
 
   it('keeps the step mounted and restores the value when the save fails', async () => {
