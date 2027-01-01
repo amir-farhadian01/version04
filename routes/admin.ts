@@ -474,7 +474,8 @@ const configSchema = z.object({
   taxRate: z.number().min(0).max(100).optional(),
   commissionRate: z.number().min(0).max(100).optional(),
   paymentMethods: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
-  stripePublishableKey: z.string().trim().max(300).nullish(),
+  // The screen shows this one, so a secret key pasted here by mistake is refused.
+  stripePublishableKey: z.string().trim().max(300).regex(/^(pk_.*)?$/).nullish(),
   // Empty means "keep what is saved".
   stripeSecretKey: z.string().trim().max(300).nullish(),
   stripeWebhookSecret: z.string().trim().max(300).nullish(),

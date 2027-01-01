@@ -62,6 +62,11 @@ describe('the Stripe secrets stay on the server', () => {
     expect(upsert).not.toHaveBeenCalled();
   });
 
+  it('refuses a secret key typed into the publishable field', async () => {
+    expect((await save('owner', { stripePublishableKey: 'sk_synthetic' })).status).toBe(400);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
   it('refuses settings of the wrong kind', async () => {
     expect((await save('owner', { commissionRate: 'free' })).status).toBe(400);
     expect(upsert).not.toHaveBeenCalled();
