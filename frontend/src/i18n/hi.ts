@@ -542,7 +542,7 @@ export const hi: Words = {
   'order.lAddress': 'सेवा का पता',
   'order.lHint': 'शहर और पोस्टल कोड भी लिखें। आपके पास के व्यवसाय खोजने के लिए हम उन्हें OpenStreetMap पर देखते हैं।',
   'order.lShort': 'पूरा पता लिखें।',
-  'order.lTime': 'पसंद की तारीख और समय',
+  'order.lQuick': 'सुझाए गए समय', 'order.lTime': 'पसंद की तारीख और समय',
   'order.lNoTime': 'तारीख और समय चुनें।',
   'order.normal': 'सामान्य',
   'order.normalNote': 'थोड़ा रुक सकते हैं',

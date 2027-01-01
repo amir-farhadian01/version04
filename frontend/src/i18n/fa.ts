@@ -542,7 +542,7 @@ export const fa: Words = {
   'order.lAddress': 'آدرس محل کار',
   'order.lHint': 'شهر و کد پستی را هم بنویسید. آن‌ها را در OpenStreetMap جستجو می‌کنیم تا کسب‌وکارهای نزدیک شما را پیدا کنیم.',
   'order.lShort': 'آدرس را کامل بنویسید.',
-  'order.lTime': 'تاریخ و ساعت دلخواه',
+  'order.lQuick': 'زمان‌های پیشنهادی', 'order.lTime': 'تاریخ و ساعت دلخواه',
   'order.lNoTime': 'تاریخ و ساعت را انتخاب کنید.',
   'order.normal': 'عادی',
   'order.normalNote': 'کمی می‌توانم صبر کنم',
