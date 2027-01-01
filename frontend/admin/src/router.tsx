@@ -1,5 +1,5 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
-import { useAuthStore } from './store/authStore'
+import { mayUseAdminPanel, useAuthStore } from './store/authStore'
 import { lazy, Suspense, type ReactNode } from 'react'
 
 import { AdminLayout } from './components/AdminLayout'
@@ -28,8 +28,8 @@ function LazyPage({ children }: { children: ReactNode }) {
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { token } = useAuthStore()
-  if (!token) return <Navigate to="/login" replace />
+  const { token, user } = useAuthStore()
+  if (!token || !mayUseAdminPanel(user)) return <Navigate to="/login" replace />
   return <>{children}</>
 }
 

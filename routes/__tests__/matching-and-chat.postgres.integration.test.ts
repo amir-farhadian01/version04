@@ -283,4 +283,29 @@ describePostgres('Looking for a business, and the order chat (PostgreSQL, opt-in
     expect(JSON.stringify(context.body)).toContain('For the second business.');
     expect(JSON.stringify(context.body)).not.toContain('For the first business only.');
   });
+
+  // A walk-in order has no match attempt, so only the audit log says that the business changed.
+  it.each([
+    ['an admin override', () => ({ action: 'ORDER_MATCH_OVERRIDE', metadata: {} })],
+    ['a refusal', (first: string) => ({ action: 'ORDER_CUSTOMER_REFUSED_MATCH', metadata: { matchedWorkspaceId: first } })],
+  ])('hides the walk-in business chat from the next business after %s', async (_name, release) => {
+    const first = await party(BookingMode.quote_first);
+    const second = await party(BookingMode.quote_first);
+    const { id } = await order(second, OrderStatus.matched, {
+      matchedProviderId: second.provider, matchedWorkspaceId: second.workspace, matchedPackageId: second.pkg,
+    });
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    await prisma.auditLog.create({ data: { resourceType: 'order', resourceId: id, timestamp: ago(30), ...release(first.workspace) } });
+    const thread = await prisma.orderChatThread.create({ data: { orderId: id, customerId: customer, providerId: first.provider } });
+    for (const [text, minutes] of [['For the walk-in business only.', 40], ['For the next business.', 10]] as const) {
+      await prisma.orderChatMessage.create({ data: {
+        threadId: thread.id, senderId: customer, senderRole: 'customer', originalText: text, displayText: text, createdAt: ago(minutes),
+      } });
+    }
+    const read = async (userId: string) => JSON.stringify((await request(app).get(`/api/orders/${id}/chat/messages`)
+      .set('Authorization', `Bearer ${signAccessToken({ userId, role: userId === customer ? 'customer' : 'provider', email: `${userId}@example.invalid` })}`)).body);
+    expect(await read(second.provider)).toContain('For the next business.');
+    expect(await read(second.provider)).not.toContain('For the walk-in business only.');
+    expect(await read(customer)).toContain('For the walk-in business only.');
+  });
 });

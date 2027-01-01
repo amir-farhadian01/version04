@@ -41,6 +41,13 @@ interface AuthState {
   clearError: () => void
 }
 
+/** The roles that the admin panel is for. The server checks this again on every request. */
+const ADMIN_ROLES = ['owner', 'platform_admin', 'support', 'finance']
+
+export function mayUseAdminPanel(user: { roles: string[] } | null): boolean {
+  return !!user?.roles.some((role) => ADMIN_ROLES.includes(role))
+}
+
 function mapBackendUser(backendUser: {
   id: string
   email: string
@@ -91,14 +98,19 @@ export const useAuthStore = create<AuthState>()(
           }>('/auth/login', { login: payload.email, password: payload.password })
 
           const user = mapBackendUser(data.user)
+          if (!mayUseAdminPanel(user)) {
+            // The sign-in made a session: end it again.
+            await api.post('/auth/logout', undefined, { headers: { Authorization: `Bearer ${data.accessToken}` } }).catch(() => {})
+            set({ isLoading: false, error: 'This account cannot use the admin panel.' })
+            throw new Error('not an admin account')
+          }
           set({
             token: data.accessToken,
             user,
             isLoading: false,
           })
         } catch (err: unknown) {
-          const message = getApiError(err, 'Login failed')
-          set({ isLoading: false, error: message })
+          set({ isLoading: false, error: get().error ?? getApiError(err, 'Login failed') })
           throw err
         }
       },
