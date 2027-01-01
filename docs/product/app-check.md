@@ -17,11 +17,13 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 | 1 | next business of an order | read the earlier business's chat, also through contracts | PR 62 |
 | 1 | support, finance | received the Stripe secret key and webhook secret | PR 63 |
 | 3 | customer, business | could sign in to the admin panel and see its empty shell | PR 63 |
+| 1 | any signed-in user | write a payment record that counts as "order paid" | PR 65 |
+| 2 | business | Settings was "Not Found"; the staff page could switch a person's schedules off | PR 66 |
+| 2 | everyone | followers-only stories were open to anyone; the wrong person's story opened | PR 67 |
 
 ## Open, seen in the browser
 | Sev | Page | Role | What happens | Steps |
 |---|---|---|---|---|
-| 2 | `/business/:ws/settings` | business | 404 Not Found | open the address |
 | 2 | admin at 390 wide: users, orders, contracts, payments, moderation, home content | owner, support | page is much wider than the phone (up to 588 px over) | open on a phone width |
 | 2 | `/admin/content-moderation` | owner, support | its list call answers 404 | open the page |
 | 3 | `/admin/requests`, `/admin/explore` | support | the menu shows them, the server answers 403 | sign in as support, open |
@@ -41,4 +43,4 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 | 3 | support and finance can create and delete public pages |
 | 4 | many routes return the raw error text |
 
-Story faults and the customer/business mode switch from the request are not checked yet.
+Still open: publishing a story (web and mobile), the Stories tab, editing business details and opening hours, and the customer/business mode switch (not checked yet).
