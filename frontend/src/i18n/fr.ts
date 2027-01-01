@@ -542,7 +542,7 @@ export const fr: Words = {
   'order.lAddress': 'Adresse du service',
   'order.lHint': 'Écrivez aussi la ville et le code postal. Nous les cherchons dans OpenStreetMap pour trouver des entreprises près de vous.',
   'order.lShort': 'Écrivez une adresse complète.',
-  'order.lTime': 'Date et heure souhaitées',
+  'order.lQuick': 'Heures proposées', 'order.lTime': 'Date et heure souhaitées',
   'order.lNoTime': 'Choisissez une date et une heure.',
   'order.normal': 'Normale',
   'order.normalNote': 'Je peux attendre un peu',

@@ -542,7 +542,7 @@ export const ur: Words = {
   'order.lAddress': 'خدمت کا پتہ',
   'order.lHint': 'شہر اور پوسٹل کوڈ بھی لکھیں۔ آپ کے قریب کے کاروبار تلاش کرنے کے لیے ہم انہیں OpenStreetMap پر دیکھتے ہیں۔',
   'order.lShort': 'پورا پتہ لکھیں۔',
-  'order.lTime': 'پسند کی تاریخ اور وقت',
+  'order.lQuick': 'تجویز کردہ اوقات', 'order.lTime': 'پسند کی تاریخ اور وقت',
   'order.lNoTime': 'تاریخ اور وقت چنیں۔',
   'order.normal': 'عام',
   'order.normalNote': 'تھوڑا انتظار ہو سکتا ہے',

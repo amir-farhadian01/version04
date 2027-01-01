@@ -484,7 +484,7 @@ export const en = {
   'order.lAddress': 'Service address',
   'order.lHint': 'Write the city and the postal code too. We look them up at OpenStreetMap to find businesses near you.',
   'order.lShort': 'Write a full address.',
-  'order.lTime': 'Preferred date and time',
+  'order.lQuick': 'Suggested times', 'order.lTime': 'Preferred date and time',
   'order.lNoTime': 'Choose a date and time.',
   'order.normal': 'Normal',
   'order.normalNote': 'I can wait a little',
