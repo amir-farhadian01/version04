@@ -40,6 +40,7 @@ describe('payment records', () => {
     const post = (body: object) => request(app).post('/api/transactions').set('x-test-role', 'finance').send(body);
     expect((await post(fake)).status).toBe(201);
     expect((await post({ type: 'income', amount: 'much' })).status).toBe(400);
+    for (const amount of ['', null]) expect((await post({ type: 'income', amount })).status).toBe(400);
   });
 
   it('are listed without the email of the customer for a business', async () => {
