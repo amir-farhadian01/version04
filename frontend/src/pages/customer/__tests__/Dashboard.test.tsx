@@ -111,7 +111,7 @@ describe('CustomerDashboard', () => {
       expect(screen.getByText('No orders yet')).toBeInTheDocument()
     })
 
-    expect(screen.getByRole('link', { name: 'See services' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Request a job' })).toBeInTheDocument()
   })
 
   it('shows error state on fetch failure', async () => {

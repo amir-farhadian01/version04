@@ -264,3 +264,15 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
     }
   })
 })
+
+describe('AppShell Request button', () => {
+  beforeEach(() => useAuthStore.setState({ user: null, token: null }))
+
+  it('opens the request form from any customer page and marks itself there', () => {
+    renderShellAt('/explorer')
+    const request = screen.getByRole('button', { name: 'Request' })
+    expect(request).not.toHaveAttribute('aria-current')
+    fireEvent.click(request)
+    expect(screen.getByRole('button', { name: 'Request' })).toHaveAttribute('aria-current', 'page')
+  })
+})

@@ -92,7 +92,7 @@ test.describe('Customer orders list', () => {
   test('07 — no orders: says so and offers the services', async ({ page }) => {
     await open(page, [], [])
     await expect(page.getByRole('heading', { name: 'No orders yet' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'See services' })).toHaveAttribute('href', '/')
+    await expect(page.getByRole('link', { name: 'Request a job' })).toHaveAttribute('href', '/request')
   })
 
   test('08 — a failed load offers to try again', async ({ page }) => {

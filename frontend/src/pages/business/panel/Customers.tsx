@@ -80,7 +80,7 @@ export default function PanelCustomers() {
   const wanted = useDeferredValue(search.trim())
   const list = usePanel<{ customers: PanelCustomer[]; total: number; canRemove: boolean }>(business, '/customers', { search: wanted })
   return (
-    <PanelPage title={t('biz.customers')} back={`/business/${business}`}>
+    <PanelPage title={t('biz.customers')}>
       {adding ? <CustomerForm onDone={() => setAdding(false)} /> : <button type="button" onClick={() => setAdding(true)} className={`mb-5 ${MAIN_BUTTON}`}><Plus size={24} aria-hidden="true" />{t('biz.addCustomer')}</button>}
       <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label={t('biz.search')} placeholder={t('biz.search')} dir={search ? 'auto' : dir} maxLength={100} className={FIELD} />
       {!list.data ? <PanelWait of={list} /> : list.data.customers.length === 0

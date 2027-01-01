@@ -97,6 +97,7 @@ export function AppShell() {
   ] : [
     { id: 'home', label: t('nav.home'), icon: NavIcons.home, active: isHomeActive },
     { id: 'social', label: t('nav.explore'), icon: NavIcons.social, active: isExplorerActive },
+    { id: 'request', label: t('nav.request'), icon: NavIcons.request, main: true, active: pathname === '/request', onClick: () => navigate('/request') },
     { id: 'orders', label: t('nav.orders'), icon: NavIcons.orders, active: isOrdersActive },
     { id: 'profile', label: t('nav.profile'), icon: NavIcons.profile, active: isProfileActive },
     // Only for somebody who works in a business: one tap into it.

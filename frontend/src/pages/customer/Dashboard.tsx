@@ -133,10 +133,10 @@ export default function CustomerDashboard() {
           <h2 className="mb-2 text-xl font-bold text-nh-text">{t('order.none')}</h2>
           <p className="text-nh-text-secondary mb-6">{t('order.noneNote')}</p>
           <Link
-            to="/"
+            to="/request"
             className="inline-block bg-nh-primary text-white rounded-nh-btn px-6 py-3.5 text-base font-bold no-underline hover:bg-nh-primary-hover"
           >
-            {t('order.seeServices')}
+            {t('order.ask')}
           </Link>
         </div>
       )}

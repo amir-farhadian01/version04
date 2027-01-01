@@ -14,11 +14,11 @@ export type Job = (typeof JOBS)[number]['job']
 
 export default function JobTiles() {
   const { t } = useLanguage()
-  const tile = 'flex min-h-[92px] flex-col justify-between gap-2 rounded-2xl bg-nh-surface-elevated p-4 text-lg font-bold leading-snug text-nh-text no-underline hover:text-nh-primary'
+  const tile = 'flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl bg-nh-surface-elevated px-1 py-3 text-center text-base font-bold leading-snug text-nh-text [overflow-wrap:anywhere] no-underline hover:text-nh-primary'
   return (
     <section aria-labelledby="need-a-job">
       <h2 id="need-a-job" className="mb-3 text-2xl font-extrabold text-nh-text">{t('jobs.title')}</h2>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-2">
         {JOBS.map(({ job, Icon }) => (
           <Link key={job} to={`/request?job=${job}`} className={tile}><Icon size={26} aria-hidden="true" className="text-nh-primary" />{t(`jobs.${job}`)}</Link>
         ))}

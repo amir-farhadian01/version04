@@ -41,15 +41,15 @@ function Forecast({ weather }: { weather: NonNullable<HomeToday['weather']> }) {
           </p>
         )
       })}
-      <ul className="m-0 list-none p-0">
+      <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
         {data.forecast.slice(0, SHORT).map((part) => {
           const Icon = part.sky === 'mixed' && part.night ? CloudMoon : part.sky ? ICONS[part.sky] : Cloud
           return (
-            <li key={`${part.date}${part.night}`} className="flex items-center gap-3 border-b border-nh-border py-3">
+            <li key={`${part.date}${part.night}`} className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-nh-border px-1.5 py-3 text-center [overflow-wrap:anywhere]">
               <Icon size={24} aria-hidden="true" className="shrink-0 text-nh-primary" />
-              <span className="min-w-0 flex-1">
+              <span className="flex-1">
                 <span className="block text-base font-bold text-nh-text first-letter:uppercase">{nameOf(part, data.forecast[0])}</span>
-                <span className="block text-base text-nh-text-secondary first-letter:uppercase">{skyOf(part)}</span>
+                <span className="block text-sm leading-snug text-nh-text-secondary first-letter:uppercase">{skyOf(part)}</span>
               </span>
               {part.tempC != null && <bdi className="text-xl font-extrabold text-nh-text">{number(part.tempC)}°</bdi>}
             </li>

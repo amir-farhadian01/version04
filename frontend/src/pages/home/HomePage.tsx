@@ -33,6 +33,7 @@ export default function HomePage() {
       </div>
       {token && <NextBooking />}
       <div className="space-y-9 px-5 pb-6 pt-5">
+        <JobTiles />
         {isLoading && <div role="status" aria-label={t('today.loading')} className="h-40 animate-pulse rounded-2xl bg-nh-surface-elevated" />}
         {isError && !today && (
           <p className="text-base text-nh-text-secondary">
@@ -42,7 +43,6 @@ export default function HomePage() {
         )}
         {today && <TodaySection today={today} />}
         <NearMe />
-        <JobTiles />
         {today?.canAsk && <AskBox />}
         <PublishedHomeBanner />
         <NewsFeed />

@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { useLanguage } from '../i18n'
 import { useInbox } from '../services/inbox'
-import { PanelPage, PanelWait } from './business/panel/PanelPage'
+import { MAIN_BUTTON, PanelPage, PanelWait } from './business/panel/PanelPage'
 
 /** One list of the chats about orders, for a customer and for a business. A row opens the chat. */
 export default function Inbox() {
@@ -11,7 +11,10 @@ export default function Inbox() {
   return (
     <PanelPage title={t('nav.messages')} back={workspaceId ? `/business/${workspaceId}` : undefined}>
       {!inbox.data ? <PanelWait of={inbox} /> : inbox.data.length === 0 ? (
-        <p className="py-6 text-lg text-nh-text">{t('inbox.empty')}</p>
+        <div className="py-6">
+          <p className="mb-4 text-lg text-nh-text">{t('inbox.empty')}</p>
+          {!workspaceId && <Link to="/request" className={MAIN_BUTTON}>{t('order.ask')}</Link>}
+        </div>
       ) : (
         <ul className="m-0 list-none space-y-3 p-0">
           {inbox.data.map((chat) => (
