@@ -157,6 +157,50 @@ router.post(
 );
 
 /**
+ * POST /api/service-catalog/admin/:catalogId/form-template
+ * Admin saves questions written by hand as a new draft version.
+ */
+router.post(
+  '/admin/:catalogId/form-template',
+  authenticate,
+  requireRole('owner', 'platform_admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { catalogId } = req.params as { catalogId: string };
+      const input = SaveTemplateSchema.safeParse(req.body);
+      if (!input.success) {
+        res.status(400).json({ code: 'INVALID', message: 'A form needs 1 to 20 fields.' });
+        return;
+      }
+      const catalog = await prisma.serviceCatalog.findUnique({ where: { id: catalogId }, select: { id: true } });
+      if (!catalog) {
+        res.status(404).json({ code: 'NOT_FOUND', message: 'Service catalog not found' });
+        return;
+      }
+      const latest = await prisma.serviceFormTemplate.findFirst({
+        where: { serviceCatalogId: catalogId },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
+      // A draft: customers see it only after it is published.
+      const template = await prisma.serviceFormTemplate.create({
+        data: {
+          serviceCatalogId: catalogId,
+          version: (latest?.version ?? 0) + 1,
+          isActive: false,
+          schema: input.data.schema as object[],
+          generatedByAi: false,
+          publishedById: (req as unknown as { user?: { id: string } }).user?.id,
+        },
+      });
+      res.status(201).json({ data: template });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
  * POST /api/admin/service-catalog/:catalogId/form-template/:templateId/publish
  * Admin publishes a draft template (deactivates all previous versions).
  */
