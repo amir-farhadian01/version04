@@ -7,6 +7,7 @@ export const zhHans: Words = {
   'nav.orders': '订单',
   'nav.profile': '我的',
   'nav.business': '商家',
+  'nav.today': '今天', 'nav.requests': '请求', 'mode.business': '商家模式', 'mode.customer': '顾客模式', 'mode.choose': '选择商家',
   'nav.signIn': '登录',
   'nav.language': '语言',
   'nav.notifications': '通知',

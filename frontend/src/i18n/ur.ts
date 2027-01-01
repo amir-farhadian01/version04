@@ -7,6 +7,7 @@ export const ur: Words = {
   'nav.orders': 'آرڈرز',
   'nav.profile': 'پروفائل',
   'nav.business': 'کاروبار',
+  'nav.today': 'آج', 'nav.requests': 'درخواستیں', 'mode.business': 'کاروبار موڈ', 'mode.customer': 'گاہک موڈ', 'mode.choose': 'کاروبار منتخب کریں',
   'nav.signIn': 'سائن اِن',
   'nav.language': 'زبان',
   'nav.notifications': 'اطلاعات',

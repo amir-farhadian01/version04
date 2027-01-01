@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLanguage } from '../../i18n'
 import { useAuthStore } from '../../store/authStore'
 import { signInPath } from '../../lib/authRedirect'
@@ -8,6 +8,8 @@ import { BottomNav, NavIcons, ShellNavOwnershipProvider } from '../ui/phone/Bott
 import { AccountAvatarBadge } from '../ui/AccountAvatarBadge'
 import { LanguagePicker } from './LanguagePicker'
 import { NoticeBell } from './NoticeBell'
+import { BusinessModeBar } from './BusinessModeBar'
+import { businessToOpen, rememberBusiness, useMyWorkspaces } from '../../services/myWorkspaces'
 
 /**
  * AppShell — Persistent shared shell for all main pages.
@@ -73,6 +75,33 @@ export function AppShell() {
   const isProfileActive = matchesNavRouteFamily('profile', pathname)
   const isBusinessActive = matchesNavRouteFamily('biz', pathname)
 
+  // Two modes with two different bars. Business mode is every page under /business/<id>.
+  const navigate = useNavigate()
+  const businesses = useMyWorkspaces().data ?? []
+  const current = user && isBusinessActive ? pathname.split('/')[2] ?? '' : ''
+  const opens = businessToOpen(businesses, user?.companyId)
+  const isMine = businesses.some(({ id }) => id === current)
+  useEffect(() => { if (isMine) rememberBusiness(current) }, [current, isMine])
+
+  const panel = (id: string, label: string, path: string, icon: ReactNode) => {
+    const to = `/business/${current}${path}`
+    const active = path ? pathname === to || pathname.startsWith(`${to}/`) : pathname === to
+    return { id, label, icon, active, onClick: () => navigate(to) }
+  }
+  const items = current ? [
+    panel('today', t('nav.today'), '', NavIcons.home),
+    panel('customers', t('biz.customers'), '/clients', NavIcons.social),
+    panel('calendar', t('biz.calendar'), '/calendar', NavIcons.orders),
+    panel('requests', t('nav.requests'), '/messages', NavIcons.activity),
+  ] : [
+    { id: 'home', label: t('nav.home'), icon: NavIcons.home, active: isHomeActive },
+    { id: 'social', label: t('nav.explore'), icon: NavIcons.social, active: isExplorerActive },
+    { id: 'orders', label: t('nav.orders'), icon: NavIcons.orders, active: isOrdersActive },
+    { id: 'profile', label: t('nav.profile'), icon: NavIcons.profile, active: isProfileActive },
+    // Only for somebody who works in a business: one tap into it.
+    ...(opens ? [{ id: 'to-business', label: t('nav.business'), icon: NavIcons.business, onClick: () => navigate(`/business/${opens.id}`) }] : []),
+  ]
+
   // On mount, refresh user data to ensure avatarUrl and other fields are up to date
   useEffect(() => {
     if (token && user) {
@@ -105,6 +134,8 @@ export function AppShell() {
               </div>
             </div>
 
+            {current && <BusinessModeBar businesses={businesses} current={current} />}
+
             {/* ── Content ── */}
             {/* Pages whose words are not in the language files yet stay English, left to right. */}
             <div ref={content} className="flex-1 overflow-auto" {...(isHomeActive || isExplorerActive || isOrdersActive || pathname === '/request' || pathname.startsWith('/biz/') ? {} : { dir: 'ltr', lang: 'en' })}>
@@ -115,13 +146,7 @@ export function AppShell() {
             <div className="shrink-0 border-t border-nh-border bg-nh-bg pb-[env(safe-area-inset-bottom)]">
               <BottomNav
                 isShellOwned
-                items={[
-                  { id: 'home', label: t('nav.home'), icon: NavIcons.home, active: isHomeActive },
-                  { id: 'social', label: t('nav.explore'), icon: NavIcons.social, active: isExplorerActive },
-                  { id: 'orders', label: t('nav.orders'), icon: NavIcons.orders, active: isOrdersActive },
-                  { id: 'profile', label: t('nav.profile'), icon: NavIcons.profile, active: isProfileActive },
-                  { id: 'biz', label: t('nav.business'), isBiz: true, icon: NavIcons.business, active: isBusinessActive },
-                ]}
+                items={items}
               />
             </div>
           </div>

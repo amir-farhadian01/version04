@@ -7,6 +7,7 @@ export const fr: Words = {
   'nav.orders': 'Commandes',
   'nav.profile': 'Profil',
   'nav.business': 'Entreprise',
+  'nav.today': 'Aujourd’hui', 'nav.requests': 'Demandes', 'mode.business': 'Mode entreprise', 'mode.customer': 'Vue client', 'mode.choose': 'Choisir une entreprise',
   'nav.signIn': 'Se connecter',
   'nav.language': 'Langue',
   'nav.notifications': 'Notifications',

@@ -1,7 +1,13 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { describe, it, expect } from 'vitest'
 import { BusinessLayout } from '../BusinessLayout'
+
+function Data({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+}
 
 describe('BusinessLayout', () => {
   it('renders children via Outlet', () => {
@@ -12,7 +18,8 @@ describe('BusinessLayout', () => {
             <Route index element={<div data-testid="child">Business Dashboard</div>} />
           </Route>
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
+      { wrapper: Data }
     )
 
     expect(screen.getByTestId('child')).toHaveTextContent('Business Dashboard')
@@ -26,7 +33,8 @@ describe('BusinessLayout', () => {
             <Route index element={<div />} />
           </Route>
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
+      { wrapper: Data }
     )
 
     const outer = container.firstChild as HTMLElement

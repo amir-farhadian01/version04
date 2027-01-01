@@ -7,6 +7,7 @@ export const hi: Words = {
   'nav.orders': 'ऑर्डर',
   'nav.profile': 'प्रोफ़ाइल',
   'nav.business': 'व्यवसाय',
+  'nav.today': 'आज', 'nav.requests': 'अनुरोध', 'mode.business': 'व्यवसाय मोड', 'mode.customer': 'ग्राहक मोड', 'mode.choose': 'व्यवसाय चुनें',
   'nav.signIn': 'साइन इन',
   'nav.language': 'भाषा',
   'nav.notifications': 'सूचनाएँ',
