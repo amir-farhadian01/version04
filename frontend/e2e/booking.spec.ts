@@ -11,8 +11,10 @@ test('a customer books a package from the business page and the business can see
   const business = await headers(BUSINESS)
   const [workspace] = await (await request.get(`${API}/workspaces/me`, { headers: business })).json()
   const description = `Please come and help this week. Ref ${Date.now().toString(36).replace(/\d/g, (d) => 'abcdefghij'[Number(d)]!)}`
-  // A day no earlier run has used: a business has no room twice at the same time.
-  const when = new Date(Date.now() + (20 + (Date.now() % 300)) * 86_400_000).toISOString().slice(0, 10)
+  // A business has no room twice in the same minute, so each run takes its own day and minute.
+  const now = Date.now()
+  const day = new Date(now + (20 + (now % 300)) * 86_400_000).toISOString().slice(0, 10)
+  const time = `${String(9 + (Math.floor(now / 300) % 8)).padStart(2, '0')}:${String(Math.floor(now / 2400) % 60).padStart(2, '0')}`
 
   await page.goto('/auth')
   await page.locator('input:not([type=password]):not([type=checkbox])').first().fill(CUSTOMER)
@@ -25,7 +27,7 @@ test('a customer books a package from the business page and the business can see
   await page.locator('textarea').fill(description)
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.locator('input[placeholder^="123"]').fill('100 Yonge Street, Richmond Hill, ON L4C 1T1')
-  await page.locator('input[type="datetime-local"]').fill(`${when}T10:00`)
+  await page.locator('input[type="datetime-local"]').fill(`${day}T${time}`)
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Send order' }).click()
   await page.waitForURL(/\/orders\/[a-z0-9]+$/)
@@ -39,5 +41,9 @@ test('a customer books a package from the business page and the business can see
 
   const seen = await request.get(`${API}/orders/${orderId}`, { headers: business })
   expect(seen.status()).toBe(200)
-  expect((await seen.json()).description).toBe(description)
+  const order = await seen.json()
+  expect(order.description).toBe(description)
+  expect(order.status).toBe('contracted')
+  // The browser and this test run on one machine, so both read the time in the same zone.
+  expect(new Date(order.scheduledAt).getTime()).toBe(new Date(`${day}T${time}`).getTime())
 })

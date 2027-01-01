@@ -12,5 +12,7 @@ describe('who may use the admin panel', () => {
 
   it('keeps a person with no stored account out', () => {
     expect(mayUseAdminPanel(null)).toBe(false)
+    // A session saved without roles opens sign-in instead of crashing.
+    expect(mayUseAdminPanel({} as { roles: string[] })).toBe(false)
   })
 })
