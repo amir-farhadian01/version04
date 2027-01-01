@@ -205,4 +205,46 @@ describePostgres('Looking for a business, and the order chat (PostgreSQL, opt-in
     expect(hasSecret((await call('get', `${matchedOrder.id}/chat/messages`, business.provider)).body)).toEqual(secrets);
     expect((await call('post', `${matchedOrder.id}/chat/messages/${messages[matchedOrder.id]}/translate`, business.provider).send({ targetLang: 'fr' })).body.cached).toBe(true);
   });
+
+  it('keeps the order chat from clients of the business and from people who left it', async () => {
+    const business = await party(BookingMode.quote_first);
+    const [client, leftProvider, staff] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    for (const id of [client, leftProvider, staff]) await user(id, 'provider');
+    await prisma.companyUser.create({ data: { companyId: business.workspace, userId: client, role: 'client' } });
+    await prisma.companyUser.create({ data: { companyId: business.workspace, userId: staff, role: 'staff' } });
+    const invited = await order(business, OrderStatus.matching);
+    await prisma.offerMatchAttempt.create({ data: {
+      offerId: invited.id, packageId: business.pkg, providerId: business.provider, workspaceId: business.workspace,
+      status: MatchAttemptStatus.invited, score: 1, expiresAt: new Date(Date.now() + 3_600_000),
+    } });
+    // The chosen person is no longer a member of the business.
+    const matched = await order(business, OrderStatus.contracted, {
+      matchedProviderId: leftProvider, matchedWorkspaceId: business.workspace, matchedPackageId: business.pkg,
+    });
+    const send = (method: 'get' | 'post', path: string, userId: string) => request(app)[method](`/api/orders/${path}`)
+      .set('Authorization', `Bearer ${signAccessToken({ userId, role: userId === customer ? 'customer' : 'provider', email: `${userId}@example.invalid` })}`);
+
+    for (const id of [invited.id, matched.id]) {
+      expect((await send('get', `${id}/chat/thread`, client)).status).toBe(403);
+      expect((await send('post', `${id}/chat/messages`, client).send({ text: 'hello' })).status).toBe(403);
+      expect((await send('get', `${id}/chat/thread`, staff)).status).toBe(200);
+    }
+    expect((await send('get', `${matched.id}/chat/messages`, leftProvider)).status).toBe(403);
+
+    const posted = await send('post', `${matched.id}/chat/messages`, staff).send({ text: 'The car is ready.' });
+    expect(posted.status).toBe(201);
+    // A masked message keeps the text from before masking for the support team only.
+    const thread = await prisma.orderChatThread.findUniqueOrThrow({ where: { orderId: matched.id } });
+    await prisma.orderChatMessage.create({ data: {
+      threadId: thread.id, senderId: staff, senderRole: 'provider', originalText: 'Call me on 604-555-0199', displayText: 'Call me on [hidden]', metadata: { moderationReview: { internalNote: 'Note 604-555-0177' } },
+    } });
+    for (const path of ['thread', 'messages']) {
+      const chosen = await send('get', `${matched.id}/chat/${path}`, business.provider);
+      expect(chosen.status).toBe(200);
+      expect(JSON.stringify(chosen.body)).not.toMatch(/604-555-01(99|77)/);
+    }
+    const seen = await send('get', `${matched.id}/chat/messages`, customer);
+    expect(seen.status).toBe(200);
+    expect(JSON.stringify(seen.body)).not.toMatch(/604-555-01(99|77)/);
+  });
 });

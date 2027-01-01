@@ -6,7 +6,7 @@ import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { moderateMessage } from '../lib/chatModeration.js';
 import { translateText } from '../lib/chatTranslate.js';
 import { customerPickedBusiness, hideInText } from '../lib/customerContact.js';
-import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { actsForBusinessOf } from '../lib/workspaceAccess.js';
 import { userHasActiveInboxAttemptForOrder } from '../lib/orderNegotiationAccess.js';
 
 const router = Router({ mergeParams: true });
@@ -66,19 +66,8 @@ async function resolveChatRole(
   if (!uid || !role) return 'forbidden';
   if (['owner', 'platform_admin', 'support', 'finance'].includes(role)) return 'admin';
   if (uid === order.customerId) return 'customer';
-  if (order.matchedProviderId && uid === order.matchedProviderId) return 'provider';
-  if (order.matchedWorkspaceId) {
-    try {
-      await assertWorkspaceMember(uid, order.matchedWorkspaceId);
-      return 'provider';
-    } catch (e) {
-      if (e instanceof WorkspaceAccessError) {
-        // fall through
-      } else {
-        throw e;
-      }
-    }
-  }
+  // Only the business side: a `client` member and somebody who left the business are refused.
+  if (await actsForBusinessOf(uid, order)) return 'provider';
   if (opts.preMatchInviteReader) return 'invited_provider';
   return 'forbidden';
 }
@@ -91,7 +80,9 @@ function hidesContact(roleKind: RoleKind, order: ChatOrder): boolean {
 }
 
 function messageFor(roleKind: RoleKind, order: ChatOrder, message: OrderChatMessage) {
-  if (!hidesContact(roleKind, order)) return message;
+  // The text from before masking is for the support team only.
+  if (roleKind === 'admin') return message;
+  if (!hidesContact(roleKind, order)) return { ...message, originalText: message.displayText, metadata: null };
   const text = hideInText(message.displayText, order.address);
   return {
     ...message,
@@ -147,7 +138,7 @@ async function ensureThread(
   if (!order) return { error: { status: 404, body: { error: 'Order not found' } } as const };
 
   const uid = req.user!.userId;
-  const preMatchReader = !order.matchedProviderId && (await userHasActiveInboxAttemptForOrder(uid, orderId));
+  const preMatchReader = !order.matchedProviderId && (await userHasActiveInboxAttemptForOrder(uid, orderId, { businessSideOnly: true }));
   const threadProviderId = order.matchedProviderId ?? (await provisionalProviderIdForPreMatch(orderId));
 
   if (!threadProviderId) {

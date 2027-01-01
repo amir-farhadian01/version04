@@ -1,9 +1,12 @@
 import { Router, Response } from 'express';
+import { z } from 'zod';
 import prisma from '../lib/db.js';
 import { authenticate, requireRole, AuthRequest } from '../lib/auth.middleware.js';
 import { moderateMessage, getBlockedReasonMessage, getSuggestion } from '../lib/chatModeration.js';
 
 const router = Router();
+
+const providerMessageSchema = z.object({ message: z.string().trim().min(1).max(4000) });
 
 // GET /api/chat/rooms
 router.get('/rooms', authenticate, requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
@@ -200,11 +203,11 @@ router.get('/provider/:providerId', authenticate, async (req: AuthRequest, res: 
 router.post('/provider/:providerId', authenticate, async (req: AuthRequest, res: Response) => {
   const { userId } = req.user!;
   const { providerId } = req.params;
-  const { message } = req.body;
-
-  if (!message || message.trim().length === 0) {
+  const body = providerMessageSchema.safeParse(req.body);
+  if (!body.success) {
     return res.status(400).json({ error: 'Message is required' });
   }
+  const { message } = body.data;
 
   try {
     // Apply enhanced moderation
@@ -305,7 +308,7 @@ router.post('/provider/:providerId', authenticate, async (req: AuthRequest, res:
       moderationReasons: moderation.reasons,
     });
 
-    const updated = await prisma.ticket.update({
+    await prisma.ticket.update({
       where: { id: ticket.id },
       data: { messages, status: 'open' },
     });
@@ -323,7 +326,6 @@ router.post('/provider/:providerId', authenticate, async (req: AuthRequest, res:
 
     res.status(201).json({
       success: true,
-      ticket: updated,
       moderationStatus: moderation.action,
       moderationReasons: moderation.reasons,
     });

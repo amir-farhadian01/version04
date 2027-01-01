@@ -228,3 +228,17 @@ The public answers of the server give only the first name of staff and reviewers
 English is the language of everybody until they choose another one, whatever the device speaks (Amir, 2026-12-28).
 English only for now: profile, notices, my posts, the sign-up of a business, the contract form of a business, the posts of people. A share button for a profile waits for a public page of a person.
 Left out: the chat tab of an order (chat files need Amir's yes), the names of services, categories and their questions (data, not words of the app), the notices; no test covers the `SERVICE_UNAVAILABLE` answer when an order is sent; two people with the same name who sign up in the same moment can collide on the username, and the second one has to try again; the terms and privacy pages, the emails, and the dialogs of the profile (password, edit) are still English.
+
+## 39. بررسی و تعمیر سه پنل — IN PROGRESS
+Who: the team, one branch and one small PR for each stage (Amir, 2027-01-01). Goal: customer, business and admin panels work in a real browser, each person sees only what they may, and a new person finishes their work without help.
+Done when: the checks of `docs/CHECKS.md` pass, the main paths have lasting tests in `frontend/e2e/`, someone else reviewed, and the screens were looked at.
+
+## 40. نقشهٔ وضع موجود (`docs/product/app-check.md`)
+## 41. ورود، رمز و دسترسی
+## 42. رفتن از حالت مشتری به کسب‌وکار
+## 43. صندوق پیام هر سفارش — IN PROGRESS
+Done: closed access to generic chat rooms, order chat (`client` members, people who left, support notes, text before masking), provider chat answers and tickets. The rule "only the customer and the business side of the order, plus platform staff" is the team's technical choice, not Amir's decision.
+Left: one inbox with unread messages; the Messages pages; the mobile calls to routes that do not exist; a business matched later reads the earlier thread; the admin mute does nothing; `routes/requests.ts` answers any signed-in user who has an id.
+## 44. استوری
+## 45. تنظیمات
+## 46. روان بودن و راحتی
