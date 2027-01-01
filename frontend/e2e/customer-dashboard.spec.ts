@@ -22,11 +22,11 @@ const ACTIVE = [
   order('order-001', 'matching', 'Plumbing Repair'),
   order('order-002', 'in_progress', 'Electrical Wiring', {
     matchedSummary: booked('Wiring Workshop', 150),
-    payment: { amount: 15000, status: 'CAPTURED', escrowReleaseAt: null },
+    payment: { amount: 12345, status: 'CAPTURED', escrowReleaseAt: '2030-01-15T15:00:00.000Z' },
   }),
   order('order-004', 'matched', 'Lawn Care', { matchedSummary: booked('Green Yard', 60) }),
 ]
-const PAST = [order('order-003', 'completed', 'AC Maintenance', { matchedSummary: booked('Cool Air', 80) })]
+const PAST = [order('order-003', 'completed', 'AC Maintenance', { matchedSummary: booked('Cool Air', 80), payment: { amount: 8000, status: 'CAPTURED', escrowReleaseAt: null } })]
 
 async function answer(page: Page, active = ACTIVE, past = PAST, status = 200) {
   await page.route('**/api/orders/me**', async (route) => {
@@ -62,12 +62,17 @@ test.describe('Customer orders list', () => {
     await open(page)
     await expect(card(page, 'order-002')).toContainText('Wiring Workshop')
     await expect(card(page, 'order-002')).toContainText('$150.00')
+    await expect(card(page, 'order-002')).toContainText('In progress')
     await expect(card(page, 'order-002')).toContainText('Payment')
+    await expect(card(page, 'order-002')).toContainText('$123.45')
+    await expect(card(page, 'order-002')).toContainText('January 15, 2030')
     await expect(card(page, 'order-002')).toContainText('Received')
   })
 
   test('04 — a finished order is short: business and no payment line', async ({ page }) => {
     await open(page)
+    await expect(card(page, 'order-003')).toContainText('AC Maintenance')
+    await expect(card(page, 'order-003')).toContainText('Completed')
     await expect(card(page, 'order-003')).toContainText('Cool Air')
     await expect(card(page, 'order-003')).not.toContainText('Payment')
   })
@@ -87,7 +92,7 @@ test.describe('Customer orders list', () => {
   test('07 — no orders: says so and offers the services', async ({ page }) => {
     await open(page, [], [])
     await expect(page.getByRole('heading', { name: 'No orders yet' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'See services' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'See services' })).toHaveAttribute('href', '/')
   })
 
   test('08 — a failed load offers to try again', async ({ page }) => {

@@ -62,6 +62,7 @@ test.describe('Business requests', () => {
   test('03 — cancelled requests say who cancelled and why', async ({ page }) => {
     await open(page)
     await tab(page, 'Cancelled').click()
+    await expect(page.getByText('This order was cancelled by the customer.')).toBeVisible()
     await expect(page.getByText('Plans changed')).toBeVisible()
     await expect(page.getByRole('link', { name: /booking/i })).toHaveAttribute('href', '/orders/order-biz-3')
   })

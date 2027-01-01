@@ -58,6 +58,6 @@ test.describe('Console Error Check — Social Layer', () => {
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto('/explore', { waitUntil: 'networkidle' })
-    expect(errors.filter((e) => !e.includes('Failed to load resource'))).toEqual([])
+    expect(errors.filter((e) => !/status of (401|404)|net::ERR_/.test(e))).toEqual([])
   })
 })

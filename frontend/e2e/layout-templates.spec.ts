@@ -7,7 +7,7 @@ const heading = (page: Page) => page.getByRole('heading', { name: 'Today near yo
 
 function watch(page: Page) {
   const errors: string[] = []
-  page.on('console', (message) => { if (message.type() === 'error' && !message.text().includes('Failed to load resource')) errors.push(message.text()) })
+  page.on('console', (message) => { if (message.type() === 'error' && !/status of (401|404)|net::ERR_/.test(message.text())) errors.push(message.text()) })
   page.on('pageerror', (error) => errors.push(error.message))
   return errors
 }
