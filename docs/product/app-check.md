@@ -23,6 +23,14 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 | 3 | signed in | story viewer had no name or caption; marking a story seen could answer 500 | PR 67 |
 | 2 | business, employee | both modes had the same bottom bar; no clear way back | PR 68 |
 
+## Access, probed on the API (2027-01-01, sample data)
+| Data | Who gets it | Everyone else |
+|---|---|---|
+| one order and its chat | its customer, the chosen business (owner, employee), platform staff | refused (guest 401, others 403) |
+| a business's panel, customers, invoices, money, members, inbox | its owner and employees | 403, also other businesses, `client` members and platform staff |
+| admin lists | support, finance, platform admin, owner | 403 |
+| admin decisions (money, verification, public content) | owner, platform admin (commission also finance) | 403 (PR 71, checked by tests) |
+
 ## Open, seen in the browser
 | Sev | Page | Role | What happens | Steps |
 |---|---|---|---|---|
@@ -42,7 +50,7 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 | 2 | mobile calls `/chat/inbox` and `/chat/:id/messages`, which do not exist |
 | 3 | admin "mute" of a chat user is saved but never used |
 | 3 | panel Stripe keys are stored as plain text and payments do not read them |
-| 3 | support and finance can create and delete public pages |
+| 3 | fixed in PR 71: support and finance could refund, verify, and change public pages |
 | 4 | many routes return the raw error text |
 
 Still open: publishing a story (web and mobile), the Stories tab, editing business details and opening hours. The path from a new customer to an approved business with a price was walked in the browser and works, except that the email check needs an email service.

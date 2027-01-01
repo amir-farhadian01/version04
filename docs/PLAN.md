@@ -234,11 +234,11 @@ Who: the team, one branch and one small PR for each stage (Amir, 2027-01-01). Go
 Done when: the checks of `docs/CHECKS.md` pass, the main paths have lasting tests in `frontend/e2e/`, someone else reviewed, and the screens were looked at.
 
 ## 40. نقشهٔ وضع موجود (`docs/product/app-check.md`)
-## 41. ورود، رمز و دسترسی
-## 42. رفتن از حالت مشتری به کسب‌وکار
+## 41. ورود، رمز و دسترسی — IN REVIEW
+## 42. رفتن از حالت مشتری به کسب‌وکار — IN REVIEW
 ## 43. صندوق پیام هر سفارش — IN PROGRESS
 Done: a business booked after another one reads only what came after; closed access to generic chat rooms, order chat (`client` members, people who left, support notes, text before masking), provider chat answers and tickets. The rule "only the customer and the business side of the order, plus platform staff" is the team's technical choice, not Amir's decision.
-Left: one inbox with unread messages; the Messages pages; the mobile calls to routes that do not exist; the admin mute does nothing; `routes/requests.ts` answers any signed-in user who has an id.
-## 44. استوری
-## 45. تنظیمات
+In review: one inbox with unread messages (PR 69). Left: the mobile chat screens; the admin mute does nothing.
+## 44. استوری — IN REVIEW
+## 45. تنظیمات — IN PROGRESS
 ## 46. روان بودن و راحتی
