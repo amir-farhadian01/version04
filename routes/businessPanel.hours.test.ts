@@ -32,6 +32,7 @@ describe('opening hours of a business', () => {
     access.mockResolvedValue({ role: 'owner' });
     expect((await save(week.slice(1))).status).toBe(400);
     expect((await save(week.map((day) => ({ ...day, closeTime: '08:00' })))).status).toBe(400);
+    expect((await save(week.map((day) => ({ ...day, closeTime: '01:00' })))).status).toBe(200);
     expect((await save(week.map((day) => ({ ...day, dayOfWeek: 1 })))).status).toBe(400);
   });
 });

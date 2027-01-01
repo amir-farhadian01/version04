@@ -3,12 +3,16 @@ import prisma from './db.js';
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
+/** A day may run past midnight, up to this time. A later "close before open" is taken for a slip. */
+export const LATEST_NEXT_DAY_CLOSE = '06:00';
+
 /** The whole week at once, times on the clock of the neighbourhood. */
 export const weekSchema = z.object({
   hours: z.array(z.object({ dayOfWeek: z.number().int().min(0).max(6), isOpen: z.boolean(), openTime: clock, closeTime: clock }))
     .length(7)
     .refine((week) => new Set(week.map(({ dayOfWeek }) => dayOfWeek)).size === 7, 'Give each day once')
-    .refine((week) => week.every((day) => !day.isOpen || day.openTime < day.closeTime), 'Close after opening'),
+    .refine((week) => week.every((day) => !day.isOpen || day.openTime < day.closeTime
+      || (day.closeTime <= LATEST_NEXT_DAY_CLOSE && day.closeTime < day.openTime)), 'Close after opening'),
 });
 
 export async function businessDetails(workspaceId: string) {

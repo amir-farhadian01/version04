@@ -157,7 +157,7 @@ export const fr: Words = {
   'biz.closes': 'Fermeture',
   'biz.saved': 'Enregistré.',
   'biz.nameVerified': 'Votre entreprise est vérifiée ou en cours de vérification sous ce nom. Contactez-nous pour le changer.',
-  'biz.hoursWrong': 'La fermeture doit être après l’ouverture.',
+  'biz.hoursWrong': 'La fermeture doit être après l’ouverture, ou après minuit et au plus tard à 06:00.',
   'biz.next': 'Prochain rendez-vous',
   'biz.nothingNext': 'Rien dans les 7 prochains jours.',
   'biz.unpaid': '{n} à payer : {sum}',
