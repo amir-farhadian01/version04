@@ -247,4 +247,40 @@ describePostgres('Looking for a business, and the order chat (PostgreSQL, opt-in
     expect(seen.status).toBe(200);
     expect(JSON.stringify(seen.body)).not.toMatch(/604-555-01(99|77)/);
   });
+
+  it('does not show a business what was written to the business booked before it', async () => {
+    const first = await party(BookingMode.quote_first);
+    const second = await party(BookingMode.quote_first);
+    const { id } = await order(second, OrderStatus.matched, {
+      matchedProviderId: second.provider, matchedWorkspaceId: second.workspace, matchedPackageId: second.pkg,
+    });
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    await prisma.offerMatchAttempt.create({ data: {
+      offerId: id, packageId: first.pkg, providerId: first.provider, workspaceId: first.workspace,
+      status: MatchAttemptStatus.superseded, score: 1, invitedAt: ago(60), matchedAt: ago(50), supersededAt: ago(30),
+    } });
+    const thread = await prisma.orderChatThread.create({ data: { orderId: id, customerId: customer, providerId: first.provider } });
+    const say = (text: string, createdAt: Date) => prisma.orderChatMessage.create({ data: {
+      threadId: thread.id, senderId: customer, senderRole: 'customer', originalText: text, displayText: text, createdAt,
+    } });
+    const old = await say('For the first business only.', ago(40));
+    await say('For the second business.', ago(10));
+    const send = (method: 'get' | 'post', path: string, userId: string) => request(app)[method](`/api/orders/${id}/chat/${path}`)
+      .set('Authorization', `Bearer ${signAccessToken({ userId, role: userId === customer ? 'customer' : 'provider', email: `${userId}@example.invalid` })}`);
+
+    for (const path of ['thread', 'messages']) {
+      const theirs = JSON.stringify((await send('get', path, second.provider)).body);
+      expect(theirs).toContain('For the second business.');
+      expect(theirs).not.toContain('For the first business only.');
+      expect(JSON.stringify((await send('get', path, customer)).body)).toContain('For the first business only.');
+    }
+    expect((await send('post', `messages/${old.id}/translate`, second.provider).send({ targetLang: 'fr' })).status).toBe(404);
+
+    // The same messages do not reach the new business through a contract.
+    const context = await request(app).get(`/api/orders/${id}/contracts/context`)
+      .set('Authorization', `Bearer ${signAccessToken({ userId: second.provider, role: 'provider', email: `${second.provider}@example.invalid` })}`);
+    expect(context.status).toBe(200);
+    expect(JSON.stringify(context.body)).toContain('For the second business.');
+    expect(JSON.stringify(context.body)).not.toContain('For the first business only.');
+  });
 });

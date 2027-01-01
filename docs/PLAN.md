@@ -237,8 +237,8 @@ Done when: the checks of `docs/CHECKS.md` pass, the main paths have lasting test
 ## 41. ورود، رمز و دسترسی
 ## 42. رفتن از حالت مشتری به کسب‌وکار
 ## 43. صندوق پیام هر سفارش — IN PROGRESS
-Done: closed access to generic chat rooms, order chat (`client` members, people who left, support notes, text before masking), provider chat answers and tickets. The rule "only the customer and the business side of the order, plus platform staff" is the team's technical choice, not Amir's decision.
-Left: one inbox with unread messages; the Messages pages; the mobile calls to routes that do not exist; a business matched later reads the earlier thread; the admin mute does nothing; `routes/requests.ts` answers any signed-in user who has an id.
+Done: a business booked after another one reads only what came after; closed access to generic chat rooms, order chat (`client` members, people who left, support notes, text before masking), provider chat answers and tickets. The rule "only the customer and the business side of the order, plus platform staff" is the team's technical choice, not Amir's decision.
+Left: one inbox with unread messages; the Messages pages; the mobile calls to routes that do not exist; the admin mute does nothing; `routes/requests.ts` answers any signed-in user who has an id.
 ## 44. استوری
 ## 45. تنظیمات
 ## 46. روان بودن و راحتی
