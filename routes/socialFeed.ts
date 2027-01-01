@@ -4,7 +4,7 @@ import prisma from '../lib/db.js';
 import { authenticate, AuthRequest, optionalAuthenticate } from '../lib/auth.middleware.js';
 import { moderateMessage } from '../lib/chatModeration.js';
 import { publish } from '../lib/bus.js';
-import { UPLOADED_MEDIA_PATH } from '../lib/mediaPath.js';
+import { mediaTypeOfPath, UPLOADED_MEDIA_PATH } from '../lib/mediaPath.js';
 
 const router = Router();
 
@@ -34,7 +34,7 @@ const createCommentSchema = z.object({
 });
 
 const createStorySchema = z.object({
-  mediaUrl: z.string().url(),
+  mediaUrl: z.string().regex(UPLOADED_MEDIA_PATH, 'Choose a photo or a video'),
   mediaType: z.enum(['image', 'video']),
   duration: z.number().int().positive().max(60).optional(),
 });
@@ -966,7 +966,7 @@ router.post('/stories', authenticate, async (req: AuthRequest, res: Response) =>
       data: {
         authorId: userId,
         mediaUrl: input.mediaUrl,
-        mediaType: input.mediaType,
+        mediaType: mediaTypeOfPath(input.mediaUrl),
         duration: input.duration ?? 15,
         visibility: 'PUBLIC',
         expiresAt,

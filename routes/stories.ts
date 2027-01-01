@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { moderateMessage } from '../lib/chatModeration.js';
 import { mediaTypeOfPath, UPLOADED_MEDIA_PATH } from '../lib/mediaPath.js';
 import prisma from '../lib/db.js';
 import { storiesVisibleTo } from '../lib/storyVisibility.js';
@@ -22,13 +23,16 @@ const newStorySchema = z.object({
 router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
   const input = newStorySchema.safeParse(req.body);
   if (!input.success) return res.status(400).json({ error: input.error.issues[0]?.message ?? 'The story is not valid' });
+  // The same rule as for the words of a post: contact details are hidden, and blocked words are not kept.
+  const words = input.data.caption ? moderateMessage(input.data.caption) : null;
+  if (words?.action === 'block') return res.status(400).json({ error: 'These words cannot be published. Remove contact details and try again.' });
   try {
     const story = await prisma.story.create({
       data: {
         authorId: req.user!.userId,
         mediaUrl: input.data.mediaUrl,
         mediaType: mediaTypeOfPath(input.data.mediaUrl),
-        caption: input.data.caption || undefined,
+        caption: words?.displayText,
         visibility: input.data.visibility,
         expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       },

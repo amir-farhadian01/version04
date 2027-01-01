@@ -256,6 +256,8 @@ function createWebApp(opts?: { adminOnly?: boolean }): Express {
     'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
     'font-src': ["'self'", 'https://fonts.gstatic.com'],
     'img-src': ["'self'", 'data:', 'blob:', 'https://*.googleapis.com', 'https://*.gstatic.com'],
+    // blob: shows the chosen video before it is published.
+    'media-src': ["'self'", 'blob:'],
     'connect-src': ["'self'", 'https://*.googleapis.com'],
     'frame-src': ["'none'"],
     'object-src': ["'none'"],

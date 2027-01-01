@@ -151,7 +151,7 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
                     ))}
                   </div>
                 )}
-                <button type="button" onClick={() => fileInputRef.current?.click()} aria-labelledby="create-post-media-label"
+                <button type="button" disabled={uploading} onClick={() => fileInputRef.current?.click()} aria-labelledby="create-post-media-label"
                   className="w-full rounded-[10px] border-2 border-dashed border-nh-border bg-nh-surface p-5 text-center text-[15px] text-nh-text-muted cursor-pointer">
                   {uploading ? 'Uploading...' : '📷 Tap to add photos/videos'}
                 </button>
@@ -176,7 +176,7 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
 
         {!showCategoryPicker && (
           <div className="px-4 py-3 border-t border-nh-border">
-            <button type="button" onClick={handleSubmit} disabled={createPost.isPending}
+            <button type="button" onClick={handleSubmit} disabled={createPost.isPending || uploading}
               className={`w-full rounded-[10px] border-0 p-3 text-center text-sm font-semibold ${
                 categoryId ? 'bg-nh-primary text-white cursor-pointer' : 'bg-nh-border-elevated text-nh-text-muted cursor-default'
               } ${createPost.isPending ? 'opacity-60' : ''}`}>
