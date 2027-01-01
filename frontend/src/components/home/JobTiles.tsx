@@ -14,7 +14,7 @@ export type Job = (typeof JOBS)[number]['job']
 
 export default function JobTiles() {
   const { t } = useLanguage()
-  const tile = 'flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl bg-nh-surface-elevated px-1.5 py-3 text-center text-sm font-bold leading-snug text-nh-text [overflow-wrap:anywhere] no-underline hover:text-nh-primary'
+  const tile = 'flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl bg-nh-surface-elevated px-1 py-3 text-center text-base font-bold leading-snug text-nh-text [overflow-wrap:anywhere] no-underline hover:text-nh-primary'
   return (
     <section aria-labelledby="need-a-job">
       <h2 id="need-a-job" className="mb-3 text-2xl font-extrabold text-nh-text">{t('jobs.title')}</h2>

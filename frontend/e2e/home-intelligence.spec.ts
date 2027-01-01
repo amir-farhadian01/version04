@@ -44,7 +44,7 @@ test.describe('Home — Today near you', () => {
   test('07 — Bottom navigation is visible on home page', async ({ page }) => {
     await page.goto('/')
     const nav = page.getByRole('navigation', { name: 'Main' })
-    for (const name of ['Home', 'Explore', 'Orders', 'Profile']) await expect(nav.getByRole('button', { name })).toBeVisible()
+    for (const name of ['Home', 'Explore', 'Request', 'Orders', 'Profile']) await expect(nav.getByRole('button', { name })).toBeVisible()
   })
 
   test('08 — Mobile viewport renders home screen correctly', async ({ page }) => {

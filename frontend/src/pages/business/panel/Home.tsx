@@ -27,7 +27,7 @@ export default function PanelHomePage() {
         <h2 id="panel-next" className="text-base font-bold text-nh-text-secondary">{t('biz.next')}</h2>
         {next ? <ul className="m-0 list-none p-0"><AppointmentRow appointment={next} withDay /></ul> : <p className="mt-1 text-lg text-nh-text">{t('biz.nothingNext')}</p>}
       </section>
-      <nav aria-label={t('biz.title')} className="grid grid-cols-2 gap-3">
+      <nav aria-label={t('biz.title')} className={`grid grid-cols-2 gap-3 ${requests > 0 ? '[&>a:last-child]:col-span-2' : ''}`}>
         {doors.map(({ to, label, Icon, note }) => {
           const urgent = to === 'messages' && requests > 0
           return (

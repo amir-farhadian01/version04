@@ -242,3 +242,6 @@ In review: one inbox with unread messages (PR 69). Left: the mobile chat screens
 ## 44. استوری — DONE (not in main)
 ## 45. تنظیمات — DONE (not in main)
 ## 46. روان بودن و راحتی — DONE (not in main)
+
+## 47. ظاهر و راحتی تازه (UI/UX) — IN REVIEW
+Who: the team (Amir, 2027-01-01). Done when: asking for a job is the first thing on the home page and one tap away on every customer page, empty pages lead to a next step, and the screens were looked at at 390 in light and dark.
