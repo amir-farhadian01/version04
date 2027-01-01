@@ -126,7 +126,7 @@ export default function OrderChatTab({ orderId, order }: Props) {
       {!isClosed && !isReadOnly && (
         <div className="border-t border-nh-border pt-3">
           {!showAgreement ? (
-            <NHButton variant="ghost" size="sm" onClick={() => setShowAgreement(true)} className="text-xs">
+            <NHButton variant="ghost" size="sm" onClick={() => setShowAgreement(true)} className="min-h-11 text-xs">
               🤝 I have reached an agreement
             </NHButton>
           ) : (
@@ -138,14 +138,14 @@ export default function OrderChatTab({ orderId, order }: Props) {
                 onChange={(e) => setAgreementText(e.target.value)}
               />
               <div className="flex gap-2">
-                <NHButton size="sm" variant="primary" disabled={!agreementText.trim()} onClick={() => {
+                <NHButton size="sm" className="min-h-11" variant="primary" disabled={!agreementText.trim()} onClick={() => {
                   if (agreementText.trim()) send.mutate(`📋 Agreement reached: ${agreementText.trim()}`);
                   setShowAgreement(false);
                   setAgreementText('');
                 }}>
                   Send Agreement Summary
                 </NHButton>
-                <NHButton size="sm" variant="ghost" onClick={() => { setShowAgreement(false); setAgreementText(''); }}>
+                <NHButton size="sm" className="min-h-11" variant="ghost" onClick={() => { setShowAgreement(false); setAgreementText(''); }}>
                   Cancel
                 </NHButton>
               </div>
@@ -164,14 +164,14 @@ export default function OrderChatTab({ orderId, order }: Props) {
           }}
         >
           <input
-            className="flex-1 rounded-md bg-nh-surface-elevated border border-nh-border text-nh-text text-sm px-3 py-2 placeholder-nh-muted focus:outline-none focus:border-nh-primary/50"
+            className="flex-1 rounded-md bg-nh-surface-elevated border border-nh-border min-h-11 text-nh-text text-sm px-3 py-2 placeholder-nh-muted focus:outline-none focus:border-nh-primary/50"
             placeholder={send.isPending ? 'Sending...' : 'Type a message...'}
             value={text}
             onChange={(e) => setText(e.target.value)}
             disabled={send.isPending}
             aria-label="Chat message input"
           />
-          <NHButton type="submit" size="sm" loading={send.isPending} disabled={!text.trim()}>
+          <NHButton type="submit" size="sm" className="min-h-11 min-w-16" loading={send.isPending} disabled={!text.trim()}>
             Send
           </NHButton>
         </form>
