@@ -531,6 +531,8 @@ export const hi: Words = {
   'order.photosFailed': 'कुछ फ़ोटो नहीं भेजी जा सकीं। फिर से कोशिश करें।',
   'order.more': 'और जानकारी',
   'order.needed': 'कृपया जवाब दें: {name}',
+  'order.answerYes': 'हाँ',
+  'order.answerNo': 'नहीं',
   'order.asBefore': '(जैसा पिछले ऑर्डर में था)',
   'order.choose': 'चुनें…',
   'order.continue': 'आगे बढ़ें',

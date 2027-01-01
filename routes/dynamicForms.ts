@@ -1,7 +1,9 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
+import type { Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
-import { authenticate, isAdmin, requireRole } from '../lib/auth.middleware.js';
+import { authenticate, isAdmin, requireRole, type AuthRequest } from '../lib/auth.middleware.js';
+import { FormSchema, toFormFields, toQuestionnaire } from '../lib/serviceForm.js';
 import { generateFormSchema, type DynamicFieldSpec } from '../lib/aiFormGenerator.js';
 
 const router = Router();
@@ -16,12 +18,32 @@ const GenerateFormSchema = z.object({
   existingSchema: z.array(z.record(z.string(), z.unknown())).optional(),
 });
 
-const SaveTemplateSchema = z.object({
-  schema: z.array(z.record(z.string(), z.unknown())).min(1).max(20),
-  generatedByAi: z.boolean().default(false),
-  aiPrompt: z.string().optional(),
-  aiModel: z.string().optional(),
-});
+/** Answers 400 with the first problem, or gives back the checked questions. */
+function checkedForm(schema: unknown, res: Response) {
+  const parsed = FormSchema.safeParse(schema);
+  if (parsed.success) return parsed.data;
+  res.status(400).json({ code: 'INVALID_FORM', message: parsed.error.issues[0]?.message ?? 'Invalid form' });
+  return null;
+}
+
+/** Two writers can take the same version number; the second is told to try again. */
+function isVersionTaken(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === 'P2002';
+}
+
+/** Publishing and editing of one service's questions wait for each other. */
+function lockService(tx: Prisma.TransactionClient, serviceCatalogId: string) {
+  return tx.$queryRaw`SELECT id FROM "ServiceCatalog" WHERE id = ${serviceCatalogId} FOR UPDATE`;
+}
+
+async function nextVersion(serviceCatalogId: string): Promise<number> {
+  const latest = await prisma.serviceFormTemplate.findFirst({
+    where: { serviceCatalogId },
+    orderBy: { version: 'desc' },
+    select: { version: true },
+  });
+  return (latest?.version ?? 0) + 1;
+}
 
 // ─── Routes ──────────────────────────────────────────────────────────────────
 
@@ -116,26 +138,17 @@ router.post(
         existingSchema: input.existingSchema as unknown as DynamicFieldSpec[],
       });
 
-      // Get next version number
-      const latestVersion = await prisma.serviceFormTemplate.findFirst({
-        where: { serviceCatalogId: catalogId },
-        orderBy: { version: 'desc' },
-        select: { version: true },
-      });
-      const nextVersion = (latestVersion?.version ?? 0) + 1;
-
       // Save as draft (isActive: false — admin must publish explicitly)
-      const adminId = (req as unknown as { user: { id: string } }).user?.id;
+      const fields = toFormFields(generated.fields);
       const template = await prisma.serviceFormTemplate.create({
         data: {
           serviceCatalogId: catalogId,
-          version: nextVersion,
+          version: await nextVersion(catalogId),
           isActive: false,
-          schema: generated.fields as object[],
+          schema: fields as object[],
           generatedByAi: true,
           aiPrompt: input.description,
           aiModel: generated.aiModel,
-          publishedById: adminId,
         },
       });
 
@@ -143,7 +156,7 @@ router.post(
         data: {
           templateId: template.id,
           version: template.version,
-          schema: generated.fields,
+          schema: fields,
           generatedByAi: true,
           aiModel: generated.aiModel,
           status: 'draft',
@@ -151,6 +164,49 @@ router.post(
         },
       });
     } catch (error) {
+      if (isVersionTaken(error)) {
+        res.status(409).json({ code: 'VERSION_TAKEN', message: 'Someone else saved at the same time. Try again.' });
+        return;
+      }
+      next(error);
+    }
+  }
+);
+
+/**
+ * POST /api/admin/service-catalog/:catalogId/form-template
+ * Admin saves hand-written questions as a new draft.
+ */
+router.post(
+  '/admin/:catalogId/form-template',
+  authenticate,
+  requireRole('owner', 'platform_admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { catalogId } = req.params as { catalogId: string };
+      const fields = checkedForm(req.body?.schema, res);
+      if (!fields) return;
+
+      const catalog = await prisma.serviceCatalog.findUnique({ where: { id: catalogId }, select: { id: true } });
+      if (!catalog) {
+        res.status(404).json({ code: 'NOT_FOUND', message: 'Service catalog not found' });
+        return;
+      }
+
+      const template = await prisma.serviceFormTemplate.create({
+        data: {
+          serviceCatalogId: catalogId,
+          version: await nextVersion(catalogId),
+          isActive: false,
+          schema: fields as object[],
+        },
+      });
+      res.status(201).json({ data: template });
+    } catch (error) {
+      if (isVersionTaken(error)) {
+        res.status(409).json({ code: 'VERSION_TAKEN', message: 'Someone else saved at the same time. Try again.' });
+        return;
+      }
       next(error);
     }
   }
@@ -158,7 +214,8 @@ router.post(
 
 /**
  * POST /api/admin/service-catalog/:catalogId/form-template/:templateId/publish
- * Admin publishes a draft template (deactivates all previous versions).
+ * Makes a version the live one: the order wizard shows it and the server checks answers against it.
+ * Orders already sent keep the questions they were sent with.
  */
 router.post(
   '/admin/:catalogId/form-template/:templateId/publish',
@@ -168,30 +225,35 @@ router.post(
     try {
       const { catalogId, templateId } = req.params as { catalogId: string; templateId: string };
 
-      const template = await prisma.serviceFormTemplate.findUnique({ where: { id: templateId } });
-      if (!template || template.serviceCatalogId !== catalogId) {
-        res.status(404).json({ code: 'NOT_FOUND', message: 'Template not found' });
-        return;
-      }
-      if (template.isActive) {
-        res.status(409).json({ code: 'ALREADY_ACTIVE', message: 'Template is already active' });
-        return;
-      }
+      // Read and written under one lock, so what is published is what customers get.
+      const published = await prisma.$transaction(async (tx) => {
+        await lockService(tx, catalogId);
+        const template = await tx.serviceFormTemplate.findUnique({ where: { id: templateId } });
+        const catalog = await tx.serviceCatalog.findUnique({
+          where: { id: catalogId },
+          select: { name: true, dynamicFieldsSchema: true },
+        });
+        if (!template || !catalog || template.serviceCatalogId !== catalogId) {
+          res.status(404).json({ code: 'NOT_FOUND', message: 'Template not found' });
+          return null;
+        }
+        const fields = checkedForm(template.schema, res);
+        if (!fields) return null;
 
-      // Transaction: deactivate all others, activate this one
-      const [, published] = await prisma.$transaction([
-        prisma.serviceFormTemplate.updateMany({
+        await tx.serviceFormTemplate.updateMany({
           where: { serviceCatalogId: catalogId, isActive: true },
           data: { isActive: false },
-        }),
-        prisma.serviceFormTemplate.update({
+        });
+        await tx.serviceCatalog.update({
+          where: { id: catalogId },
+          data: { dynamicFieldsSchema: toQuestionnaire(fields, catalog.dynamicFieldsSchema, catalog.name) as object },
+        });
+        return tx.serviceFormTemplate.update({
           where: { id: templateId },
-          data: {
-            isActive: true,
-            publishedAt: new Date(),
-          },
-        }),
-      ]);
+          data: { isActive: true, publishedAt: new Date(), publishedById: (req as AuthRequest).user?.userId },
+        });
+      });
+      if (!published) return;
 
       res.json({ data: published });
     } catch (error) {
@@ -202,7 +264,7 @@ router.post(
 
 /**
  * PUT /api/admin/service-catalog/:catalogId/form-template/:templateId
- * Admin manually edits a draft template schema.
+ * Admin manually edits a draft. A version that was ever published stays as it was.
  */
 router.put(
   '/admin/:catalogId/form-template/:templateId',
@@ -211,25 +273,26 @@ router.put(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { catalogId, templateId } = req.params as { catalogId: string; templateId: string };
-      const input = SaveTemplateSchema.parse(req.body);
+      const fields = checkedForm(req.body?.schema, res);
+      if (!fields) return;
 
-      const template = await prisma.serviceFormTemplate.findUnique({ where: { id: templateId } });
-      if (!template || template.serviceCatalogId !== catalogId) {
-        res.status(404).json({ code: 'NOT_FOUND', message: 'Template not found' });
-        return;
-      }
-      if (template.isActive) {
-        res.status(409).json({
-          code: 'CANNOT_EDIT_ACTIVE',
-          message: 'Cannot edit an active template. Create a new version instead.',
-        });
-        return;
-      }
-
-      const updated = await prisma.serviceFormTemplate.update({
-        where: { id: templateId },
-        data: { schema: input.schema as object[] },
+      const updated = await prisma.$transaction(async (tx) => {
+        await lockService(tx, catalogId);
+        const template = await tx.serviceFormTemplate.findUnique({ where: { id: templateId } });
+        if (!template || template.serviceCatalogId !== catalogId) {
+          res.status(404).json({ code: 'NOT_FOUND', message: 'Template not found' });
+          return null;
+        }
+        if (template.isActive || template.publishedAt) {
+          res.status(409).json({
+            code: 'CANNOT_EDIT_PUBLISHED',
+            message: 'A published version cannot be edited. Save a new one instead.',
+          });
+          return null;
+        }
+        return tx.serviceFormTemplate.update({ where: { id: templateId }, data: { schema: fields as object[] } });
       });
+      if (!updated) return;
 
       res.json({ data: updated });
     } catch (error) {
@@ -255,7 +318,17 @@ router.get(
         orderBy: { version: 'desc' },
       });
 
-      res.json({ data: templates });
+      const catalog = await prisma.serviceCatalog.findUnique({
+        where: { id: catalogId },
+        select: { dynamicFieldsSchema: true },
+      });
+
+      // `current` is what customers are asked now, whoever wrote it.
+      res.json({
+        data: templates,
+        current: catalog?.dynamicFieldsSchema ?? null,
+        aiAvailable: Boolean(process.env.GEMINI_API_KEY ?? process.env.VITE_GEMINI_API_KEY),
+      });
     } catch (error) {
       next(error);
     }

@@ -531,6 +531,8 @@ export const zhHans: Words = {
   'order.photosFailed': '部分照片未能发送，请重试。',
   'order.more': '更多详情',
   'order.needed': '请填写：{name}',
+  'order.answerYes': '是',
+  'order.answerNo': '否',
   'order.asBefore': '（与之前的订单相同）',
   'order.choose': '请选择…',
   'order.continue': '继续',

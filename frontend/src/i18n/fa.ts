@@ -531,6 +531,8 @@ export const fa: Words = {
   'order.photosFailed': 'بعضی عکس‌ها فرستاده نشدند. دوباره امتحان کنید.',
   'order.more': 'جزئیات بیشتر',
   'order.needed': 'لطفاً جواب دهید: {name}',
+  'order.answerYes': 'بله',
+  'order.answerNo': 'خیر',
   'order.asBefore': '(مثل سفارش قبلی)',
   'order.choose': 'انتخاب کنید…',
   'order.continue': 'ادامه',

@@ -531,6 +531,8 @@ export const fr: Words = {
   'order.photosFailed': 'Certaines photos n’ont pas pu être envoyées. Réessayez.',
   'order.more': 'Autres détails',
   'order.needed': 'Veuillez répondre : {name}',
+  'order.answerYes': 'Oui',
+  'order.answerNo': 'Non',
   'order.asBefore': '(comme dans votre commande précédente)',
   'order.choose': 'Choisir…',
   'order.continue': 'Continuer',

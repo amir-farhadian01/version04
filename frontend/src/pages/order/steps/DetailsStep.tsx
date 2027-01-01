@@ -137,7 +137,7 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
     if (descLength < MIN_DESC_LENGTH) missing.add('description');
     for (const field of questionnaire) {
       if (field.required) {
-        const val = kept[field.id] ?? draft[field.id as keyof OrderDraft];
+        const val = (Object.prototype.hasOwnProperty.call(kept, field.id) ? kept[field.id] : draft[field.id as keyof OrderDraft]);
         if (!val || (typeof val === 'string' && val.trim().length === 0)) {
           missing.add(field.id);
         }
@@ -255,7 +255,7 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
             {questionnaire.map((field) => {
               const err = formErrors.has(field.id) ? t('order.needed', { name: field.label }) : undefined;
               const currentValue = draft[field.id as keyof OrderDraft];
-              if (field.id in kept) {
+              if (Object.prototype.hasOwnProperty.call(kept, field.id)) {
                 return (
                   <p key={field.id} className="text-base text-nh-text">
                     {field.label}: {answerText(kept[field.id], field.options)}{' '}
@@ -286,14 +286,25 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
               }
               if (field.type === 'boolean') {
                 return (
-                  <label key={field.id} className="flex items-center gap-2 text-base text-nh-text">
-                    <input
-                      type="checkbox"
-                      checked={String(currentValue) === 'true'}
-                      onChange={(e) => onUpdate({ [field.id]: e.target.checked ? 'true' : 'false' } as Partial<OrderDraft>)}
-                    />
-                    {field.label}{field.required && <span className="text-nh-danger"> *</span>}
-                  </label>
+                  <fieldset key={field.id}>
+                    <legend className="text-base font-medium text-nh-text-secondary">
+                      {field.label}{field.required && <span className="text-nh-danger"> *</span>}
+                    </legend>
+                    <div className="flex gap-6">
+                      {(['true', 'false'] as const).map((value) => (
+                        <label key={value} className="flex min-h-11 items-center gap-2 text-base text-nh-text">
+                          <input
+                            type="radio"
+                            name={`q-${field.id}`}
+                            checked={currentValue !== undefined && String(currentValue) === value}
+                            onChange={() => onUpdate({ [field.id]: value } as Partial<OrderDraft>)}
+                          />
+                          {t(value === 'true' ? 'order.answerYes' : 'order.answerNo')}
+                        </label>
+                      ))}
+                    </div>
+                    {err && <p className="text-sm text-nh-danger">{err}</p>}
+                  </fieldset>
                 );
               }
               if (field.type === 'date') {
