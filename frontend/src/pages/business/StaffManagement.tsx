@@ -107,7 +107,7 @@ export default function StaffManagement() {
           <div className="text-lg font-bold text-nh-text font-heading">Staff Directory</div>
           <div className="text-xs text-nh-text-muted mt-0.5">{staff.length} members</div>
         </div>
-        <button onClick={() => setShowInvite(!showInvite)} className="bg-nh-primary text-white border-0 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer">
+        <button onClick={() => setShowInvite(!showInvite)} className="min-h-11 bg-nh-primary text-white border-0 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer">
           + Invite Staff
         </button>
       </div>
@@ -121,12 +121,12 @@ export default function StaffManagement() {
               placeholder="User ID"
               value={inviteUserId}
               onChange={(e) => setInviteUserId(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
+              className="min-h-11 px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
             />
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
+              className="min-h-11 px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
             >
               <option value="staff">Staff</option>
               <option value="member">Member</option>
@@ -136,13 +136,13 @@ export default function StaffManagement() {
               placeholder="Staff Role (e.g., technician, consultant)"
               value={inviteStaffRole}
               onChange={(e) => setInviteStaffRole(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
+              className="min-h-11 px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
             />
             <div className="flex gap-2">
-              <button onClick={handleInvite} className="flex-1 bg-nh-primary text-white border-0 rounded-lg py-2 text-xs font-semibold cursor-pointer">
+              <button onClick={handleInvite} className="min-h-11 flex-1 bg-nh-primary text-white border-0 rounded-lg py-2 text-xs font-semibold cursor-pointer">
                 Send Invite
               </button>
-              <button onClick={() => setShowInvite(false)} className="bg-transparent text-nh-text-muted border border-nh-border rounded-lg px-4 py-2 text-xs cursor-pointer">
+              <button onClick={() => setShowInvite(false)} className="min-h-11 bg-transparent text-nh-text-muted border border-nh-border rounded-lg px-4 py-2 text-xs cursor-pointer">
                 Cancel
               </button>
             </div>
@@ -176,7 +176,7 @@ export default function StaffManagement() {
                 <select
                   value={member.role}
                   onChange={(e) => handleRoleChange(member.id, e.target.value)}
-                  className="px-2 py-1 rounded-md border border-nh-border bg-nh-bg text-nh-text text-[10px]"
+                  className="min-h-11 px-2 py-1 rounded-md border border-nh-border bg-nh-bg text-nh-text text-sm"
                 >
                   <option value="staff">Staff</option>
                   <option value="member">Member</option>
@@ -191,11 +191,11 @@ export default function StaffManagement() {
                 defaultValue={member.staffRole ?? ''}
                 // Saved when the field is left: saving on each letter reloaded the list under the cursor.
                 onBlur={(e) => { if (e.target.value !== (member.staffRole ?? '')) void handleStaffRoleChange(member.id, e.target.value) }}
-                className="flex-1 px-2 py-1 rounded-md border border-nh-border bg-nh-bg text-nh-text text-[10px]"
+                className="min-h-11 flex-1 px-2 py-1 rounded-md border border-nh-border bg-nh-bg text-nh-text text-sm"
               />
               <button
                 onClick={() => handleRemove(member.id)}
-                className="px-2.5 py-1 rounded-md border border-nh-danger/30 bg-nh-danger/10 text-nh-danger text-[10px] cursor-pointer"
+                className="min-h-11 px-2.5 py-1 rounded-md border border-nh-danger/30 bg-nh-danger/10 text-nh-danger text-sm cursor-pointer"
               >
                 Remove
               </button>
