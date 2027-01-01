@@ -533,6 +533,7 @@ export const zhHans: Words = {
   'order.needed': '请填写：{name}',
   'order.answerYes': '是',
   'order.answerNo': '否',
+  'order.questionsFailed': '问题未能加载。',
   'order.asBefore': '（与之前的订单相同）',
   'order.choose': '请选择…',
   'order.continue': '继续',

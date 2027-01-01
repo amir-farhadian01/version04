@@ -533,6 +533,7 @@ export const hi: Words = {
   'order.needed': 'कृपया जवाब दें: {name}',
   'order.answerYes': 'हाँ',
   'order.answerNo': 'नहीं',
+  'order.questionsFailed': 'सवाल लोड नहीं हुए।',
   'order.asBefore': '(जैसा पिछले ऑर्डर में था)',
   'order.choose': 'चुनें…',
   'order.continue': 'आगे बढ़ें',

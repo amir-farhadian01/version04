@@ -533,6 +533,7 @@ export const ur: Words = {
   'order.needed': 'براہ کرم جواب دیں: {name}',
   'order.answerYes': 'ہاں',
   'order.answerNo': 'نہیں',
+  'order.questionsFailed': 'سوالات لوڈ نہیں ہوئے۔',
   'order.asBefore': '(جیسا پچھلے آرڈر میں تھا)',
   'order.choose': 'چنیں…',
   'order.continue': 'آگے بڑھیں',

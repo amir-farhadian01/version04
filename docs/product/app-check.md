@@ -54,18 +54,17 @@ Not checked: wide admin tables on a phone, mobile screens on a device, dead butt
 ## Open, read in the code only (not reproduced)
 | Sev | What |
 |---|---|
-| 2 | a guest checkout stores no answers, so required questions are not asked of guests |
-| 3 | the order wizard drops the chosen photos when the service has no photo question |
-| 3 | if the questions of a service fail to load, the wizard goes on and the order is refused at the last step |
+| 4 | the guest checkout door of the server stores no answers; the web app does not use it |
+| 3 | fixed in PR 81: chosen photos were dropped; a failed load of the questions led to a refused order |
 | 1 | fixed in PR 65: any signed-in user with an id could read and change a service request |
 | 2 | no shared inbox: business Messages shows offers and orders only; customer message list reads old requests |
 | 2 | fixed in PR 69 and 74: mobile called chat routes that did not exist, and showed invented chats and reviews |
 | 3 | admin "mute" of a chat user is saved but never used |
 | 3 | panel Stripe keys are stored as plain text and payments do not read them |
 | 3 | fixed in PR 71: support and finance could refund, verify, and change public pages |
-| 4 | many routes return the raw error text |
+| 4 | fixed in PR 82: server errors carried the raw text |
 | 2 | fixed in PR 66: no screen for business details and opening hours |
-| 2 | the sign-up wizard saves opening hours to another place than the one bookings read |
+| 2 | fixed in PR 84: the sign-up wizard saved opening hours where bookings do not read them |
 | 3 | opening hours cannot run past midnight; a new address does not move the map point |
 
 Publishing a story and the Stories tab are on the web (PR 67); mobile is still open. The path from a new customer to an approved business with a price was walked in the browser and works, except that the email check needs an email service.

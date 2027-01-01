@@ -533,6 +533,7 @@ export const zhHant: Words = {
   'order.needed': '請填寫：{name}',
   'order.answerYes': '是',
   'order.answerNo': '否',
+  'order.questionsFailed': '問題未能載入。',
   'order.asBefore': '（與之前的訂單相同）',
   'order.choose': '請選擇…',
   'order.continue': '繼續',

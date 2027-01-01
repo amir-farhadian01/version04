@@ -475,6 +475,7 @@ export const en = {
   'order.needed': 'Please answer: {name}',
   'order.answerYes': 'Yes',
   'order.answerNo': 'No',
+  'order.questionsFailed': 'The questions did not load.',
   'order.asBefore': '(as in your earlier order)',
   'order.choose': 'Choose…',
   'order.continue': 'Continue',

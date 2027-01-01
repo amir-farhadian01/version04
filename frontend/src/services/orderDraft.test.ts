@@ -156,9 +156,9 @@ describe('photo mapping to questionnaire photo fields', () => {
     expect(resolvePhotoFieldId(null)).toBeNull();
   });
 
-  it('drops photos entirely when the questionnaire declares no photo field', () => {
+  it('keeps the photos when the questionnaire declares no photo field', () => {
     const rows = extractPhotos(makeDraft({ photoUrls: ['/uploads/a.png', '/uploads/b.png'] }));
-    expect(applyPhotoFieldMapping(rows, null)).toEqual([]);
+    expect(applyPhotoFieldMapping(rows, null)).toEqual(rows);
   });
 });
 
