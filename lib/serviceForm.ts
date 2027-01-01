@@ -18,12 +18,15 @@ const RESERVED_KEYS = new Set([
   'categoryid', 'categoryname', 'servicecatalogid', 'serviceid', 'servicename', 'packageid',
   'packagename', 'businessid', 'businessname', 'description', 'photourls', 'address',
   'scheduleddate', 'urgency', 'budgetcents', 'orderid', 'rebooking', 'step', 'updatedat',
-  '__proto__', 'constructor', 'prototype',
+  'prototype',
 ]);
+
+// Answers are looked up by key in plain objects, so the names every object has are taken too.
+const isReservedKey = (key: string) => RESERVED_KEYS.has(key.toLowerCase()) || key in Object.prototype;
 
 const FormField = z.object({
   key: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,59}$/, 'A question needs a short key of letters, digits and _')
-    .refine((k) => !RESERVED_KEYS.has(k.toLowerCase()), 'This key is used by the order form itself'),
+    .refine((k) => !isReservedKey(k), 'This key is used by the order form itself'),
   label: z.string().trim().min(1, 'Every question needs a text').max(200),
   type: z.enum(FORM_TYPES),
   required: z.boolean(),
@@ -32,7 +35,6 @@ const FormField = z.object({
 
 export const FormSchema = z
   .array(FormField)
-  .min(1, 'Add at least one question')
   .max(20)
   .superRefine((fields, ctx) => {
     const seen = new Set<string>();
@@ -61,15 +63,28 @@ export function toFormFields(fields: { key: string; label: string; type: string;
   return fields.flatMap((f) => {
     const type = CLOSEST[f.type];
     // Photos are taken by the order form's own uploader.
-    if (!type || RESERVED_KEYS.has(f.key.toLowerCase())) return [];
+    if (!type || isReservedKey(f.key)) return [];
     return [{ key: f.key, label: f.label, type, required: f.required, ...(type === 'select' ? { options: f.options ?? [] } : {}) }];
+  });
+}
+
+/** A choice that was there keeps its stored value; no two choices get the same one. */
+function choices(labels: string[], before: ServiceFieldDef['options']) {
+  const taken = new Set(before?.filter((o) => labels.includes(o.label)).map((o) => o.value));
+  return labels.map((label) => {
+    const old = before?.find((o) => o.label === label);
+    if (old) return old;
+    let value = label;
+    for (let n = 2; taken.has(value); n++) value = `${label} (${n})`;
+    taken.add(value);
+    return { value, label };
   });
 }
 
 /**
  * The questionnaire that publishing `fields` leaves on the service. A question that was
  * there before keeps what the builder does not edit (limits, sections, conditions), and
- * photo questions stay.
+ * questions of kinds the builder cannot edit, such as photos, stay as they are.
  */
 export function toQuestionnaire(
   fields: FormFieldInput[],
@@ -93,17 +108,15 @@ export function toQuestionnaire(
       type: f.type,
       required: f.required,
       order,
-      options: f.type === 'select'
-        ? f.options!.map((text) => was?.options?.find((o) => o.label === text) ?? { value: text, label: text })
-        : undefined,
+      options: f.type === 'select' ? choices(f.options!, was?.options) : undefined,
     };
   });
 
-  const photos = (before?.fields ?? [])
-    .filter((f) => f.type === 'photo' && !written.some((w) => w.id === f.id))
+  const untouched = (before?.fields ?? [])
+    .filter((f) => !(FORM_TYPES as readonly string[]).includes(f.type) && !written.some((w) => w.id === f.id))
     .map((f, i) => ({ ...f, order: written.length + i }));
 
-  const all = [...written, ...photos];
+  const all = [...written, ...untouched];
   const ids = new Set(all.map((f) => f.id));
   return JSON.parse(JSON.stringify({
     ...before,

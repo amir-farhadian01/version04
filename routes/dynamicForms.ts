@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
+import type { Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
 import { authenticate, isAdmin, requireRole, type AuthRequest } from '../lib/auth.middleware.js';
 import { FormSchema, toFormFields, toQuestionnaire } from '../lib/serviceForm.js';
@@ -28,6 +29,11 @@ function checkedForm(schema: unknown, res: Response) {
 /** Two writers can take the same version number; the second is told to try again. */
 function isVersionTaken(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === 'P2002';
+}
+
+/** Publishing and editing of one service's questions wait for each other. */
+function lockService(tx: Prisma.TransactionClient, serviceCatalogId: string) {
+  return tx.$queryRaw`SELECT id FROM "ServiceCatalog" WHERE id = ${serviceCatalogId} FOR UPDATE`;
 }
 
 async function nextVersion(serviceCatalogId: string): Promise<number> {
@@ -158,6 +164,10 @@ router.post(
         },
       });
     } catch (error) {
+      if (isVersionTaken(error)) {
+        res.status(409).json({ code: 'VERSION_TAKEN', message: 'Someone else saved at the same time. Try again.' });
+        return;
+      }
       next(error);
     }
   }
@@ -215,32 +225,35 @@ router.post(
     try {
       const { catalogId, templateId } = req.params as { catalogId: string; templateId: string };
 
-      const template = await prisma.serviceFormTemplate.findUnique({ where: { id: templateId } });
-      const catalog = await prisma.serviceCatalog.findUnique({
-        where: { id: catalogId },
-        select: { name: true, dynamicFieldsSchema: true },
-      });
-      if (!template || !catalog || template.serviceCatalogId !== catalogId) {
-        res.status(404).json({ code: 'NOT_FOUND', message: 'Template not found' });
-        return;
-      }
-      const fields = checkedForm(template.schema, res);
-      if (!fields) return;
+      // Read and written under one lock, so what is published is what customers get.
+      const published = await prisma.$transaction(async (tx) => {
+        await lockService(tx, catalogId);
+        const template = await tx.serviceFormTemplate.findUnique({ where: { id: templateId } });
+        const catalog = await tx.serviceCatalog.findUnique({
+          where: { id: catalogId },
+          select: { name: true, dynamicFieldsSchema: true },
+        });
+        if (!template || !catalog || template.serviceCatalogId !== catalogId) {
+          res.status(404).json({ code: 'NOT_FOUND', message: 'Template not found' });
+          return null;
+        }
+        const fields = checkedForm(template.schema, res);
+        if (!fields) return null;
 
-      const [, published] = await prisma.$transaction([
-        prisma.serviceFormTemplate.updateMany({
+        await tx.serviceFormTemplate.updateMany({
           where: { serviceCatalogId: catalogId, isActive: true },
           data: { isActive: false },
-        }),
-        prisma.serviceFormTemplate.update({
-          where: { id: templateId },
-          data: { isActive: true, publishedAt: new Date(), publishedById: (req as AuthRequest).user?.userId },
-        }),
-        prisma.serviceCatalog.update({
+        });
+        await tx.serviceCatalog.update({
           where: { id: catalogId },
           data: { dynamicFieldsSchema: toQuestionnaire(fields, catalog.dynamicFieldsSchema, catalog.name) as object },
-        }),
-      ]);
+        });
+        return tx.serviceFormTemplate.update({
+          where: { id: templateId },
+          data: { isActive: true, publishedAt: new Date(), publishedById: (req as AuthRequest).user?.userId },
+        });
+      });
+      if (!published) return;
 
       res.json({ data: published });
     } catch (error) {
@@ -263,23 +276,23 @@ router.put(
       const fields = checkedForm(req.body?.schema, res);
       if (!fields) return;
 
-      const template = await prisma.serviceFormTemplate.findUnique({ where: { id: templateId } });
-      if (!template || template.serviceCatalogId !== catalogId) {
-        res.status(404).json({ code: 'NOT_FOUND', message: 'Template not found' });
-        return;
-      }
-      if (template.isActive || template.publishedAt) {
-        res.status(409).json({
-          code: 'CANNOT_EDIT_PUBLISHED',
-          message: 'A published version cannot be edited. Save a new one instead.',
-        });
-        return;
-      }
-
-      const updated = await prisma.serviceFormTemplate.update({
-        where: { id: templateId },
-        data: { schema: fields as object[] },
+      const updated = await prisma.$transaction(async (tx) => {
+        await lockService(tx, catalogId);
+        const template = await tx.serviceFormTemplate.findUnique({ where: { id: templateId } });
+        if (!template || template.serviceCatalogId !== catalogId) {
+          res.status(404).json({ code: 'NOT_FOUND', message: 'Template not found' });
+          return null;
+        }
+        if (template.isActive || template.publishedAt) {
+          res.status(409).json({
+            code: 'CANNOT_EDIT_PUBLISHED',
+            message: 'A published version cannot be edited. Save a new one instead.',
+          });
+          return null;
+        }
+        return tx.serviceFormTemplate.update({ where: { id: templateId }, data: { schema: fields as object[] } });
       });
+      if (!updated) return;
 
       res.json({ data: updated });
     } catch (error) {

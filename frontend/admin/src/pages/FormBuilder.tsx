@@ -42,15 +42,15 @@ const TYPES: { value: FieldType; label: string }[] = [
   { value: 'date', label: 'Date' },
 ]
 
-// Questions of other kinds stay on the service; this page cannot edit them.
+// Questions of other kinds, such as photos, stay on the service; this page does not edit them.
 const fromQuestionnaire = (current: Questionnaire | null): Field[] =>
   [...(current?.fields ?? [])]
     .sort((a, b) => a.order - b.order)
-    .filter((f) => f.type !== 'photo')
+    .filter((f) => TYPES.some((t) => t.value === f.type))
     .map((f) => ({
       key: f.id,
       label: f.label,
-      type: (TYPES.some((t) => t.value === f.type) ? f.type : 'text') as FieldType,
+      type: f.type as FieldType,
       required: f.required,
       ...(f.type === 'select' ? { options: (f.options ?? []).map((o) => o.label) } : {}),
     }))
@@ -82,6 +82,8 @@ export default function FormBuilder() {
   /** The version on screen; null means the questions customers have now. */
   const [openId, setOpenId] = useState<string | null>(null)
   const [changed, setChanged] = useState(false)
+  /** How many questions the service has of kinds this page cannot edit. */
+  const [others, setOthers] = useState(0)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -100,6 +102,7 @@ export default function FormBuilder() {
     const list = res.data.data
     setVersions(list)
     setAiAvailable(res.data.aiAvailable)
+    setOthers((res.data.current?.fields ?? []).filter((f) => !TYPES.some((t) => t.value === f.type)).length)
     const live = list.find((v) => v.isActive)
     // A draft newer than what was published is the work in progress.
     const draft = list.find((v) => !v.publishedAt && v.version > (live?.version ?? 0))
@@ -217,7 +220,8 @@ export default function FormBuilder() {
         {back}
         <h1 className="mt-2 text-2xl font-black text-nh-admin-text font-heading">{name}</h1>
         <p className="text-sm text-nh-admin-text-secondary">
-          Questions a customer answers when ordering this service. Photos are always offered.
+          Questions a customer answers when ordering this service.
+          {others > 0 && ` ${others} more (photo or another kind) stay as they are.`}
         </p>
         <p className="mt-1 text-sm font-semibold text-nh-admin-text" data-testid="form-state">
           {openId === null
@@ -335,12 +339,12 @@ export default function FormBuilder() {
       )}
 
       <div className="flex flex-wrap gap-2">
-        <button onClick={save} disabled={busy || fields.length === 0} className={button}>
+        <button onClick={save} disabled={busy || (fields.length === 0 && !changed)} className={button}>
           <Save className="h-4 w-4" /> Save draft
         </button>
         <button
           onClick={publish}
-          disabled={busy || fields.length === 0 || Boolean(opened?.isActive && !changed)}
+          disabled={busy || (fields.length === 0 && !changed) || Boolean(opened?.isActive && !changed)}
           className={button}
         >
           <Send className="h-4 w-4" /> Publish

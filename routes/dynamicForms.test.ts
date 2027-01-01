@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
   serviceFormTemplate: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   serviceCatalog: { findUnique: vi.fn(), update: vi.fn() },
-  $transaction: vi.fn(async (steps: Promise<unknown>[]) => Promise.all(steps)),
+  $queryRaw: vi.fn(),
+  $transaction: vi.fn(),
 }));
 vi.mock('../lib/db.js', () => ({ default: db }));
 vi.mock('../lib/auth.middleware.js', () => {
@@ -26,6 +27,7 @@ const draft = { id: 't1', serviceCatalogId: 'c1', isActive: false, publishedAt: 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction.mockImplementation(async (work: (tx: typeof db) => unknown) => work(db));
   db.serviceCatalog.findUnique.mockResolvedValue({ id: 'c1', name: 'Painting', dynamicFieldsSchema: null });
   db.serviceFormTemplate.findUnique.mockResolvedValue(draft);
   db.serviceFormTemplate.findFirst.mockResolvedValue({ version: 2 });
@@ -59,7 +61,7 @@ describe('the questions of a service', () => {
     const res = await request(app).post('/f/admin/c1/form-template').send({ schema: [question] });
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ version: 3, isActive: false });
-    expect((await request(app).post('/f/admin/c1/form-template').send({ schema: [] })).status).toBe(400);
+    expect((await request(app).post('/f/admin/c1/form-template').send({ schema: [{ key: 'x' }] })).status).toBe(400);
   });
 
   it('asks to try again when two save at once', async () => {
@@ -71,5 +73,7 @@ describe('the questions of a service', () => {
     db.serviceFormTemplate.findUnique.mockResolvedValue({ ...draft, publishedAt: new Date() });
     expect((await request(app).put('/f/admin/c1/form-template/t1').send({ schema: [question] })).status).toBe(409);
     expect(db.serviceFormTemplate.update).not.toHaveBeenCalled();
+    // The service is locked before the version is looked at.
+    expect(db.$queryRaw).toHaveBeenCalled();
   });
 });

@@ -43,9 +43,21 @@ describe('the questions of the form builder', () => {
     expect(isServiceQuestionnaireV1(made)).toBe(true);
   });
 
+  it('can all be removed, and leave kinds the builder cannot edit', () => {
+    expect(FormSchema.safeParse([]).success).toBe(true);
+    const many = { id: 'days', label: 'Days', type: 'multiselect', required: true, order: 0, options: [{ value: 'mo', label: 'Monday' }] };
+    const made = toQuestionnaire([], { version: 1, title: 'T', sections: [], fields: [many] }, 'T');
+    expect(made.fields).toEqual([many]);
+    const colour = { id: 'c', label: 'C', type: 'select', required: false, order: 0, options: [{ value: 'Blue', label: 'Navy' }] };
+    const both = toQuestionnaire([q('c', { type: 'select', options: ['Navy', 'Blue'] })], { version: 1, title: 'T', sections: [], fields: [colour] }, 'T');
+    expect(both.fields[0].options?.map((o) => o.value)).toEqual(['Blue', 'Blue (2)']);
+  });
+
   it('refuse names the order form uses, repeats, lists without choices and unknown kinds', () => {
     for (const bad of [
-      [],
+      [q('toString')],
+      [q('valueOf')],
+      [q('hasOwnProperty')],
       [q('description')],
       [q('__proto__')],
       [q('a'), q('a')],

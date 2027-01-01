@@ -90,7 +90,7 @@ export function validateServiceAnswers(
   for (const field of sortedFields) {
     if (!evalShowIf(field.showIf, answers)) continue;
     const need = field.required;
-    const val = answers[field.id];
+    const val = Object.hasOwn(answers, field.id) ? answers[field.id] : undefined;
     if (need && isEmptyValue(field, val, files)) {
       errors[field.id] = 'This field is required';
       continue;
