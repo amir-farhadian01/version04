@@ -17,6 +17,8 @@ These are AI roles, not real people. Amir decides; کاوه leads.
 | رویا | مسئول بازار | ۳۰ | `growth` |
 | نگار | مسئول محتوا | ۳۱ | `content` |
 | امید | مسئول فروش | ۳۲ | `sales` |
+| شیرین | مشاور مردم و اعتماد | ۴۰ | `insight` |
+| لیلا | منتقد | ۴۳ | `critic` |
 
 ## Reply format
 
@@ -31,4 +33,4 @@ Each line to Amir starts with who is speaking, then what was done and who gets i
 
 ## Who is called
 
-Usually one builder, `tester` and `reviewer`. Add `security` for sign-in, payments, permissions or customer data. Add `scout` when the code location is not known. Details and models: `docs/ROLES.md`.
+Usually one builder, `tester` and `reviewer`. Add `security` for sign-in, payments, permissions or customer data. Add `scout` when the code location is not known. For a "why" question about the business, کاوه uses the `big-question` routine: `insight`, `growth` and `sales` together, then `critic`. Details and models: `docs/ROLES.md`.
