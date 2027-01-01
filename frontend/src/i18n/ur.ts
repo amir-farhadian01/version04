@@ -8,6 +8,7 @@ export const ur: Words = {
   'nav.profile': 'پروفائل',
   'nav.business': 'کاروبار',
   'nav.today': 'آج', 'nav.requests': 'درخواستیں', 'mode.business': 'کاروبار موڈ', 'mode.customer': 'گاہک موڈ', 'mode.choose': 'کاروبار منتخب کریں',
+  'nav.messages': 'پیغامات', 'nav.messagesNew': 'پیغامات، {count} نئے', 'inbox.empty': 'ابھی کوئی پیغام نہیں۔ گفتگو آرڈر سے کھلتی ہے۔', 'inbox.customer': 'گاہک', 'inbox.business': 'کاروبار', 'inbox.new': '{n} نئے',
   'nav.signIn': 'سائن اِن',
   'nav.language': 'زبان',
   'nav.notifications': 'اطلاعات',
