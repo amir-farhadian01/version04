@@ -16,8 +16,9 @@ router.get('/finance-history', authenticate, async (req: AuthRequest, res: Respo
         customer: {
           select: { id: true, displayName: true, email: true, avatarUrl: true }
         },
+        // Without the email: the other side of a request gets no private contact.
         provider: {
-          select: { id: true, displayName: true, email: true, avatarUrl: true }
+          select: { id: true, displayName: true, avatarUrl: true }
         },
         service: {
           select: { id: true, title: true, price: true, description: true }
