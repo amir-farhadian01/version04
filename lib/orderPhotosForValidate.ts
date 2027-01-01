@@ -4,7 +4,8 @@ import type { ServiceUploadRow } from './serviceQuestionnaireValidate.js';
 /**
  * Maps stored order `photos` JSON to rows expected by `validateServiceAnswers`.
  * Accepts `{ url, fileName, mimeType, sizeBytes, fieldId? }[]`; when there is
- * exactly one `photo` field in the schema, `fieldId` may be omitted.
+ * exactly one `photo` field in the schema, `fieldId` may be omitted. A schema with no
+ * photo field keeps the photos with the order all the same.
  */
 export function photosJsonToUploadRows(
   photos: unknown,
@@ -27,7 +28,7 @@ export function photosJsonToUploadRows(
     let fieldId = typeof o.fieldId === 'string' ? o.fieldId : '';
     if (!fieldId) {
       if (photoFields.length === 1) fieldId = photoFields[0]!.id;
-      else {
+      else if (photoFields.length > 1) {
         return {
           ok: false,
           error: 'fieldId is required on each photo when the schema has multiple photo fields',

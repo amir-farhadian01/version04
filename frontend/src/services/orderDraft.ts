@@ -163,15 +163,14 @@ export function resolvePhotoFieldId(
 
 /**
  * Backend rule (lib/orderPhotosForValidate.ts): when the questionnaire has
- * exactly one photo field, fieldId may be omitted; otherwise every photo
- * needs an explicit fieldId, and photos are not accepted at all when the
- * schema declares no photo field. `null` fieldId therefore drops the photos.
+ * at most one photo field, fieldId may be omitted; with more, every photo
+ * needs an explicit fieldId. `null` fieldId sends the photos without one.
  */
 export function applyPhotoFieldMapping(
   photos: OrderPhotoRow[],
   photoFieldId: string | null,
 ): OrderPhotoRow[] {
-  if (!photoFieldId) return [];
+  if (!photoFieldId) return photos;
   return photos.map((p) => ({ ...p, fieldId: photoFieldId }));
 }
 

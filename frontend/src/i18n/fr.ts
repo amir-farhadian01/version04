@@ -533,6 +533,7 @@ export const fr: Words = {
   'order.needed': 'Veuillez répondre : {name}',
   'order.answerYes': 'Oui',
   'order.answerNo': 'Non',
+  'order.questionsFailed': 'Les questions ne se sont pas chargées.',
   'order.asBefore': '(comme dans votre commande précédente)',
   'order.choose': 'Choisir…',
   'order.continue': 'Continuer',

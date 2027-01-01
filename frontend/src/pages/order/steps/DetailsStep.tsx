@@ -37,6 +37,9 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
   const [photos, setPhotos] = useState<string[]>(draft.photoUrls ?? []);
   const [questionnaire, setQuestionnaire] = useState<QuestionnaireField[]>([]);
   const [questionnaireLoading, setQuestionnaireLoading] = useState(false);
+  // Going on without the questions would end in a refused order.
+  const [questionsFailed, setQuestionsFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(false);
   const [formErrors, setFormErrors] = useState<ReadonlySet<string>>(new Set());
@@ -54,6 +57,7 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
     let cancelled = false;
     async function fetchQuestionnaire() {
       setQuestionnaireLoading(true);
+      setQuestionsFailed(false);
       try {
         const res = await api.get<{ schema?: { properties?: Record<string, { type: string; title?: string; description?: string }>; required?: string[] }; fields?: QuestionnaireField[] }>(
           `/service-catalog/${catalogId}/schema`,
@@ -81,8 +85,10 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
             setQuestionnaire([]);
           }
         }
-      } catch {
-        // questionnaire is optional
+      } catch (err: unknown) {
+        // A service that is gone has no questions; the last step says so.
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (!cancelled && status !== 404) setQuestionsFailed(true);
       } finally {
         if (!cancelled) setQuestionnaireLoading(false);
       }
@@ -91,7 +97,7 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
     return () => {
       cancelled = true;
     };
-  }, [draft.serviceCatalogId, draft.serviceId]);
+  }, [draft.serviceCatalogId, draft.serviceId, attempt]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -241,6 +247,14 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
       </div>
 
       {/* Dynamic Questionnaire */}
+      {questionsFailed && (
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <p className="text-base text-nh-danger">{t('order.questionsFailed')}</p>
+          <NHButton type="button" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
+            {t('biz.retry')}
+          </NHButton>
+        </div>
+      )}
       {questionnaireLoading && (
         <NHCard>
           <div className="p-4 flex items-center justify-center">
@@ -361,7 +375,7 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
         <NHButton variant="secondary" onClick={onBack} type="button">
           {t('order.back')}
         </NHButton>
-        <NHButton onClick={handleNext} type="button" className="flex-1">
+        <NHButton onClick={handleNext} type="button" disabled={questionnaireLoading || questionsFailed} className="flex-1">
           {t('order.continue')}
         </NHButton>
       </div>

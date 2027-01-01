@@ -533,6 +533,7 @@ export const fa: Words = {
   'order.needed': 'لطفاً جواب دهید: {name}',
   'order.answerYes': 'بله',
   'order.answerNo': 'خیر',
+  'order.questionsFailed': 'سؤال‌ها باز نشد.',
   'order.asBefore': '(مثل سفارش قبلی)',
   'order.choose': 'انتخاب کنید…',
   'order.continue': 'ادامه',
