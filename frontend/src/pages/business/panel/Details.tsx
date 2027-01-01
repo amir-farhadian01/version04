@@ -44,9 +44,10 @@ function DetailsForm({ business, saved, owner }: { business: string; saved: Busi
   const send = (event: FormEvent) => {
     event.preventDefault()
     if (owner && !words.name.trim()) return setWrong(t('biz.nameNeeded'))
-    if (week.some((day) => day.isOpen && !(day.openTime < day.closeTime))) return setWrong(t('biz.hoursWrong'))
+    if (week.some((day) => day.isOpen && !(day.openTime && day.openTime < day.closeTime))) return setWrong(t('biz.hoursWrong'))
     setWrong('')
-    save.mutate({ owner, ...words, hours: week })
+    // An emptied time field of a closed day must not stop the save.
+    save.mutate({ owner, ...words, hours: week.map((day) => ({ ...day, openTime: day.openTime || '09:00', closeTime: day.closeTime || '17:00' })) })
   }
   const code = (save.error as { response?: { data?: { code?: string } } } | null)?.response?.data?.code
 
