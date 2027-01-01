@@ -240,5 +240,5 @@ Done when: the checks of `docs/CHECKS.md` pass, the main paths have lasting test
 Done: a business booked after another one reads only what came after; closed access to generic chat rooms, order chat (`client` members, people who left, support notes, text before masking), provider chat answers and tickets. The rule "only the customer and the business side of the order, plus platform staff" is the team's technical choice, not Amir's decision.
 In review: one inbox with unread messages (PR 69). Left: the mobile chat screens; the admin mute does nothing.
 ## 44. استوری — IN REVIEW
-## 45. تنظیمات — IN PROGRESS
-## 46. روان بودن و راحتی
+## 45. تنظیمات — IN REVIEW
+## 46. روان بودن و راحتی — IN REVIEW

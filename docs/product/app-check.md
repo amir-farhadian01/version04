@@ -42,12 +42,16 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 | 3 | `/business/:ws/full` | business | "Coming soon" payment settings in the menu; old dark look in a phone frame on desktop | open on desktop |
 | 4 | home, explore, inventory, onboarding | all | several touch targets under 32 px (target is 44) | phone width |
 
+Speed on the built web app, slow phone (2027-01-01): main content 1.9 to 2.5 s on home, explorer, sign-in and request; target under 2.5 s.
+
+Not checked yet: touch targets on signed-in pages, wide admin tables on a phone, mobile screens on a device, dead buttons outside the main paths.
+
 ## Open, read in the code only (not reproduced)
 | Sev | What |
 |---|---|
 | 1 | fixed in PR 65: any signed-in user with an id could read and change a service request |
 | 2 | no shared inbox: business Messages shows offers and orders only; customer message list reads old requests |
-| 2 | mobile calls `/chat/inbox` and `/chat/:id/messages`, which do not exist |
+| 2 | fixed in PR 69 and 74: mobile called chat routes that did not exist, and showed invented chats and reviews |
 | 3 | admin "mute" of a chat user is saved but never used |
 | 3 | panel Stripe keys are stored as plain text and payments do not read them |
 | 3 | fixed in PR 71: support and finance could refund, verify, and change public pages |
