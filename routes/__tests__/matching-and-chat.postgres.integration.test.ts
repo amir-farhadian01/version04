@@ -205,4 +205,107 @@ describePostgres('Looking for a business, and the order chat (PostgreSQL, opt-in
     expect(hasSecret((await call('get', `${matchedOrder.id}/chat/messages`, business.provider)).body)).toEqual(secrets);
     expect((await call('post', `${matchedOrder.id}/chat/messages/${messages[matchedOrder.id]}/translate`, business.provider).send({ targetLang: 'fr' })).body.cached).toBe(true);
   });
+
+  it('keeps the order chat from clients of the business and from people who left it', async () => {
+    const business = await party(BookingMode.quote_first);
+    const [client, leftProvider, staff] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    for (const id of [client, leftProvider, staff]) await user(id, 'provider');
+    await prisma.companyUser.create({ data: { companyId: business.workspace, userId: client, role: 'client' } });
+    await prisma.companyUser.create({ data: { companyId: business.workspace, userId: staff, role: 'staff' } });
+    const invited = await order(business, OrderStatus.matching);
+    await prisma.offerMatchAttempt.create({ data: {
+      offerId: invited.id, packageId: business.pkg, providerId: business.provider, workspaceId: business.workspace,
+      status: MatchAttemptStatus.invited, score: 1, expiresAt: new Date(Date.now() + 3_600_000),
+    } });
+    // The chosen person is no longer a member of the business.
+    const matched = await order(business, OrderStatus.contracted, {
+      matchedProviderId: leftProvider, matchedWorkspaceId: business.workspace, matchedPackageId: business.pkg,
+    });
+    const send = (method: 'get' | 'post', path: string, userId: string) => request(app)[method](`/api/orders/${path}`)
+      .set('Authorization', `Bearer ${signAccessToken({ userId, role: userId === customer ? 'customer' : 'provider', email: `${userId}@example.invalid` })}`);
+
+    for (const id of [invited.id, matched.id]) {
+      expect((await send('get', `${id}/chat/thread`, client)).status).toBe(403);
+      expect((await send('post', `${id}/chat/messages`, client).send({ text: 'hello' })).status).toBe(403);
+      expect((await send('get', `${id}/chat/thread`, staff)).status).toBe(200);
+    }
+    expect((await send('get', `${matched.id}/chat/messages`, leftProvider)).status).toBe(403);
+
+    const posted = await send('post', `${matched.id}/chat/messages`, staff).send({ text: 'The car is ready.' });
+    expect(posted.status).toBe(201);
+    // A masked message keeps the text from before masking for the support team only.
+    const thread = await prisma.orderChatThread.findUniqueOrThrow({ where: { orderId: matched.id } });
+    await prisma.orderChatMessage.create({ data: {
+      threadId: thread.id, senderId: staff, senderRole: 'provider', originalText: 'Call me on 604-555-0199', displayText: 'Call me on [hidden]', metadata: { moderationReview: { internalNote: 'Note 604-555-0177' } },
+    } });
+    for (const path of ['thread', 'messages']) {
+      const chosen = await send('get', `${matched.id}/chat/${path}`, business.provider);
+      expect(chosen.status).toBe(200);
+      expect(JSON.stringify(chosen.body)).not.toMatch(/604-555-01(99|77)/);
+    }
+    const seen = await send('get', `${matched.id}/chat/messages`, customer);
+    expect(seen.status).toBe(200);
+    expect(JSON.stringify(seen.body)).not.toMatch(/604-555-01(99|77)/);
+  });
+
+  it('does not show a business what was written to the business booked before it', async () => {
+    const first = await party(BookingMode.quote_first);
+    const second = await party(BookingMode.quote_first);
+    const { id } = await order(second, OrderStatus.matched, {
+      matchedProviderId: second.provider, matchedWorkspaceId: second.workspace, matchedPackageId: second.pkg,
+    });
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    await prisma.offerMatchAttempt.create({ data: {
+      offerId: id, packageId: first.pkg, providerId: first.provider, workspaceId: first.workspace,
+      status: MatchAttemptStatus.superseded, score: 1, invitedAt: ago(60), matchedAt: ago(50), supersededAt: ago(30),
+    } });
+    const thread = await prisma.orderChatThread.create({ data: { orderId: id, customerId: customer, providerId: first.provider } });
+    const say = (text: string, createdAt: Date) => prisma.orderChatMessage.create({ data: {
+      threadId: thread.id, senderId: customer, senderRole: 'customer', originalText: text, displayText: text, createdAt,
+    } });
+    const old = await say('For the first business only.', ago(40));
+    await say('For the second business.', ago(10));
+    const send = (method: 'get' | 'post', path: string, userId: string) => request(app)[method](`/api/orders/${id}/chat/${path}`)
+      .set('Authorization', `Bearer ${signAccessToken({ userId, role: userId === customer ? 'customer' : 'provider', email: `${userId}@example.invalid` })}`);
+
+    for (const path of ['thread', 'messages']) {
+      const theirs = JSON.stringify((await send('get', path, second.provider)).body);
+      expect(theirs).toContain('For the second business.');
+      expect(theirs).not.toContain('For the first business only.');
+      expect(JSON.stringify((await send('get', path, customer)).body)).toContain('For the first business only.');
+    }
+    expect((await send('post', `messages/${old.id}/translate`, second.provider).send({ targetLang: 'fr' })).status).toBe(404);
+
+    // The same messages do not reach the new business through a contract.
+    const context = await request(app).get(`/api/orders/${id}/contracts/context`)
+      .set('Authorization', `Bearer ${signAccessToken({ userId: second.provider, role: 'provider', email: `${second.provider}@example.invalid` })}`);
+    expect(context.status).toBe(200);
+    expect(JSON.stringify(context.body)).toContain('For the second business.');
+    expect(JSON.stringify(context.body)).not.toContain('For the first business only.');
+  });
+
+  // A walk-in order has no match attempt, so only the audit log says that the business changed.
+  it.each([
+    ['an admin override', () => ({ action: 'ORDER_MATCH_OVERRIDE', metadata: {} })],
+    ['a refusal', (first: string) => ({ action: 'ORDER_CUSTOMER_REFUSED_MATCH', metadata: { matchedWorkspaceId: first } })],
+  ])('hides the walk-in business chat from the next business after %s', async (_name, release) => {
+    const first = await party(BookingMode.quote_first);
+    const second = await party(BookingMode.quote_first);
+    const { id } = await order(second, OrderStatus.matched, {
+      matchedProviderId: second.provider, matchedWorkspaceId: second.workspace, matchedPackageId: second.pkg,
+    });
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    await prisma.auditLog.create({ data: { resourceType: 'order', resourceId: id, timestamp: ago(30), ...release(first.workspace) } });
+    const thread = await prisma.orderChatThread.create({ data: { orderId: id, customerId: customer, providerId: first.provider } });
+    for (const [text, minutes] of [['For the walk-in business only.', 40], ['For the next business.', 10]] as const) {
+      await prisma.orderChatMessage.create({ data: {
+        threadId: thread.id, senderId: customer, senderRole: 'customer', originalText: text, displayText: text, createdAt: ago(minutes),
+      } });
+    }
+    const read = async (userId: string) => JSON.stringify((await request(app).get(`/api/orders/${id}/chat/messages`)
+      .set('Authorization', `Bearer ${signAccessToken({ userId, role: userId === customer ? 'customer' : 'provider', email: `${userId}@example.invalid` })}`)).body);
+    expect(await read(second.provider)).toContain('For the next business.');
+    expect(await read(second.provider)).not.toContain('For the walk-in business only.');
+    expect(await read(customer)).toContain('For the walk-in business only.');
+  });
 });

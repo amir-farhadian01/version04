@@ -6,7 +6,8 @@ import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { moderateMessage } from '../lib/chatModeration.js';
 import { translateText } from '../lib/chatTranslate.js';
 import { customerPickedBusiness, hideInText } from '../lib/customerContact.js';
-import { assertWorkspaceMember, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { actsForBusinessOf, listMyBusinessWorkspaces } from '../lib/workspaceAccess.js';
+import { messagesOpenToBusiness } from '../lib/orderChatView.js';
 import { userHasActiveInboxAttemptForOrder } from '../lib/orderNegotiationAccess.js';
 
 const router = Router({ mergeParams: true });
@@ -66,19 +67,8 @@ async function resolveChatRole(
   if (!uid || !role) return 'forbidden';
   if (['owner', 'platform_admin', 'support', 'finance'].includes(role)) return 'admin';
   if (uid === order.customerId) return 'customer';
-  if (order.matchedProviderId && uid === order.matchedProviderId) return 'provider';
-  if (order.matchedWorkspaceId) {
-    try {
-      await assertWorkspaceMember(uid, order.matchedWorkspaceId);
-      return 'provider';
-    } catch (e) {
-      if (e instanceof WorkspaceAccessError) {
-        // fall through
-      } else {
-        throw e;
-      }
-    }
-  }
+  // Only the business side: a `client` member and somebody who left the business are refused.
+  if (await actsForBusinessOf(uid, order)) return 'provider';
   if (opts.preMatchInviteReader) return 'invited_provider';
   return 'forbidden';
 }
@@ -91,7 +81,9 @@ function hidesContact(roleKind: RoleKind, order: ChatOrder): boolean {
 }
 
 function messageFor(roleKind: RoleKind, order: ChatOrder, message: OrderChatMessage) {
-  if (!hidesContact(roleKind, order)) return message;
+  // The text from before masking is for the support team only.
+  if (roleKind === 'admin') return message;
+  if (!hidesContact(roleKind, order)) return { ...message, originalText: message.displayText, metadata: null };
   const text = hideInText(message.displayText, order.address);
   return {
     ...message,
@@ -127,6 +119,7 @@ async function ensureThread(
         jobRecord: { id: string } | null;
       };
       roleKind: RoleKind;
+      seen: Prisma.OrderChatMessageWhereInput;
     }
   | { error: { status: number; body: Record<string, unknown> } }
 > {
@@ -147,7 +140,7 @@ async function ensureThread(
   if (!order) return { error: { status: 404, body: { error: 'Order not found' } } as const };
 
   const uid = req.user!.userId;
-  const preMatchReader = !order.matchedProviderId && (await userHasActiveInboxAttemptForOrder(uid, orderId));
+  const preMatchReader = !order.matchedProviderId && (await userHasActiveInboxAttemptForOrder(uid, orderId, { businessSideOnly: true }));
   const threadProviderId = order.matchedProviderId ?? (await provisionalProviderIdForPreMatch(orderId));
 
   if (!threadProviderId) {
@@ -179,7 +172,14 @@ async function ensureThread(
       ...(order.matchedProviderId ? { providerId: order.matchedProviderId } : {}),
     },
   });
-  return { thread, order, roleKind };
+  let seen: Prisma.OrderChatMessageWhereInput = {};
+  if (roleKind === 'provider' || roleKind === 'invited_provider') {
+    const mine = order.matchedWorkspaceId && roleKind === 'provider'
+      ? [order.matchedWorkspaceId]
+      : (await listMyBusinessWorkspaces(uid)).map(({ id }) => id);
+    seen = await messagesOpenToBusiness(orderId, mine);
+  }
+  return { thread, order, roleKind, seen };
 }
 
 router.use(authenticate);
@@ -192,7 +192,7 @@ router.get('/thread', async (req: AuthRequest, res: Response) => {
     if ('error' in result) return res.status(result.error.status).json(result.error.body);
 
     const messages = await prisma.orderChatMessage.findMany({
-      where: { threadId: result.thread.id },
+      where: { threadId: result.thread.id, ...result.seen },
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
@@ -227,6 +227,7 @@ router.get('/messages', async (req: AuthRequest, res: Response) => {
     const rows = await prisma.orderChatMessage.findMany({
       where: {
         threadId: result.thread.id,
+        ...result.seen,
         ...(cursorRow ? { createdAt: { lt: cursorRow.createdAt } } : {}),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -242,6 +243,8 @@ router.get('/messages', async (req: AuthRequest, res: Response) => {
 
 router.post('/messages', async (req: AuthRequest, res: Response) => {
   try {
+    // Taken before the access check: a message for one business must not be dated after its release.
+    const sentAt = new Date();
     const orderId = req.params.orderId;
     if (!orderId) return res.status(400).json({ error: 'orderId is required' });
     const result = await ensureThread(orderId, req);
@@ -314,6 +317,7 @@ router.post('/messages', async (req: AuthRequest, res: Response) => {
     const created = await prisma.orderChatMessage.create({
       data: {
         threadId: result.thread.id,
+        createdAt: sentAt,
         senderId: req.user!.userId,
         senderRole,
         type: messageType,
@@ -367,7 +371,7 @@ router.post('/messages/:id/translate', async (req: AuthRequest, res: Response) =
     if (!targetLang) return res.status(400).json({ error: 'targetLang is required' });
 
     const msg = await prisma.orderChatMessage.findFirst({
-      where: { id: messageId, threadId: result.thread.id },
+      where: { id: messageId, threadId: result.thread.id, ...result.seen },
     });
     if (!msg) return res.status(404).json({ error: 'Message not found' });
 
