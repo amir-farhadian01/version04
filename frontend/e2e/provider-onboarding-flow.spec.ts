@@ -6,7 +6,8 @@ test.describe('Provider Onboarding', () => {
 
   test('01-login-as-provider', async ({ page }) => {
     await loginViaUI(page, SEED_USERS.provider.email, SEED_USERS.provider.password)
-    await expect(page.getByText('What do you need done?')).toBeVisible({ timeout: 10000 })
+    // A business owner lands in the business panel.
+    await expect(page.getByText('Business mode')).toBeVisible({ timeout: 10000 })
     await page.screenshot({ path: 'screenshots/e2e-provider-01-login.png', fullPage: true })
   })
 

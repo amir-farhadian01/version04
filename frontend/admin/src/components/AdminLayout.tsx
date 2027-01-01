@@ -50,7 +50,7 @@ export function AdminLayout() {
   const closeRef = useRef<HTMLButtonElement>(null)
 
   // The server refuses these to support and finance, so the menu does not offer them.
-  const manages = Boolean(user?.roles.some((role) => ['owner', 'platform_admin'].includes(role.toLowerCase())))
+  const manages = Boolean(user?.roles?.some((role) => ['owner', 'platform_admin'].includes(role.toLowerCase())))
   const links = SIDEBAR_LINKS.filter((item) => manages || !item.managersOnly)
 
   const handleLogout = () => {

@@ -1,122 +1,63 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 /**
- * Theme Toggle — Playwright Verification
- *
- * After the NeighborHub redesign (P2.1/P2.2), the app uses dark-only theme
- * with NeighborHub design tokens. There is no theme toggle button.
- * These tests verify the dark theme CSS variables are applied correctly.
+ * Light and dark: the app is blue and plain, and follows the phone or browser
+ * until the person chooses. Colours come from the nh tokens in index.css.
  */
 
-test.describe('Theme — Dark Theme Consistency (NeighborHub)', () => {
-  test('01 — Home page renders with NeighborHub dark theme CSS variables', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' })
+const LIGHT = 'rgb(255, 255, 255)'
+const DARK = 'rgb(12, 18, 38)'
+const body = (page: Page) => page.locator('body')
+const token = (page: Page, name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name)
 
-    const themeVars = await page.evaluate(() => {
-      const style = getComputedStyle(document.documentElement)
-      return {
-        bg: style.getPropertyValue('--bg').trim(),
-        bg2: style.getPropertyValue('--bg2').trim(),
-        text: style.getPropertyValue('--text').trim(),
-        nhBg: style.getPropertyValue('--nh-bg').trim(),
-        nhText: style.getPropertyValue('--nh-text').trim(),
-      }
+test.describe('Theme — light and dark', () => {
+  test('01 — a light device gets the light colours', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await expect(body(page)).toHaveCSS('background-color', LIGHT)
+  })
+
+  test('02 — a dark device gets the dark colours', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(body(page)).toHaveCSS('background-color', DARK)
+  })
+
+  test('03 — the colour tokens are defined', async ({ page }) => {
+    await page.goto('/')
+    for (const name of ['--c-bg', '--c-text', '--c-primary', '--c-raised', '--c-line']) expect(await token(page, name), name).not.toBe('')
+  })
+
+  for (const [number, path] of [['04', '/explorer'], ['05', '/auth/login']]) {
+    test(`${number} — ${path} is dark on a dark device`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await page.goto(path!)
+      await expect(body(page)).toHaveCSS('background-color', DARK)
     })
+  }
 
-    // NeighborHub dark theme values (post-redesign)
-    expect(themeVars.bg).toBe('#0A0A0F')
-    expect(themeVars.bg2).toBe('#12121A')
-    expect(themeVars.text).toBe('#FFFFFF')
-    expect(themeVars.nhBg).toBe('#0A0A0F')
-    expect(themeVars.nhText).toBe('#FFFFFF')
-
-    await page.screenshot({ path: 'screenshots/nh-dark-theme-home.png', fullPage: true })
+  test('06 — the choice stays from page to page', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    for (const path of ['/', '/explorer', '/auth/login']) {
+      await page.goto(path)
+      await expect(body(page)).toHaveCSS('background-color', DARK)
+    }
   })
 
-  test('02 — Body has NeighborHub dark background', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' })
-
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 15)')
-  })
-
-  test('03 — CSS custom properties are defined on :root', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' })
-
-    const hasNhTokens = await page.evaluate(() => {
-      const root = document.documentElement
-      const style = getComputedStyle(root)
-      return {
-        '--nh-bg': style.getPropertyValue('--nh-bg').trim().length > 0,
-        '--nh-text': style.getPropertyValue('--nh-text').trim().length > 0,
-        '--nh-primary': style.getPropertyValue('--nh-primary').trim().length > 0,
-        '--nh-bg2': style.getPropertyValue('--nh-bg2').trim().length > 0,
-      }
-    })
-
-    expect(hasNhTokens['--nh-bg']).toBe(true)
-    expect(hasNhTokens['--nh-text']).toBe(true)
-  })
-
-  test('04 — Service pages use same dark theme', async ({ page }) => {
-    await page.goto('/services', { waitUntil: 'networkidle' })
-
-    const bg = await page.evaluate(() => {
-      return getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
-    })
-    expect(bg).toBe('#0A0A0F')
-
-    await page.screenshot({ path: 'screenshots/nh-dark-services.png', fullPage: true })
-  })
-
-  test('05 — Explore page uses same dark theme', async ({ page }) => {
-    await page.goto('/explore', { waitUntil: 'networkidle' })
-
-    const bg = await page.evaluate(() => {
-      return getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
-    })
-    expect(bg).toBe('#0A0A0F')
-
-    await page.screenshot({ path: 'screenshots/nh-dark-explore.png', fullPage: true })
-  })
-
-  test('06 — Theme persists across page navigation', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' })
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 15)')
-
-    await page.goto('/explore', { waitUntil: 'networkidle' })
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 15)')
-
-    await page.goto('/services', { waitUntil: 'networkidle' })
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 15)')
-
-    await page.goto('/order/wizard', { waitUntil: 'networkidle' })
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 15)')
-  })
-
-  test('07 — Mobile viewport uses dark theme', async ({ page }) => {
+  test('07 — a phone follows its own setting', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    await page.goto('/', { waitUntil: 'networkidle' })
-
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 15)')
-
-    await page.screenshot({ path: 'screenshots/nh-dark-mobile.png', fullPage: true })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto('/')
+    await expect(body(page)).toHaveCSS('background-color', DARK)
   })
-})
 
-test.describe('Console Error Check — Theme', () => {
   test('no console errors on home page', async ({ page }) => {
     const errors: string[] = []
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') errors.push(msg.text())
-    })
-
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+    page.on('pageerror', (error) => errors.push(error.message))
     await page.goto('/', { waitUntil: 'networkidle' })
-    await page.waitForLoadState('networkidle')
-
-    // Filter 401/404 from missing assets or auth checks
-    const realErrors = errors.filter(e =>
-      !e.includes('401') && !e.includes('404') && !e.includes('Failed to load')
-    )
-    expect(realErrors).toHaveLength(0)
+    expect(errors.filter((e) => !/status of (401|404)|net::ERR_/.test(e))).toEqual([])
   })
 })

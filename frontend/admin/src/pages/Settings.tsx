@@ -169,7 +169,7 @@ export default function AdminSettings() {
         <div className="flex items-center gap-3">
           <label className="relative inline-flex cursor-pointer items-center">
             <input type="checkbox" checked={stripeEnabled} onChange={(e) => setStripeEnabled(e.target.checked)} className="peer sr-only" />
-            <div className="h-6 w-11 rounded-full bg-nh-admin-border after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-app-text-2 after:transition-all peer-checked:bg-nh-admin-primary peer-checked:after:translate-x-full peer-checked:after:bg-white" />
+            <div className="relative h-6 w-11 rounded-full bg-nh-admin-border after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-app-text-2 after:transition-all peer-checked:bg-nh-admin-primary peer-checked:after:translate-x-full peer-checked:after:bg-white" />
           </label>
           <span className="text-sm text-nh-admin-text">Enable Stripe payments</span>
         </div>

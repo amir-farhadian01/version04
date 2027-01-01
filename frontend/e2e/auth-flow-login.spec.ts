@@ -13,7 +13,7 @@ test.describe("Auth Login", () => {
 
   test("login as customer", async ({ page }) => {
     await loginViaUI(page, SEED_USERS.customer.email, SEED_USERS.customer.password)
-    await expect(page.getByText('What do you need done?')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('heading', { name: 'Today near you' })).toBeVisible({ timeout: 10000 })
     expect(await verifyAuthTokenInStorage(page)).toBe(true)
     await page.screenshot({ path: "screenshots/e2e-auth-login.png", fullPage: true })
   })
@@ -29,14 +29,14 @@ test.describe("Auth Login", () => {
     await clearAuth(page)
     await page.goto(CLIENT_URL + "/app/home", { waitUntil: "networkidle" })
     const isLogin = page.url().includes("/auth/login")
-    const hasForm = await page.locator('input[type="email"]').first().isVisible().catch(() => false)
+    const hasForm = await page.locator('input[autocomplete="username"]').first().isVisible().catch(() => false)
     expect(isLogin || hasForm).toBeTruthy()
   })
 
   test("invalid login shows error", async ({ page }) => {
     await page.goto(CLIENT_URL + "/auth/login", { waitUntil: "networkidle" })
-    await page.waitForSelector('input[type="email"]', { timeout: 10000 })
-    await page.locator('input[type="email"]').fill("bad@test.com")
+    await page.waitForSelector('input[autocomplete="username"]', { timeout: 10000 })
+    await page.locator('input[autocomplete="username"]').fill("bad@test.com")
     await page.locator('input[type="password"]').fill("wrong")
     await page.getByRole("button", { name: /sign in|login/i }).click()
     await page.waitForTimeout(2000)

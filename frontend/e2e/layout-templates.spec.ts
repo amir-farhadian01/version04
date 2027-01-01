@@ -1,162 +1,89 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
-/**
- * UI Template Standardization — Playwright Verification
- *
- * Tests the dark theme layout templates for:
- * - PublicLayout (phone mockup)
- * - AdminLayout (full-screen CRM sidebar)
- * - Color tokens from tailwind.config.ts
- * - Responsive behavior (mobile 375px viewport)
- */
+/** The frame of the app: full width, no sideways scroll, one font, sign-in guard. */
 
-test.describe('PublicLayout — Phone Mockup Container', () => {
-  test('renders the phone mockup on desktop viewport', async ({ page }) => {
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+const heading = (page: Page) => page.getByRole('heading', { name: 'Today near you' })
+
+function watch(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => { if (message.type() === 'error' && !/status of (401|404)|net::ERR_/.test(message.text())) errors.push(message.text()) })
+  page.on('pageerror', (error) => errors.push(error.message))
+  return errors
+}
+
+test.describe('Layout', () => {
+  test('the home page uses the whole desktop window without sideways scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/')
-
-    // The outer wrapper should have dark background
-    const outerWrapper = page.locator('div').filter({ has: page.locator('div.rounded-\\[44px\\]') }).first()
-    await expect(outerWrapper).toBeVisible()
-
-    // The phone container should be visible with correct dimensions
-    const phoneContainer = page.locator('div.rounded-\\[44px\\]').first()
-    await expect(phoneContainer).toBeVisible()
-    await expect(phoneContainer).toHaveCSS('width', '375px')
-    await expect(phoneContainer).toHaveCSS('height', '812px')
-    await expect(phoneContainer).toHaveCSS('background-color', 'rgb(10, 10, 15)') // #0A0A0F
+    await expect(heading(page)).toBeVisible()
+    expect(await sideways(page)).toBeLessThanOrEqual(0)
   })
 
-  test('has dark theme background on page', async ({ page }) => {
+  test('a guest has a way to sign in from the home page', async ({ page }) => {
     await page.goto('/')
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 15)') // #0A0A0F
+    await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible()
   })
 
-  test('renders content inside the phone container', async ({ page }) => {
-    await page.goto('/')
-    // HomeScreen should render inside the phone container
-    // The home page asks what the person needs
-    await expect(page.getByText('What do you need done?')).toBeVisible()
+  test('a private page sends a guest to sign-in', async ({ page }) => {
+    await page.goto('/app/orders')
+    await page.waitForURL('**/auth/login**')
+    await expect(page.locator('input[autocomplete="username"]')).toBeVisible()
   })
 
-  test('phone container has correct border radius and shadow', async ({ page }) => {
-    await page.goto('/')
-    const phoneContainer = page.locator('div.rounded-\\[44px\\]').first()
-    await expect(phoneContainer).toHaveCSS('border-radius', '44px')
-    await expect(phoneContainer).toHaveCSS('border-color', 'rgba(255, 255, 255, 0.08)')
-  })
-})
-
-test.describe('Authenticated layout guard', () => {
-  test('redirects to login when not authenticated', async ({ page }) => {
-    await page.goto('/app/home')
-    // Should redirect to /auth/login
-    await page.waitForURL('**/auth/login')
-    expect(page.url()).toContain('/auth/login')
-  })
-
-  test('login page has dark theme', async ({ page }) => {
-    await page.goto('/auth/login')
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 15)')
-  })
-})
-
-test.describe('Dark Theme Color Tokens', () => {
-  test('CSS custom properties are defined', async ({ page }) => {
-    await page.goto('/')
-
-    // Check that CSS variables are defined on :root
-    const hasBgVar = await page.evaluate(() => {
-      const root = document.documentElement
-      const style = getComputedStyle(root)
-      return {
-        bg: style.getPropertyValue('--bg').trim(),
-        bg2: style.getPropertyValue('--bg2').trim(),
-        text: style.getPropertyValue('--text').trim(),
-        border: style.getPropertyValue('--border').trim(),
-        primary: style.getPropertyValue('--primary').trim(),
-      }
-    })
-
-    expect(hasBgVar.bg).toBe('#0A0A0F')
-    expect(hasBgVar.bg2).toBe('#12121A')
-    expect(hasBgVar.text).toBe('#FFFFFF')
-    expect(hasBgVar.border).toBe('rgba(255,255,255,0.08)')
-    expect(hasBgVar.primary).toBe('#4F8EF7')
-  })
-
-  test('body uses Plus Jakarta Sans font family', async ({ page }) => {
+  test('body uses Plus Jakarta Sans', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('body')).toHaveCSS('font-family', /Plus Jakarta Sans/)
   })
 
   test('headings use the same font', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByText('What do you need done?')).toHaveCSS('font-family', /Plus Jakarta Sans/)
+    await expect(heading(page)).toHaveCSS('font-family', /Plus Jakarta Sans/)
+  })
+
+  test('sign-in follows a dark device', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto('/auth/login')
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(12, 18, 38)')
   })
 })
 
 test.describe('Mobile Viewport (375px)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  test('phone container fits within mobile viewport', async ({ page }) => {
-    await page.goto('/')
-    const phoneContainer = page.locator('div.rounded-\\[44px\\]').first()
-    await expect(phoneContainer).toBeVisible()
-    // On mobile, the phone container should still be visible
-    await expect(phoneContainer).toHaveCSS('width', '375px')
-  })
+  for (const path of ['/', '/explorer', '/auth/login', '/auth/register']) {
+    test(`${path} fits the phone`, async ({ page }) => {
+      await page.goto(path, { waitUntil: 'networkidle' })
+      expect(await sideways(page)).toBeLessThanOrEqual(0)
+    })
+  }
 
-  test('page is scrollable on mobile', async ({ page }) => {
-    await page.goto('/')
-    // Check that the body can scroll
-    const scrollHeight = await page.evaluate(() => document.body.scrollHeight)
-    expect(scrollHeight).toBeGreaterThan(0)
+  test('the home page scrolls to its last link', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'networkidle' })
+    const last = page.getByRole('link', { name: 'Privacy' })
+    // By the wheel, as a person does: a page that cannot be scrolled stays where it is.
+    await page.mouse.move(180, 400)
+    await expect.poll(async () => { await page.mouse.wheel(0, 2000); return last.evaluate((el) => el.getBoundingClientRect().bottom <= window.innerHeight) }).toBe(true)
+    await expect(last).toBeInViewport()
   })
 })
 
 test.describe('Console Error Check', () => {
-  test('no console errors on home page', async ({ page }) => {
-    const errors: string[] = []
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') errors.push(msg.text())
+  for (const path of ['/', '/auth/login']) {
+    test(`no console errors on ${path}`, async ({ page }) => {
+      const errors = watch(page)
+      await page.goto(path, { waitUntil: 'networkidle' })
+      expect(errors).toEqual([])
     })
-
-    await page.goto('/')
-    await page.waitForLoadState('networkidle')
-
-    expect(errors).toHaveLength(0)
-  })
-
-  test('no console errors on login page', async ({ page }) => {
-    const errors: string[] = []
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') errors.push(msg.text())
-    })
-
-    await page.goto('/auth/login')
-    await page.waitForLoadState('networkidle')
-
-    expect(errors).toHaveLength(0)
-  })
+  }
 })
 
-test.describe('Screenshot Comparison', () => {
-  test('home page screenshot', async ({ page }) => {
-    await page.goto('/')
-    await page.waitForLoadState('networkidle')
-    await page.screenshot({ path: 'screenshots/home-page.png', fullPage: true })
-  })
-
-  test('login page screenshot', async ({ page }) => {
-    await page.goto('/auth/login')
-    await page.waitForLoadState('networkidle')
-    await page.screenshot({ path: 'screenshots/login-page.png', fullPage: true })
-  })
-
-  test('mobile home page screenshot', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await page.goto('/')
-    await page.waitForLoadState('networkidle')
-    await page.screenshot({ path: 'screenshots/home-page-mobile.png', fullPage: true })
-  })
+test.describe('Screenshots', () => {
+  for (const [name, path, width] of [['home-page', '/', 1280], ['login-page', '/auth/login', 1280], ['home-page-mobile', '/', 375]] as const) {
+    test(`${name} screenshot`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 812 })
+      await page.goto(path, { waitUntil: 'networkidle' })
+      await page.screenshot({ path: `screenshots/${name}.png`, fullPage: true })
+    })
+  }
 })

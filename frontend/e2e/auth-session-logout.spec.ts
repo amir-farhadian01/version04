@@ -50,11 +50,11 @@ test.describe('AUTH-SESSION-001 logout revocation', () => {
       (r) => r.url().includes('/api/auth/logout') && r.status() === 200,
       { timeout: 10_000 },
     )
-    await page.getByRole('button', { name: /logout/i }).click()
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click()
     await logoutOk
 
     // ── SPA navigation only (a hard unload would have aborted the POST above) ──
-    await page.waitForURL('**/auth/login', { timeout: 10_000 })
+    await page.waitForURL('**/auth/login**', { timeout: 10_000 })
     expect(logoutStatuses).toEqual([200])
 
     // ── Server must have revoked the old access token (blacklist) ──
