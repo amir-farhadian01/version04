@@ -37,3 +37,7 @@ it('reads a typed time on the clock of the neighbourhood, in winter and summer',
   expect(neighbourhoodTime('2027-07-05T00:00').toISOString()).toBe('2027-07-05T04:00:00.000Z')
   expect(neighbourhoodTime('').getTime()).toBeNaN()
 })
+
+it('writes a value just under zero as zero', () => {
+  expect(speak('en').number(-0.2)).toBe('0')
+})

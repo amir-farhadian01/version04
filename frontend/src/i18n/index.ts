@@ -61,7 +61,8 @@ export function speak(language: Language) {
     dir,
     comma,
     t: (key: WordKey, values: Record<string, string | number> = {}) => words[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? '')),
-    number: (value: number, digits = 0) => value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }),
+    // `|| 0` and the second step: a value just under zero is zero, never "-0".
+    number: (value: number, digits = 0) => (Number(value.toFixed(digits)) || 0).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }),
     /** Canadian dollars are only `$`; another currency says which one it is. */
     money: (amount: number, currency = 'CAD') => amount.toLocaleString(locale, { style: 'currency', currency, currencyDisplay: currency === 'CAD' ? 'narrowSymbol' : 'symbol' }),
     day,

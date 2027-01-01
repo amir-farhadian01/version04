@@ -52,7 +52,7 @@ export default function Login() {
     <AuthShell
       title={t('auth.loginTitle')}
       subtitle={t('auth.loginNote')}
-      footer={<Say text="auth.newHere" link={<Link to={authPagePath('register', next)} className="font-semibold text-nh-primary hover:underline">{t('auth.createLink')}</Link>} />}
+      footer={<Say text="auth.newHere" link={<Link to={authPagePath('register', next)} className="inline-flex min-h-11 items-center font-semibold text-nh-primary hover:underline">{t('auth.createLink')}</Link>} />}
     >
       <SocialSignIn onSignedIn={goOn} onError={setError} />
       <form onSubmit={submit} noValidate>
@@ -82,8 +82,8 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <div className="mt-2 text-end">
-              <Link to={authPagePath('forgot-password', next)} className="text-[13px] font-medium text-nh-primary hover:underline">{t('auth.forgot')}</Link>
+            <div className="text-end">
+              <Link to={authPagePath('forgot-password', next)} className="inline-flex min-h-11 items-center text-[13px] font-medium text-nh-primary hover:underline">{t('auth.forgot')}</Link>
             </div>
           </div>
           <SubmitButton loading={loading} disabled={!identifier.trim() || !password} loadingText={t('auth.signingIn')}>{t('nav.signIn')}</SubmitButton>

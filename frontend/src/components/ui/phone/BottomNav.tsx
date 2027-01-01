@@ -144,7 +144,7 @@ export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
               }}
               aria-current={item.active ? 'page' : undefined}
               className={cn(
-                'flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 bg-transparent transition-all duration-200',
+                'flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center gap-1 bg-transparent transition-all duration-200',
                 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[var(--nh-primary)]',
                 item.active && 'active'
               )}
