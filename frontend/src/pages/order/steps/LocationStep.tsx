@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import api from '../../../lib/api.js';
 import { neighbourhoodTime, typedTime, useLanguage, type WordKey } from '../../../i18n/index.js';
 import { NHButton } from '../../../components/ui/NHButton.js';
 import type { OrderDraft } from '../../../services/orderDraft.js';
@@ -15,17 +16,45 @@ const URGENCY_OPTIONS = [
   { value: 'high' as const, label: 'order.high' as const, desc: 'order.highNote' as const },
 ];
 
+interface SavedAddress { street: string; city: string; province: string; postalCode: string; isDefault?: boolean }
+
+const DAY_MS = 86_400_000;
+
+/** Times most people pick: tomorrow morning or afternoon, and the morning after. */
+const quickTimes = (now = Date.now()) =>
+  [[1, '10:00'], [1, '15:00'], [2, '10:00']].map(([days, clock]) => `${typedTime(new Date(now + Number(days) * DAY_MS)).slice(0, 10)}T${clock}`);
+
 /** The longest address that the server takes. */
 const LONGEST_ADDRESS = 300;
 
 export default function LocationStep({ draft, onUpdate, onNext, onBack }: LocationStepProps) {
-  const { t } = useLanguage();
+  const { t, day, time } = useLanguage();
   const [address, setAddress] = useState(draft.address ?? '');
   const [scheduledDate, setScheduledDate] = useState(draft.scheduledDate ? typedTime(new Date(draft.scheduledDate)) : '');
   const [urgency, setUrgency] = useState<'normal' | 'high'>(draft.urgency ?? 'normal');
   const [errors, setErrors] = useState<{ address?: WordKey; scheduledDate?: WordKey }>({});
 
   const minDate = typedTime(new Date());
+
+  // Do not ask again what the person has saved. What they typed stays.
+  useEffect(() => {
+    if (draft.address) return;
+    let gone = false;
+    void (async () => {
+      try {
+        const { data } = await api.get<{ items?: SavedAddress[] }>('/user-addresses');
+        const saved = data?.items?.find((item) => item.isDefault) ?? data?.items?.[0];
+        if (!saved || gone) return;
+        const full = [saved.street, saved.city, saved.province, saved.postalCode].filter(Boolean).join(', ').slice(0, LONGEST_ADDRESS);
+        setAddress((typed) => typed || full);
+      } catch {
+        // Without a saved address the person writes it.
+      }
+    })();
+    return () => { gone = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pickTime = (value: string) => { setScheduledDate(value); setErrors((now) => ({ ...now, scheduledDate: undefined })); };
 
   const validate = (): boolean => {
     const errs: typeof errors = {};
@@ -90,13 +119,30 @@ export default function LocationStep({ draft, onUpdate, onNext, onBack }: Locati
         <label htmlFor="order-date" className="block text-base font-medium text-nh-text-secondary mb-1.5">
           {t('order.lTime')} <span className="text-nh-danger">*</span>
         </label>
+        <div className="mb-2 grid grid-cols-3 gap-2">
+          {quickTimes().map((value) => {
+            const at = neighbourhoodTime(value);
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={scheduledDate === value}
+                onClick={() => pickTime(value)}
+                className={`min-h-14 rounded-xl border px-1 py-2 text-base font-bold leading-tight cursor-pointer ${scheduledDate === value ? 'border-nh-primary bg-nh-primary text-white' : 'border-nh-border bg-nh-surface text-nh-text'}`}
+              >
+                <span className="block text-sm first-letter:uppercase">{day(at)}</span>
+                <span className="block">{time(at)}</span>
+              </button>
+            );
+          })}
+        </div>
         <input
           id="order-date"
           type="datetime-local"
           className="w-full rounded-nh-input bg-nh-surface px-4 py-2.5 text-base text-nh-text placeholder:text-nh-text-muted border border-nh-border transition-all duration-200 focus:border-nh-primary focus:outline-none focus:ring-1 focus:ring-nh-primary"
           value={scheduledDate}
           min={minDate}
-          onChange={(e) => { setScheduledDate(e.target.value); setErrors((now) => ({ ...now, scheduledDate: undefined })); }}
+          onChange={(e) => pickTime(e.target.value)}
         />
         {errors.scheduledDate && (
           <p className="text-sm text-nh-danger mt-1">{t(errors.scheduledDate)}</p>

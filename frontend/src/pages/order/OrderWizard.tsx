@@ -271,26 +271,25 @@ function Wizard({ rebooking }: { rebooking?: Rebooking }) {
 
         {/* Preselected service/package banner */}
         {selected?.name && !preselectedLoading && (
-          <div className="mb-6 flex items-end justify-between gap-4">
-            <div className="flex-1">
-              <h1 className="text-[32px] font-extrabold leading-tight text-nh-text">
+          <div className="mb-5">
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="min-w-0 text-2xl font-extrabold leading-tight text-nh-text">
                 {selected.name}
               </h1>
-              {draft.packageId && draft.serviceName && draft.serviceName !== selected.name && (
-                <div className="mt-1 text-base text-nh-text-secondary">{draft.serviceName}</div>
-              )}
-              {selected.categoryName && (
-                <div className="mt-1 text-base text-nh-text-secondary">{selected.categoryName}</div>
-              )}
-              {selected.businessName && (
-                <div className="text-base text-nh-text-secondary">{t('order.by', { name: selected.businessName })}</div>
-              )}
               {selected.price !== undefined && selected.price > 0 && (
-                <div className="mt-1 text-xl font-bold text-nh-text">
+                <div className="shrink-0 text-xl font-extrabold text-nh-text">
                   {preselectedPackageId ? money(selected.price) : t('order.from', { price: money(selected.price) })}
                 </div>
               )}
             </div>
+            {draft.packageId && draft.serviceName && draft.serviceName !== selected.name && (
+              <div className="mt-1 text-base text-nh-text-secondary">{draft.serviceName}</div>
+            )}
+            {selected.businessName ? (
+              <div className="text-base text-nh-text-secondary">{t('order.by', { name: selected.businessName })}</div>
+            ) : selected.categoryName ? (
+              <div className="text-base text-nh-text-secondary">{selected.categoryName}</div>
+            ) : null}
           </div>
         )}
 
