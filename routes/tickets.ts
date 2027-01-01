@@ -1,24 +1,44 @@
 import { Router, Response } from 'express';
+import { z } from 'zod';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 
 const router = Router();
 
+const STAFF_ROLES = ['owner', 'platform_admin', 'support'];
+const statusSchema = z.object({ status: z.enum(['open', 'in_progress', 'resolved', 'closed']) });
+
+const isStaff = (req: AuthRequest) => STAFF_ROLES.includes(req.user!.role);
+
+/** A ticket belongs to the two people in it; the support team may open every ticket. */
+const mayOpen = (req: AuthRequest, ticket: { creatorId: string; recipientId: string | null }) =>
+  isStaff(req) || req.user!.userId === ticket.creatorId || req.user!.userId === ticket.recipientId;
+
+/** The text from before masking is for the support team only. */
+function ticketFor<T extends { messages: unknown }>(req: AuthRequest, ticket: T): T {
+  if (isStaff(req) || !Array.isArray(ticket.messages)) return ticket;
+  const messages = ticket.messages.map((entry: Record<string, unknown>) => {
+    const shown = { ...entry };
+    delete shown.originalText;
+    return shown;
+  });
+  return { ...ticket, messages };
+}
+
 // GET /api/tickets
 router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
-  const { userId, role } = req.user!;
-  const isAdmin = ['owner', 'platform_admin', 'support'].includes(role);
+  const { userId } = req.user!;
   try {
-    const where: any = isAdmin ? {} : { creatorId: userId };
+    const where = isStaff(req) ? {} : { creatorId: userId };
     const tickets = await prisma.ticket.findMany({
       where,
       include: {
-        creator: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
-        recipient: { select: { id: true, displayName: true, email: true } },
+        creator: { select: { id: true, displayName: true, email: isStaff(req), avatarUrl: true } },
+        recipient: { select: { id: true, displayName: true, email: isStaff(req) } },
       },
       orderBy: { createdAt: 'desc' },
     });
-    res.json(tickets);
+    res.json(tickets.map((ticket) => ticketFor(req, ticket)));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -34,8 +54,8 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
         recipient: { select: { id: true, displayName: true } },
       },
     });
-    if (!ticket) return res.status(404).json({ error: 'Not found' });
-    res.json(ticket);
+    if (!ticket || !mayOpen(req, ticket)) return res.status(404).json({ error: 'Not found' });
+    res.json(ticketFor(req, ticket));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -110,7 +130,11 @@ router.put('/:id/message', authenticate, async (req: AuthRequest, res: Response)
 
   try {
     const ticket = await prisma.ticket.findUnique({ where: { id: req.params.id } });
-    if (!ticket) return res.status(404).json({ error: 'Not found' });
+    if (!ticket || !mayOpen(req, ticket)) return res.status(404).json({ error: 'Not found' });
+    // Messages to a business are checked for contact details in the chat route.
+    if (ticket.type === 'client_to_provider' && !isStaff(req)) {
+      return res.status(403).json({ error: 'Send this message from the chat.' });
+    }
 
     const user = await prisma.user.findUnique({ where: { id: req.user!.userId }, select: { displayName: true } });
     const messages: any[] = (ticket.messages as any[]) || [];
@@ -120,7 +144,7 @@ router.put('/:id/message', authenticate, async (req: AuthRequest, res: Response)
       where: { id: req.params.id },
       data: { messages, status: 'in_progress' },
     });
-    res.json(updated);
+    res.json(ticketFor(req, updated));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -128,13 +152,19 @@ router.put('/:id/message', authenticate, async (req: AuthRequest, res: Response)
 
 // PUT /api/tickets/:id/status
 router.put('/:id/status', authenticate, async (req: AuthRequest, res: Response) => {
-  const { status } = req.body;
+  const body = statusSchema.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: 'Invalid status' });
   try {
+    const ticket = await prisma.ticket.findUnique({ where: { id: req.params.id } });
+    if (!ticket || !mayOpen(req, ticket)) return res.status(404).json({ error: 'Not found' });
+    if (ticket.type === 'client_to_provider' && !isStaff(req)) {
+      return res.status(403).json({ error: 'This conversation is managed in the chat.' });
+    }
     const updated = await prisma.ticket.update({
       where: { id: req.params.id },
-      data: { status },
+      data: { status: body.data.status },
     });
-    res.json(updated);
+    res.json(ticketFor(req, updated));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
