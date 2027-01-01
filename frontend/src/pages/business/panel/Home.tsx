@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, CircleDollarSign, Inbox, ReceiptText, Settings, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleDollarSign, Inbox, ReceiptText, Settings, Users, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useLanguage, type WordKey } from '../../../i18n'
 import { usePanel, type PanelHome } from '../../../services/businessPanel'
@@ -19,23 +19,27 @@ export default function PanelHomePage() {
     { to: 'messages', label: 'biz.requests', Icon: Inbox, note: requests > 0 ? t('biz.waiting', { n: number(requests) }) : undefined },
     { to: 'settings', label: 'biz.settings', Icon: Settings },
   ]
+  // A waiting request is work that can be lost: it moves to the top and fills the row.
+  if (requests > 0) doors.unshift(...doors.splice(doors.findIndex(({ to }) => to === 'messages'), 1))
   return (
     <PanelPage title={name}>
-      <section aria-labelledby="panel-next" className="mb-6">
-        <h2 id="panel-next" className="text-lg font-bold text-nh-text-secondary">{t('biz.next')}</h2>
+      <section aria-labelledby="panel-next" className="mb-5 rounded-2xl border border-nh-border p-4">
+        <h2 id="panel-next" className="text-base font-bold text-nh-text-secondary">{t('biz.next')}</h2>
         {next ? <ul className="m-0 list-none p-0"><AppointmentRow appointment={next} withDay /></ul> : <p className="mt-1 text-lg text-nh-text">{t('biz.nothingNext')}</p>}
       </section>
-      <nav aria-label={t('biz.title')} className="space-y-3">
-        {doors.map(({ to, label, Icon, note }) => (
-          <Link key={to} to={`/business/${business}/${to}`} className="flex min-h-[76px] items-center gap-4 rounded-2xl bg-nh-surface-elevated px-4 py-3 text-nh-text no-underline">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-nh-primary text-white"><Icon size={26} aria-hidden="true" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xl font-bold">{t(label)}</span>
-              {note && <span className="block text-base font-bold text-nh-primary">{note}</span>}
-            </span>
-            <ChevronRight size={24} aria-hidden="true" className="shrink-0 rtl:rotate-180" />
-          </Link>
-        ))}
+      <nav aria-label={t('biz.title')} className={`grid grid-cols-2 gap-3 ${requests > 0 ? '[&>a:last-child]:col-span-2' : ''}`}>
+        {doors.map(({ to, label, Icon, note }) => {
+          const urgent = to === 'messages' && requests > 0
+          return (
+            <Link key={to} to={`/business/${business}/${to}`} className={`flex min-h-[112px] min-w-0 flex-col justify-between gap-3 rounded-2xl p-4 no-underline ${urgent ? 'col-span-2 bg-nh-primary text-white' : 'bg-nh-surface-elevated text-nh-text'}`}>
+              <Icon size={28} aria-hidden="true" className={urgent ? '' : 'text-nh-primary'} />
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <span className="block text-lg font-bold leading-snug">{t(label)}</span>
+                {note && <span className={`block text-base font-bold ${urgent ? '' : 'text-nh-primary'}`}>{note}</span>}
+              </span>
+            </Link>
+          )
+        })}
       </nav>
     </PanelPage>
   )
