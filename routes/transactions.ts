@@ -7,7 +7,7 @@ const router = Router();
 
 const recordSchema = z.object({
   type: z.string().trim().min(1).max(40),
-  amount: z.coerce.number().finite(),
+  amount: z.number().finite(),
   category: z.string().trim().max(60).optional(),
   description: z.string().trim().max(500).optional(),
   companyId: z.string().trim().max(60).optional(),
