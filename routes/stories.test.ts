@@ -1,0 +1,52 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import express from 'express';
+import request from 'supertest';
+
+const { findMany, findFirst } = vi.hoisted(() => ({ findMany: vi.fn(), findFirst: vi.fn() }));
+
+vi.mock('../lib/db.js', () => ({ default: { story: { findMany, findFirst, update: vi.fn() }, storyViewer: { findMany: vi.fn().mockResolvedValue([]) } } }));
+// Test stand-in for the real sign-in: the person comes from a header.
+vi.mock('../lib/auth.middleware.js', () => {
+  const read = (req: any, _res: any, next: any) => {
+    const userId = req.headers['x-test-user'];
+    if (userId) req.user = { userId, role: 'customer', email: 'x@example.invalid' };
+    next();
+  };
+  return { authenticate: read, optionalAuthenticate: read };
+});
+
+import storyRoutes from './stories.js';
+
+const app = express();
+app.use('/api/stories', storyRoutes);
+
+const followersOf = (userId: string) => [
+  { visibility: 'PUBLIC' },
+  { authorId: userId },
+  { author: { followers: { some: { followerId: userId } } } },
+];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  findMany.mockResolvedValue([]);
+  findFirst.mockResolvedValue(null);
+});
+
+describe('stories for followers only', () => {
+  it.each(['/api/stories/active', '/api/stories/user/anna'])('are left out of %s for a guest', async (path) => {
+    await request(app).get(path);
+    expect(findMany.mock.lastCall?.[0].where.visibility).toBe('PUBLIC');
+  });
+
+  it.each(['/api/stories/active', '/api/stories/user/anna'])('are listed on %s only for their author and followers', async (path) => {
+    await request(app).get(path).set('x-test-user', 'eve');
+    expect(findMany.mock.lastCall?.[0].where.OR).toEqual(followersOf('eve'));
+  });
+
+  it('answers as if a story did not exist when it is not for this person or has ended', async () => {
+    const res = await request(app).get('/api/stories/s-1').set('x-test-user', 'eve');
+    expect(res.status).toBe(404);
+    expect(findFirst.mock.lastCall?.[0].where).toMatchObject({ id: 's-1', archivedAt: null, expiresAt: { gt: expect.any(Date) }, OR: followersOf('eve') });
+    expect((await request(app).post('/api/stories/s-1/view').set('x-test-user', 'eve')).status).toBe(404);
+  });
+});

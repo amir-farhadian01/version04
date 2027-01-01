@@ -1,4 +1,5 @@
 import { type RefObject, useState, useEffect, useCallback, useRef } from 'react'
+import api from '../../lib/api'
 import { Dialog } from '../ui/dialog/Dialog'
 import type { StoryItem, StoryAuthor } from '../../services/socialFeedApi'
 
@@ -27,12 +28,8 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose, trigge
 
   useEffect(() => {
     if (!currentStory || currentStory.viewed) return
-    const token = localStorage.getItem('neighborly-auth')
-    if (!token) return
-    fetch(`/api/stories/${currentStory.id}/view`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    }).catch(() => {})
+    // The shared client adds the sign-in of this person.
+    api.post(`/stories/${currentStory.id}/view`).catch(() => {})
   }, [currentStory])
 
   const startProgress = useCallback(() => {

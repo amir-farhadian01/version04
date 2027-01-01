@@ -1,8 +1,25 @@
 import { Router, Response } from 'express';
+import type { Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
-import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { authenticate, optionalAuthenticate, AuthRequest } from '../lib/auth.middleware.js';
 
 const router = Router();
+
+/** A story for followers is for its author and the people who follow them; everybody sees a public one. */
+function visibleTo(userId: string | undefined): Prisma.StoryWhereInput {
+  if (!userId) return { visibility: 'PUBLIC' };
+  return {
+    OR: [
+      { visibility: 'PUBLIC' },
+      { authorId: userId },
+      { author: { followers: { some: { followerId: userId } } } },
+    ],
+  };
+}
+
+/** A story that has ended, was removed, or is not meant for this person answers as if it did not exist. */
+const openStory = (id: string, userId: string | undefined) =>
+  ({ id, archivedAt: null, expiresAt: { gt: new Date() }, ...visibleTo(userId) }) satisfies Prisma.StoryWhereInput;
 
 // POST /api/stories — create a story (24h expiry auto-set)
 router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
@@ -39,13 +56,14 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // GET /api/stories/active — get active (non-expired) stories
-router.get('/active', async (req, res: Response) => {
+router.get('/active', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = req.user?.userId;
 
-    const where: Record<string, unknown> = {
+    const where: Prisma.StoryWhereInput = {
       expiresAt: { gt: new Date() },
       archivedAt: null,
+      ...visibleTo(userId),
     };
 
     const stories = await prisma.story.findMany({
@@ -80,13 +98,14 @@ router.get('/active', async (req, res: Response) => {
 });
 
 // GET /api/stories/user/:userId — get active stories for a specific user
-router.get('/user/:userId', async (req, res: Response) => {
+router.get('/user/:userId', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
   try {
     const stories = await prisma.story.findMany({
       where: {
         authorId: req.params.userId,
         expiresAt: { gt: new Date() },
         archivedAt: null,
+        ...visibleTo(req.user?.userId),
       },
       include: {
         author: { select: { id: true, displayName: true, avatarUrl: true } },
@@ -103,17 +122,17 @@ router.get('/user/:userId', async (req, res: Response) => {
 });
 
 // GET /api/stories/:id — get single story with viewer count
-router.get('/:id', async (req, res: Response) => {
+router.get('/:id', optionalAuthenticate, async (req: AuthRequest, res: Response) => {
   try {
-    const story = await prisma.story.findUnique({
-      where: { id: req.params.id },
+    const story = await prisma.story.findFirst({
+      where: openStory(req.params.id, req.user?.userId),
       include: {
         author: { select: { id: true, displayName: true, avatarUrl: true } },
         _count: { select: { viewers: true } },
       },
     });
 
-    if (!story || story.archivedAt) {
+    if (!story) {
       return res.status(404).json({ error: 'Story not found' });
     }
 
@@ -156,8 +175,8 @@ router.delete('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 // POST /api/stories/:id/view — mark story as viewed
 router.post('/:id/view', authenticate, async (req: AuthRequest, res: Response) => {
   try {
-    const story = await prisma.story.findUnique({ where: { id: req.params.id } });
-    if (!story || story.archivedAt) {
+    const story = await prisma.story.findFirst({ where: openStory(req.params.id, req.user!.userId) });
+    if (!story) {
       return res.status(404).json({ error: 'Story not found' });
     }
 
