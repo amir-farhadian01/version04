@@ -28,6 +28,7 @@ function statusBody(connected: boolean) {
 
 function mockStatus(handler: () => Promise<unknown>) {
   api.get.mockImplementation((url: string) => {
+    if (url.includes('/panel/details')) return Promise.resolve({ data: { data: { hours: [] } } })
     if (url.includes('stripe-status')) return handler()
     if (url === '/service-catalog') {
       // ONBOARD-CATALOG-001: the package step loads real ServiceCatalog rows.
@@ -362,6 +363,7 @@ describe('OnboardingWizard pending, guards and skip', () => {
     let resolveWs1: (() => void) | null = null
     let resolveWs2: (() => void) | null = null
     api.get.mockImplementation((url: string) => {
+    if (url.includes('/panel/details')) return Promise.resolve({ data: { data: { hours: [] } } })
       if (url.includes('stripe-status')) {
         if (url.includes('/ws-1/')) {
           return new Promise((resolve) => {

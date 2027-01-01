@@ -12,7 +12,7 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 ## Fixed, waiting for merge
 | Sev | Who | What was wrong | Where |
 |---|---|---|---|
-| 2 | admin | form builder said "not found" for every service; hidden | PR 79 |
+| 2 | admin | form builder said "not found"; published questions never reached the order wizard; no way in from the menu | PR 80 |
 | 1 | any signed-in user | read and write every chat room; read tickets by id | PR 62 |
 | 1 | `client` member, former employee | read order chat | PR 62 |
 | 1 | next business of an order | read the earlier business's chat, also through contracts | PR 62 |
@@ -35,8 +35,6 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 ## Open, seen in the browser
 | Sev | Page | Role | What happens | Steps |
 |---|---|---|---|---|
-| 2 | admin at 390 wide: users, orders, contracts, payments, moderation, home content | owner, support | page is much wider than the phone (up to 588 px over) | open on a phone width |
-| 2 | `/admin/content-moderation` | owner, support | its list call answers 404 | open the page |
 | 3 | `/admin/requests`, `/admin/explore` | support | the menu shows them, the server answers 403 | sign in as support, open |
 | 3 | `/business/:ws/social` | business (sample provider) | posts call answers 403 | open the page |
 | 3 | `/contact`, `/terms`, `/privacy` | everyone | "This page is not ready yet" (texts wait for Amir) | open |
@@ -56,16 +54,17 @@ Not checked: wide admin tables on a phone, mobile screens on a device, dead butt
 ## Open, read in the code only (not reproduced)
 | Sev | What |
 |---|---|
-| 2 | forms published by an admin never reach the order wizard: it reads the service's own schema. The hidden builder page also lets an old published version be overwritten, and the server does not check field contents |
+| 4 | the guest checkout door of the server stores no answers; the web app does not use it |
+| 3 | fixed in PR 81: chosen photos were dropped; a failed load of the questions led to a refused order |
 | 1 | fixed in PR 65: any signed-in user with an id could read and change a service request |
 | 2 | no shared inbox: business Messages shows offers and orders only; customer message list reads old requests |
 | 2 | fixed in PR 69 and 74: mobile called chat routes that did not exist, and showed invented chats and reviews |
 | 3 | admin "mute" of a chat user is saved but never used |
 | 3 | panel Stripe keys are stored as plain text and payments do not read them |
 | 3 | fixed in PR 71: support and finance could refund, verify, and change public pages |
-| 4 | many routes return the raw error text |
+| 4 | fixed in PR 82: server errors carried the raw text |
 | 2 | fixed in PR 66: no screen for business details and opening hours |
-| 2 | the sign-up wizard saves opening hours to another place than the one bookings read |
+| 2 | fixed in PR 84: the sign-up wizard saved opening hours where bookings do not read them |
 | 3 | opening hours cannot run past midnight; a new address does not move the map point |
 
 Publishing a story and the Stories tab are on the web (PR 67); mobile is still open. The path from a new customer to an approved business with a price was walked in the browser and works, except that the email check needs an email service.

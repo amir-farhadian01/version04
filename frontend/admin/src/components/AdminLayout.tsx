@@ -17,7 +17,7 @@ import {
   ShieldAlert,
   Newspaper,
   MessageSquareText, Compass,
-  BarChart3,
+  BarChart3, ListChecks,
 } from 'lucide-react'
 import { cn } from '../lib/cn'
 import { motion, AnimatePresence } from 'motion/react'
@@ -30,6 +30,7 @@ const SIDEBAR_LINKS = [
   { label: 'KYC', icon: ShieldCheck, path: '/admin/kyc' },
   { label: 'Requests to connect', icon: MessageSquareText, path: '/admin/requests', managersOnly: true },
   { label: 'Explorer posts', icon: Compass, path: '/admin/explore', managersOnly: true },
+  { label: 'Order questions', icon: ListChecks, path: '/admin/service-forms', managersOnly: true },
   { label: 'Orders', icon: ShoppingCart, path: '/admin/orders' },
   { label: 'Contracts', icon: FileText, path: '/admin/contracts' },
   { label: 'Payments', icon: CreditCard, path: '/admin/payments' },

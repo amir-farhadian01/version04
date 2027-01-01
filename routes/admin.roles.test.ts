@@ -8,7 +8,14 @@ const user = vi.hoisted(() => ({ row: null as object | null }));
 vi.mock('../lib/db.js', () => {
   const call = () => Promise.resolve(null);
   const model = (name: string | symbol) => new Proxy({}, { get: (_t, method) => (name === 'user' && method === 'findUnique' ? () => Promise.resolve(user.row) : call) });
-  return { default: new Proxy({}, { get: (_t, key) => (key === 'then' ? undefined : key === '$transaction' ? call : model(key)) }) };
+  const db: object = new Proxy({}, {
+    get: (_t, key) => {
+      if (key === 'then') return undefined;
+      if (key === '$transaction') return (work: unknown) => (typeof work === 'function' ? work(db) : call());
+      return key === '$queryRaw' ? call : model(key);
+    },
+  });
+  return { default: db };
 });
 vi.mock('../lib/auth.middleware.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/auth.middleware.js')>();
@@ -80,6 +87,7 @@ describe('support and finance look, owner and platform admin decide', () => {
   });
 
   it.each([
+    ['post', '/forms/admin/x/form-template'],
     ['post', '/forms/admin/x/form-template/generate'],
     ['post', '/forms/admin/x/form-template/y/publish'],
     ['put', '/forms/admin/x/form-template/y'],

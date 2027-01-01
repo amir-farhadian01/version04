@@ -5,8 +5,8 @@ Under 30 lines. Replace old lines instead of adding. History belongs in `decisio
 Updated: 2027-01-01
 
 **Newest code:** branch `task/34-today-near-me` (not in `main`), repo `amir-farhadian01/version5`.
-**Task 39 (three panels, Amir 2027-01-01):** PR 62 to 74 are merged into task 34 with Amir's yes (not `main`, nothing deployed). PR 75 to 78 are merged too, with Amir's yes (crash fix and booking test, browser tests, faster home page, admin buttons). Draft PR 79 (hide the admin form builder) waits for a yes. Open: published forms never reach the customer order form. See `docs/product/app-check.md`. Direct messages: proposal only.
-**Task 47 (UI/UX, Amir 2027-01-01):** draft PR from `claud/project-thread-pdbavj`, waits for a yes. Booking screens: a second draft PR stacked on PR 81 (branch `claud/project-thread-pdbavj-booking`).
+**Task 39 (three panels, Amir 2027-01-01):** PR 62 to 82 and 84 are merged into task 34 with Amir's yes (not `main`, nothing deployed). Open problems: `docs/product/app-check.md`. Direct messages: proposal only.
+**Task 47 (UI/UX, Amir 2027-01-01):** PR 83 (home, bottom bar, business Today) and 85 (booking times, saved address) are merged into task 34 with Amir's yes.
 **Where we work:** in the cloud since 2026-12-27, so the laptop can be off. The laptop copy is `/home/amir/version05`, sample data only.
 **Done and in `main` (2026-12-27, PR 48 to 58, with Amir's yes):** tasks 1 to 17, 19 to 27, 31 and 32 of `docs/PLAN.md`, except what task 15 still lists: a booking from request to finish on web and mobile, the blue look on the customer pages, accounts and several devices, access rules, and a business that signs itself up, is found, is told of a request and finishes a booking.
 **Now:** the first version for Richmond Hill, web only, sample businesses, no payment in the app. Tasks 34 (home page "today near you" in seven languages), 35 (write the job you need, an admin connects it), 36 (Explorer full on day one) and 37 (the simple business panel, with a new table that Amir allowed) are on branch `task/34-today-near-me`, not merged. The laptop runs 24ecd38 since 2026-12-27.

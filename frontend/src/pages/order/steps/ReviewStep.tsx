@@ -57,7 +57,7 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
       // Photos must map onto the effective questionnaire's photo fields:
       // - 1 photo field  → fieldId may be omitted (backend assigns it)
       // - ≥2 photo fields → explicit fieldId required on every photo
-      // - 0 photo fields (or unusable schema) → photos are not submittable
+      // - 0 photo fields (or unusable schema) → photos go with the order as they are
       let photos = extractPhotos(draft);
       const submitCatalogId = draft.serviceCatalogId ?? draft.serviceId;
       if (submitCatalogId) {
@@ -69,9 +69,7 @@ export default function ReviewStep({ draft, onUpdate, onBack }: ReviewStepProps)
           photos = applyPhotoFieldMapping(photos, resolvePhotoFieldId(schemaRes.data?.schema?.fields))
             .map((photo) => ({ ...photo, ...earlier.get(photo.url) }));
         } catch {
-          // Unusable questionnaire (e.g. server-side fallback) has no photo
-          // fields — drop photos rather than failing the whole submit.
-          photos = [];
+          // The server decides; the photos are sent as they are.
         }
       }
 
