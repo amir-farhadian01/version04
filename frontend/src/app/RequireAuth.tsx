@@ -27,6 +27,7 @@ function RequireBusiness({ children }: { children: ReactNode }) {
   const businesses = useMyWorkspaces()
   // A remembered empty list can be old (the person was just invited): wait for the fresh one.
   if (businesses.isLoading || (businesses.isFetching && !businesses.data?.length)) return null
-  if (businesses.isError) return <button type="button" onClick={() => void businesses.refetch()} className="m-6 min-h-11 font-bold text-nh-primary">Try again</button>
+  // A later reload that fails keeps the list that is already there, and the page with what was typed.
+  if (businesses.isError && !businesses.data?.length) return <button type="button" onClick={() => void businesses.refetch()} className="m-6 min-h-11 font-bold text-nh-primary">Try again</button>
   return businesses.data?.length ? <>{children}</> : <Navigate to="/" replace />
 }
