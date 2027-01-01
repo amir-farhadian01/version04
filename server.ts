@@ -47,6 +47,7 @@ import kycDocumentsRoutes from "./routes/kycDocuments.js";
 import uploadRoutes from "./routes/upload.js";
 import mediaRoutes from "./routes/media.js";
 import serviceCatalogRoutes from "./routes/serviceCatalog.js";
+import { hideServerErrors, lastError } from "./lib/hideServerErrors.js";
 import adminServiceDefinitionsRoutes from "./routes/adminServiceDefinitions.js";
 import adminCategoriesTreeRoutes from "./routes/adminCategoriesTree.js";
 import ordersRoutes from "./routes/orders.js";
@@ -219,6 +220,7 @@ function createWebApp(opts?: { adminOnly?: boolean }): Express {
   // visitors would share one request limit. Off by default: a direct visitor could invent an address.
   if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
   if (!isProd) app.use(morgan("dev"));
+  app.use(hideServerErrors);
   app.use(cookieParser());
   // Stripe signatures cover the exact request bytes, so this route must be
   // mounted before the global JSON parser. It belongs only on the main API.
@@ -458,6 +460,9 @@ async function startServer() {
     adminApp.use(express.static(adminDistPath));
     adminApp.get("*", adminSpaFallback);
   }
+
+  mainApp.use(lastError);
+  adminApp.use(lastError);
 
   const mainServer = http.createServer(mainApp);
   const adminServer = http.createServer(adminApp);
