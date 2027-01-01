@@ -44,6 +44,6 @@ test('a customer books a package from the business page and the business can see
   const order = await seen.json()
   expect(order.description).toBe(description)
   expect(order.status).toBe('contracted')
-  // The browser and this test run on one machine, so both read the time in the same zone.
-  expect(new Date(order.scheduledAt).getTime()).toBe(new Date(`${day}T${time}`).getTime())
+  // Times are entered and stored as Richmond Hill time, whatever zone the machine is in.
+  expect(new Date(order.scheduledAt).toLocaleString('sv-SE', { timeZone: 'America/Toronto' })).toBe(`${day} ${time}:00`)
 })
