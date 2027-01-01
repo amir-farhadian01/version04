@@ -119,7 +119,7 @@ export function AppShell() {
             {/* ── Header ── */}
             <div className={`sticky top-0 z-50 shrink-0 ${isHomeActive ? 'bg-nh-primary' : 'border-b border-nh-border bg-nh-bg'}`}>
               <div className="flex min-h-[60px] items-center justify-between px-5 py-2">
-                <Link to="/" className={`text-lg font-extrabold no-underline ${isHomeActive ? 'text-white' : 'text-nh-text'}`}>Neighborly</Link>
+                <Link to="/" className={`inline-flex min-h-11 items-center text-lg font-extrabold no-underline ${isHomeActive ? 'text-white' : 'text-nh-text'}`}>Neighborly</Link>
                 <div className="flex items-center gap-2">
                 <LanguagePicker onColor={isHomeActive} />
                 {user ? (
@@ -128,7 +128,7 @@ export function AppShell() {
                     <AccountAvatarBadge user={user} size="sm" />
                   </>
                 ) : (
-                  <Link to={signInPath(location)} className={`rounded-nh-btn px-4 py-2.5 text-sm font-bold text-white no-underline ${isHomeActive ? 'bg-nh-ink' : 'bg-nh-primary'}`}>{t('nav.signIn')}</Link>
+                  <Link to={signInPath(location)} className={`inline-flex min-h-11 items-center rounded-nh-btn px-4 text-sm font-bold text-white no-underline ${isHomeActive ? 'bg-nh-ink' : 'bg-nh-primary'}`}>{t('nav.signIn')}</Link>
                 )}
                 </div>
               </div>

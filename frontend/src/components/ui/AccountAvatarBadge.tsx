@@ -35,7 +35,7 @@ export function AccountAvatarBadge({ user, className, size = 'md' }: AccountAvat
       title={label}
       aria-label={t('nav.account', { name: label })}
       className={cn(
-        'shrink-0 rounded-full border border-nh-border-elevated bg-nh-surface no-underline',
+        'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-nh-border-elevated bg-nh-surface no-underline',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nh-text',
         className
       )}

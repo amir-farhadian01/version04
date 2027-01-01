@@ -66,7 +66,7 @@ export default function Register() {
     <AuthShell
       title={t('auth.registerTitle')}
       subtitle={t('auth.registerNote')}
-      footer={<Say text="auth.haveAccount" link={<Link to={authPagePath('login', next)} className="font-semibold text-nh-primary hover:underline">{t('nav.signIn')}</Link>} />}
+      footer={<Say text="auth.haveAccount" link={<Link to={authPagePath('login', next)} className="inline-flex min-h-11 items-center font-semibold text-nh-primary hover:underline">{t('nav.signIn')}</Link>} />}
     >
       <SocialSignIn mode="signup" onSignedIn={goOn} onError={setError} />
       <form onSubmit={submit} noValidate>

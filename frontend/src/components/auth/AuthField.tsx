@@ -74,7 +74,7 @@ export function PasswordField({ showStrength = false, ...props }: Omit<AuthField
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="-me-1 grid h-9 w-9 place-items-center rounded-lg text-nh-text-muted transition-colors hover:bg-nh-surface-elevated hover:text-nh-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-nh-primary"
+          className="-me-2 grid h-11 w-11 place-items-center rounded-lg text-nh-text-muted transition-colors hover:bg-nh-surface-elevated hover:text-nh-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-nh-primary"
           aria-label={t(visible ? 'auth.hide' : 'auth.show')}
           aria-pressed={visible}
         >

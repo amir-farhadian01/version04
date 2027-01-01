@@ -17,7 +17,7 @@ export default function EventRow({ event, timeOnly = false, picture = false }: {
       <div className="min-w-0 flex-1">
         {/* Titles and places stay in the words of the organizer. */}
         {event.url
-          ? <a href={event.url} target="_blank" rel="noopener noreferrer" lang="en" className="text-lg font-bold leading-snug text-nh-text hover:text-nh-primary"><bdi>{event.title}</bdi></a>
+          ? <a href={event.url} target="_blank" rel="noopener noreferrer" lang="en" className="block py-2.5 text-lg font-bold leading-snug text-nh-text hover:text-nh-primary"><bdi>{event.title}</bdi></a>
           : <bdi lang="en" className="text-lg font-bold leading-snug text-nh-text">{event.title}</bdi>}
         {/* Each part on its own, or right-to-left text swaps the time and the distance. */}
         <span className="mt-0.5 block text-base text-nh-text-secondary first-letter:uppercase">{parts.map((part, index) => <span key={index}>{index > 0 && ' · '}<bdi>{part}</bdi></span>)}</span>
