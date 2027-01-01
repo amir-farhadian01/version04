@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
+import { storiesVisibleTo } from '../lib/storyVisibility.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { moderateMessage } from '../lib/chatModeration.js';
 import { publish } from '../lib/bus.js';
@@ -374,6 +375,8 @@ router.get('/social/stories', authenticate, async (req: AuthRequest, res: Respon
         authorId: { in: memberIds },
         archivedAt: null,
         ...(includeExpired ? {} : { expiresAt: { gt: now } }),
+        // A colleague's story for followers stays theirs, also for a manager of the business.
+        ...storiesVisibleTo(req.user!.userId),
       },
       include: {
         author: { select: { id: true, displayName: true, avatarUrl: true } },

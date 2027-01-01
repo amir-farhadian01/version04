@@ -1,5 +1,6 @@
 import { type RefObject, useState, useEffect, useCallback, useRef } from 'react'
 import api from '../../lib/api'
+import { useAuthStore } from '../../store/authStore'
 import { Dialog } from '../ui/dialog/Dialog'
 import type { StoryItem, StoryAuthor } from '../../services/socialFeedApi'
 
@@ -28,7 +29,8 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose, trigge
 
   useEffect(() => {
     if (!currentStory || currentStory.viewed) return
-    // The shared client adds the sign-in of this person.
+    // A guest has no views to keep, and the refused call would send them to the sign-in page.
+    if (!useAuthStore.getState().token) return
     api.post(`/stories/${currentStory.id}/view`).catch(() => {})
   }, [currentStory])
 

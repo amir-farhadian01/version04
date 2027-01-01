@@ -1,25 +1,14 @@
 import { Router, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import prisma from '../lib/db.js';
+import { storiesVisibleTo } from '../lib/storyVisibility.js';
 import { authenticate, optionalAuthenticate, AuthRequest } from '../lib/auth.middleware.js';
 
 const router = Router();
 
-/** A story for followers is for its author and the people who follow them; everybody sees a public one. */
-function visibleTo(userId: string | undefined): Prisma.StoryWhereInput {
-  if (!userId) return { visibility: 'PUBLIC' };
-  return {
-    OR: [
-      { visibility: 'PUBLIC' },
-      { authorId: userId },
-      { author: { followers: { some: { followerId: userId } } } },
-    ],
-  };
-}
-
 /** A story that has ended, was removed, or is not meant for this person answers as if it did not exist. */
 const openStory = (id: string, userId: string | undefined) =>
-  ({ id, archivedAt: null, expiresAt: { gt: new Date() }, ...visibleTo(userId) }) satisfies Prisma.StoryWhereInput;
+  ({ id, archivedAt: null, expiresAt: { gt: new Date() }, ...storiesVisibleTo(userId) }) satisfies Prisma.StoryWhereInput;
 
 // POST /api/stories — create a story (24h expiry auto-set)
 router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
@@ -63,7 +52,7 @@ router.get('/active', optionalAuthenticate, async (req: AuthRequest, res: Respon
     const where: Prisma.StoryWhereInput = {
       expiresAt: { gt: new Date() },
       archivedAt: null,
-      ...visibleTo(userId),
+      ...storiesVisibleTo(userId),
     };
 
     const stories = await prisma.story.findMany({
@@ -105,7 +94,7 @@ router.get('/user/:userId', optionalAuthenticate, async (req: AuthRequest, res: 
         authorId: req.params.userId,
         expiresAt: { gt: new Date() },
         archivedAt: null,
-        ...visibleTo(req.user?.userId),
+        ...storiesVisibleTo(req.user?.userId),
       },
       include: {
         author: { select: { id: true, displayName: true, avatarUrl: true } },
