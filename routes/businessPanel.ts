@@ -5,6 +5,7 @@ import {
   addAppointment, addOwnCustomer, appointmentSchema, calendarRangeSchema, changeOwnCustomer, ownCustomerSchema, panelCalendar, panelCustomers,
   panelHome, panelPrices, PanelRefusedError, removeAppointment, removeOwnCustomer, type Viewer,
 } from '../lib/businessPanel.js';
+import { businessDetails, saveWeek, weekSchema } from '../lib/businessDetails.js';
 import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
 
 /** /api/workspace/:workspaceId/panel: for the owner and the business-side members only. */
@@ -40,6 +41,12 @@ const answer = (work: Answer, status = 200) => async (req: AuthRequest, res: Res
 const base = '/:workspaceId/panel';
 router.get(base, authenticate, answer((workspaceId, _req, viewer) => panelHome(workspaceId, viewer)));
 router.get(`${base}/prices`, authenticate, answer((workspaceId) => panelPrices(workspaceId)));
+
+router.get(`${base}/details`, authenticate, answer((workspaceId) => businessDetails(workspaceId)));
+router.put(`${base}/hours`, authenticate, answer((workspaceId, req, viewer) => {
+  if (!viewer.manages) throw new WorkspaceAccessError(403, 'Only an owner or admin changes the opening hours');
+  return saveWeek(workspaceId, read(weekSchema, req.body));
+}));
 
 router.get(`${base}/customers`, authenticate, answer((workspaceId, req, viewer) =>
   panelCustomers(workspaceId, typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '', viewer.manages)));

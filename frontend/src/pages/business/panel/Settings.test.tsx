@@ -22,7 +22,7 @@ const links = () => screen.getAllByRole('link').map((link) => link.getAttribute(
 it('leads the owner to every setting that exists', async () => {
   open({ isOwner: true, role: 'owner' })
   await screen.findByRole('link', { name: 'Documents' })
-  expect(links()).toEqual(['/business/w1', '/business/w1/prices', '/business/w1/staff', '/profile/kyc', '/biz/w1'])
+  expect(links()).toEqual(['/business/w1', '/business/w1/prices', '/business/w1/details', '/business/w1/staff', '/profile/kyc', '/biz/w1'])
 })
 
 it('shows an employee only the doors that open for them', async () => {
@@ -34,7 +34,7 @@ it('shows an employee only the doors that open for them', async () => {
 it('gives an admin the staff door but not the documents', async () => {
   open({ isOwner: false, role: 'admin' })
   await screen.findByRole('link', { name: 'Prices and your share' })
-  expect(links()).toEqual(['/business/w1', '/business/w1/prices', '/business/w1/staff', '/biz/w1'])
+  expect(links()).toEqual(['/business/w1', '/business/w1/prices', '/business/w1/details', '/business/w1/staff', '/biz/w1'])
 })
 
 it('shows a client of a business only its public page', async () => {

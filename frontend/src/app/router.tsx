@@ -36,6 +36,7 @@ const PanelHome = lazy(() => import('../pages/business/panel/Home'))
 const PanelCustomers = lazy(() => import('../pages/business/panel/Customers'))
 const PanelCalendar = lazy(() => import('../pages/business/panel/Calendar'))
 const PanelInvoices = lazy(() => import('../pages/business/panel/Invoices'))
+const PanelDetails = lazy(() => import('../pages/business/panel/Details'))
 const PanelPrices = lazy(() => import('../pages/business/panel/Prices'))
 const PanelSettings = lazy(() => import('../pages/business/panel/Settings'))
 const NewInvoice = lazy(() => import('../pages/business/panel/NewInvoice'))
@@ -170,6 +171,7 @@ export const router = createBrowserRouter([
       { path: 'invoices', element: <PanelInvoices /> },
       { path: 'invoices/new', element: <NewInvoice /> },
       { path: 'prices', element: <PanelPrices /> },
+      { path: 'details', element: <PanelDetails /> },
       { path: 'settings', element: <PanelSettings /> },
       { path: 'full', element: <BusinessDashboard /> },
       { path: 'full/calendar', element: <CalendarManager /> },

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, CircleDollarSign, Eye, FileCheck, UserCog, type LucideIcon } from 'lucide-react'
+import { ChevronRight, CircleDollarSign, Clock, Eye, FileCheck, UserCog, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useLanguage, type WordKey } from '../../../i18n'
 import api from '../../../lib/api'
@@ -21,6 +21,7 @@ export default function PanelSettings() {
   const documents = owner && mine.data?.find(({ isOwner }) => isOwner)?.id === business
   const doors: { to: string; label: WordKey; Icon: LucideIcon }[] = [
     ...(team ? [{ to: `/business/${business}/prices`, label: 'biz.prices' as const, Icon: CircleDollarSign }] : []),
+    ...(manager ? [{ to: `/business/${business}/details`, label: 'biz.details' as const, Icon: Clock }] : []),
     ...(manager ? [{ to: `/business/${business}/staff`, label: 'biz.staff' as const, Icon: UserCog }] : []),
     ...(documents ? [{ to: '/profile/kyc', label: 'biz.documents' as const, Icon: FileCheck }] : []),
     { to: `/biz/${business}`, label: 'biz.publicPage', Icon: Eye },
