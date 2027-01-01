@@ -13,6 +13,8 @@ import { userHasActiveInboxAttemptForOrder } from '../lib/orderNegotiationAccess
 const router = Router({ mergeParams: true });
 
 const MESSAGE_LIMIT_MAX = 100;
+const MESSAGE_TEXT_MAX = 4000;
+const PREVIEW_MAX = 160;
 const OPEN_CHAT_STATUSES = new Set<OrderStatus>([
   OrderStatus.matching,
   OrderStatus.matched,
@@ -104,8 +106,20 @@ function threadFor(roleKind: RoleKind, order: ChatOrder, thread: OrderChatThread
 /** The link of the notice that marks a chat as unread; it also opens the chat. */
 const chatLink = (orderId: string) => `/orders/${orderId}?tab=chat`;
 
-const markRead = (userId: string, orderId: string) =>
-  prisma.notification.updateMany({ where: { userId, type: 'message', link: chatLink(orderId), read: false }, data: { read: true } });
+/** `upTo`: when the messages were read. One that arrived after it stays unread. */
+async function markRead(userId: string, orderId: string, threadId: string, upTo: Date) {
+  const where = { userId, type: 'message', link: chatLink(orderId) };
+  const { count } = await prisma.notification.updateMany({ where: { ...where, read: false }, data: { read: true } });
+  if (!count) return;
+  const late = await prisma.orderChatMessage.findFirst({
+    where: { threadId, senderId: { not: userId }, createdAt: { gt: upTo } },
+    orderBy: { createdAt: 'asc' },
+    select: { createdAt: true },
+  });
+  if (!late) return;
+  const newest = await prisma.notification.findFirst({ where, orderBy: { createdAt: 'desc' }, select: { id: true } });
+  if (newest) await prisma.notification.update({ where: { id: newest.id }, data: { read: false, createdAt: late.createdAt } });
+}
 
 /** One unread notice per person and order, dated with the first message that was not read. */
 async function noticeNewMessage(
@@ -163,19 +177,21 @@ export async function listInbox(userId: string, workspaceId?: string): Promise<I
       id: true,
     },
   });
+  const notices = await prisma.notification.findMany({
+    where: { userId, type: 'message', read: false, link: { in: threads.map(({ order }) => chatLink(order.id)) } },
+    select: { link: true, createdAt: true },
+  });
+  const unreadSince = new Map(notices.map((notice) => [notice.link, notice.createdAt]));
   const roleKind: RoleKind = workspaceId ? 'provider' : 'customer';
   const items: InboxItem[] = [];
   for (const { id: threadId, order } of threads) {
     const seen = workspaceId ? await messagesOpenToBusiness(order.id, [workspaceId]) : {};
     const last = await prisma.orderChatMessage.findFirst({ where: { threadId, ...seen }, orderBy: { createdAt: 'desc' } });
     if (!last) continue;
-    const notice = await prisma.notification.findFirst({
-      where: { userId, type: 'message', link: chatLink(order.id), read: false },
-      select: { createdAt: true },
-    });
-    const unread = notice
+    const since = unreadSince.get(chatLink(order.id));
+    const unread = since
       ? await prisma.orderChatMessage.count({
-          where: { AND: [{ threadId, senderId: { not: userId }, createdAt: { gte: notice.createdAt } }, seen] },
+          where: { AND: [{ threadId, senderId: { not: userId }, createdAt: { gte: since } }, seen] },
         })
       : 0;
     items.push({
@@ -184,7 +200,7 @@ export async function listInbox(userId: string, workspaceId?: string): Promise<I
         ? (hidesContact(roleKind, order) ? null : order.customer?.displayName ?? null)
         : order.matchedWorkspace?.name ?? null,
       service: order.serviceCatalog?.name ?? '',
-      lastMessage: messageFor(roleKind, order, last).displayText,
+      lastMessage: messageFor(roleKind, order, last).displayText.slice(0, PREVIEW_MAX),
       time: last.createdAt.toISOString(),
       unread,
     });
@@ -282,12 +298,13 @@ router.get('/thread', async (req: AuthRequest, res: Response) => {
     const result = await ensureThread(orderId, req);
     if ('error' in result) return res.status(result.error.status).json(result.error.body);
 
+    const readAt = new Date();
     const messages = await prisma.orderChatMessage.findMany({
       where: { threadId: result.thread.id, ...result.seen },
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    await markRead(req.user!.userId, orderId);
+    await markRead(req.user!.userId, orderId, result.thread.id, readAt);
     return res.json({
       thread: threadFor(result.roleKind, result.order, result.thread),
       messages: messages.reverse().map((message) => messageFor(result.roleKind, result.order, message)),
@@ -316,6 +333,7 @@ router.get('/messages', async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ error: 'Invalid cursor' });
     }
 
+    const readAt = new Date();
     const rows = await prisma.orderChatMessage.findMany({
       where: {
         threadId: result.thread.id,
@@ -325,7 +343,7 @@ router.get('/messages', async (req: AuthRequest, res: Response) => {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
-    if (!cursorRow) await markRead(req.user!.userId, orderId);
+    if (!cursorRow) await markRead(req.user!.userId, orderId, result.thread.id, readAt);
     const nextCursor = rows.length === limit ? rows[rows.length - 1]?.id ?? null : null;
     return res.json({ items: rows.reverse().map((message) => messageFor(result.roleKind, result.order, message)), nextCursor });
   } catch (err: unknown) {
@@ -355,6 +373,7 @@ router.post('/messages', async (req: AuthRequest, res: Response) => {
     }
     const text = parseText(req.body);
     if (!text) return res.status(400).json({ error: 'text is required' });
+    if (text.length > MESSAGE_TEXT_MAX) return res.status(400).json({ error: `A message can have ${MESSAGE_TEXT_MAX} characters at most` });
     if (result.thread.isClosed) {
       return res.status(400).json({ error: 'This chat thread is closed' });
     }
