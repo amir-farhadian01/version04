@@ -1114,7 +1114,7 @@ export default function AdminKyc() {
                   <button
                     key={star}
                     onClick={() => setTsAvgRating(star)}
-                    className={`h-8 w-8 rounded-lg text-sm transition-colors ${
+                    className={`h-11 w-11 rounded-lg text-sm transition-colors ${
                       star <= Math.round(tsAvgRating)
                         ? 'bg-nh-admin-warning-bg text-nh-admin-warning'
                         : 'bg-nh-admin-border text-nh-admin-text-muted'
