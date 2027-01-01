@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../services/api_service.dart';
+import '../../widgets/load_failed.dart';
 
 /// Public business profile page showing trust badges, services, and reviews.
 class BusinessPageScreen extends StatefulWidget {
@@ -57,16 +58,16 @@ class _BusinessPageScreenState extends State<BusinessPageScreen>
         'license': trust['licenseNumber'],
       };
     } catch (_) {
-      _profile = _mockProfile();
+      _profile = null;
     }
-    setState(() => _loading = false);
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _loadServices() async {
     try {
       _services = await _api.getBusinessServices(widget.businessId);
     } catch (_) {
-      _services = _mockServices();
+      _services = [];
     }
     if (mounted) setState(() {});
   }
@@ -75,35 +76,10 @@ class _BusinessPageScreenState extends State<BusinessPageScreen>
     try {
       _reviews = await _api.getBusinessReviews(widget.businessId);
     } catch (_) {
-      _reviews = _mockReviews();
+      _reviews = [];
     }
     if (mounted) setState(() {});
   }
-
-  Map<String, dynamic> _mockProfile() => {
-        'name': 'AutoFix Vaughan',
-        'username': '@autofix_vaughan',
-        'category': 'Auto Repair & Service',
-        'rating': 4.9,
-        'reviewCount': 184,
-        'yearsActive': 12,
-        'location': 'Vaughan, ON',
-        'verified': true,
-        'insured': true,
-        'warranty': true,
-        'license': 'ON-7823-AUTO',
-      };
-
-  List<Map<String, dynamic>> _mockServices() => [
-        {'name': 'Standard Oil Change', 'price': 6900, 'tag': 'Best Seller', 'desc': 'Oil + filter + 21-point check'},
-        {'name': 'Full Vehicle Service', 'price': 14900, 'tag': 'Recommended', 'desc': 'Brake, fluid, tire rotation'},
-        {'name': 'Winter Prep Package', 'price': 19900, 'tag': 'Seasonal', 'desc': 'Tires, battery, antifreeze'},
-      ];
-
-  List<Map<String, dynamic>> _mockReviews() => [
-        {'userName': 'Sarah J.', 'rating': 5, 'text': 'Great service, fast and professional!', 'time': '2 weeks ago'},
-        {'userName': 'Mike L.', 'rating': 4, 'text': 'Good work, fair pricing.', 'time': '1 month ago'},
-      ];
 
   @override
   Widget build(BuildContext context) {
@@ -132,6 +108,13 @@ class _BusinessPageScreenState extends State<BusinessPageScreen>
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
+              : _profile == null
+              ? LoadFailed(onRetry: () {
+                  setState(() => _loading = true);
+                  _loadProfile();
+                  _loadServices();
+                  _loadReviews();
+                })
               : SingleChildScrollView(
                   child: Column(children: [
                     _buildCoverAndLogo(),
