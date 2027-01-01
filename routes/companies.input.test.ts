@@ -23,6 +23,8 @@ vi.mock('../lib/auth.middleware.js', () => ({
   },
 }));
 vi.mock('../lib/locationCache.js', () => ({ setWorkspaceLocation: setLocation }));
+const findPlace = vi.hoisted(() => vi.fn());
+vi.mock('../lib/orderPlace.js', () => ({ findOrderPlace: findPlace }));
 
 import companiesRouter from './companies.js';
 
@@ -38,6 +40,25 @@ describe('what the owner may save about a business', () => {
     db.company.findUnique.mockResolvedValue({ id: 'ws-1', ownerId: 'owner-1' });
     db.company.update.mockResolvedValue({ id: 'ws-1' });
     db.company.create.mockResolvedValue({ id: 'ws-1' });
+  });
+
+  it('moves the map point with a new address, and keeps it when the address is not known', async () => {
+    findPlace.mockResolvedValueOnce({ lat: 43.9, lng: -79.4 });
+    await save({ address: '2 Main St, Richmond Hill, ON' }).expect(200);
+    expect(saved()).toEqual({ address: '2 Main St, Richmond Hill, ON', location: { lat: 43.9, lng: -79.4 } });
+    expect(setLocation).toHaveBeenCalledWith('ws-1', 43.9, -79.4);
+
+    db.company.update.mockClear();
+    findPlace.mockResolvedValueOnce('not_found');
+    await save({ address: 'somewhere' }).expect(200);
+    expect(saved()).toEqual({ address: 'somewhere' });
+  });
+
+  it('does not search again for the same address, or when the point is given', async () => {
+    db.company.findUnique.mockResolvedValue({ id: 'ws-1', ownerId: 'owner-1', address: '1 Main St' });
+    await save({ address: '1 Main St', about: 'x' }).expect(200);
+    await save({ address: '3 Main St', location: { lat: 1, lng: 2 } }).expect(200);
+    expect(findPlace).not.toHaveBeenCalled();
   });
 
   it('saves the fields of the business and leaves out every other one', async () => {

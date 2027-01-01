@@ -4,6 +4,7 @@ import prisma from '../lib/db.js';
 import { authenticate, optionalAuthenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { parseCompanyInput, toCompanyData } from '../lib/companyInput.js';
 import { setWorkspaceLocation } from '../lib/locationCache.js';
+import { findOrderPlace } from '../lib/orderPlace.js';
 import {
   hasContractedOrderWithWorkspace,
   isAdminRole,
@@ -111,6 +112,16 @@ router.get('/by-slug/:slug', optionalAuthenticate, async (req: AuthRequest, res:
 });
 
 // POST /api/companies
+/**
+ * The map point of a written address, as good as its postal code or city: the street is not sent
+ * out. Nothing when the place search does not know it, so an earlier point is not lost to that.
+ */
+async function pointOf(address: string | null | undefined) {
+  if (!address) return undefined;
+  const place = await findOrderPlace(address);
+  return typeof place === 'string' ? undefined : place;
+}
+
 router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
   const input = parseCompanyInput(req.body);
   if ('error' in input) return res.status(400).json(input);
@@ -121,9 +132,11 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
     const existing = await prisma.company.findUnique({ where: { ownerId: req.user!.userId } });
     if (existing) return res.status(409).json({ error: 'Already have a company' });
 
+    const location = input.data.location ?? await pointOf(input.data.address);
     const company = await prisma.company.create({
-      data: { ...toCompanyData(input.data), name, ownerId: req.user!.userId },
+      data: { ...toCompanyData({ ...input.data, location }), name, ownerId: req.user!.userId },
     });
+    if (location) await setWorkspaceLocation(company.id, location.lat, location.lng);
 
     // Update user companyId
     await prisma.user.update({ where: { id: req.user!.userId }, data: { companyId: company.id } });
@@ -153,10 +166,14 @@ router.put('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     if (reviewed) {
       return res.status(409).json({ error: 'Your business is verified or under review with this name. Contact us to change it.', code: 'VERIFIED_NAME' });
     }
-    const updated = await prisma.company.update({ where: { id: req.params.id }, data: toCompanyData(input.data) });
+    // A new address moves the point on the map, unless the point came with it.
+    const { address } = input.data;
+    const location = input.data.location !== undefined || address === company.address
+      ? input.data.location
+      : await pointOf(address);
+    const updated = await prisma.company.update({ where: { id: req.params.id }, data: toCompanyData({ ...input.data, location }) });
 
     // If location was updated, sync to Redis cache and GEO index
-    const { location } = input.data;
     if (location) await setWorkspaceLocation(req.params.id, location.lat, location.lng);
 
     res.json(updated);
