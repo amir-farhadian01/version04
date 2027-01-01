@@ -31,10 +31,20 @@ test.describe('Layout', () => {
     await expect(page.locator('input[autocomplete="username"]')).toBeVisible()
   })
 
-  test('body and headings use Plus Jakarta Sans', async ({ page }) => {
+  test('body uses Plus Jakarta Sans', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('body')).toHaveCSS('font-family', /Plus Jakarta Sans/)
+  })
+
+  test('headings use the same font', async ({ page }) => {
+    await page.goto('/')
     await expect(heading(page)).toHaveCSS('font-family', /Plus Jakarta Sans/)
+  })
+
+  test('sign-in follows a dark device', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto('/auth/login')
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(12, 18, 38)')
   })
 })
 
@@ -47,6 +57,13 @@ test.describe('Mobile Viewport (375px)', () => {
       expect(await sideways(page)).toBeLessThanOrEqual(0)
     })
   }
+
+  test('the home page scrolls to its last link', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'networkidle' })
+    const last = page.getByRole('link', { name: 'Privacy' })
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeInViewport()
+  })
 })
 
 test.describe('Console Error Check', () => {
