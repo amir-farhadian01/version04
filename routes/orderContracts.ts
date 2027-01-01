@@ -22,6 +22,7 @@ import {
   ProviderCapacityExceededError,
 } from '../lib/bookingCapacity.js';
 import { lastMatchEndedAt, scheduleJob } from '../lib/orderJob.js';
+import { messagesOpenToBusiness } from '../lib/orderChatView.js';
 import { notifyBusinessBookingConfirmed, notifyContract, type ContractEventName } from '../lib/orderLifecycleNotifications.js';
 import {
   assertBookingPartyEligible,
@@ -146,6 +147,8 @@ function orderForBusiness(order: OrderForContracts): OrderForContracts {
   const customer = { ...customerForBusiness(order.customer, false), id: order.customer.id, email: '' };
   return { ...hideContactInOrder(order), customerId: order.customerId, customer };
 }
+
+const businessOf = (order: OrderForContracts) => (order.matchedWorkspaceId ? [order.matchedWorkspaceId] : []);
 
 /** The chat as a business may read it and write it into a contract. */
 function chatTextForBusiness(order: OrderForContracts, text: string): string {
@@ -306,6 +309,7 @@ router.get('/context', async (req: AuthRequest, res: Response) => {
       where: { orderId },
       include: {
         messages: {
+          where: role === 'provider' ? await messagesOpenToBusiness(orderId, businessOf(loaded)) : {},
           orderBy: { createdAt: 'desc' },
           take: 20,
           select: { id: true, displayText: true, senderRole: true, createdAt: true },
@@ -416,7 +420,7 @@ router.post('/draft-from-ai', async (req: AuthRequest, res: Response) => {
     const thread = await prisma.orderChatThread.findUnique({
       where: { orderId },
       include: {
-        messages: { orderBy: { createdAt: 'desc' }, take: 50, select: { displayText: true } },
+        messages: { where: await messagesOpenToBusiness(orderId, businessOf(loaded)), orderBy: { createdAt: 'desc' }, take: 50, select: { displayText: true } },
       },
     });
     const chatSummary = (thread?.messages ?? [])
@@ -539,7 +543,7 @@ router.post('/draft', async (req: AuthRequest, res: Response) => {
     const thread = await prisma.orderChatThread.findUnique({
       where: { orderId },
       include: {
-        messages: { orderBy: { createdAt: 'desc' }, take: 50, select: { displayText: true } },
+        messages: { where: await messagesOpenToBusiness(orderId, businessOf(order)), orderBy: { createdAt: 'desc' }, take: 50, select: { displayText: true } },
       },
     });
     const chatSummary = (thread?.messages ?? [])
@@ -679,7 +683,7 @@ router.post('/draft-from-template', async (req: AuthRequest, res: Response) => {
     const thread = await prisma.orderChatThread.findUnique({
       where: { orderId },
       include: {
-        messages: { orderBy: { createdAt: 'desc' }, take: 50, select: { displayText: true } },
+        messages: { where: await messagesOpenToBusiness(orderId, businessOf(loaded)), orderBy: { createdAt: 'desc' }, take: 50, select: { displayText: true } },
       },
     });
     const chatSummary = (thread?.messages ?? [])
