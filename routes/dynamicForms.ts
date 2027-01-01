@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
-import { authenticate, isAdmin } from '../lib/auth.middleware.js';
+import { authenticate, isAdmin, requireRole } from '../lib/auth.middleware.js';
 import { generateFormSchema, type DynamicFieldSpec } from '../lib/aiFormGenerator.js';
 
 const router = Router();
@@ -92,7 +92,7 @@ router.get(
 router.post(
   '/admin/:catalogId/form-template/generate',
   authenticate,
-  isAdmin,
+  requireRole('owner', 'platform_admin'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { catalogId } = req.params as { catalogId: string };
@@ -163,7 +163,7 @@ router.post(
 router.post(
   '/admin/:catalogId/form-template/:templateId/publish',
   authenticate,
-  isAdmin,
+  requireRole('owner', 'platform_admin'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { catalogId, templateId } = req.params as { catalogId: string; templateId: string };
@@ -207,7 +207,7 @@ router.post(
 router.put(
   '/admin/:catalogId/form-template/:templateId',
   authenticate,
-  isAdmin,
+  requireRole('owner', 'platform_admin'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { catalogId, templateId } = req.params as { catalogId: string; templateId: string };

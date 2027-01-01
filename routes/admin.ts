@@ -84,7 +84,7 @@ router.post(
   '/users/bulk',
   (req: AuthRequest, res: Response, next) => {
     const a = (req.body as { action?: string })?.action;
-    if (a === 'delete') return requireRole('owner', 'platform_admin')(req, res, next);
+    if (a === 'delete' || a === 'verify' || a === 'unverify') return requireRole('owner', 'platform_admin')(req, res, next);
     next();
   },
   async (req: AuthRequest, res: Response) => {
@@ -193,6 +193,7 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
 
   // Input validation — reject malformed email and empty displayName.
   if (email === null) return res.status(400).json({ error: 'Invalid email address' });
+  if (isVerified !== undefined && typeof isVerified !== 'boolean') return res.status(400).json({ error: 'isVerified must be true or false' });
   if (email !== undefined) {
     const emailStr = String(email).trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailStr)) {
@@ -204,7 +205,7 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
   }
 
   try {
-    const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, role: true, email: true } });
+    const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, role: true, email: true, isVerified: true, creditLimit: true } });
     if (!target) return res.status(404).json({ error: 'User not found' });
     const actor = req.user!;
     const self = target.id === actor.userId;
@@ -215,6 +216,11 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
       if (self || !isManager(actor.role) || !canManageAccount(actor.role, role)) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
     }
     if (email !== undefined && email !== target.email && !isManager(actor.role)) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
+
+    // Verification and credit are a manager's decision. The form sends them back unchanged.
+    const verifies = isVerified !== undefined && Boolean(isVerified) !== Boolean(target.isVerified);
+    const credits = creditLimit !== undefined && Number(creditLimit || 0) !== Number(target.creditLimit ?? 0);
+    if ((verifies || credits) && !isManager(actor.role)) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
 
     // Check for duplicate email (if email is being changed)
     if (email !== undefined) {
@@ -371,7 +377,7 @@ router.get('/kyc', async (req: AuthRequest, res: Response) => {
 });
 
 // PUT /api/admin/kyc/:id
-router.put('/kyc/:id', async (req: AuthRequest, res: Response) => {
+router.put('/kyc/:id', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   const { status } = req.body;
   try {
     const kyc = await prisma.kYC.update({ where: { id: req.params.id }, data: { status } });
@@ -540,7 +546,7 @@ router.get('/legal-policies', async (req: AuthRequest, res: Response) => {
 });
 
 // POST /api/admin/legal-policies
-router.post('/legal-policies', async (req: AuthRequest, res: Response) => {
+router.post('/legal-policies', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   const { title, content, version } = req.body;
   if (!title || !content) return res.status(400).json({ error: 'Missing fields' });
   try {
@@ -562,7 +568,7 @@ router.get('/pages', async (req: AuthRequest, res: Response) => {
 });
 
 // POST /api/admin/pages
-router.post('/pages', async (req: AuthRequest, res: Response) => {
+router.post('/pages', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   const { title, slug, content, status } = req.body;
   if (!title || !slug || !content) return res.status(400).json({ error: 'Missing fields' });
   try {
@@ -574,7 +580,7 @@ router.post('/pages', async (req: AuthRequest, res: Response) => {
 });
 
 // PUT /api/admin/pages/:id
-router.put('/pages/:id', async (req: AuthRequest, res: Response) => {
+router.put('/pages/:id', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const data = { ...req.body };
     delete data.id;
@@ -586,7 +592,7 @@ router.put('/pages/:id', async (req: AuthRequest, res: Response) => {
 });
 
 // DELETE /api/admin/pages/:id
-router.delete('/pages/:id', async (req: AuthRequest, res: Response) => {
+router.delete('/pages/:id', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     await prisma.page.delete({ where: { id: req.params.id } });
     res.json({ success: true });

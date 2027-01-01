@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { authenticate, isAdmin, AuthRequest } from '../lib/auth.middleware.js';
+import { authenticate, isAdmin, requireRole, AuthRequest } from '../lib/auth.middleware.js';
 import prisma from '../lib/db.js';
 import { PICKS } from '../lib/today/picks.js';
 
@@ -8,6 +8,9 @@ const router = Router();
 
 router.use(authenticate);
 router.use(isAdmin);
+// Every admin role reads these; only the owner and platform admins change them.
+const managers = requireRole('owner', 'platform_admin');
+router.use((req, res, next) => (req.method === 'GET' ? next() : managers(req, res, next)));
 
 // ─── Zod Schemas ───────────────────────────────────────────────────────────
 
