@@ -1,0 +1,116 @@
+/**
+ * The questions an admin writes for a service in the form builder, and how publishing turns
+ * them into the service's questionnaire, which the order wizard shows and the server checks.
+ */
+import { z } from 'zod';
+import {
+  isServiceQuestionnaireV1,
+  type ServiceFieldDef,
+  type ServiceQuestionnaireV1,
+} from './serviceDefinitionTypes.js';
+
+/** Only what the order wizard can show and send back. */
+export const FORM_TYPES = ['text', 'textarea', 'number', 'select', 'boolean', 'date'] as const;
+export type FormType = (typeof FORM_TYPES)[number];
+
+/** The wizard keeps answers next to its own values, so a question cannot take these names. */
+const RESERVED_KEYS = new Set([
+  'categoryid', 'categoryname', 'servicecatalogid', 'serviceid', 'servicename', 'packageid',
+  'packagename', 'businessid', 'businessname', 'description', 'photourls', 'address',
+  'scheduleddate', 'urgency', 'budgetcents', 'orderid', 'rebooking', 'step', 'updatedat',
+  '__proto__', 'constructor', 'prototype',
+]);
+
+const FormField = z.object({
+  key: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,59}$/, 'A question needs a short key of letters, digits and _')
+    .refine((k) => !RESERVED_KEYS.has(k.toLowerCase()), 'This key is used by the order form itself'),
+  label: z.string().trim().min(1, 'Every question needs a text').max(200),
+  type: z.enum(FORM_TYPES),
+  required: z.boolean(),
+  options: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
+});
+
+export const FormSchema = z
+  .array(FormField)
+  .min(1, 'Add at least one question')
+  .max(20)
+  .superRefine((fields, ctx) => {
+    const seen = new Set<string>();
+    for (const field of fields) {
+      if (seen.has(field.key)) ctx.addIssue({ code: 'custom', message: `Two questions have the key ${field.key}` });
+      seen.add(field.key);
+      if (field.type === 'select') {
+        if (!field.options?.length) ctx.addIssue({ code: 'custom', message: `"${field.label}" needs choices` });
+        else if (new Set(field.options).size !== field.options.length) {
+          ctx.addIssue({ code: 'custom', message: `"${field.label}" has the same choice twice` });
+        }
+      }
+    }
+  });
+
+export type FormFieldInput = z.infer<typeof FormField>;
+
+/** The AI may answer with types the order form has no control for. */
+const CLOSEST: Record<string, FormType | undefined> = {
+  text: 'text', textarea: 'textarea', number: 'number', select: 'select', boolean: 'boolean', date: 'date',
+  currency: 'number', range: 'number', rating: 'number',
+  datetime: 'text', time: 'text', location: 'text', multiselect: 'textarea',
+};
+
+export function toFormFields(fields: { key: string; label: string; type: string; required: boolean; options?: string[] }[]): FormFieldInput[] {
+  return fields.flatMap((f) => {
+    const type = CLOSEST[f.type];
+    // Photos are taken by the order form's own uploader.
+    if (!type || RESERVED_KEYS.has(f.key.toLowerCase())) return [];
+    return [{ key: f.key, label: f.label, type, required: f.required, ...(type === 'select' ? { options: f.options ?? [] } : {}) }];
+  });
+}
+
+/**
+ * The questionnaire that publishing `fields` leaves on the service. A question that was
+ * there before keeps what the builder does not edit (limits, sections, conditions), and
+ * photo questions stay.
+ */
+export function toQuestionnaire(
+  fields: FormFieldInput[],
+  previous: unknown,
+  serviceName: string,
+): ServiceQuestionnaireV1 {
+  const before = isServiceQuestionnaireV1(previous) ? previous : null;
+  const old = new Map((before?.fields ?? []).map((f) => [f.id, f]));
+
+  const written: ServiceFieldDef[] = fields.map((f, order) => {
+    const was = old.get(f.key);
+    const kept: Partial<ServiceFieldDef> = !was
+      ? {}
+      : was.type === f.type
+        ? was
+        : { section: was.section, showIf: was.showIf, helpText: was.helpText, placeholder: was.placeholder };
+    return {
+      ...kept,
+      id: f.key,
+      label: f.label,
+      type: f.type,
+      required: f.required,
+      order,
+      options: f.type === 'select'
+        ? f.options!.map((text) => was?.options?.find((o) => o.label === text) ?? { value: text, label: text })
+        : undefined,
+    };
+  });
+
+  const photos = (before?.fields ?? [])
+    .filter((f) => f.type === 'photo' && !written.some((w) => w.id === f.id))
+    .map((f, i) => ({ ...f, order: written.length + i }));
+
+  const all = [...written, ...photos];
+  const ids = new Set(all.map((f) => f.id));
+  return JSON.parse(JSON.stringify({
+    ...before,
+    version: 1,
+    title: before?.title ?? serviceName,
+    sections: before?.sections ?? [],
+    // A condition on a removed question would hide this one for good.
+    fields: all.map((f) => (f.showIf && !ids.has(f.showIf.fieldId) ? { ...f, showIf: undefined } : f)),
+  })) as ServiceQuestionnaireV1;
+}
