@@ -16,10 +16,13 @@ export default function PanelSettings() {
   const membership = mine.data?.find(({ id }) => id === business)
   const owner = Boolean(membership?.isOwner)
   const manager = owner || membership?.role === 'admin'
+  const team = Boolean(membership && membership.role !== 'client')
+  // The documents page opens the first business this person owns, so the door shows only there.
+  const documents = owner && mine.data?.find(({ isOwner }) => isOwner)?.id === business
   const doors: { to: string; label: WordKey; Icon: LucideIcon }[] = [
-    { to: `/business/${business}/prices`, label: 'biz.prices', Icon: CircleDollarSign },
+    ...(team ? [{ to: `/business/${business}/prices`, label: 'biz.prices' as const, Icon: CircleDollarSign }] : []),
     ...(manager ? [{ to: `/business/${business}/staff`, label: 'biz.staff' as const, Icon: UserCog }] : []),
-    ...(owner ? [{ to: '/profile/kyc', label: 'biz.documents' as const, Icon: FileCheck }] : []),
+    ...(documents ? [{ to: '/profile/kyc', label: 'biz.documents' as const, Icon: FileCheck }] : []),
     { to: `/biz/${business}`, label: 'biz.publicPage', Icon: Eye },
   ]
   return (

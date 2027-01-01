@@ -29,7 +29,7 @@ export default function StaffManagement() {
 
   const fetchStaff = useCallback(() => {
     if (!workspaceId) return
-    setLoading(true)
+    // No loading screen on a refresh: it would remount the list and lose what is being typed.
     setError(null)
     api.get(`/staff/${workspaceId}`)
       .then((res) => setStaff(res.data.staff ?? []))
@@ -95,7 +95,7 @@ export default function StaffManagement() {
     return (
       <div className="p-6 text-center">
         <p role="alert" className="text-nh-danger">{error}</p>
-        <button type="button" onClick={fetchStaff} className="mt-3 rounded-lg bg-nh-primary px-4 py-2 text-white">Retry</button>
+        <button type="button" onClick={() => { setLoading(true); fetchStaff() }} className="mt-3 rounded-lg bg-nh-primary px-4 py-2 text-white">Retry</button>
       </div>
     )
   }
