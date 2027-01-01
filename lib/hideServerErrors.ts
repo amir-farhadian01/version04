@@ -27,7 +27,7 @@ export const lastError: ErrorRequestHandler = (err, req, res, next) => {
   if (res.headersSent) return next(err);
   const status = (err as { status?: number }).status;
   if (status && status >= 400 && status < 500) {
-    res.status(status).json({ error: 'The request could not be read.' });
+    res.status(status).json({ error: status === 404 ? 'Not found' : 'The request could not be read.' });
     return;
   }
   console.error(`500 ${req.method} ${req.path}:`, err);
