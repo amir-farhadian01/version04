@@ -9,10 +9,11 @@ import { RequireAuth } from './RequireAuth'
 vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
 
 const open = (role: string) => {
-  vi.mocked(api.get).mockResolvedValue({ data: [{ id: 'w2', name: 'Second', role, isOwner: false }] })
+  if (role === 'down') vi.mocked(api.get).mockRejectedValue(new Error('down'))
+  else vi.mocked(api.get).mockResolvedValue({ data: [{ id: 'w2', name: 'Second', role, isOwner: false }] })
   useAuthStore.setState({ token: 't', user: { id: `u-${role}`, email: 'e@example.invalid', firstName: 'E', lastName: 'M', roles: ['customer'], companyId: null } })
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/business/w2']}>
         <Routes>
           <Route path="/" element={<p>home</p>} />
@@ -31,4 +32,9 @@ it('lets an employee of another business in, although the account names none', a
 it('sends a client of a business home', async () => {
   open('client')
   expect(await screen.findByText('home')).toBeInTheDocument()
+})
+
+it('offers to try again when the list could not be read, instead of sending home', async () => {
+  open('down')
+  expect(await screen.findByRole('button', { name: 'Try again' }, { timeout: 5000 })).toBeInTheDocument()
 })
