@@ -1,16 +1,25 @@
+import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, CircleDollarSign, Eye, FileCheck, UserCog, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useLanguage, type WordKey } from '../../../i18n'
+import api from '../../../lib/api'
 import { PanelPage, useBusiness } from './PanelPage'
 
-/** One door to every setting of a business that the app can really change. */
+interface Membership { id: string; isOwner: boolean; role: string }
+
+/** One door to every setting of a business that the app can really change, for the person who may use it. */
 export default function PanelSettings() {
   const business = useBusiness()
   const { t } = useLanguage()
+  // The server decides; this only hides doors that would answer "forbidden". Unknown means hidden.
+  const mine = useQuery({ queryKey: ['my-workspaces'], queryFn: async () => (await api.get<Membership[]>('/workspaces/me')).data })
+  const membership = mine.data?.find(({ id }) => id === business)
+  const owner = Boolean(membership?.isOwner)
+  const manager = owner || membership?.role === 'admin'
   const doors: { to: string; label: WordKey; Icon: LucideIcon }[] = [
     { to: `/business/${business}/prices`, label: 'biz.prices', Icon: CircleDollarSign },
-    { to: `/business/${business}/staff`, label: 'biz.staff', Icon: UserCog },
-    { to: '/profile/kyc', label: 'biz.documents', Icon: FileCheck },
+    ...(manager ? [{ to: `/business/${business}/staff`, label: 'biz.staff' as const, Icon: UserCog }] : []),
+    ...(owner ? [{ to: '/profile/kyc', label: 'biz.documents' as const, Icon: FileCheck }] : []),
     { to: `/biz/${business}`, label: 'biz.publicPage', Icon: Eye },
   ]
   return (

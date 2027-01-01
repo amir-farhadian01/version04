@@ -87,16 +87,6 @@ export default function StaffManagement() {
     }
   }
 
-  const handleToggleActive = async (userId: string, currentActive: boolean) => {
-    if (!workspaceId) return
-    try {
-      await api.put(`/staff/${workspaceId}/${userId}/activate`, { isActive: !currentActive })
-      fetchStaff()
-    } catch (err: unknown) {
-      alert((err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to toggle status')
-    }
-  }
-
   if (loading) {
     return <div className="p-6 text-nh-text-secondary text-center">Loading staff...</div>
   }
@@ -197,16 +187,12 @@ export default function StaffManagement() {
             <div className="flex gap-2 mt-2.5">
               <input
                 placeholder="Staff role"
-                value={member.staffRole ?? ''}
-                onChange={(e) => handleStaffRoleChange(member.id, e.target.value)}
+                aria-label="Staff role"
+                defaultValue={member.staffRole ?? ''}
+                // Saved when the field is left: saving on each letter reloaded the list under the cursor.
+                onBlur={(e) => { if (e.target.value !== (member.staffRole ?? '')) void handleStaffRoleChange(member.id, e.target.value) }}
                 className="flex-1 px-2 py-1 rounded-md border border-nh-border bg-nh-bg text-nh-text text-[10px]"
               />
-              <button
-                onClick={() => handleToggleActive(member.id, member.isActive)}
-                className={`px-2.5 py-1 rounded-md border border-nh-border text-[10px] cursor-pointer ${member.isActive ? 'bg-nh-success/10 text-nh-success' : 'bg-nh-surface-elevated text-nh-text-muted'}`}
-              >
-                {member.isActive ? 'Active' : 'Inactive'}
-              </button>
               <button
                 onClick={() => handleRemove(member.id)}
                 className="px-2.5 py-1 rounded-md border border-nh-danger/30 bg-nh-danger/10 text-nh-danger text-[10px] cursor-pointer"
