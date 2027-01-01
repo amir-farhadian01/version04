@@ -1,12 +1,12 @@
 import { Router, Response } from 'express';
 import prisma from '../lib/db.js';
-import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { authenticate, requireRole, AuthRequest } from '../lib/auth.middleware.js';
 import { moderateMessage, getBlockedReasonMessage, getSuggestion } from '../lib/chatModeration.js';
 
 const router = Router();
 
 // GET /api/chat/rooms
-router.get('/rooms', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/rooms', authenticate, requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   const { categoryId } = req.query as any;
   try {
     const where: any = {};
@@ -23,7 +23,7 @@ router.get('/rooms', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // GET /api/chat/rooms/:id/messages
-router.get('/rooms/:id/messages', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/rooms/:id/messages', authenticate, requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const messages = await prisma.chatMessage.findMany({
       where: { roomId: req.params.id },
@@ -38,7 +38,7 @@ router.get('/rooms/:id/messages', authenticate, async (req: AuthRequest, res: Re
 });
 
 // POST /api/chat/rooms/:id/messages
-router.post('/rooms/:id/messages', authenticate, async (req: AuthRequest, res: Response) => {
+router.post('/rooms/:id/messages', authenticate, requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   const { text } = req.body;
   if (!text) return res.status(400).json({ error: 'Missing text' });
 
