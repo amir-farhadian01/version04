@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useStoriesFeed, type StoryItem } from '../../services/socialFeedApi'
+import { useStoriesFeed } from '../../services/socialFeedApi'
 import StoryViewer from './StoryViewer'
 
 interface StoriesRowProps {
@@ -12,7 +12,7 @@ export default function StoriesRow({ onAddStory }: StoriesRowProps) {
   const [viewerIndex, setViewerIndex] = useState(0)
   const viewerTriggerRef = useRef<HTMLElement | null>(null)
 
-  const allStories: StoryItem[] = (storyGroups ?? []).flatMap((g) => g.stories)
+  const allStories = (storyGroups ?? []).flatMap((g) => g.stories.map((story) => ({ ...story, author: g.author })))
 
   if (loading) {
     return (
@@ -46,7 +46,7 @@ export default function StoriesRow({ onAddStory }: StoriesRowProps) {
         {(storyGroups ?? []).map((group, i) => {
           const first = group.stories[0]
           return (
-            <button key={group.author.id} type="button" onClick={(event) => { viewerTriggerRef.current = event.currentTarget; setViewerIndex(i); setViewerOpen(true) }} aria-label={`View ${group.author.displayName ?? 'user'}'s story`} className="flex w-16 shrink-0 flex-col items-center gap-1.5 border-0 bg-transparent p-0 cursor-pointer">
+            <button key={group.author.id} type="button" onClick={(event) => { viewerTriggerRef.current = event.currentTarget; setViewerIndex((storyGroups ?? []).slice(0, i).reduce((count, before) => count + before.stories.length, 0)); setViewerOpen(true) }} aria-label={`View ${group.author.displayName ?? 'user'}'s story`} className="flex w-16 shrink-0 flex-col items-center gap-1.5 border-0 bg-transparent p-0 cursor-pointer">
               <div
                 className="w-[58px] h-[58px] rounded-full p-0.5"
                 style={{ background: first?.viewed

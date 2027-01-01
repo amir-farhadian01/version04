@@ -1,3 +1,5 @@
+import { apiErrorMessage } from '../../lib/apiError'
+import { MEDIA_ACCEPT, mediaProblem, uploadMedia } from '../../services/upload'
 import { type RefObject, useState, useRef } from 'react'
 import { Dialog } from '../ui/dialog/Dialog'
 import { useCreatePost, type CreatePostInput } from '../../services/socialFeedApi'
@@ -46,11 +48,17 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
     if (!files || files.length === 0) return
     if (mediaUrls.length + files.length > 10) { setError('Maximum 10 files allowed'); return }
     setUploading(true); setError(null)
-    const newUrls: string[] = []
-    for (let i = 0; i < files.length; i++) {
-      newUrls.push(`https://media.neighborly.local/uploads/${Date.now()}-${files[i].name}`)
+    try {
+      // One after another, so that a failure says which files are already there.
+      for (const file of Array.from(files)) {
+        const wrong = mediaProblem(file)
+        if (wrong) { setError(wrong); break }
+        const url = await uploadMedia(file)
+        setMediaUrls((prev) => [...prev, url])
+      }
+    } catch (err) {
+      setError(apiErrorMessage(err, 'The file was not saved. Try again.'))
     }
-    setMediaUrls((prev) => [...prev, ...newUrls])
     setUploading(false)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -62,7 +70,7 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
     if (!categoryId) { setCategoryError('Please select a category'); return }
     setCategoryError(null)
     setError(null)
-    const input: CreatePostInput = { categoryId, mediaUrls, mediaTypes: mediaUrls.map(() => 'image' as const), isBusinessPost }
+    const input: CreatePostInput = { categoryId, mediaUrls, mediaTypes: mediaUrls.map((url) => /\.(mp4|webm|mov)$/i.test(url) ? ('video' as const) : ('image' as const)), isBusinessPost }
     if (caption.trim()) input.caption = caption.trim()
     try { await createPost.mutateAsync(input); onSuccess?.(); onClose() }
     catch (err: unknown) { setError(err instanceof Error ? err.message : 'Failed to create post') }
@@ -143,11 +151,11 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
                     ))}
                   </div>
                 )}
-                <button type="button" onClick={() => fileInputRef.current?.click()} aria-labelledby="create-post-media-label"
+                <button type="button" disabled={uploading} onClick={() => fileInputRef.current?.click()} aria-labelledby="create-post-media-label"
                   className="w-full rounded-[10px] border-2 border-dashed border-nh-border bg-nh-surface p-5 text-center text-[15px] text-nh-text-muted cursor-pointer">
                   {uploading ? 'Uploading...' : '📷 Tap to add photos/videos'}
                 </button>
-                <input ref={fileInputRef} type="file" accept="image/*,video/*" multiple onChange={handleFileChange} className="hidden" />
+                <input ref={fileInputRef} type="file" accept={MEDIA_ACCEPT} multiple onChange={handleFileChange} className="hidden" />
               </div>
 
               <div className="mb-[14px]">
@@ -168,7 +176,7 @@ export default function CreatePostModal({ onClose, onSuccess, triggerRef }: Crea
 
         {!showCategoryPicker && (
           <div className="px-4 py-3 border-t border-nh-border">
-            <button type="button" onClick={handleSubmit} disabled={createPost.isPending}
+            <button type="button" onClick={handleSubmit} disabled={createPost.isPending || uploading}
               className={`w-full rounded-[10px] border-0 p-3 text-center text-sm font-semibold ${
                 categoryId ? 'bg-nh-primary text-white cursor-pointer' : 'bg-nh-border-elevated text-nh-text-muted cursor-default'
               } ${createPost.isPending ? 'opacity-60' : ''}`}>
