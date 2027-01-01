@@ -32,6 +32,7 @@ function catalogOk() {
 
 function mockGet(catalog: () => Promise<unknown>) {
   api.get.mockImplementation((url: string) => {
+    if (url.includes('/panel/details')) return Promise.resolve({ data: { data: { hours: [] } } })
     if (url.includes('stripe-status')) return Promise.resolve({ data: { data: { connected: false } } })
     if (url === '/service-catalog') return catalog()
     return Promise.reject(new Error(`Unexpected GET ${url}`))

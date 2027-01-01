@@ -690,6 +690,36 @@ export default function OnboardingWizard() {
   // Step 1 state
   const [hours, setHours] = useState<BusinessHours>(defaultHours())
   const [hoursError, setHoursError] = useState<string | null>(null)
+  // Saving replaces the whole week, so what is saved already is shown first.
+  // Answers how many days were saved before, or null when that could not be read.
+  const savedHours = useRef<Promise<number | null>>(Promise.resolve(0))
+  const [hoursKnown, setHoursKnown] = useState(false)
+
+  useEffect(() => {
+    if (!workspaceId) return
+    let cancelled = false
+    setHoursKnown(false)
+    savedHours.current = Promise.resolve(api.get(`/workspace/${workspaceId}/panel/details`))
+      .then((res) => {
+        const saved: { dayOfWeek: number; isOpen: boolean; openTime: string; closeTime: string }[] =
+          (res as { data?: { data?: { hours?: [] } } } | undefined)?.data?.data?.hours ?? []
+        if (cancelled) return null
+        if (saved.length) setHours(() => {
+          const week = defaultHours()
+          for (const { dayOfWeek, isOpen, openTime, closeTime } of saved) {
+            week[DAYS[(dayOfWeek + 6) % 7]!] = { isOpen, open: openTime, close: closeTime }
+          }
+          return week
+        })
+        setHoursKnown(true)
+        return saved.length
+      })
+      .catch(() => {
+        if (!cancelled) setHoursError('Your saved hours did not load. Reload the page.')
+        return null
+      })
+    return () => { cancelled = true }
+  }, [workspaceId])
 
   // Step 2 state
   const [service, setService] = useState<ServiceForm>(emptyServiceForm())
@@ -803,14 +833,34 @@ export default function OnboardingWizard() {
   // ── Step actions ──────────────────────────────────────────
 
   async function saveHours() {
+    if (!hoursKnown) {
+      setSaving(true)
+      const days = await savedHours.current
+      setSaving(false)
+      // Hours that only now appeared are looked at before they are saved again.
+      if (days !== 0) return
+    }
+    if (DAYS.some((day) => hours[day].isOpen && !(hours[day].open && hours[day].open < hours[day].close))) {
+      setHoursError('Each open day needs a closing time after its opening time.')
+      return
+    }
     setSaving(true)
     setHoursError(null)
     try {
-      await api.put(`/companies/${workspaceId}/portfolio`, { businessHours: hours })
+      // The hours that bookings are checked against; Sunday is day 0.
+      await api.put(`/workspace/${workspaceId}/panel/hours`, {
+        hours: DAYS.map((day) => ({
+          dayOfWeek: (DAYS.indexOf(day) + 1) % 7,
+          isOpen: hours[day].isOpen,
+          // A closed day still needs times.
+          openTime: hours[day].open || '09:00',
+          closeTime: hours[day].close || '17:00',
+        })),
+      })
       setStep(1)
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to save business hours'
-      setHoursError(msg)
+      const data = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data
+      setHoursError(data?.message ?? data?.error ?? 'Failed to save business hours')
     } finally {
       setSaving(false)
     }
