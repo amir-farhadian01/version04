@@ -61,7 +61,9 @@ test.describe('Mobile Viewport (375px)', () => {
   test('the home page scrolls to its last link', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' })
     const last = page.getByRole('link', { name: 'Privacy' })
-    await last.scrollIntoViewIfNeeded()
+    // By the wheel, as a person does: a page that cannot be scrolled stays where it is.
+    await page.mouse.move(180, 400)
+    await expect.poll(async () => { await page.mouse.wheel(0, 2000); return last.evaluate((el) => el.getBoundingClientRect().bottom <= window.innerHeight) }).toBe(true)
     await expect(last).toBeInViewport()
   })
 })
