@@ -42,13 +42,13 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 | 3 | `/business/:ws/full` | business | "Coming soon" payment settings in the menu; old dark look in a phone frame on desktop | open on desktop |
 | 4 | home, explore, inventory, onboarding | all | several touch targets under 32 px (target is 44) | phone width |
 
-Speed, built web app, slow phone, median of 5 loads, main content (2027-01-01), before task 39 -> after: home 2.75 -> 2.85 s, explorer 2.82 -> 2.94 s, sign-in 2.51 -> 2.60 s, request 2.24 -> 2.29 s. The target (under 2.5 s) is met only by the request page. An earlier single run showed 1.9 to 2.5 s; do not use it.
+Speed, built web app, slow phone, median of 5 loads, main content (2027-01-01), before task 39 -> task 39 -> PR 77: home 2.75 -> 2.85 -> 2.09 s, explorer 2.82 -> 2.94 -> 2.36 s, sign-in 2.51 -> 2.60 -> 2.04 s, request 2.24 -> 2.29 -> 1.86 s. With PR 77 all are under the 2.5 s target; sample data in the cloud, not a real phone.
 
 Booking a package from a business page: 5 taps (Book, Continue, Continue, Send order, Confirm booking) plus description, address and time. Task 39 did not change this path.
 
-Touch targets: 44 px or more on the customer and business pages measured after sign-in. Admin not measured.
+Touch targets: 44 px or more on the customer and business pages measured after sign-in. Admin menu pages: PR 78; detail pages of one user or order not measured.
 
-Browser tests, desktop: before task 39 47 of 138 passed, after it 67 of 144. Most failures are old tests with out-of-date screens, and many fail on both, so they cannot catch a break there. Admin pages on port 9090 are not comparable (no admin build before). Lasting tests: account and devices, business hours, message lists, customer/business switch, story; booking is in PR 75. Missing: admin menu by role, customer settings.
+Browser tests: 142 of 142 pass with PR 75 and 76 (desktop and phone size; the mobile web build must be served on 7357). The old failures came from out-of-date tests; no app break was found among them besides the admin crash fixed in PR 75. Missing lasting tests: admin menu by role, customer settings. Explore's post list has English-only words in seven-language mode.
 
 Not checked: wide admin tables on a phone, mobile screens on a device, dead buttons outside the main paths.
 
