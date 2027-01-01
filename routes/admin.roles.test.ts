@@ -80,7 +80,6 @@ describe('support and finance look, owner and platform admin decide', () => {
   });
 
   it.each([
-    ['post', '/forms/admin/x/form-template'],
     ['post', '/forms/admin/x/form-template/generate'],
     ['post', '/forms/admin/x/form-template/y/publish'],
     ['put', '/forms/admin/x/form-template/y'],

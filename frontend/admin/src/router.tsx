@@ -20,7 +20,6 @@ const Moderation = lazy(() => import('./pages/Moderation'))
 const PublicPages = lazy(() => import('./pages/PublicPages'))
 const HomeContent = lazy(() => import('./pages/HomeContent'))
 const Analytics = lazy(() => import('./pages/Analytics'))
-const FormBuilder = lazy(() => import('./pages/FormBuilder'))
 
 function LazyPage({ children }: { children: ReactNode }) {
   return <Suspense fallback={<div role="status" className="p-8 text-center">Loading...</div>}>{children}</Suspense>
@@ -59,7 +58,8 @@ export const router = createBrowserRouter([
       // The old address of the moderation page; that page called an API that does not exist.
       { path: 'admin/content-moderation', element: <Navigate to="/admin/moderation" replace /> },
       { path: 'admin/analytics', element: <LazyPage><Analytics /></LazyPage> },
-      { path: 'admin/services/:catalogId/form-builder', element: <LazyPage><FormBuilder /></LazyPage> },
+      // Hidden until the order form of customers reads what is published here. The page stays in pages/FormBuilder.tsx.
+      { path: 'admin/services/:catalogId/form-builder', element: <Navigate to="/admin" replace /> },
     ],
   },
 ])

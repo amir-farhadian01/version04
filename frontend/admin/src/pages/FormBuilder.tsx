@@ -138,28 +138,25 @@ export default function FormBuilder() {
     if (!catalogId) return
     setCatalogLoading(true)
     api
-      // This route answers with the service itself, without a `data` around it.
-      .get<ServiceCatalog>(`/admin/service-definitions/${catalogId}`)
+      .get<{ data: ServiceCatalog }>(`/admin/service-definitions/${catalogId}`)
       .then((res) => {
-        setCatalog(res.data)
-        setServiceName(res.data.name)
+        setCatalog(res.data.data)
+        setServiceName(res.data.data.name)
       })
       .catch(() => showStatus('error', 'Failed to load service catalog'))
       .finally(() => setCatalogLoading(false))
 
-    loadVersions(true)
+    loadVersions()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalogId])
 
-  /** `open` also puts a version on screen: only when the page opens, never over what is being edited. */
-  const loadVersions = useCallback(async (open = false) => {
+  const loadVersions = useCallback(async () => {
     if (!catalogId) return
     setVersionsLoading(true)
     try {
       const res = await api.get<{ data: TemplateVersion[] }>(`/service-catalog/admin/${catalogId}/form-template`)
       const templates = res.data.data ?? []
       setVersions(templates)
-      if (!open) return
       // Auto-load active template or latest draft
       const active = templates.find((t) => t.isActive)
       if (active) {
@@ -261,28 +258,18 @@ export default function FormBuilder() {
 
   // ── Save Draft ───────────────────────────────────────────────────────────
 
-  /** Writes what is on screen: into the open draft, or else as a new one. Returns its id. */
-  const writeDraft = async () => {
-    const body = { schema: fields, generatedByAi: false }
-    if (currentTemplateId && isDraft) {
-      await api.put(`/service-catalog/admin/${catalogId}/form-template/${currentTemplateId}`, body)
-      return currentTemplateId
-    }
-    const res = await api.post<{ data: TemplateVersion }>(`/service-catalog/admin/${catalogId}/form-template`, body)
-    setCurrentTemplateId(res.data.data.id)
-    setIsDraft(true)
-    return res.data.data.id
-  }
-
   const handleSaveDraft = async () => {
-    if (!catalogId || fields.length === 0) {
-      showStatus('error', 'Add a field first')
+    if (!catalogId || !currentTemplateId || !isDraft) {
+      showStatus('error', 'No draft to save')
       return
     }
     setSaving(true)
     setStatusMessage(null)
     try {
-      await writeDraft()
+      await api.put(`/service-catalog/admin/${catalogId}/form-template/${currentTemplateId}`, {
+        schema: fields,
+        generatedByAi: false,
+      })
       showStatus('success', 'Draft saved')
       loadVersions()
     } catch (err: unknown) {
@@ -305,10 +292,7 @@ export default function FormBuilder() {
     setPublishing(true)
     setStatusMessage(null)
     try {
-      // What is published is what is on screen, also when it was not saved first.
-      const id = await writeDraft()
-      await api.post(`/service-catalog/admin/${catalogId}/form-template/${id}/publish`)
-      setIsDraft(false)
+      await api.post(`/service-catalog/admin/${catalogId}/form-template/${currentTemplateId}/publish`)
       showStatus('success', 'Template published!')
       loadVersions()
     } catch (err: unknown) {
@@ -385,7 +369,8 @@ export default function FormBuilder() {
           <p className="mt-1 text-sm text-nh-admin-text-secondary">Form Builder — Dynamic Order Intake Template</p>
         </div>
         <div className="flex items-center gap-2">
-          {fields.length > 0 && (
+          {isDraft && currentTemplateId && (
+            <>
               <button
                 onClick={handleSaveDraft}
                 disabled={saving}
@@ -394,8 +379,6 @@ export default function FormBuilder() {
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 Save Draft
               </button>
-          )}
-          {isDraft && currentTemplateId && (
               <button
                 onClick={handlePublish}
                 disabled={publishing || fields.length === 0}
@@ -404,6 +387,7 @@ export default function FormBuilder() {
                 {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 Publish Template
               </button>
+            </>
           )}
           {!isDraft && currentTemplateId && (
             <div className="flex items-center gap-1.5 rounded-xl border border-nh-admin-primary/20 bg-nh-admin-primary-bg px-3 py-2 text-xs font-bold text-nh-admin-primary">
