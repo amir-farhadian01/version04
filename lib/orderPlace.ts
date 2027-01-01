@@ -23,6 +23,13 @@ function cityOf(address: string): string {
   return province ? `${city}, ${province}` : city;
 }
 
+/** What is searched for an address: its postal code, then its city. */
+export function placeQueries(address: string): string[] {
+  const text = address.slice(0, LONGEST_ADDRESS);
+  const code = POSTAL_CODE.exec(text);
+  return [code ? `${code[1]} ${code[2]}`.toUpperCase() : '', cityOf(text)].filter((query) => query.length >= 3);
+}
+
 /**
  * Where a request without a position is, so that only businesses nearby are asked. A postal code or
  * a city is near enough for that, so the street stays with us.
@@ -31,8 +38,8 @@ export async function findOrderPlace(address: string): Promise<OrderPlace> {
   const text = address.slice(0, LONGEST_ADDRESS);
   const code = POSTAL_CODE.exec(text);
   const search = async (): Promise<OrderPlace> => {
-    for (const query of [code && `${code[1]} ${code[2]}`.toUpperCase(), cityOf(text)]) {
-      const place = query && query.length >= 3 ? await searchPlace(query) : null;
+    for (const query of placeQueries(text)) {
+      const place = await searchPlace(query);
       if (place) return { lat: place.lat, lng: place.lng };
     }
     // A postal code the source does not know is no mistake of the customer.

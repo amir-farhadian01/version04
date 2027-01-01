@@ -23,6 +23,8 @@ vi.mock('../lib/auth.middleware.js', () => ({
   },
 }));
 vi.mock('../lib/locationCache.js', () => ({ setWorkspaceLocation: setLocation }));
+const findPlace = vi.hoisted(() => vi.fn());
+vi.mock('../lib/orderPlace.js', async (original) => ({ ...await original<object>(), findOrderPlace: findPlace }));
 
 import companiesRouter from './companies.js';
 
@@ -38,6 +40,34 @@ describe('what the owner may save about a business', () => {
     db.company.findUnique.mockResolvedValue({ id: 'ws-1', ownerId: 'owner-1' });
     db.company.update.mockResolvedValue({ id: 'ws-1' });
     db.company.create.mockResolvedValue({ id: 'ws-1' });
+  });
+
+  it('moves the map point with a new address, and keeps it when the address is not known', async () => {
+    findPlace.mockResolvedValueOnce({ lat: 43.9, lng: -79.4 });
+    await save({ address: '2 Main St, Richmond Hill, ON' }).expect(200);
+    expect(saved()).toEqual({ address: '2 Main St, Richmond Hill, ON', location: { lat: 43.9, lng: -79.4 } });
+    expect(setLocation).toHaveBeenCalledWith('ws-1', 43.9, -79.4);
+
+    db.company.update.mockClear();
+    findPlace.mockResolvedValueOnce('unavailable');
+    await save({ address: 'Nowhere, ON' }).expect(200);
+    expect(saved()).toEqual({ address: 'Nowhere, ON' });
+  });
+
+  it('does not search again for the same address, or when the point is given', async () => {
+    db.company.findUnique.mockResolvedValue({ id: 'ws-1', ownerId: 'owner-1', address: '1 Main St' });
+    await save({ address: '1 Main St', about: 'x' }).expect(200);
+    await save({ address: '1 Main St, Unit 2' }).expect(200);
+    await save({ address: '3 Main St', location: { lat: 1, lng: 2 } }).expect(200);
+    expect(findPlace).not.toHaveBeenCalled();
+  });
+
+  it('gives a new business its point', async () => {
+    db.company.findUnique.mockResolvedValue(null);
+    findPlace.mockResolvedValueOnce({ lat: 43.9, lng: -79.4 });
+    await request(app).post('/api/companies').send({ name: 'A', address: '2 Main St, Richmond Hill, ON' }).expect(201);
+    expect(db.company.create.mock.calls[0][0].data.location).toEqual({ lat: 43.9, lng: -79.4 });
+    expect(setLocation).toHaveBeenCalledWith('ws-1', 43.9, -79.4);
   });
 
   it('saves the fields of the business and leaves out every other one', async () => {

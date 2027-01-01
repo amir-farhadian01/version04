@@ -5,7 +5,7 @@ Under 30 lines. Replace old lines instead of adding. History belongs in `decisio
 Updated: 2027-01-01
 
 **Newest code:** branch `task/34-today-near-me` (not in `main`), repo `amir-farhadian01/version5`.
-**Task 39 (three panels, Amir 2027-01-01):** PR 62 to 82 and 84 are merged into task 34 with Amir's yes (not `main`, nothing deployed). Open problems: `docs/product/app-check.md`. Direct messages: proposal only.
+**Task 39 (three panels, Amir 2027-01-01):** PR 62 to 82 and 84 are merged into task 34 with Amir's yes (not `main`, nothing deployed). PR 86 (server tests), 87 (hours past midnight), 88 (map point) wait for a yes. Open problems: `docs/product/app-check.md`. Direct messages: proposal only.
 **Task 47 (UI/UX, Amir 2027-01-01):** PR 83 (home, bottom bar, business Today) and 85 (booking times, saved address) are merged into task 34 with Amir's yes.
 **Where we work:** in the cloud since 2026-12-27, so the laptop can be off. The laptop copy is `/home/amir/version05`, sample data only.
 **Done and in `main` (2026-12-27, PR 48 to 58, with Amir's yes):** tasks 1 to 17, 19 to 27, 31 and 32 of `docs/PLAN.md`, except what task 15 still lists: a booking from request to finish on web and mobile, the blue look on the customer pages, accounts and several devices, access rules, and a business that signs itself up, is found, is told of a request and finishes a booking.

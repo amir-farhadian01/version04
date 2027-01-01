@@ -65,6 +65,6 @@ Not checked: wide admin tables on a phone, mobile screens on a device, dead butt
 | 4 | fixed in PR 82: server errors carried the raw text |
 | 2 | fixed in PR 66: no screen for business details and opening hours |
 | 2 | fixed in PR 84: the sign-up wizard saved opening hours where bookings do not read them |
-| 3 | opening hours cannot run past midnight; a new address does not move the map point |
+| 3 | fixed (PRs open): opening hours past midnight; a new address moves the map point |
 
 Publishing a story and the Stories tab are on the web (PR 67); mobile is still open. The path from a new customer to an approved business with a price was walked in the browser and works, except that the email check needs an email service.
