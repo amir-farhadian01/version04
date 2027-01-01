@@ -1,3 +1,4 @@
+// @vitest-environment node
 import express from 'express';
 import request from 'supertest';
 import { beforeEach, expect, it, vi } from 'vitest';

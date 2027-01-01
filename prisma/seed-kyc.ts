@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import type { BusinessKycFormV1 } from "../lib/kycTypes.js";
@@ -204,11 +205,14 @@ async function main() {
   console.log("KYC form schema seed complete (version 1 active).");
 }
 
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+// Only when run as a script: seed.ts and tests import runSeedKyc without seeding on their own.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main()
+    .catch((e) => {
+      console.error(e);
+      process.exit(1);
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}

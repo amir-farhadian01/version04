@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signAccessToken } from '../../lib/jwt.js';
 
 vi.mock('../../lib/db.js', () => ({ default: { user: { findUnique: vi.fn(async () => ({ id: 'u1', role: 'customer', status: 'active' })) } } }));
+vi.hoisted(() => { process.env.JWT_SECRET = 'places-find-test-secret-only'; process.env.JWT_REFRESH_SECRET = 'places-find-test-refresh-only'; });
 const kept = vi.hoisted(() => new Map<string, string>());
 vi.mock('../../lib/redis.js', () => ({ getRedis: () => ({
   get: async (key: string) => kept.get(key) ?? null,

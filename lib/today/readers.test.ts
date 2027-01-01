@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from 'vitest';
 import { comingEvents, mergeEvent, readEvent, weekend } from './events.js';
 import { parseGas } from './gas.js';
