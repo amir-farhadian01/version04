@@ -84,7 +84,7 @@ router.post(
   '/users/bulk',
   (req: AuthRequest, res: Response, next) => {
     const a = (req.body as { action?: string })?.action;
-    if (a === 'delete') return requireRole('owner', 'platform_admin')(req, res, next);
+    if (a === 'delete' || a === 'verify' || a === 'unverify') return requireRole('owner', 'platform_admin')(req, res, next);
     next();
   },
   async (req: AuthRequest, res: Response) => {
@@ -204,7 +204,7 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
   }
 
   try {
-    const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, role: true, email: true } });
+    const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, role: true, email: true, isVerified: true, creditLimit: true } });
     if (!target) return res.status(404).json({ error: 'User not found' });
     const actor = req.user!;
     const self = target.id === actor.userId;
@@ -215,6 +215,11 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
       if (self || !isManager(actor.role) || !canManageAccount(actor.role, role)) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
     }
     if (email !== undefined && email !== target.email && !isManager(actor.role)) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
+
+    // Verification and credit are a manager's decision. The form sends them back unchanged.
+    const verifies = isVerified !== undefined && Boolean(isVerified) !== Boolean(target.isVerified);
+    const credits = creditLimit !== undefined && Number(creditLimit || 0) !== Number(target.creditLimit ?? 0);
+    if ((verifies || credits) && !isManager(actor.role)) return res.status(403).json({ error: 'Your role may not change this account', code: 'ROLE_NOT_ALLOWED' });
 
     // Check for duplicate email (if email is being changed)
     if (email !== undefined) {

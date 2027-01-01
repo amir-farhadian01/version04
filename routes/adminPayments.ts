@@ -479,6 +479,10 @@ router.post('/manual-commission', requireRole('owner', 'platform_admin', 'financ
       return res.status(404).json({ error: 'Payment record not found for this order' });
     }
 
+    if (input.amount > payment.amount) {
+      return res.status(400).json({ error: 'A commission cannot be larger than the payment' });
+    }
+
     const updated = await prisma.payment.update({
       where: { orderId: input.orderId },
       data: {

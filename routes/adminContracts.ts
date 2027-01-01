@@ -5,7 +5,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import prisma from '../lib/db.js';
-import { authenticate, isAdmin, AuthRequest } from '../lib/auth.middleware.js';
+import { authenticate, isAdmin, requireRole, AuthRequest } from '../lib/auth.middleware.js';
 import { createContractEvent } from '../lib/contractEvents.js';
 import { AGREED_PRICE_SELECT, agreedPackage } from '../lib/agreedPrice.js';
 
@@ -300,7 +300,7 @@ router.post('/:contractId/mark-reviewed', handleMarkContractReviewed);
 /** Alias for admin UI / integrations expecting `/reviewed`. */
 router.post('/:contractId/reviewed', handleMarkContractReviewed);
 
-router.post('/:contractId/override-supersede', async (req: AuthRequest, res: Response) => {
+router.post('/:contractId/override-supersede', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const { contractId } = req.params;
     const body = req.body as { versionId?: unknown };

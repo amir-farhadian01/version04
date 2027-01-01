@@ -991,7 +991,7 @@ router.post('/form-schemas', requireRole('owner', 'platform_admin'), async (req:
   }
 });
 
-router.put('/form-schemas/:id', async (req: AuthRequest, res: Response) => {
+router.put('/form-schemas/:id', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const existing = await prisma.businessKycFormSchema.findUnique({ where: { id: req.params.id } });
     if (!existing) return res.status(404).json({ error: 'Not found' });
@@ -1109,7 +1109,7 @@ router.get('/business/:id/trust-score', async (req: AuthRequest, res: Response) 
   }
 });
 
-router.put('/business/:id/trust-score', async (req: AuthRequest, res: Response) => {
+router.put('/business/:id/trust-score', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const row = await prisma.businessKycSubmission.findUnique({
       where: { id: req.params.id },
@@ -1124,6 +1124,10 @@ router.put('/business/:id/trust-score', async (req: AuthRequest, res: Response) 
       insuranceVerified?: boolean;
       avgRating?: number;
     };
+
+    if (avgRating !== undefined && !(typeof avgRating === 'number' && avgRating >= 0 && avgRating <= 5)) {
+      return res.status(400).json({ error: 'avgRating must be from 0 to 5' });
+    }
 
     const data: Record<string, unknown> = {};
     if (kycVerified !== undefined) data.kycVerified = kycVerified;
@@ -1152,6 +1156,14 @@ router.put('/business/:id/trust-score', async (req: AuthRequest, res: Response) 
         totalScore,
       },
     });
+
+    await prisma.auditLog.create({ data: {
+      actorId: req.user!.userId,
+      action: 'ADMIN_SET_TRUST_SCORE',
+      resourceType: 'company',
+      resourceId: row.companyId,
+      metadata: data as Prisma.InputJsonValue,
+    } });
 
     res.json({ success: true, trustScore: updated });
   } catch (err: unknown) {
