@@ -157,7 +157,7 @@ export const zhHans: Words = {
   'biz.closes': '关门',
   'biz.saved': '已保存。',
   'biz.nameVerified': '您的商家以此名称通过了认证或正在审核中。如需更改，请联系我们。',
-  'biz.hoursWrong': '关门时间必须晚于开门时间。',
+  'biz.hoursWrong': '打烊时间须晚于开门时间，或在午夜之后且不晚于 06:00。',
   'biz.next': '下一个预约',
   'biz.nothingNext': '未来 7 天没有安排。',
   'biz.unpaid': '{n} 张未付：{sum}',

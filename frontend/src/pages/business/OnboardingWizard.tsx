@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
+import { closesAfter } from '../../lib/hours'
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -840,8 +841,8 @@ export default function OnboardingWizard() {
       // Hours that only now appeared are looked at before they are saved again.
       if (days !== 0) return
     }
-    if (DAYS.some((day) => hours[day].isOpen && !(hours[day].open && hours[day].open < hours[day].close))) {
-      setHoursError('Each open day needs a closing time after its opening time.')
+    if (DAYS.some((day) => hours[day].isOpen && !closesAfter(hours[day].open, hours[day].close))) {
+      setHoursError('Each open day needs a closing time after its opening time, or after midnight and no later than 06:00.')
       return
     }
     setSaving(true)

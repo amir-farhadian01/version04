@@ -131,4 +131,14 @@ describe('isWorkspaceOpenForWalkIn', () => {
     expect((await isWorkspaceOpenForWalkIn('workspace-1')).isOpen).toBe(true);
     expect(mockBusinessHours.findUnique).toHaveBeenCalledWith({ where: { workspaceId_dayOfWeek: { workspaceId: 'workspace-1', dayOfWeek: 5 } } });
   });
+
+  it('stays open past midnight when the day closes before it opens', async () => {
+    const night = { isOpen: true, openTime: '18:00', closeTime: '02:00' };
+    mockBusinessHours.findUnique.mockResolvedValue(night);
+    // Tuesday 01:00 and 03:00, and Monday 20:00, in Toronto
+    for (const [at, open] of [['2026-05-26T05:00:00.000Z', true], ['2026-05-26T07:00:00.000Z', false], ['2026-05-26T00:00:00.000Z', true]] as const) {
+      vi.setSystemTime(new Date(at));
+      expect((await isWorkspaceOpenForWalkIn('w')).isOpen).toBe(open);
+    }
+  });
 });

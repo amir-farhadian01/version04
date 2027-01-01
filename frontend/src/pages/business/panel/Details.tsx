@@ -4,6 +4,7 @@ import { LANGUAGES, useLanguage } from '../../../i18n'
 import api from '../../../lib/api'
 import { useBusinessDetails, useSaveDetails, type BusinessDetails, type DayHours } from '../../../services/businessPanel'
 import { Field, FIELD, MAIN_BUTTON, PanelPage, PanelWait, Problem, useBusiness } from './PanelPage'
+import { closesAfter } from '../../../lib/hours'
 
 /** Monday first, as a week is read here. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0]
@@ -44,7 +45,7 @@ function DetailsForm({ business, saved, owner }: { business: string; saved: Busi
   const send = (event: FormEvent) => {
     event.preventDefault()
     if (owner && !words.name.trim()) return setWrong(t('biz.nameNeeded'))
-    if (week.some((day) => day.isOpen && !(day.openTime && day.openTime < day.closeTime))) return setWrong(t('biz.hoursWrong'))
+    if (week.some((day) => day.isOpen && !closesAfter(day.openTime, day.closeTime))) return setWrong(t('biz.hoursWrong'))
     setWrong('')
     // An emptied time field of a closed day must not stop the save.
     save.mutate({ owner, ...words, hours: week.map((day) => ({ ...day, openTime: day.openTime || '09:00', closeTime: day.closeTime || '17:00' })) })

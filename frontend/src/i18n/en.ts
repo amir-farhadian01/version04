@@ -97,7 +97,7 @@ export const en = {
   'biz.closes': 'Closes',
   'biz.saved': 'Saved.',
   'biz.nameVerified': 'Your business is verified or under review with this name. Contact us to change it.',
-  'biz.hoursWrong': 'Closing time must be after opening time.',
+  'biz.hoursWrong': 'Closing time must be after opening time, or after midnight and no later than 06:00.',
   'biz.next': 'Next appointment',
   'biz.nothingNext': 'Nothing in the next 7 days.',
   'biz.unpaid': '{n} not paid yet: {sum}',
