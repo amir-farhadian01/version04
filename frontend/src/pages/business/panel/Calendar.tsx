@@ -105,7 +105,7 @@ export default function PanelCalendar() {
     if (day && (day < first || day >= plusDays(first, 7))) setFirst(day)
   }
   return (
-    <PanelPage title={t('biz.calendar')} back={`/business/${business}`}>
+    <PanelPage title={t('biz.calendar')}>
       {adding ? <AppointmentForm customer={customer} onDone={done} /> : <button type="button" onClick={() => setAdding(true)} className={`mb-5 ${MAIN_BUTTON}`}><Plus size={24} aria-hidden="true" />{t('biz.addTime')}</button>}
       <div className="flex items-center justify-between gap-2">
         <button type="button" aria-label={t('biz.weekBefore')} onClick={() => setFirst(plusDays(first, -7))} className={SMALL_BUTTON}><ChevronLeft size={22} aria-hidden="true" className="rtl:rotate-180" /></button>

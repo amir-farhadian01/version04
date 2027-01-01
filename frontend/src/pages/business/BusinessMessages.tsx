@@ -151,7 +151,7 @@ export default function BusinessMessages() {
     .sort((a, b) => Number(b.id === openedId) - Number(a.id === openedId))
 
   return (
-    <PanelPage title={t('biz.requests')} back={`/business/${workspaceId}`}>
+    <PanelPage title={t('biz.requests')}>
       <div className="mb-4 flex gap-2">
         {TABS.map(({ id, label }) => (
           <button

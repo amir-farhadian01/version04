@@ -2,7 +2,7 @@
 export const en = {
   'nav.main': 'Main', 'nav.home': 'Home', 'nav.explore': 'Explore', 'nav.orders': 'Orders', 'nav.profile': 'Profile', 'nav.business': 'Business',
   'nav.today': 'Today', 'nav.requests': 'Requests', 'mode.business': 'Business mode', 'mode.customer': 'Customer view', 'mode.choose': 'Choose a business',
-  'nav.messages': 'Messages', 'nav.messagesNew': 'Messages, {count} new', 'inbox.empty': 'No messages yet. A chat opens from an order.', 'inbox.customer': 'Customer', 'inbox.business': 'Business', 'inbox.new': '{n} new',
+  'nav.request': 'Request', 'nav.messages': 'Messages', 'nav.messagesNew': 'Messages, {count} new', 'inbox.empty': 'No messages yet. A chat opens from an order.', 'inbox.customer': 'Customer', 'inbox.business': 'Business', 'inbox.new': '{n} new',
   'nav.signIn': 'Sign in', 'nav.language': 'Language', 'nav.notifications': 'Notifications', 'nav.notificationsNew': 'Notifications, {count} new', 'nav.account': 'Account: {name}',
 
   'today.title': 'Today near you', 'today.loading': 'Loading today', 'today.failed': 'Today did not load.', 'today.tryAgain': 'Try again',
@@ -304,7 +304,7 @@ export const en = {
   'order.loading': 'Loading...',
   'order.none': 'No orders yet',
   'order.noneNote': 'Pick a service and send your first request.',
-  'order.seeServices': 'See services',
+  'order.ask': 'Request a job',
   'order.service': 'Service order',
   'order.openIt': 'Open it to accept this business or look for another.',
   'order.payment': 'Payment',

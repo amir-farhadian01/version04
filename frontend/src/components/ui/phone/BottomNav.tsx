@@ -9,6 +9,8 @@ interface NavItem {
   label: string
   active?: boolean
   isBiz?: boolean
+  /** The one main action of the bar, drawn as a filled circle. */
+  main?: boolean
   icon: React.ReactNode
   onClick?: () => void
 }
@@ -149,19 +151,26 @@ export function BottomNav({ items, isShellOwned = false }: BottomNavProps) {
                 item.active && 'active'
               )}
             >
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill={getIconFill(item)}
-                className="transition-all duration-200"
-                aria-hidden="true"
-              >
-                {item.icon}
-              </svg>
+              {item.main ? (
+                <span className="-my-[5px] grid h-8 w-12 place-items-center rounded-full bg-nh-primary text-white">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{item.icon}</svg>
+                </span>
+              ) : (
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill={getIconFill(item)}
+                  className="transition-all duration-200"
+                  aria-hidden="true"
+                >
+                  {item.icon}
+                </svg>
+              )}
               <span
                 className={cn(
-                  'text-xs font-semibold transition-all duration-200',
+                  'font-semibold transition-all duration-200',
+                  filteredItems.length > 5 ? 'text-[11px] tracking-tight' : 'text-xs',
                   getLabelColor(item)
                 )}
               >
@@ -182,5 +191,6 @@ export const NavIcons = {
   home: <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />,
   social: <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />,
   activity: <path d="M19.03 2.97c-.38-.38-.9-.59-1.42-.59-.52 0-1.04.21-1.43.59l-8.06 8.06-.31 2.35 2.35-.31 8.06-8.06c.39-.39.59-.91.59-1.43 0-.52-.2-1.04-.59-1.43zM17 7.34L10.94 13.4l-1.05.14.14-1.05L16.34 6.4l.66.94zM3 5v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V9h-2v10H5V5h7V3H5c-1.1 0-2 .9-2 2z" />,
+  request: <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />,
   business: <path d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z" />,
 }

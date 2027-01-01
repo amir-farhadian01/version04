@@ -63,7 +63,7 @@ function open(path: string) {
 it('opens with only the parts of the first version, and what waits', async () => {
   open('')
   const doors = within(await screen.findByRole('navigation')).getAllByRole('link')
-  expect(doors.map((door) => door.getAttribute('href'))).toEqual(['clients', 'calendar', 'invoices', 'prices', 'messages', 'settings'].map((part) => `/business/w1/${part}`))
+  expect(doors.map((door) => door.getAttribute('href'))).toEqual(['messages', 'clients', 'calendar', 'invoices', 'prices', 'settings'].map((part) => `/business/w1/${part}`))
   expect(screen.getByText('1 not paid yet: $102.83')).toBeInTheDocument()
   expect(screen.getByText('2 waiting for your answer')).toBeInTheDocument()
 })
