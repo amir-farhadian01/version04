@@ -52,5 +52,8 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 | 3 | panel Stripe keys are stored as plain text and payments do not read them |
 | 3 | fixed in PR 71: support and finance could refund, verify, and change public pages |
 | 4 | many routes return the raw error text |
+| 2 | fixed in PR 66: no screen for business details and opening hours |
+| 2 | the sign-up wizard saves opening hours to another place than the one bookings read |
+| 3 | opening hours cannot run past midnight; a new address does not move the map point |
 
-Still open: publishing a story (web and mobile), the Stories tab, editing business details and opening hours. The path from a new customer to an approved business with a price was walked in the browser and works, except that the email check needs an email service.
+Publishing a story and the Stories tab are on the web (PR 67); mobile is still open. The path from a new customer to an approved business with a price was walked in the browser and works, except that the email check needs an email service.
