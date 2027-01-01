@@ -1,9 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../../theme/app_theme.dart';
-import '../../providers/cache_provider.dart';
-import '../../cache/cache_policy.dart';
-import '../../cache/cache_manager.dart';
 import '../../services/api_service.dart';
 import '../../widgets/cached_list_view.dart';
 import '../../widgets/load_failed.dart';
@@ -24,7 +20,6 @@ class _CustomerMessagesScreenState extends State<CustomerMessagesScreen> {
 
   bool _loading = true;
   bool _failed = false;
-  CacheSource _source = CacheSource.network;
   final List<Map<String, dynamic>> _conversations = [];
 
   @override
@@ -39,22 +34,12 @@ class _CustomerMessagesScreenState extends State<CustomerMessagesScreen> {
       _failed = false;
     });
 
-    final cache = context.read<CacheProvider>();
-
     try {
-      final result = await cache.fetch(
-        key: '/chat/inbox',
-        group: 'messages',
-        ttl: CachePolicy.messagesTtl,
-        fetcher: () => _api.getInbox(),
-      );
-
-      _source = result.source;
-      final items = (result.data['data'] as List<dynamic>?)
+      // Never cached: the next account on this phone must not see these.
+      final result = await _api.getInbox();
+      final items = (result['items'] as List<dynamic>?)
               ?.cast<Map<String, dynamic>>() ??
-          (result.data['items'] as List<dynamic>?)
-                  ?.cast<Map<String, dynamic>>() ??
-              const [];
+          const [];
 
       _conversations.clear();
       _conversations.addAll(items);
@@ -98,8 +83,10 @@ class _CustomerMessagesScreenState extends State<CustomerMessagesScreen> {
                         fontWeight: FontWeight.w600,
                         color: text)),
                 const Spacer(),
-                if (_source != CacheSource.network)
-                  Icon(Icons.cloud_off, size: 14, color: AppColors.warn),
+                GestureDetector(
+                  onTap: _loadInbox,
+                  child: Icon(Icons.refresh, size: 20, color: text3),
+                ),
               ],
             ),
           ),

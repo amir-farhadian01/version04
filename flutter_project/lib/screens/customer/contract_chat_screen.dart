@@ -63,10 +63,11 @@ class _CustomerContractChatScreenState
 
     setState(() => _sending = true);
     try {
-      await _api.sendMessage(widget.chatId, text);
+      final sent = await _api.sendMessage(widget.chatId, text);
       _messages.add({
         'fromMe': true,
-        'text': text,
+        // As the server keeps it: a hidden phone number must not look as if it was sent.
+        'text': sent['displayText'] ?? text,
         'time': 'Now',
       });
       _msgController.clear();

@@ -288,7 +288,7 @@ class _BusinessPageScreenState extends State<BusinessPageScreen>
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          Text('\$${(price / 100).toStringAsFixed(2)}',
+          Text('\$${price.toStringAsFixed(2)}',
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700,
                   fontFamily: 'Space Grotesk', color: AppColors.primary)),
           if (duration != null) ...[
