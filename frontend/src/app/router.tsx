@@ -8,7 +8,8 @@ import { BusinessLayout } from '../components/layout/BusinessLayout'
 import { SimpleLayout } from '../components/layout/SimpleLayout'
 import { AuthLayout } from '../components/layout/AuthLayout.js'
 
-const HomePage = lazy(() => import('../pages/home/HomePage'))
+// The first page is in the first file: a slow phone does not wait for a second one before it asks for the day.
+import HomePage from '../pages/home/HomePage'
 const Explore = lazy(() => import('../pages/public/Explore'))
 const BusinessPage = lazy(() => import('../pages/public/BusinessPage'))
 const Login = lazy(() => import('../pages/auth/Login'))
