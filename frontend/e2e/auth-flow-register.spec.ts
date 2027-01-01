@@ -39,12 +39,12 @@ test.describe("Auth Register + Admin", () => {
   test("mobile login", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto(CLIENT_URL + "/auth/login", { waitUntil: "networkidle" })
-    await page.waitForSelector('input[type="email"]', { timeout: 10000 })
-    await page.locator('input[type="email"]').fill(SEED_USERS.customer.email)
+    await page.waitForSelector('input[autocomplete="username"]', { timeout: 10000 })
+    await page.locator('input[autocomplete="username"]').fill(SEED_USERS.customer.email)
     await page.locator('input[type="password"]').fill(SEED_USERS.customer.password)
     await page.getByRole("button", { name: /sign in|login/i }).click()
     await page.waitForURL((u) => !u.pathname.includes("/auth/login"), { timeout: 15000 })
-    await expect(page.getByText('What do you need done?')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('heading', { name: 'Today near you' })).toBeVisible({ timeout: 10000 })
     await page.screenshot({ path: "screenshots/e2e-auth-mobile.png", fullPage: true })
   })
 
@@ -54,8 +54,8 @@ test.describe("Auth Register + Admin", () => {
       if (msg.type() === "error") { const t = msg.text(); if (!t.includes("401") && !t.includes("429")) errors.push(t) }
     })
     await page.goto(CLIENT_URL + "/auth/login", { waitUntil: "networkidle" })
-    await page.waitForSelector('input[type="email"]', { timeout: 10000 })
-    await page.locator('input[type="email"]').fill(SEED_USERS.customer.email)
+    await page.waitForSelector('input[autocomplete="username"]', { timeout: 10000 })
+    await page.locator('input[autocomplete="username"]').fill(SEED_USERS.customer.email)
     await page.locator('input[type="password"]').fill(SEED_USERS.customer.password)
     await page.getByRole("button", { name: /sign in|login/i }).click()
     await page.waitForURL((u) => !u.pathname.includes("/auth/login"), { timeout: 15000 })

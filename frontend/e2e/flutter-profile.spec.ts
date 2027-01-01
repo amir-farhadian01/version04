@@ -23,16 +23,16 @@ test.describe('Flutter Profile Screen — UI Verification', () => {
 
   test('03 — App title is correct', async ({ page }) => {
     await page.goto(FLUTTER_URL, { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveTitle('neighborly_app');
+    await expect(page).toHaveTitle('Neighborly');
   });
 
   test('04 — Page body has content', async ({ page }) => {
     await page.goto(FLUTTER_URL, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(2000);
-    
-    // Flutter app should render inside the body
-    const bodyContent = await page.locator('body').innerText();
-    expect(bodyContent.length).toBeGreaterThan(0);
+    // Flutter draws on a canvas: the page has no text of its own to read.
+    await expect(page.locator('flutter-view')).toBeVisible({ timeout: 10000 });
+    const box = await page.locator('flutter-view').boundingBox();
+    expect(box!.width).toBeGreaterThan(300);
+    expect(box!.height).toBeGreaterThan(300);
   });
 
   test('05 — Mobile viewport renders correctly', async ({ page }) => {
