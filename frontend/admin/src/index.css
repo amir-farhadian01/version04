@@ -302,3 +302,28 @@
     @apply transition-all duration-200 ease-in-out;
   }
 }
+/* A finger needs 44px. Only on phones and touch screens: a desktop keeps the dense tables. */
+@media (pointer: coarse), (max-width: 767px) {
+  button,
+  [role='tab'],
+  select,
+  input:not([type='checkbox']):not([type='radio']),
+  label:has(> input.sr-only) {
+    min-height: 44px;
+  }
+
+  label:has(> input.sr-only) {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  header a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  header button {
+    min-width: 44px;
+  }
+}
