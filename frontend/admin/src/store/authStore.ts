@@ -45,7 +45,7 @@ interface AuthState {
 const ADMIN_ROLES = ['owner', 'platform_admin', 'support', 'finance']
 
 export function mayUseAdminPanel(user: { roles: string[] } | null): boolean {
-  return !!user?.roles.some((role) => ADMIN_ROLES.includes(role))
+  return !!user?.roles?.some((role) => ADMIN_ROLES.includes(role))
 }
 
 function mapBackendUser(backendUser: {

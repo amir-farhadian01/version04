@@ -70,7 +70,7 @@ test.describe('Admin Moderation Dashboard', () => {
     const passwordValue = await page.locator('#password').inputValue()
 
     expect(emailValue).toBe('admin@neighborly.com')
-    expect(passwordValue).toBe('test-password')
+    expect(passwordValue).toBe('synthetic-password')
   })
 
   test('05 — Mobile viewport renders admin login correctly', async ({ page }) => {
