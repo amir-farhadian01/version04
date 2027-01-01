@@ -55,7 +55,7 @@ Not checked: wide admin tables on a phone, mobile screens on a device, dead butt
 ## Open, read in the code only (not reproduced)
 | Sev | What |
 |---|---|
-| 2 | admin form builder (no menu link) shows "Service catalog not found" for a real service; it asks `/service-catalog/admin/...`, the server has `/forms/admin/...` |
+| 2 | fixed in PR 79: the admin form builder (no menu link) said "not found" for every service and could not save a hand-written form; AI generation still needs a key |
 | 1 | fixed in PR 65: any signed-in user with an id could read and change a service request |
 | 2 | no shared inbox: business Messages shows offers and orders only; customer message list reads old requests |
 | 2 | fixed in PR 69 and 74: mobile called chat routes that did not exist, and showed invented chats and reviews |
