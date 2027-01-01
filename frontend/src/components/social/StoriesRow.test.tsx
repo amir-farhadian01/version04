@@ -11,11 +11,11 @@ vi.mock('../../services/socialFeedApi', () => ({
   useStoriesFeed: () => ({ data: [group('anna', 3), group('ben', 1)], isLoading: false, refetch: vi.fn() }),
 }))
 vi.mock('./StoryViewer', () => ({
-  default: ({ stories, initialIndex }: { stories: { id: string }[]; initialIndex: number }) => <p>open: {stories[initialIndex]!.id}</p>,
+  default: ({ stories, initialIndex }: { stories: { id: string; author: { displayName: string } }[]; initialIndex: number }) => <p>open: {stories[initialIndex]!.id} by {stories[initialIndex]!.author.displayName}</p>,
 }))
 
 it('opens the first story of the person that was chosen', () => {
   render(<StoriesRow />)
   fireEvent.click(screen.getByRole('button', { name: "View ben's story" }))
-  expect(screen.getByText('open: ben-0')).toBeInTheDocument()
+  expect(screen.getByText('open: ben-0 by ben')).toBeInTheDocument()
 })

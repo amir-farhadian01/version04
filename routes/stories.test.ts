@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 
-const { findMany, findFirst } = vi.hoisted(() => ({ findMany: vi.fn(), findFirst: vi.fn() }));
+const { findMany, findFirst, createMany } = vi.hoisted(() => ({ findMany: vi.fn(), findFirst: vi.fn(), createMany: vi.fn() }));
 
-vi.mock('../lib/db.js', () => ({ default: { story: { findMany, findFirst, update: vi.fn() }, storyViewer: { findMany: vi.fn().mockResolvedValue([]) } } }));
+vi.mock('../lib/db.js', () => ({ default: { story: { findMany, findFirst, update: vi.fn() }, storyViewer: { findMany: vi.fn().mockResolvedValue([]), createMany } } }));
 // Test stand-in for the real sign-in: the person comes from a header.
 vi.mock('../lib/auth.middleware.js', () => {
   const read = (req: any, _res: any, next: any) => {
@@ -48,5 +48,12 @@ describe('stories for followers only', () => {
     expect(res.status).toBe(404);
     expect(findFirst.mock.lastCall?.[0].where).toMatchObject({ id: 's-1', archivedAt: null, expiresAt: { gt: expect.any(Date) }, OR: followersOf('eve') });
     expect((await request(app).post('/api/stories/s-1/view').set('x-test-user', 'eve')).status).toBe(404);
+  });
+
+  it('counts a view once, also when it arrives twice at the same moment', async () => {
+    findFirst.mockResolvedValue({ id: 's-1' });
+    const res = await request(app).post('/api/stories/s-1/view').set('x-test-user', 'eve');
+    expect(res.status).toBe(200);
+    expect(createMany).toHaveBeenCalledWith({ data: [{ storyId: 's-1', userId: 'eve' }], skipDuplicates: true });
   });
 });

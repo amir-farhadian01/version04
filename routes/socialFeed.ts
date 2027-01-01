@@ -937,6 +937,7 @@ router.get('/stories/feed', optionalAuthenticate, async (req: AuthRequest, res: 
         id: s.id,
         mediaUrl: s.mediaUrl,
         thumbnailUrl: s.thumbnailUrl,
+        caption: s.caption,
         mediaType: s.mediaType || 'image',
         duration: s.duration ?? 15,
         viewCount: s.views,

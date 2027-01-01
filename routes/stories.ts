@@ -171,16 +171,8 @@ router.post('/:id/view', authenticate, async (req: AuthRequest, res: Response) =
 
     const userId = req.user!.userId;
 
-    // Check if already viewed
-    const existing = await prisma.storyViewer.findUnique({
-      where: { storyId_userId: { storyId: req.params.id, userId } },
-    });
-
-    if (!existing) {
-      await prisma.storyViewer.create({
-        data: { storyId: req.params.id, userId },
-      });
-    }
+    // Two views of one story can arrive together: skip the second instead of failing.
+    await prisma.storyViewer.createMany({ data: [{ storyId: req.params.id, userId }], skipDuplicates: true });
 
     res.json({ viewed: true });
   } catch (err: unknown) {

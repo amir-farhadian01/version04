@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useStoriesFeed, type StoryItem } from '../../services/socialFeedApi'
+import { useStoriesFeed } from '../../services/socialFeedApi'
 import StoryViewer from './StoryViewer'
 
 interface StoriesRowProps {
@@ -12,7 +12,7 @@ export default function StoriesRow({ onAddStory }: StoriesRowProps) {
   const [viewerIndex, setViewerIndex] = useState(0)
   const viewerTriggerRef = useRef<HTMLElement | null>(null)
 
-  const allStories: StoryItem[] = (storyGroups ?? []).flatMap((g) => g.stories)
+  const allStories = (storyGroups ?? []).flatMap((g) => g.stories.map((story) => ({ ...story, author: g.author })))
 
   if (loading) {
     return (
