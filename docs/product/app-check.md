@@ -33,7 +33,7 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 ## Open, read in the code only (not reproduced)
 | Sev | What |
 |---|---|
-| 1 | `routes/requests.ts`: a signed-in user with an id can read a request and change its status; `staff`, `developer` and `finance` get every request with emails |
+| 1 | fixed in PR 65: any signed-in user with an id could read and change a service request |
 | 2 | no shared inbox: business Messages shows offers and orders only; customer message list reads old requests |
 | 2 | mobile calls `/chat/inbox` and `/chat/:id/messages`, which do not exist |
 | 3 | admin "mute" of a chat user is saved but never used |
