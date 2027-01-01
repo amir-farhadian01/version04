@@ -1069,7 +1069,7 @@ export default function AdminKyc() {
               <span className="text-sm text-nh-admin-text">KYC Verified</span>
               <button
                 onClick={() => setTsKycVerified(!tsKycVerified)}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`rounded-lg min-w-11 px-3 py-1 text-xs font-semibold transition-colors ${
                   tsKycVerified ? 'bg-nh-admin-success-bg text-nh-admin-success' : 'bg-nh-admin-border text-nh-admin-text-muted'
                 }`}
               >
@@ -1082,7 +1082,7 @@ export default function AdminKyc() {
               <span className="text-sm text-nh-admin-text">License Verified</span>
               <button
                 onClick={() => setTsLicenseVerified(!tsLicenseVerified)}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`rounded-lg min-w-11 px-3 py-1 text-xs font-semibold transition-colors ${
                   tsLicenseVerified ? 'bg-nh-admin-success-bg text-nh-admin-success' : 'bg-nh-admin-border text-nh-admin-text-muted'
                 }`}
               >
@@ -1095,7 +1095,7 @@ export default function AdminKyc() {
               <span className="text-sm text-nh-admin-text">Insurance Verified</span>
               <button
                 onClick={() => setTsInsuranceVerified(!tsInsuranceVerified)}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`rounded-lg min-w-11 px-3 py-1 text-xs font-semibold transition-colors ${
                   tsInsuranceVerified ? 'bg-nh-admin-success-bg text-nh-admin-success' : 'bg-nh-admin-border text-nh-admin-text-muted'
                 }`}
               >
