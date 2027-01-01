@@ -13,7 +13,7 @@ const db = vi.hoisted(() => ({
 const notice = vi.hoisted(() => vi.fn());
 const compare = vi.hoisted(() => vi.fn());
 const sessions = vi.hoisted(() => ({
-  SESSION_TTL_MS: 604_800_000, startSession: vi.fn(), endSession: vi.fn(), endSessionOfToken: vi.fn(), endAllSessions: vi.fn(), endOtherSessions: vi.fn(), findSession: vi.fn(), renewSession: vi.fn(),
+  SESSION_TTL_MS: 604_800_000, startSession: vi.fn(), endSession: vi.fn(), endSessionOfToken: vi.fn(), endAllSessions: vi.fn(), endOtherSessions: vi.fn(), findSession: vi.fn(), renewSession: vi.fn(), isSessionLive: vi.fn(),
 }));
 const blacklist = vi.hoisted(() => ({ blacklistToken: vi.fn(), isTokenBlacklisted: vi.fn() }));
 
@@ -52,6 +52,7 @@ const call = (method: 'get' | 'post' | 'put' | 'patch', path: string, token = 'l
 beforeEach(() => {
   vi.resetAllMocks();
   blacklist.isTokenBlacklisted.mockResolvedValue(false);
+  sessions.isSessionLive.mockResolvedValue(true);
   db.user.findUnique.mockImplementation(async ({ where }: Where) => (where.id === 'me' ? me : null));
   db.user.findFirst.mockResolvedValue(null);
   notice.mockResolvedValue(undefined);
@@ -207,4 +208,11 @@ describe('usernames', () => {
     const res = await call('patch', '/api/users/username').send({ username: 'samira' }).expect(409);
     expect(res.body.error).toBe('Username already taken');
   });
+});
+
+it('refuses the token of a session that has ended, at once', async () => {
+  sessions.isSessionLive.mockResolvedValue(false);
+  const res = await call('get', '/api/auth/me');
+  expect(res.status).toBe(401);
+  expect(res.body.code).toBe('SESSION_ENDED');
 });

@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { verifyAccessToken, JwtPayload } from './jwt.js';
 import { isTokenBlacklisted } from './tokenBlacklist.js';
 import prisma from './db.js';
+import { isSessionLive } from './userSessions.js';
 
 export interface AuthRequest extends Request {
   user?: JwtPayload;
@@ -39,6 +40,11 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
       res.status(401).json({ error: 'Account suspended', code: 'ACCOUNT_SUSPENDED' });
       return;
     }
+    // A session that was ended (password change, "sign out everywhere else") ends at once on every device.
+    if (decoded.sid && !(await isSessionLive(decoded.userId, decoded.sid))) {
+      res.status(401).json({ error: 'Session has ended', code: 'SESSION_ENDED' });
+      return;
+    }
     req.user = { ...decoded, role: dbUser.role };
   } catch {
     res.status(401).json({ error: 'Authentication failed' });
@@ -64,7 +70,7 @@ export async function optionalAuthenticate(req: Request, _res: Response, next: N
       const token = authHeader.slice(7);
       const decoded = verifyAccessToken(token);
       const dbUser = await prisma.user.findUnique({ where: { id: decoded.userId }, select: { role: true, status: true } });
-      if (dbUser && dbUser.status !== 'suspended' && !(await isTokenBlacklisted(token))) {
+      if (dbUser && dbUser.status !== 'suspended' && (!decoded.sid || (await isSessionLive(decoded.userId, decoded.sid))) && !(await isTokenBlacklisted(token))) {
         (req as AuthRequest).user = { ...decoded, role: dbUser.role };
       }
     } catch {
