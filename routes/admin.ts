@@ -193,6 +193,7 @@ router.put('/users/:id', async (req: AuthRequest, res: Response) => {
 
   // Input validation — reject malformed email and empty displayName.
   if (email === null) return res.status(400).json({ error: 'Invalid email address' });
+  if (isVerified !== undefined && typeof isVerified !== 'boolean') return res.status(400).json({ error: 'isVerified must be true or false' });
   if (email !== undefined) {
     const emailStr = String(email).trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailStr)) {
