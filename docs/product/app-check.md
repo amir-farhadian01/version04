@@ -5,13 +5,14 @@ Code checked: `task/34-today-near-me`, sample data in a disposable database.
 ## What was run
 - Each page below was opened in Chromium at 390 wide (light) and 1280 wide (dark), as guest, customer, business, owner, support, and a customer trying the admin panel: 162 visits, with console and network errors recorded.
 - 477 calls to the admin API as guest, customer and business: all refused (401 or 403).
-- **Not done yet:** clicking every button; pages that need an id (order, invoice, client, admin user, form builder); mobile app; other roles (employee, `client` member, finance, platform admin); speed.
+- **Not done yet:** clicking every button; pages that need an id (order, invoice, client, admin user, form builder); mobile app; other roles (employee, `client` member, finance, platform admin).
 
 Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 
 ## Fixed, waiting for merge
 | Sev | Who | What was wrong | Where |
 |---|---|---|---|
+| 2 | admin | form builder said "not found" for every service; hidden | PR 79 |
 | 1 | any signed-in user | read and write every chat room; read tickets by id | PR 62 |
 | 1 | `client` member, former employee | read order chat | PR 62 |
 | 1 | next business of an order | read the earlier business's chat, also through contracts | PR 62 |
@@ -48,14 +49,14 @@ Booking a package from a business page: 5 taps (Book, Continue, Continue, Send o
 
 Touch targets: 44 px or more on the customer and business pages measured after sign-in. Admin menu pages: PR 78; detail pages of one user or order not measured.
 
-Browser tests: 142 of 142 pass with PR 75 and 76 (desktop and phone size; the mobile web build must be served on 7357). The old failures came from out-of-date tests; no app break was found among them besides the admin crash fixed in PR 75. Missing lasting tests: admin menu by role, customer settings. Explore's post list has English-only words in seven-language mode.
+Browser tests, PR 75 to 79 combined (2027-01-01): 146 of 146 pass on desktop and on phone size, with the mobile web build served on 7357. The old failures came from out-of-date tests; the only app break found among them was the admin crash fixed in PR 75. Missing lasting tests: admin menu by role, customer settings. Explore's post list has English-only words in seven-language mode.
 
 Not checked: wide admin tables on a phone, mobile screens on a device, dead buttons outside the main paths.
 
 ## Open, read in the code only (not reproduced)
 | Sev | What |
 |---|---|
-| 2 | fixed in PR 79: the admin form builder (no menu link) said "not found" for every service and could not save a hand-written form; AI generation still needs a key |
+| 2 | forms published by an admin never reach the order wizard: it reads the service's own schema. The hidden builder page also lets an old published version be overwritten, and the server does not check field contents |
 | 1 | fixed in PR 65: any signed-in user with an id could read and change a service request |
 | 2 | no shared inbox: business Messages shows offers and orders only; customer message list reads old requests |
 | 2 | fixed in PR 69 and 74: mobile called chat routes that did not exist, and showed invented chats and reviews |
