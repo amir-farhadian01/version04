@@ -12,8 +12,9 @@ const open = (role: string) => {
   if (role === 'down') vi.mocked(api.get).mockRejectedValue(new Error('down'))
   else vi.mocked(api.get).mockResolvedValue({ data: [{ id: 'w2', name: 'Second', role, isOwner: false }] })
   useAuthStore.setState({ token: 't', user: { id: `u-${role}`, email: 'e@example.invalid', firstName: 'E', lastName: 'M', roles: ['customer'], companyId: null } })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/business/w2']}>
         <Routes>
           <Route path="/" element={<p>home</p>} />
@@ -22,6 +23,7 @@ const open = (role: string) => {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return client
 }
 
 it('lets an employee of another business in, although the account names none', async () => {
@@ -37,4 +39,13 @@ it('sends a client of a business home', async () => {
 it('offers to try again when the list could not be read, instead of sending home', async () => {
   open('down')
   expect(await screen.findByRole('button', { name: 'Try again' }, { timeout: 5000 })).toBeInTheDocument()
+})
+
+it('keeps the open page when only a later reload of the list fails', async () => {
+  const client = open('member')
+  expect(await screen.findByText('panel')).toBeInTheDocument()
+  vi.mocked(api.get).mockRejectedValue(new Error('down'))
+  await client.refetchQueries()
+  await new Promise((done) => setTimeout(done, 1500))
+  expect(screen.getByText('panel')).toBeInTheDocument()
 })
