@@ -42,7 +42,7 @@ export const MATCH_REFUSED_ACTION = 'ORDER_CUSTOMER_REFUSED_MATCH';
 export const MATCH_DECLINED_ACTION = 'ORDER_PROVIDER_DECLINED';
 
 /** Audit entry of an administrator who gave the order to another business (`lib/matching/orchestrator.ts`). */
-const MATCH_OVERRIDE_ACTION = 'ORDER_MATCH_OVERRIDE';
+export const MATCH_OVERRIDE_ACTION = 'ORDER_MATCH_OVERRIDE';
 
 /** When the match with an earlier business ended, whoever ended it. What came before is not of the next business. */
 export async function lastMatchEndedAt(tx: Prisma.TransactionClient, orderId: string): Promise<Date | null> {
