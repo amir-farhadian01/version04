@@ -17,13 +17,8 @@ test.describe('Business Page — Public Profile', () => {
     // Page must render (no blank white screen)
     await expect(page.locator('#root')).not.toBeEmpty()
 
-    // Either shows content or error state — both are acceptable
-    const hasContent = await page.getByText(/Business Profile|Profile|business/i).isVisible().catch(() => false)
-    const hasError = await page.getByText(/not found|error/i).isVisible().catch(() => false)
-    const hasLoading = await page.locator('[class*="spinner"], [class*="loader"], [class*="skeleton"]').isVisible().catch(() => false)
-
-    // Page must show SOMETHING meaningful — not a blank screen
-    expect(hasContent || hasError || hasLoading).toBe(true)
+    // An unknown business says so in plain words.
+    await expect(page.getByText('We could not find this business.')).toBeVisible()
 
     await page.screenshot({ path: 'screenshots/business-page.png', fullPage: true })
   })

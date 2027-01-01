@@ -1,5 +1,5 @@
 import { Page, APIRequestContext } from '@playwright/test'
-import { samplePassword } from '../../../scripts/lib/required-env.mjs'
+import { samplePassword, sampleAdminPassword } from '../../../scripts/lib/required-env.mjs'
 
 /**
  * Shared auth utilities for E2E tests.
@@ -14,7 +14,7 @@ const ADMIN_URL = 'http://localhost:9090'
 export const SEED_USERS = {
   customer: { email: 'customer@neighborly.local', get password() { return samplePassword() }, role: 'customer' },
   provider: { email: 'provider@neighborly.local', get password() { return samplePassword() }, role: 'provider' },
-  owner: { email: 'owner@neighborly.local', get password() { return samplePassword() }, role: 'owner' },
+  owner: { email: 'owner@neighborly.local', get password() { return sampleAdminPassword() }, role: 'owner' },
 } as const
 
 export type SeedUser = keyof typeof SEED_USERS
@@ -75,14 +75,14 @@ export async function loginViaUI(page: Page, email: string, password: string): P
   await page.goto(`${CLIENT_URL}/auth/login`, { waitUntil: 'networkidle' })
 
   // Wait for login form
-  await page.waitForSelector('input[type="email"]', { timeout: 10000 })
+  await page.waitForSelector('input[autocomplete="username"]', { timeout: 10000 })
 
   // Fill credentials
-  await page.locator('input[type="email"]').fill(email)
+  await page.locator('input[autocomplete="username"]').fill(email)
   await page.locator('input[type="password"]').fill(password)
 
   // Click sign in
-  await page.getByRole('button', { name: /sign in|login/i }).click()
+  await page.locator('input[type="password"]').press('Enter')
 
   // Wait for redirect away from login page
   await page.waitForURL((url) => !url.pathname.includes('/auth/login'), { timeout: 15000 })
@@ -155,7 +155,7 @@ export async function registerTestUser(
       email,
       password,
       displayName: `E2E Test ${suffix}`,
-      phone: `+1-555-${suffix.slice(-7)}`,
+      phone: `+1647555${String(Date.now() % 10000).padStart(4, '0')}`,
       role: 'customer',
     },
   })
