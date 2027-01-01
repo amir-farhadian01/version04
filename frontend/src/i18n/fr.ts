@@ -8,6 +8,7 @@ export const fr: Words = {
   'nav.profile': 'Profil',
   'nav.business': 'Entreprise',
   'nav.today': 'Aujourd’hui', 'nav.requests': 'Demandes', 'mode.business': 'Mode entreprise', 'mode.customer': 'Vue client', 'mode.choose': 'Choisir une entreprise',
+  'nav.messages': 'Messages', 'nav.messagesNew': 'Messages, {count} nouveaux', 'inbox.empty': 'Aucun message. La discussion s’ouvre depuis une commande.', 'inbox.customer': 'Client', 'inbox.business': 'Entreprise', 'inbox.new': '{n} nouveau(x)',
   'nav.signIn': 'Se connecter',
   'nav.language': 'Langue',
   'nav.notifications': 'Notifications',

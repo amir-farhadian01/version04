@@ -58,7 +58,7 @@ export default function OrderDetail() {
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   const userId = useAuthStore((state) => state.user?.id);
-  const [activeTab, setActiveTab] = useState<TabKey>(() => (searchParams.get('tab') === 'contract' ? 'contract' : 'details'));
+  const [activeTab, setActiveTab] = useState<TabKey>(() => TABS.find((tab) => tab.key === searchParams.get('tab'))?.key ?? 'details');
 
   const { data, isLoading, error, refetch } = useQuery<OrderDetailData>({
     queryKey: ['order', id, userId],

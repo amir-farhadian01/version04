@@ -8,6 +8,7 @@ export const hi: Words = {
   'nav.profile': 'प्रोफ़ाइल',
   'nav.business': 'व्यवसाय',
   'nav.today': 'आज', 'nav.requests': 'अनुरोध', 'mode.business': 'व्यवसाय मोड', 'mode.customer': 'ग्राहक मोड', 'mode.choose': 'व्यवसाय चुनें',
+  'nav.messages': 'संदेश', 'nav.messagesNew': 'संदेश, {count} नए', 'inbox.empty': 'अभी कोई संदेश नहीं। चैट ऑर्डर से खुलती है।', 'inbox.customer': 'ग्राहक', 'inbox.business': 'व्यवसाय', 'inbox.new': '{n} नए',
   'nav.signIn': 'साइन इन',
   'nav.language': 'भाषा',
   'nav.notifications': 'सूचनाएँ',

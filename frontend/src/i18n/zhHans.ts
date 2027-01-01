@@ -8,6 +8,7 @@ export const zhHans: Words = {
   'nav.profile': '我的',
   'nav.business': '商家',
   'nav.today': '今天', 'nav.requests': '请求', 'mode.business': '商家模式', 'mode.customer': '顾客模式', 'mode.choose': '选择商家',
+  'nav.messages': '消息', 'nav.messagesNew': '消息，{count} 条新消息', 'inbox.empty': '还没有消息。聊天从订单中打开。', 'inbox.customer': '顾客', 'inbox.business': '商家', 'inbox.new': '{n} 条新消息',
   'nav.signIn': '登录',
   'nav.language': '语言',
   'nav.notifications': '通知',

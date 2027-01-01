@@ -25,6 +25,7 @@ const OrderDetail = lazy(() => import('../pages/order/OrderDetail'))
 const NewRequest = lazy(() => import('../pages/request/NewRequest'))
 const ServicesPage = lazy(() => import('../pages/services/ServicesPage'))
 const BusinessDashboard = lazy(() => import('../pages/business/BusinessDashboard'))
+const Inbox = lazy(() => import('../pages/Inbox'))
 const BusinessMessages = lazy(() => import('../pages/business/BusinessMessages'))
 const StaffManagement = lazy(() => import('../pages/business/StaffManagement'))
 const CalendarManager = lazy(() => import('../pages/business/CalendarManager'))
@@ -142,6 +143,7 @@ export const router = createBrowserRouter([
       { path: '/app/orders/:id', element: <OrderDetail /> },
       { path: '/app/social', element: <Explore /> },
       { path: '/app/activity', element: <Activity /> },
+      { path: '/app/messages', element: <Inbox /> },
       { path: '/app/profile', element: <Profile /> },
       { path: '/activity', element: <Activity /> },
       { path: '/profile', element: <Profile /> },
@@ -178,6 +180,7 @@ export const router = createBrowserRouter([
       { path: 'finance', element: <Finance /> },
       { path: 'social', element: <SocialMediaManager /> },
       { path: 'messages', element: <BusinessMessages /> },
+      { path: 'inbox', element: <Inbox /> },
       { path: 'services', element: <MyServicesPage /> },
       { path: 'packages', element: <MyPackagesPage /> },
       { path: 'inventory', element: <InventoryPage /> },

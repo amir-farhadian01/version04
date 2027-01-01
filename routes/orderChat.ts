@@ -101,6 +101,97 @@ function threadFor(roleKind: RoleKind, order: ChatOrder, thread: OrderChatThread
   return hidesContact(roleKind, order) ? { ...thread, customerId: null } : thread;
 }
 
+/** The link of the notice that marks a chat as unread; it also opens the chat. */
+const chatLink = (orderId: string) => `/orders/${orderId}?tab=chat`;
+
+const markRead = (userId: string, orderId: string) =>
+  prisma.notification.updateMany({ where: { userId, type: 'message', link: chatLink(orderId), read: false }, data: { read: true } });
+
+/** One unread notice per person and order, dated with the first message that was not read. */
+async function noticeNewMessage(
+  order: { id: string; customerId: string; matchedProviderId: string | null; matchedWorkspaceId: string | null },
+  senderId: string,
+  sentAt: Date,
+) {
+  const team = order.matchedWorkspaceId
+    ? await prisma.company.findUnique({
+        where: { id: order.matchedWorkspaceId },
+        select: { ownerId: true, members: { select: { userId: true } } },
+      })
+    : null;
+  const business: string[] = [];
+  for (const userId of new Set([order.matchedProviderId, team?.ownerId, ...(team?.members ?? []).map((m) => m.userId)])) {
+    if (userId && (await actsForBusinessOf(userId, order))) business.push(userId);
+  }
+  const link = chatLink(order.id);
+  for (const userId of new Set([order.customerId, ...business])) {
+    if (userId === senderId) continue;
+    if (await prisma.notification.findFirst({ where: { userId, type: 'message', link, read: false }, select: { id: true } })) continue;
+    await prisma.notification.create({
+      data: { userId, type: 'message', link, createdAt: sentAt, title: 'New message', message: 'You have a new message about an order.' },
+    });
+  }
+}
+
+export interface InboxItem {
+  id: string;
+  userName: string | null;
+  service: string;
+  lastMessage: string;
+  time: string;
+  unread: number;
+}
+
+const INBOX_LIMIT = 100;
+
+/** The order chats of a person: as the customer, or (`workspaceId`) for one business they work in. */
+export async function listInbox(userId: string, workspaceId?: string): Promise<InboxItem[]> {
+  const threads = await prisma.orderChatThread.findMany({
+    where: { messages: { some: {} }, order: workspaceId ? { matchedWorkspaceId: workspaceId } : { customerId: userId } },
+    orderBy: { updatedAt: 'desc' },
+    take: INBOX_LIMIT,
+    select: {
+      order: {
+        select: {
+          id: true, customerId: true, matchedProviderId: true, status: true, matchedWorkspaceId: true,
+          orderKind: true, address: true, jobRecord: { select: { id: true } },
+          serviceCatalog: { select: { name: true } },
+          matchedWorkspace: { select: { name: true } },
+          customer: { select: { displayName: true } },
+        },
+      },
+      id: true,
+    },
+  });
+  const roleKind: RoleKind = workspaceId ? 'provider' : 'customer';
+  const items: InboxItem[] = [];
+  for (const { id: threadId, order } of threads) {
+    const seen = workspaceId ? await messagesOpenToBusiness(order.id, [workspaceId]) : {};
+    const last = await prisma.orderChatMessage.findFirst({ where: { threadId, ...seen }, orderBy: { createdAt: 'desc' } });
+    if (!last) continue;
+    const notice = await prisma.notification.findFirst({
+      where: { userId, type: 'message', link: chatLink(order.id), read: false },
+      select: { createdAt: true },
+    });
+    const unread = notice
+      ? await prisma.orderChatMessage.count({
+          where: { AND: [{ threadId, senderId: { not: userId }, createdAt: { gte: notice.createdAt } }, seen] },
+        })
+      : 0;
+    items.push({
+      id: order.id,
+      userName: workspaceId
+        ? (hidesContact(roleKind, order) ? null : order.customer?.displayName ?? null)
+        : order.matchedWorkspace?.name ?? null,
+      service: order.serviceCatalog?.name ?? '',
+      lastMessage: messageFor(roleKind, order, last).displayText,
+      time: last.createdAt.toISOString(),
+      unread,
+    });
+  }
+  return items.sort((a, b) => b.time.localeCompare(a.time));
+}
+
 async function ensureThread(
   orderId: string,
   req: AuthRequest,
@@ -196,6 +287,7 @@ router.get('/thread', async (req: AuthRequest, res: Response) => {
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
+    await markRead(req.user!.userId, orderId);
     return res.json({
       thread: threadFor(result.roleKind, result.order, result.thread),
       messages: messages.reverse().map((message) => messageFor(result.roleKind, result.order, message)),
@@ -233,6 +325,7 @@ router.get('/messages', async (req: AuthRequest, res: Response) => {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
+    if (!cursorRow) await markRead(req.user!.userId, orderId);
     const nextCursor = rows.length === limit ? rows[rows.length - 1]?.id ?? null : null;
     return res.json({ items: rows.reverse().map((message) => messageFor(result.roleKind, result.order, message)), nextCursor });
   } catch (err: unknown) {
@@ -334,6 +427,8 @@ router.post('/messages', async (req: AuthRequest, res: Response) => {
       where: { id: result.thread.id },
       data: { updatedAt: new Date() },
     });
+    // A failed notice must not make a saved message look unsent.
+    await noticeNewMessage(result.order, created.senderId, sentAt).catch((err: unknown) => console.error('chat notice failed', err));
     await publish('chat.message.created', {
       orderId,
       threadId: result.thread.id,

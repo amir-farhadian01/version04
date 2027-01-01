@@ -8,6 +8,7 @@ import { BottomNav, NavIcons, ShellNavOwnershipProvider } from '../ui/phone/Bott
 import { AccountAvatarBadge } from '../ui/AccountAvatarBadge'
 import { LanguagePicker } from './LanguagePicker'
 import { NoticeBell } from './NoticeBell'
+import { InboxLink } from './InboxLink'
 import { BusinessModeBar } from './BusinessModeBar'
 import { businessToOpen, rememberBusiness, useMyWorkspaces } from '../../services/myWorkspaces'
 
@@ -124,6 +125,7 @@ export function AppShell() {
                 <LanguagePicker onColor={isHomeActive} />
                 {user ? (
                   <>
+                    <InboxLink workspaceId={isMine ? current : undefined} onColor={isHomeActive} />
                     <NoticeBell onColor={isHomeActive} />
                     <AccountAvatarBadge user={user} size="sm" />
                   </>

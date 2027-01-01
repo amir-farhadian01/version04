@@ -8,6 +8,7 @@ export const fa: Words = {
   'nav.profile': 'پروفایل',
   'nav.business': 'کسب‌وکار',
   'nav.today': 'امروز', 'nav.requests': 'درخواست‌ها', 'mode.business': 'حالت کسب‌وکار', 'mode.customer': 'حالت مشتری', 'mode.choose': 'انتخاب کسب‌وکار',
+  'nav.messages': 'پیام‌ها', 'nav.messagesNew': 'پیام‌ها، {count} تازه', 'inbox.empty': 'هنوز پیامی نیست. گفت‌وگو از داخل سفارش باز می‌شود.', 'inbox.customer': 'مشتری', 'inbox.business': 'کسب‌وکار', 'inbox.new': '{n} تازه',
   'nav.signIn': 'ورود',
   'nav.language': 'زبان',
   'nav.notifications': 'اعلان‌ها',

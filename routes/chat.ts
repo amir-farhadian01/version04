@@ -3,10 +3,29 @@ import { z } from 'zod';
 import prisma from '../lib/db.js';
 import { authenticate, requireRole, AuthRequest } from '../lib/auth.middleware.js';
 import { moderateMessage, getBlockedReasonMessage, getSuggestion } from '../lib/chatModeration.js';
+import { assertWorkspaceCrmAccess, WorkspaceAccessError } from '../lib/workspaceAccess.js';
+import { listInbox } from './orderChat.js';
 
 const router = Router();
 
 const providerMessageSchema = z.object({ message: z.string().trim().min(1).max(4000) });
+
+const inboxSchema = z.object({ workspaceId: z.string().trim().min(1).max(60).optional() });
+
+// GET /api/chat/inbox - my order chats, as the customer or for one of my businesses
+router.get('/inbox', authenticate, async (req: AuthRequest, res: Response) => {
+  const query = inboxSchema.safeParse(req.query);
+  if (!query.success) return res.status(400).json({ error: 'workspaceId is not valid' });
+  try {
+    const { workspaceId } = query.data;
+    if (workspaceId) await assertWorkspaceCrmAccess(req.user!.userId, workspaceId);
+    return res.json({ items: await listInbox(req.user!.userId, workspaceId) });
+  } catch (err: unknown) {
+    if (err instanceof WorkspaceAccessError) return res.status(403).json({ error: 'Forbidden' });
+    console.error(err);
+    return res.status(500).json({ error: 'The messages could not be loaded' });
+  }
+});
 
 // GET /api/chat/rooms
 router.get('/rooms', authenticate, requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {

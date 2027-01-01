@@ -8,6 +8,7 @@ export const zhHant: Words = {
   'nav.profile': '我的',
   'nav.business': '商家',
   'nav.today': '今天', 'nav.requests': '請求', 'mode.business': '商家模式', 'mode.customer': '顧客模式', 'mode.choose': '選擇商家',
+  'nav.messages': '訊息', 'nav.messagesNew': '訊息，{count} 則新訊息', 'inbox.empty': '還沒有訊息。聊天從訂單中開啟。', 'inbox.customer': '顧客', 'inbox.business': '商家', 'inbox.new': '{n} 則新訊息',
   'nav.signIn': '登入',
   'nav.language': '語言',
   'nav.notifications': '通知',
