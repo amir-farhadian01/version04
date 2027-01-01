@@ -371,7 +371,7 @@ router.get('/kyc', async (req: AuthRequest, res: Response) => {
 });
 
 // PUT /api/admin/kyc/:id
-router.put('/kyc/:id', async (req: AuthRequest, res: Response) => {
+router.put('/kyc/:id', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   const { status } = req.body;
   try {
     const kyc = await prisma.kYC.update({ where: { id: req.params.id }, data: { status } });
@@ -540,7 +540,7 @@ router.get('/legal-policies', async (req: AuthRequest, res: Response) => {
 });
 
 // POST /api/admin/legal-policies
-router.post('/legal-policies', async (req: AuthRequest, res: Response) => {
+router.post('/legal-policies', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   const { title, content, version } = req.body;
   if (!title || !content) return res.status(400).json({ error: 'Missing fields' });
   try {
@@ -562,7 +562,7 @@ router.get('/pages', async (req: AuthRequest, res: Response) => {
 });
 
 // POST /api/admin/pages
-router.post('/pages', async (req: AuthRequest, res: Response) => {
+router.post('/pages', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   const { title, slug, content, status } = req.body;
   if (!title || !slug || !content) return res.status(400).json({ error: 'Missing fields' });
   try {
@@ -574,7 +574,7 @@ router.post('/pages', async (req: AuthRequest, res: Response) => {
 });
 
 // PUT /api/admin/pages/:id
-router.put('/pages/:id', async (req: AuthRequest, res: Response) => {
+router.put('/pages/:id', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const data = { ...req.body };
     delete data.id;
@@ -586,7 +586,7 @@ router.put('/pages/:id', async (req: AuthRequest, res: Response) => {
 });
 
 // DELETE /api/admin/pages/:id
-router.delete('/pages/:id', async (req: AuthRequest, res: Response) => {
+router.delete('/pages/:id', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     await prisma.page.delete({ where: { id: req.params.id } });
     res.json({ success: true });

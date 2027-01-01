@@ -508,7 +508,7 @@ async function applyPersonalReview(
   });
 }
 
-router.post('/personal/:id/review', async (req: AuthRequest, res: Response) => {
+router.post('/personal/:id/review', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const { action, note } = req.body as { action?: string; note?: string };
     if (action !== 'approve' && action !== 'reject' && action !== 'request_resubmit') {
@@ -810,7 +810,7 @@ async function applyBusinessReview(
   });
 }
 
-router.post('/business/:id/review', async (req: AuthRequest, res: Response) => {
+router.post('/business/:id/review', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const { action, note } = req.body as { action?: string; note?: string };
     if (action !== 'approve' && action !== 'reject' && action !== 'request_resubmit') {
@@ -834,7 +834,7 @@ router.post('/business/:id/review', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.post('/business/:id/components/:component/review', async (req: AuthRequest, res: Response) => {
+router.post('/business/:id/components/:component/review', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const component = req.params.component;
     const { action, note } = req.body as { action?: string; note?: string };
@@ -867,7 +867,7 @@ router.post('/business/:id/components/:component/review', async (req: AuthReques
   }
 });
 
-router.post('/business/:id/run-inquiries', async (req: AuthRequest, res: Response) => {
+router.post('/business/:id/run-inquiries', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const row = await prisma.businessKycSubmission.findUnique({ where: { id: req.params.id } });
     if (!row) return res.status(404).json({ error: 'Not found' });
@@ -963,7 +963,7 @@ router.get('/form-schemas/active', async (_req: AuthRequest, res: Response) => {
   }
 });
 
-router.post('/form-schemas', async (req: AuthRequest, res: Response) => {
+router.post('/form-schemas', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const { schema, description } = req.body as { schema?: unknown; description?: string };
     if (!isBusinessKycFormV1(schema)) {

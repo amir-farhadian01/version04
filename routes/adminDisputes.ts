@@ -5,6 +5,7 @@ import { publish } from '../lib/bus.js';
 import {
   authenticate,
   isAdmin,
+  requireRole,
   AuthRequest,
 } from '../lib/auth.middleware.js';
 
@@ -97,7 +98,8 @@ router.get('/:id', async (req: AuthRequest, res: Response, next: NextFunction) =
  * POST /admin/disputes/:id/resolve
  * Resolve a dispute with a specific resolution
  */
-router.post('/:id/resolve', async (req: AuthRequest, res: Response, next: NextFunction) => {
+// Resolving a dispute can refund the customer.
+router.post('/:id/resolve', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const parsed = resolveDisputeSchema.safeParse(req.body);
     if (!parsed.success) {

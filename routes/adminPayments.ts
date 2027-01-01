@@ -467,7 +467,7 @@ const manualCommissionSchema = z.object({
   notes: z.string().optional(),
 });
 
-router.post('/manual-commission', async (req: AuthRequest, res: Response) => {
+router.post('/manual-commission', requireRole('owner', 'platform_admin', 'finance'), async (req: AuthRequest, res: Response) => {
   try {
     const input = manualCommissionSchema.parse(req.body);
 
@@ -527,7 +527,8 @@ const refundSchema = z.object({
   amount: z.number().int().positive().optional(),
 });
 
-router.post('/:orderId/refund', async (req: AuthRequest, res: Response) => {
+// A refund always needs the owner's side: support only asks for it (Amir).
+router.post('/:orderId/refund', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
   try {
     const orderId = req.params.orderId?.trim();
     if (!orderId) {

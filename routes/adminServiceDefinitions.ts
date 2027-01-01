@@ -10,6 +10,9 @@ function toJsonValue(s: ServiceQuestionnaireV1): Prisma.InputJsonValue {
 
 const router = Router();
 router.use(authenticate, isAdmin);
+// Every admin role reads these; only the owner and platform admins change them.
+const managers = requireRole('owner', 'platform_admin');
+router.use((req, res, next) => (req.method === 'GET' ? next() : managers(req, res, next)));
 
 const MAX_PAGE = 100;
 

@@ -29,6 +29,7 @@ vi.mock('../lib/auth.middleware.js', () => ({
   isAdmin: vi.fn((_req: any, _res: any, next: any) => {
     next();
   }),
+  requireRole: () => (_req: any, _res: any, next: any) => next(),
   AuthRequest: class {},
 }));
 
