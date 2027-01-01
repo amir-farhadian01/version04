@@ -19,8 +19,8 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
     const contracts = await prisma.contract.findMany({
       where,
       include: {
-        customer: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
-        provider: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
+        customer: { select: { id: true, displayName: true, email: isAdmin, avatarUrl: true } },
+        provider: { select: { id: true, displayName: true, email: isAdmin, avatarUrl: true } },
         request: { select: { id: true, details: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -37,8 +37,8 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     const contract = await prisma.contract.findUnique({
       where: { id: req.params.id },
       include: {
-        customer: { select: { id: true, displayName: true, email: true, phone: true } },
-        provider: { select: { id: true, displayName: true, email: true, phone: true } },
+        customer: { select: { id: true, displayName: true, email: isStaff(req.user!.role), phone: isStaff(req.user!.role) } },
+        provider: { select: { id: true, displayName: true, email: isStaff(req.user!.role), phone: isStaff(req.user!.role) } },
         request: { include: { service: true } },
       },
     });

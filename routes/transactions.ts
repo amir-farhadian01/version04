@@ -1,8 +1,17 @@
 import { Router, Response } from 'express';
+import { z } from 'zod';
 import prisma from '../lib/db.js';
-import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { authenticate, requireRole, AuthRequest } from '../lib/auth.middleware.js';
 
 const router = Router();
+
+const recordSchema = z.object({
+  type: z.string().trim().min(1).max(40),
+  amount: z.number().finite(),
+  category: z.string().trim().max(60).optional(),
+  description: z.string().trim().max(500).optional(),
+  companyId: z.string().trim().max(60).optional(),
+});
 
 // GET /api/transactions/finance-history - Get complete finance history with orders
 router.get('/finance-history', authenticate, async (req: AuthRequest, res: Response) => {
@@ -16,8 +25,9 @@ router.get('/finance-history', authenticate, async (req: AuthRequest, res: Respo
         customer: {
           select: { id: true, displayName: true, email: true, avatarUrl: true }
         },
+        // Without the email: the other side of a request gets no private contact.
         provider: {
-          select: { id: true, displayName: true, email: true, avatarUrl: true }
+          select: { id: true, displayName: true, avatarUrl: true }
         },
         service: {
           select: { id: true, title: true, price: true, description: true }
@@ -102,7 +112,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
     const transactions = await prisma.transaction.findMany({
       where,
       include: {
-        customer: { select: { id: true, displayName: true, email: true } },
+        customer: { select: { id: true, displayName: true, email: isAdmin } },
         company: { select: { id: true, name: true } },
       },
       orderBy: { timestamp: 'desc' },
@@ -115,15 +125,18 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
 });
 
 // POST /api/transactions
-router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
-  const { type, amount, category, description, companyId } = req.body;
-  if (!type || amount === undefined) return res.status(400).json({ error: 'Missing required fields' });
+// By hand, for platform staff only: a record of this table can count as proof that an order was paid
+// (`lib/orderPayments.ts`).
+router.post('/', authenticate, requireRole('owner', 'platform_admin', 'finance'), async (req: AuthRequest, res: Response) => {
+  const body = recordSchema.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: 'Missing required fields' });
+  const { type, amount, category, description, companyId } = body.data;
 
   try {
     const transaction = await prisma.transaction.create({
       data: {
         type,
-        amount: parseFloat(amount),
+        amount,
         category,
         description,
         customerId: req.user!.userId,
