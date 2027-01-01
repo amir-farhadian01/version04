@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import type { SystemConfig } from '@prisma/client';
 import { Router, Response } from 'express';
 import bcrypt from 'bcrypt';
 import { UserRole } from '@prisma/client';
@@ -452,6 +454,34 @@ router.get('/stats', async (_req: AuthRequest, res: Response) => {
   }
 });
 
+/**
+ * What the settings screen may see. The secret key and the webhook secret never leave the
+ * server: the screen only learns whether each one is set.
+ */
+function configView(config: SystemConfig) {
+  const { integrations, ...rest } = config;
+  const stripe = ((integrations as Record<string, unknown> | null)?.stripe ?? {}) as Record<string, unknown>;
+  return {
+    ...rest,
+    stripePublishableKey: stripe.publishableKey ?? null,
+    stripeSecretKeySet: Boolean(stripe.secretKey),
+    stripeWebhookSecretSet: Boolean(stripe.webhookSecret),
+    stripeEnabled: stripe.enabled ?? false,
+  };
+}
+
+const configSchema = z.object({
+  taxRate: z.number().min(0).max(100).optional(),
+  commissionRate: z.number().min(0).max(100).optional(),
+  paymentMethods: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
+  // The screen shows this one, so a secret key pasted here by mistake is refused.
+  stripePublishableKey: z.string().trim().max(300).regex(/^(pk_.*)?$/).nullish(),
+  // Empty means "keep what is saved".
+  stripeSecretKey: z.string().trim().max(300).nullish(),
+  stripeWebhookSecret: z.string().trim().max(300).nullish(),
+  stripeEnabled: z.boolean().optional(),
+});
+
 // GET /api/admin/config
 router.get('/config', async (req: AuthRequest, res: Response) => {
   try {
@@ -461,38 +491,29 @@ router.get('/config', async (req: AuthRequest, res: Response) => {
         data: { key: 'global', taxRate: 0, commissionRate: 10, paymentMethods: ['platform', 'cash'] },
       });
     }
-    // Extract Stripe fields from integrations JSON
-    const integrations = (config.integrations as Record<string, unknown>) ?? {};
-    const stripeConfig = (integrations.stripe as Record<string, unknown>) ?? {};
-    res.json({
-      ...config,
-      stripePublishableKey: stripeConfig.publishableKey ?? null,
-      stripeSecretKey: stripeConfig.secretKey ?? null,
-      stripeWebhookSecret: stripeConfig.webhookSecret ?? null,
-      stripeEnabled: stripeConfig.enabled ?? false,
-    });
+    res.json(configView(config));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
 });
 
 // PUT /api/admin/config
-router.put('/config', async (req: AuthRequest, res: Response) => {
+router.put('/config', requireRole('owner', 'platform_admin'), async (req: AuthRequest, res: Response) => {
+  const body = configSchema.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: 'Invalid settings' });
   try {
-    const { stripePublishableKey, stripeSecretKey, stripeWebhookSecret, stripeEnabled, ...rest } = req.body;
-    delete rest.id;
-    delete rest.key;
+    const { stripePublishableKey, stripeSecretKey, stripeWebhookSecret, stripeEnabled, ...rest } = body.data;
 
-    // Build the integrations JSON with Stripe config
     const existing = await prisma.systemConfig.findUnique({ where: { key: 'global' } });
     const existingIntegrations = (existing?.integrations as Record<string, unknown>) ?? {};
+    const saved = (existingIntegrations.stripe as Record<string, unknown>) ?? {};
     const integrations = {
       ...existingIntegrations,
       stripe: {
-        publishableKey: stripePublishableKey ?? null,
-        secretKey: stripeSecretKey ?? null,
-        webhookSecret: stripeWebhookSecret ?? null,
-        enabled: stripeEnabled ?? false,
+        publishableKey: stripePublishableKey === undefined ? (saved.publishableKey ?? null) : stripePublishableKey,
+        secretKey: stripeSecretKey || (saved.secretKey ?? null),
+        webhookSecret: stripeWebhookSecret || (saved.webhookSecret ?? null),
+        enabled: stripeEnabled ?? saved.enabled ?? false,
       },
     };
 
@@ -502,15 +523,7 @@ router.put('/config', async (req: AuthRequest, res: Response) => {
       create: { key: 'global', ...rest, integrations: integrations as object },
     });
 
-    // Return with flattened Stripe fields for the frontend
-    const stripeConfig = (config.integrations as Record<string, unknown>)?.stripe as Record<string, unknown> ?? {};
-    res.json({
-      ...config,
-      stripePublishableKey: stripeConfig.publishableKey ?? null,
-      stripeSecretKey: stripeConfig.secretKey ?? null,
-      stripeWebhookSecret: stripeConfig.webhookSecret ?? null,
-      stripeEnabled: stripeConfig.enabled ?? false,
-    });
+    res.json(configView(config));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
