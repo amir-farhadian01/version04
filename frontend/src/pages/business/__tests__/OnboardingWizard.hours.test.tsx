@@ -26,6 +26,12 @@ const mockedApi = api as unknown as { get: Mock; put: Mock; post: Mock }
  * the same place the business panel edits.
  */
 
+async function nextButton() {
+  const button = await screen.findByRole('button', { name: /Next: Create Service/i })
+  await waitFor(() => expect(button).toBeEnabled())
+  return button
+}
+
 describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -40,8 +46,7 @@ describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
 
     render(<OnboardingWizard />)
 
-    const nextButton = await screen.findByRole('button', { name: /Next: Create Service/i })
-    fireEvent.click(nextButton)
+    fireEvent.click(await nextButton())
 
     await waitFor(() => {
       expect(mockedApi.put).toHaveBeenCalledTimes(1)
@@ -55,9 +60,7 @@ describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
     mockedApi.put.mockResolvedValueOnce({ data: { success: true } })
 
     render(<OnboardingWizard />)
-    await screen.findByRole('button', { name: /Next: Create Service/i })
-
-    fireEvent.click(screen.getByRole('button', { name: /Next: Create Service/i }))
+    fireEvent.click(await nextButton())
 
     await waitFor(() => {
       expect(mockedApi.put).toHaveBeenCalledTimes(1)
@@ -75,7 +78,7 @@ describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
 
     render(<OnboardingWizard />)
 
-    fireEvent.click(await screen.findByRole('button', { name: /Next: Create Service/i }))
+    fireEvent.click(await nextButton())
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(/unable|failed|wrong|error|try again/i)
@@ -95,6 +98,16 @@ describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
 
     fireEvent.click(monday)
     expect(monday).toHaveAttribute('aria-checked', 'true')
+    expect(mockedApi.put).not.toHaveBeenCalled()
+  })
+
+  it('starts from the saved week and refuses a day that closes before it opens', async () => {
+    mockedApi.get.mockResolvedValue({ data: { data: { hours: [{ dayOfWeek: 1, isOpen: true, openTime: '18:00', closeTime: '08:00' }] } } })
+    render(<OnboardingWizard />)
+
+    fireEvent.click(await nextButton())
+
+    expect(screen.getByRole('alert')).toHaveTextContent('closing time after')
     expect(mockedApi.put).not.toHaveBeenCalled()
   })
 })
