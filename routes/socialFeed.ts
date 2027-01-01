@@ -4,6 +4,7 @@ import prisma from '../lib/db.js';
 import { authenticate, AuthRequest, optionalAuthenticate } from '../lib/auth.middleware.js';
 import { moderateMessage } from '../lib/chatModeration.js';
 import { publish } from '../lib/bus.js';
+import { UPLOADED_MEDIA_PATH } from '../lib/mediaPath.js';
 
 const router = Router();
 
@@ -13,7 +14,7 @@ const createPostSchema = z.object({
   caption: z.string().max(2000).optional(),
   categoryId: z.string().min(1, 'Category is required'),
   locationId: z.string().optional(),
-  mediaUrls: z.array(z.string().url()).min(0).max(10),
+  mediaUrls: z.array(z.union([z.string().regex(UPLOADED_MEDIA_PATH), z.string().url()])).min(0).max(10),
   mediaTypes: z.array(z.enum(['image', 'video'])).min(0).max(10).optional(),
   serviceCatalogId: z.string().optional(),
   isBusinessPost: z.boolean().default(false),

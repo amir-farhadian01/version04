@@ -1,5 +1,7 @@
 import { Router, Response } from 'express';
 import type { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { mediaTypeOfPath, UPLOADED_MEDIA_PATH } from '../lib/mediaPath.js';
 import prisma from '../lib/db.js';
 import { storiesVisibleTo } from '../lib/storyVisibility.js';
 import { authenticate, optionalAuthenticate, AuthRequest } from '../lib/auth.middleware.js';
@@ -10,37 +12,32 @@ const router = Router();
 const openStory = (id: string, userId: string | undefined) =>
   ({ id, archivedAt: null, expiresAt: { gt: new Date() }, ...storiesVisibleTo(userId) }) satisfies Prisma.StoryWhereInput;
 
+const newStorySchema = z.object({
+  mediaUrl: z.string().regex(UPLOADED_MEDIA_PATH, 'Choose a photo or a video'),
+  caption: z.string().trim().max(500).optional(),
+  visibility: z.enum(['PUBLIC', 'FOLLOWERS_ONLY']).default('PUBLIC'),
+});
+
 // POST /api/stories — create a story (24h expiry auto-set)
 router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
+  const input = newStorySchema.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0]?.message ?? 'The story is not valid' });
   try {
-    const { mediaUrl, thumbnailUrl, caption, linkUrl, linkLabel, visibility } = req.body as Record<string, unknown>;
-
-    if (!mediaUrl || typeof mediaUrl !== 'string') {
-      return res.status(400).json({ error: 'mediaUrl is required' });
-    }
-
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
     const story = await prisma.story.create({
       data: {
         authorId: req.user!.userId,
-        mediaUrl,
-        thumbnailUrl: typeof thumbnailUrl === 'string' ? thumbnailUrl : undefined,
-        caption: typeof caption === 'string' ? caption : undefined,
-        linkUrl: typeof linkUrl === 'string' ? linkUrl : undefined,
-        linkLabel: typeof linkLabel === 'string' ? linkLabel : undefined,
-        visibility: visibility === 'FOLLOWERS_ONLY' ? 'FOLLOWERS_ONLY' : 'PUBLIC',
-        expiresAt,
+        mediaUrl: input.data.mediaUrl,
+        mediaType: mediaTypeOfPath(input.data.mediaUrl),
+        caption: input.data.caption || undefined,
+        visibility: input.data.visibility,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       },
-      include: {
-        author: { select: { id: true, displayName: true, avatarUrl: true } },
-      },
+      select: { id: true, expiresAt: true },
     });
-
     res.status(201).json(story);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ error: message });
+    console.error(err);
+    res.status(500).json({ error: 'The story could not be published' });
   }
 });
 
