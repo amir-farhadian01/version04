@@ -542,7 +542,7 @@ export const zhHans: Words = {
   'order.lAddress': '服务地址',
   'order.lHint': '请同时填写城市和邮编。我们会在 OpenStreetMap 上查询，以寻找您附近的商家。',
   'order.lShort': '请填写完整地址。',
-  'order.lTime': '希望的日期和时间',
+  'order.lQuick': '推荐时间', 'order.lTime': '希望的日期和时间',
   'order.lNoTime': '请选择日期和时间。',
   'order.normal': '普通',
   'order.normalNote': '可以稍等',

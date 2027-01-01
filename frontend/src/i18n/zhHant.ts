@@ -542,7 +542,7 @@ export const zhHant: Words = {
   'order.lAddress': '服務地址',
   'order.lHint': '請同時填寫城市和郵編。我們會在 OpenStreetMap 上查詢，以尋找您附近的商戶。',
   'order.lShort': '請填寫完整地址。',
-  'order.lTime': '希望的日期和時間',
+  'order.lQuick': '建議時間', 'order.lTime': '希望的日期和時間',
   'order.lNoTime': '請選擇日期和時間。',
   'order.normal': '普通',
   'order.normalNote': '可以稍等',

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import api from '../../../lib/api.js';
+import { useEffect, useRef, useState } from 'react';
+import { useAuthStore } from '../../../store/authStore.js';
 import { neighbourhoodTime, typedTime, useLanguage, type WordKey } from '../../../i18n/index.js';
 import { NHButton } from '../../../components/ui/NHButton.js';
 import type { OrderDraft } from '../../../services/orderDraft.js';
@@ -20,9 +20,11 @@ interface SavedAddress { street: string; city: string; province: string; postalC
 
 const DAY_MS = 86_400_000;
 
-/** Times most people pick: tomorrow morning or afternoon, and the morning after. */
-const quickTimes = (now = Date.now()) =>
-  [[1, '10:00'], [1, '15:00'], [2, '10:00']].map(([days, clock]) => `${typedTime(new Date(now + Number(days) * DAY_MS)).slice(0, 10)}T${clock}`);
+/** Times most people pick: tomorrow morning or afternoon, and the morning after. Days are counted on the calendar: a day with a clock change is not 24 hours. */
+export const quickTimes = (now = new Date()) => {
+  const today = Date.parse(`${typedTime(now).slice(0, 10)}T00:00:00Z`);
+  return ([[1, '10:00'], [1, '15:00'], [2, '10:00']] as const).map(([days, clock]) => `${new Date(today + days * DAY_MS).toISOString().slice(0, 10)}T${clock}`);
+};
 
 /** The longest address that the server takes. */
 const LONGEST_ADDRESS = 300;
@@ -36,17 +38,21 @@ export default function LocationStep({ draft, onUpdate, onNext, onBack }: Locati
 
   const minDate = typedTime(new Date());
 
-  // Do not ask again what the person has saved. What they typed stays.
+  // Do not ask again what the person has saved. What they typed, or cleared, stays.
+  // A plain fetch: a guest or an ended session must not be sent to sign in from the middle of the form.
+  const typed = useRef(false);
   useEffect(() => {
-    if (draft.address) return;
+    const { token } = useAuthStore.getState();
+    if (draft.address || !token) return;
     let gone = false;
     void (async () => {
       try {
-        const { data } = await api.get<{ items?: SavedAddress[] }>('/user-addresses');
-        const saved = data?.items?.find((item) => item.isDefault) ?? data?.items?.[0];
-        if (!saved || gone) return;
-        const full = [saved.street, saved.city, saved.province, saved.postalCode].filter(Boolean).join(', ').slice(0, LONGEST_ADDRESS);
-        setAddress((typed) => typed || full);
+        const res = await fetch('/api/user-addresses', { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) return;
+        const data = (await res.json()) as { items?: SavedAddress[] };
+        const saved = data.items?.find((item) => item.isDefault) ?? data.items?.[0];
+        if (!saved || gone || typed.current) return;
+        setAddress([saved.street, saved.city, saved.province, saved.postalCode].filter(Boolean).join(', ').slice(0, LONGEST_ADDRESS));
       } catch {
         // Without a saved address the person writes it.
       }
@@ -104,7 +110,7 @@ export default function LocationStep({ draft, onUpdate, onNext, onBack }: Locati
           aria-describedby="order-address-hint"
           placeholder="123 Main St, Toronto, ON M5V 1A1"
           value={address}
-          onChange={(e) => { setAddress(e.target.value); setErrors((now) => ({ ...now, address: undefined })); }}
+          onChange={(e) => { typed.current = true; setAddress(e.target.value); setErrors((now) => ({ ...now, address: undefined })); }}
         />
         <p id="order-address-hint" className="mt-1 text-sm text-nh-text-secondary">
           {t('order.lHint')}
@@ -119,7 +125,7 @@ export default function LocationStep({ draft, onUpdate, onNext, onBack }: Locati
         <label htmlFor="order-date" className="block text-base font-medium text-nh-text-secondary mb-1.5">
           {t('order.lTime')} <span className="text-nh-danger">*</span>
         </label>
-        <div className="mb-2 grid grid-cols-3 gap-2">
+        <div role="group" aria-label={t('order.lQuick')} className="mb-2 grid grid-cols-3 gap-2">
           {quickTimes().map((value) => {
             const at = neighbourhoodTime(value);
             return (
