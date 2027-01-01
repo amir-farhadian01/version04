@@ -5,7 +5,7 @@ Under 30 lines. Replace old lines instead of adding. History belongs in `decisio
 Updated: 2027-01-01
 
 **Newest code:** branch `task/34-today-near-me` (not in `main`), repo `amir-farhadian01/version5`.
-**Task 39 (three panels, Amir 2027-01-01):** chat access fix on `fix/chat-access`, PR into task 34, not merged. Admin fix: PR 63. `docs/product/app-check.md` has the first map; PR 65 to 67 (requests, settings, stories), none merged. Next: mode switch, message inbox, publishing stories, speed, admin on phones, buttons and id pages. Chat limited to the two sides of an order is the team's choice, not Amir's approval.
+**Task 39 (three panels, Amir 2027-01-01):** draft PRs into task 34, none merged: 62 chat access, 63 admin and Stripe key, 65 requests and payment records, 66 business settings, 67 stories, 68 business mode. `docs/product/app-check.md` (PR 64) is the first map. Next: message inbox (stage 4), publishing stories (5), sign-in and passwords (2), business details and hours (6), ease and mobile (7). Chat limited to the two sides of an order is the team's choice, not Amir's approval.
 **Where we work:** in the cloud since 2026-12-27, so the laptop can be off. The laptop copy is `/home/amir/version05`, sample data only.
 **Done and in `main` (2026-12-27, PR 48 to 58, with Amir's yes):** tasks 1 to 17, 19 to 27, 31 and 32 of `docs/PLAN.md`, except what task 15 still lists: a booking from request to finish on web and mobile, the blue look on the customer pages, accounts and several devices, access rules, and a business that signs itself up, is found, is told of a request and finishes a booking.
 **Now:** the first version for Richmond Hill, web only, sample businesses, no payment in the app. Tasks 34 (home page "today near you" in seven languages), 35 (write the job you need, an admin connects it), 36 (Explorer full on day one) and 37 (the simple business panel, with a new table that Amir allowed) are on branch `task/34-today-near-me`, not merged. The laptop runs 24ecd38 since 2026-12-27.
@@ -15,8 +15,10 @@ Updated: 2027-01-01
 
 **Waiting for Amir (one at a time):**
 - Which service comes first? (The place is Richmond Hill.)
-- Which email service sends password resets?
+- Which email service sends password resets and email checks? Without it a new business cannot send its documents.
 - Google and Apple sign-in IDs.
+- Must a one-person business give a Federal Business Number to be checked? Today it must.
+- Anyone can follow anyone and then see followers-only stories. Is that wanted?
 - May people with the "client" role in a business see its customers' orders? Until then they do not.
 - Replace the leaked AWS key and database password (reported in the 2026-12-17 review; not confirmed as done).
 

@@ -20,6 +20,8 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 | 1 | any signed-in user | write a payment record that counts as "order paid" | PR 65 |
 | 2 | business | Settings was "Not Found"; the staff page could switch a person's schedules off | PR 66 |
 | 2 | everyone | followers-only stories were open to anyone; the wrong person's story opened | PR 67 |
+| 3 | signed in | story viewer had no name or caption; marking a story seen could answer 500 | PR 67 |
+| 2 | business, employee | both modes had the same bottom bar; no clear way back | PR 68 |
 
 ## Open, seen in the browser
 | Sev | Page | Role | What happens | Steps |
@@ -43,4 +45,4 @@ Severity: 1 dangerous, 2 blocks a task, 3 hurts, 4 small.
 | 3 | support and finance can create and delete public pages |
 | 4 | many routes return the raw error text |
 
-Still open: publishing a story (web and mobile), the Stories tab, editing business details and opening hours, and the customer/business mode switch (not checked yet).
+Still open: publishing a story (web and mobile), the Stories tab, editing business details and opening hours. The path from a new customer to an approved business with a price was walked in the browser and works, except that the email check needs an email service.
