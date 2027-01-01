@@ -1,6 +1,7 @@
 /** The English words. Every other language has the same keys; the type check says when one is missing. */
 export const en = {
   'nav.main': 'Main', 'nav.home': 'Home', 'nav.explore': 'Explore', 'nav.orders': 'Orders', 'nav.profile': 'Profile', 'nav.business': 'Business',
+  'nav.today': 'Today', 'nav.requests': 'Requests', 'mode.business': 'Business mode', 'mode.customer': 'Customer view', 'mode.choose': 'Choose a business',
   'nav.signIn': 'Sign in', 'nav.language': 'Language', 'nav.notifications': 'Notifications', 'nav.notificationsNew': 'Notifications, {count} new', 'nav.account': 'Account: {name}',
 
   'today.title': 'Today near you', 'today.loading': 'Loading today', 'today.failed': 'Today did not load.', 'today.tryAgain': 'Try again',

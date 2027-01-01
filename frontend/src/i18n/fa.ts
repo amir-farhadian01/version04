@@ -7,6 +7,7 @@ export const fa: Words = {
   'nav.orders': 'سفارش‌ها',
   'nav.profile': 'پروفایل',
   'nav.business': 'کسب‌وکار',
+  'nav.today': 'امروز', 'nav.requests': 'درخواست‌ها', 'mode.business': 'حالت کسب‌وکار', 'mode.customer': 'حالت مشتری', 'mode.choose': 'انتخاب کسب‌وکار',
   'nav.signIn': 'ورود',
   'nav.language': 'زبان',
   'nav.notifications': 'اعلان‌ها',
