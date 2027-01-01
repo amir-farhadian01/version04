@@ -22,7 +22,8 @@ api.interceptors.request.use((config) => {
     if (raw) {
       const parsed = JSON.parse(raw)
       const token = parsed?.state?.token
-      if (token) {
+      // A token that the caller names (ending one session) is kept.
+      if (token && !config.headers.Authorization) {
         config.headers.Authorization = `Bearer ${token}`
       }
     }

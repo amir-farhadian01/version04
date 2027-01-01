@@ -9,8 +9,8 @@ type SystemConfig = {
   commissionRate: number
   paymentMethods: string[]
   stripePublishableKey: string | null
-  stripeSecretKey: string | null
-  stripeWebhookSecret: string | null
+  stripeSecretKeySet: boolean
+  stripeWebhookSecretSet: boolean
   stripeEnabled: boolean
   updatedAt: string
 }
@@ -40,8 +40,6 @@ export default function AdminSettings() {
       setCommissionRate(res.data.commissionRate ?? 0)
       setPaymentMethods((res.data.paymentMethods ?? []).join(', '))
       setStripePublishableKey(res.data.stripePublishableKey ?? '')
-      setStripeSecretKey(res.data.stripeSecretKey ?? '')
-      setStripeWebhookSecret(res.data.stripeWebhookSecret ?? '')
       setStripeEnabled(res.data.stripeEnabled ?? false)
     } catch (err: unknown) {
       setError(getApiError(err, 'Failed to load config'))
@@ -63,11 +61,13 @@ export default function AdminSettings() {
         commissionRate: Number(commissionRate),
         paymentMethods: methods,
         stripePublishableKey: stripePublishableKey.trim() || null,
-        stripeSecretKey: stripeSecretKey.trim() || null,
-        stripeWebhookSecret: stripeWebhookSecret.trim() || null,
+        stripeSecretKey: stripeSecretKey.trim() || undefined,
+        stripeWebhookSecret: stripeWebhookSecret.trim() || undefined,
         stripeEnabled,
       })
       setConfig(res.data)
+      setStripeSecretKey('')
+      setStripeWebhookSecret('')
       setSuccess('Settings saved successfully')
       setTimeout(() => setSuccess(null), 3000)
     } catch (err: unknown) {
@@ -139,7 +139,7 @@ export default function AdminSettings() {
           <h2 className="text-lg font-bold text-nh-admin-text">Stripe Payment Gateway</h2>
         </div>
         <p className="text-sm text-nh-admin-text-secondary">
-          Configure Stripe Connect for processing payments. Keys are stored encrypted in the database.
+          Configure Stripe Connect for processing payments. Only an owner or platform admin can save changes.
           Get your keys from the <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer" className="text-nh-admin-primary underline">Stripe Dashboard</a>.
         </p>
 
@@ -153,15 +153,15 @@ export default function AdminSettings() {
         <div className="space-y-2">
           <label className="block text-sm font-medium text-nh-admin-text">Secret Key</label>
           <input type="password" value={stripeSecretKey} onChange={(e) => setStripeSecretKey(e.target.value)}
-            placeholder="sk_live_..." 
+            placeholder={config?.stripeSecretKeySet ? 'Set. Type a new one to replace it' : 'sk_live_...'}
             className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none transition-all focus:border-nh-admin-primary-border" />
-          <p className="text-xs text-nh-admin-text-secondary">Stored encrypted — never exposed to the frontend</p>
+          <p className="text-xs text-nh-admin-text-secondary">A saved key is never shown again. Leave empty to keep it.</p>
         </div>
 
         <div className="space-y-2">
           <label className="block text-sm font-medium text-nh-admin-text">Webhook Secret</label>
           <input type="password" value={stripeWebhookSecret} onChange={(e) => setStripeWebhookSecret(e.target.value)}
-            placeholder="whsec_..." 
+            placeholder={config?.stripeWebhookSecretSet ? 'Set. Type a new one to replace it' : 'whsec_...'}
             className="w-full rounded-xl border border-nh-admin-border bg-nh-admin-bg px-4 py-2.5 text-sm text-nh-admin-text outline-none transition-all focus:border-nh-admin-primary-border" />
           <p className="text-xs text-nh-admin-text-secondary">Used to verify incoming Stripe webhook events</p>
         </div>
