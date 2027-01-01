@@ -28,8 +28,8 @@ const SIDEBAR_LINKS = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/admin' },
   { label: 'Users', icon: Users, path: '/admin/users' },
   { label: 'KYC', icon: ShieldCheck, path: '/admin/kyc' },
-  { label: 'Requests to connect', icon: MessageSquareText, path: '/admin/requests' },
-  { label: 'Explorer posts', icon: Compass, path: '/admin/explore' },
+  { label: 'Requests to connect', icon: MessageSquareText, path: '/admin/requests', managersOnly: true },
+  { label: 'Explorer posts', icon: Compass, path: '/admin/explore', managersOnly: true },
   { label: 'Orders', icon: ShoppingCart, path: '/admin/orders' },
   { label: 'Contracts', icon: FileText, path: '/admin/contracts' },
   { label: 'Payments', icon: CreditCard, path: '/admin/payments' },
@@ -48,6 +48,10 @@ export function AdminLayout() {
   const sidebarRef = useRef<HTMLDivElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+
+  // The server refuses these to support and finance, so the menu does not offer them.
+  const manages = Boolean(user?.roles.some((role) => ['owner', 'platform_admin'].includes(role.toLowerCase())))
+  const links = SIDEBAR_LINKS.filter((item) => manages || !item.managersOnly)
 
   const handleLogout = () => {
     logout()
@@ -136,7 +140,7 @@ export function AdminLayout() {
         <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:border-r lg:border-nh-admin-border lg:bg-nh-admin-bg">
           <div className="flex flex-col h-full p-4">
             <nav className="flex-1 space-y-1">
-              {SIDEBAR_LINKS.map((item) => (
+              {links.map((item) => (
                 <Link
                   key={item.label}
                   to={item.path}
@@ -203,7 +207,7 @@ export function AdminLayout() {
                 </div>
 
                 <nav className="flex-1 space-y-1">
-                  {SIDEBAR_LINKS.map((item) => (
+                  {links.map((item) => (
                     <Link
                       key={item.label}
                       to={item.path}
@@ -244,7 +248,7 @@ export function AdminLayout() {
         </AnimatePresence>
 
         {/* Main Content */}
-        <main className="flex-1 bg-nh-admin-bg">
+        <main className="min-w-0 flex-1 bg-nh-admin-bg">
           <div className="mx-auto w-full max-w-7xl px-4 py-8 pb-28 sm:px-6 lg:px-8">
             <Outlet />
           </div>
