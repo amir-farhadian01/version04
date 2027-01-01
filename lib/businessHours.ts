@@ -10,8 +10,12 @@ export async function isWorkspaceOpenForWalkIn(
   workspaceId: string,
 ): Promise<{ isOpen: boolean; reason?: string }> {
   const now = new Date();
-  const dayOfWeek = now.getUTCDay(); // 0=Sunday, 6=Saturday
-  const currentTime = now.toISOString().slice(11, 16); // HH:mm in UTC
+  // Hours are kept as the business reads them on its own clock. The first place is Richmond Hill.
+  const part = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Toronto', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now).map(({ type, value }) => [type, value]));
+  const dayOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(part.weekday); // 0=Sunday, 6=Saturday
+  const currentTime = `${part.hour}:${part.minute}`;
 
   const hours = await prisma.businessHours.findUnique({
     where: { workspaceId_dayOfWeek: { workspaceId, dayOfWeek } },
@@ -29,7 +33,7 @@ export async function isWorkspaceOpenForWalkIn(
   if (currentTime < hours.openTime || currentTime >= hours.closeTime) {
     return {
       isOpen: false,
-      reason: `Outside business hours (${hours.openTime} - ${hours.closeTime} UTC)`,
+      reason: `Outside business hours (${hours.openTime} - ${hours.closeTime})`,
     };
   }
 

@@ -29,7 +29,7 @@ export default function StaffManagement() {
 
   const fetchStaff = useCallback(() => {
     if (!workspaceId) return
-    setLoading(true)
+    // No loading screen on a refresh: it would remount the list and lose what is being typed.
     setError(null)
     api.get(`/staff/${workspaceId}`)
       .then((res) => setStaff(res.data.staff ?? []))
@@ -87,16 +87,6 @@ export default function StaffManagement() {
     }
   }
 
-  const handleToggleActive = async (userId: string, currentActive: boolean) => {
-    if (!workspaceId) return
-    try {
-      await api.put(`/staff/${workspaceId}/${userId}/activate`, { isActive: !currentActive })
-      fetchStaff()
-    } catch (err: unknown) {
-      alert((err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed to toggle status')
-    }
-  }
-
   if (loading) {
     return <div className="p-6 text-nh-text-secondary text-center">Loading staff...</div>
   }
@@ -105,7 +95,7 @@ export default function StaffManagement() {
     return (
       <div className="p-6 text-center">
         <p role="alert" className="text-nh-danger">{error}</p>
-        <button type="button" onClick={fetchStaff} className="mt-3 rounded-lg bg-nh-primary px-4 py-2 text-white">Retry</button>
+        <button type="button" onClick={() => { setLoading(true); fetchStaff() }} className="mt-3 rounded-lg bg-nh-primary px-4 py-2 text-white">Retry</button>
       </div>
     )
   }
@@ -117,7 +107,7 @@ export default function StaffManagement() {
           <div className="text-lg font-bold text-nh-text font-heading">Staff Directory</div>
           <div className="text-xs text-nh-text-muted mt-0.5">{staff.length} members</div>
         </div>
-        <button onClick={() => setShowInvite(!showInvite)} className="bg-nh-primary text-white border-0 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer">
+        <button onClick={() => setShowInvite(!showInvite)} className="min-h-11 bg-nh-primary text-white border-0 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer">
           + Invite Staff
         </button>
       </div>
@@ -131,12 +121,12 @@ export default function StaffManagement() {
               placeholder="User ID"
               value={inviteUserId}
               onChange={(e) => setInviteUserId(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
+              className="min-h-11 px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
             />
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
+              className="min-h-11 px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
             >
               <option value="staff">Staff</option>
               <option value="member">Member</option>
@@ -146,13 +136,13 @@ export default function StaffManagement() {
               placeholder="Staff Role (e.g., technician, consultant)"
               value={inviteStaffRole}
               onChange={(e) => setInviteStaffRole(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
+              className="min-h-11 px-3 py-2 rounded-lg border border-nh-border bg-nh-bg text-nh-text text-xs"
             />
             <div className="flex gap-2">
-              <button onClick={handleInvite} className="flex-1 bg-nh-primary text-white border-0 rounded-lg py-2 text-xs font-semibold cursor-pointer">
+              <button onClick={handleInvite} className="min-h-11 flex-1 bg-nh-primary text-white border-0 rounded-lg py-2 text-xs font-semibold cursor-pointer">
                 Send Invite
               </button>
-              <button onClick={() => setShowInvite(false)} className="bg-transparent text-nh-text-muted border border-nh-border rounded-lg px-4 py-2 text-xs cursor-pointer">
+              <button onClick={() => setShowInvite(false)} className="min-h-11 bg-transparent text-nh-text-muted border border-nh-border rounded-lg px-4 py-2 text-xs cursor-pointer">
                 Cancel
               </button>
             </div>
@@ -186,7 +176,7 @@ export default function StaffManagement() {
                 <select
                   value={member.role}
                   onChange={(e) => handleRoleChange(member.id, e.target.value)}
-                  className="px-2 py-1 rounded-md border border-nh-border bg-nh-bg text-nh-text text-[10px]"
+                  className="min-h-11 px-2 py-1 rounded-md border border-nh-border bg-nh-bg text-nh-text text-sm"
                 >
                   <option value="staff">Staff</option>
                   <option value="member">Member</option>
@@ -197,19 +187,15 @@ export default function StaffManagement() {
             <div className="flex gap-2 mt-2.5">
               <input
                 placeholder="Staff role"
-                value={member.staffRole ?? ''}
-                onChange={(e) => handleStaffRoleChange(member.id, e.target.value)}
-                className="flex-1 px-2 py-1 rounded-md border border-nh-border bg-nh-bg text-nh-text text-[10px]"
+                aria-label="Staff role"
+                defaultValue={member.staffRole ?? ''}
+                // Saved when the field is left: saving on each letter reloaded the list under the cursor.
+                onBlur={(e) => { if (e.target.value !== (member.staffRole ?? '')) void handleStaffRoleChange(member.id, e.target.value) }}
+                className="min-h-11 flex-1 px-2 py-1 rounded-md border border-nh-border bg-nh-bg text-nh-text text-sm"
               />
               <button
-                onClick={() => handleToggleActive(member.id, member.isActive)}
-                className={`px-2.5 py-1 rounded-md border border-nh-border text-[10px] cursor-pointer ${member.isActive ? 'bg-nh-success/10 text-nh-success' : 'bg-nh-surface-elevated text-nh-text-muted'}`}
-              >
-                {member.isActive ? 'Active' : 'Inactive'}
-              </button>
-              <button
                 onClick={() => handleRemove(member.id)}
-                className="px-2.5 py-1 rounded-md border border-nh-danger/30 bg-nh-danger/10 text-nh-danger text-[10px] cursor-pointer"
+                className="min-h-11 px-2.5 py-1 rounded-md border border-nh-danger/30 bg-nh-danger/10 text-nh-danger text-sm cursor-pointer"
               >
                 Remove
               </button>

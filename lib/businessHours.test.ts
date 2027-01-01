@@ -19,9 +19,9 @@ const mockBusinessHours = prisma.businessHours as unknown as {
 describe('isWorkspaceOpenForWalkIn', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Freeze time to Monday 10:00 UTC
+    // Monday 10:00 in Toronto (summer time, 14:00 UTC)
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-05-25T10:00:00.000Z')); // Monday
+    vi.setSystemTime(new Date('2026-05-25T14:00:00.000Z')); // Monday
   });
 
   afterEach(() => {
@@ -54,7 +54,7 @@ describe('isWorkspaceOpenForWalkIn', () => {
   });
 
   it('returns false when current time is before openTime', async () => {
-    // System time is Monday 10:00 UTC, openTime is 11:00
+    // System time is Monday 10:00, openTime is 11:00
     mockBusinessHours.findUnique.mockResolvedValue({
       id: 'bh-1',
       workspaceId: 'workspace-1',
@@ -69,11 +69,11 @@ describe('isWorkspaceOpenForWalkIn', () => {
     const result = await isWorkspaceOpenForWalkIn('workspace-1');
     expect(result.isOpen).toBe(false);
     expect(result.reason).toContain('Outside business hours');
-    expect(result.reason).toContain('11:00 - 17:00 UTC');
+    expect(result.reason).toContain('11:00 - 17:00');
   });
 
   it('returns false when current time is after closeTime', async () => {
-    // System time is Monday 10:00 UTC, closeTime is 09:00
+    // System time is Monday 10:00, closeTime is 09:00
     mockBusinessHours.findUnique.mockResolvedValue({
       id: 'bh-1',
       workspaceId: 'workspace-1',
@@ -108,7 +108,7 @@ describe('isWorkspaceOpenForWalkIn', () => {
   });
 
   it('returns true when current time equals openTime exactly', async () => {
-    vi.setSystemTime(new Date('2026-05-25T09:00:00.000Z'));
+    vi.setSystemTime(new Date('2026-05-25T13:00:00.000Z'));
     mockBusinessHours.findUnique.mockResolvedValue({
       id: 'bh-1',
       workspaceId: 'workspace-1',
@@ -122,5 +122,13 @@ describe('isWorkspaceOpenForWalkIn', () => {
 
     const result = await isWorkspaceOpenForWalkIn('workspace-1');
     expect(result.isOpen).toBe(true);
+  });
+
+  it('takes the day from the Toronto clock, also when UTC is already on the next day', async () => {
+    // Friday 20:30 in Toronto, Saturday 01:30 in UTC.
+    vi.setSystemTime(new Date('2027-01-02T01:30:00Z'));
+    mockBusinessHours.findUnique.mockResolvedValue({ isOpen: true, openTime: '09:00', closeTime: '21:00' });
+    expect((await isWorkspaceOpenForWalkIn('workspace-1')).isOpen).toBe(true);
+    expect(mockBusinessHours.findUnique).toHaveBeenCalledWith({ where: { workspaceId_dayOfWeek: { workspaceId: 'workspace-1', dayOfWeek: 5 } } });
   });
 });
