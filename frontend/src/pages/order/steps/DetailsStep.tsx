@@ -286,17 +286,25 @@ export default function DetailsStep({ draft, onUpdate, onNext, onBack }: Details
               }
               if (field.type === 'boolean') {
                 return (
-                  <div key={field.id}>
-                    <label className="flex min-h-11 items-center gap-2 text-base text-nh-text">
-                      <input
-                        type="checkbox"
-                        checked={String(currentValue) === 'true'}
-                        onChange={(e) => onUpdate({ [field.id]: e.target.checked ? 'true' : 'false' } as Partial<OrderDraft>)}
-                      />
+                  <fieldset key={field.id}>
+                    <legend className="text-base font-medium text-nh-text-secondary">
                       {field.label}{field.required && <span className="text-nh-danger"> *</span>}
-                    </label>
+                    </legend>
+                    <div className="flex gap-6">
+                      {(['true', 'false'] as const).map((value) => (
+                        <label key={value} className="flex min-h-11 items-center gap-2 text-base text-nh-text">
+                          <input
+                            type="radio"
+                            name={`q-${field.id}`}
+                            checked={currentValue !== undefined && String(currentValue) === value}
+                            onChange={() => onUpdate({ [field.id]: value } as Partial<OrderDraft>)}
+                          />
+                          {t(value === 'true' ? 'order.answerYes' : 'order.answerNo')}
+                        </label>
+                      ))}
+                    </div>
                     {err && <p className="text-sm text-nh-danger">{err}</p>}
-                  </div>
+                  </fieldset>
                 );
               }
               if (field.type === 'date') {

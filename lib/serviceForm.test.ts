@@ -76,6 +76,9 @@ describe('the questions of the form builder', () => {
       q('pics', { type: 'photo' }),
       q('when', { type: 'datetime' }),
     ]);
-    expect(made.map((f) => [f.key, f.type])).toEqual([['price', 'number'], ['when', 'text']]);
+    expect(made.map((f) => [f.key, f.type])).toEqual([['q_price', 'number'], ['q_when', 'text']]);
+    const messy = toFormFields([q('a-b'), q('a_b'), q('pick', { type: 'select' }), ...Array.from({ length: 30 }, (_, i) => q(`n${i}`))]);
+    expect(FormSchema.safeParse(messy).success).toBe(true);
+    expect(messy).toHaveLength(20);
   });
 });

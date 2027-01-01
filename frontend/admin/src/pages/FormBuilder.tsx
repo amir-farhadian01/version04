@@ -84,6 +84,7 @@ export default function FormBuilder() {
   const [changed, setChanged] = useState(false)
   /** How many questions the service has of kinds this page cannot edit. */
   const [others, setOthers] = useState(0)
+  const [current, setCurrent] = useState<Questionnaire | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -102,6 +103,7 @@ export default function FormBuilder() {
     const list = res.data.data
     setVersions(list)
     setAiAvailable(res.data.aiAvailable)
+    setCurrent(res.data.current)
     setOthers((res.data.current?.fields ?? []).filter((f) => !TYPES.some((t) => t.value === f.type)).length)
     const live = list.find((v) => v.isActive)
     // A draft newer than what was published is the work in progress.
@@ -237,8 +239,9 @@ export default function FormBuilder() {
             value={openId ?? ''}
             onChange={(e) => {
               const version = versions.find((v) => v.id === e.target.value)
+              if (changed && !window.confirm('Leave your unsaved changes?')) return
               if (version) show(version.schema, version.id)
-              else void load()
+              else show(fromQuestionnaire(current), null)
               setMessage(null)
             }}
             disabled={busy}
@@ -261,9 +264,10 @@ export default function FormBuilder() {
             Let AI suggest questions: describe what to ask
             <textarea value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)} rows={2} className={input} />
           </label>
-          <button onClick={generate} disabled={busy || aiPrompt.trim().length < 10} className={button}>
+          <button onClick={generate} disabled={busy || changed || aiPrompt.trim().length < 10} className={button}>
             <Sparkles className="h-4 w-4" /> Suggest questions
           </button>
+          {changed && <p className="text-xs text-nh-admin-text-muted">Save your changes first.</p>}
         </div>
       )}
 

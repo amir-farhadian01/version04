@@ -54,6 +54,7 @@ Not checked: wide admin tables on a phone, mobile screens on a device, dead butt
 ## Open, read in the code only (not reproduced)
 | Sev | What |
 |---|---|
+| 2 | a guest checkout stores no answers, so required questions are not asked of guests |
 | 3 | the order wizard drops the chosen photos when the service has no photo question |
 | 3 | if the questions of a service fail to load, the wizard goes on and the order is refused at the last step |
 | 1 | fixed in PR 65: any signed-in user with an id could read and change a service request |

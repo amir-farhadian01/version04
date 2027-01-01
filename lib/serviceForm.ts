@@ -60,12 +60,25 @@ const CLOSEST: Record<string, FormType | undefined> = {
 };
 
 export function toFormFields(fields: { key: string; label: string; type: string; required: boolean; options?: string[] }[]): FormFieldInput[] {
-  return fields.flatMap((f) => {
+  const kept: FormFieldInput[] = [];
+  for (const f of fields) {
     const type = CLOSEST[f.type];
     // Photos are taken by the order form's own uploader.
-    if (!type || isReservedKey(f.key)) return [];
-    return [{ key: f.key, label: f.label, type, required: f.required, ...(type === 'select' ? { options: f.options ?? [] } : {}) }];
-  });
+    if (!type || kept.length >= 20) continue;
+    // Keys cannot be edited on the page, so a bad one is repaired here.
+    const key = `q_${f.key}`.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 60);
+    const options = type === 'select' ? [...new Set((f.options ?? []).map((o) => o.trim()).filter(Boolean))].slice(0, 30) : undefined;
+    const field = FormField.safeParse({
+      key: kept.some((k) => k.key === key) ? `${key.slice(0, 56)}_${kept.length}` : key,
+      label: f.label.slice(0, 200),
+      // A list with nothing to choose from is asked as a short answer.
+      type: options && !options.length ? 'text' : type,
+      required: f.required,
+      ...(options?.length ? { options } : {}),
+    });
+    if (field.success) kept.push(field.data);
+  }
+  return kept;
 }
 
 /** A choice that was there keeps its stored value; no two choices get the same one. */

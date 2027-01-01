@@ -473,6 +473,8 @@ export const en = {
   'order.photosFailed': 'Some photos could not be sent. Try again.',
   'order.more': 'Additional details',
   'order.needed': 'Please answer: {name}',
+  'order.answerYes': 'Yes',
+  'order.answerNo': 'No',
   'order.asBefore': '(as in your earlier order)',
   'order.choose': 'Choose…',
   'order.continue': 'Continue',
