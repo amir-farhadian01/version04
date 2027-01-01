@@ -267,7 +267,7 @@ router.put("/:id/status", authenticate, async (req: AuthRequest, res: Response) 
   const { role } = req.user!;
 
   // Only admins can verify KYC
-  const isAdmin = ['owner', 'platform_admin', 'support'].includes(role);
+  const isAdmin = ['owner', 'platform_admin'].includes(role);
   if (!isAdmin) {
     return res.status(403).json({ error: 'Only admins can verify KYC' });
   }

@@ -464,8 +464,8 @@ export default function Moderation() {
 
       {/* Filters */}
       <div className="rounded-2xl border border-nh-admin-border bg-nh-admin-surface">
-        <div className="flex items-center justify-between p-4">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-nh-admin-text-secondary" />
               <input
@@ -473,7 +473,7 @@ export default function Moderation() {
                 placeholder="Search messages..."
                 value={filters.search}
                 onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
-                className="w-64 rounded-xl border border-nh-admin-border bg-nh-admin-bg py-2 pl-10 pr-4 text-sm text-nh-admin-text placeholder-nh-admin-text-secondary focus:border-nh-admin-primary-border focus:outline-none"
+                className="w-full sm:w-64 rounded-xl border border-nh-admin-border bg-nh-admin-bg py-2 pl-10 pr-4 text-sm text-nh-admin-text placeholder-nh-admin-text-secondary focus:border-nh-admin-primary-border focus:outline-none"
               />
             </div>
             <select

@@ -53,7 +53,7 @@ async function audit(req: AuthRequest, action: string, resourceType: string, res
 }
 
 // POST /reorder-category
-router.post('/reorder-category', async (req: AuthRequest, res: Response) => {
+router.post('/reorder-category', ownerOrPlatform, async (req: AuthRequest, res: Response) => {
   const { id, newParentId, newSortOrder } = req.body as {
     id?: string;
     newParentId?: string | null;
@@ -125,7 +125,7 @@ router.post('/reorder-category', async (req: AuthRequest, res: Response) => {
 });
 
 // POST /reorder-service
-router.post('/reorder-service', async (req: AuthRequest, res: Response) => {
+router.post('/reorder-service', ownerOrPlatform, async (req: AuthRequest, res: Response) => {
   const { id, newCategoryId, newSortOrder } = req.body as {
     id?: string;
     newCategoryId?: string;
@@ -291,7 +291,7 @@ router.post(
 );
 
 // POST /create-child-category
-router.post('/create-child-category', async (req: AuthRequest, res: Response) => {
+router.post('/create-child-category', ownerOrPlatform, async (req: AuthRequest, res: Response) => {
   const { parentId, name, icon, description } = req.body as {
     parentId?: string | null;
     name?: string;
@@ -329,7 +329,7 @@ router.post('/create-child-category', async (req: AuthRequest, res: Response) =>
 });
 
 // POST /create-leaf-service
-router.post('/create-leaf-service', async (req: AuthRequest, res: Response) => {
+router.post('/create-leaf-service', ownerOrPlatform, async (req: AuthRequest, res: Response) => {
   const { categoryId, name, slug: slugIn } = req.body as { categoryId?: string; name?: string; slug?: string };
   if (!categoryId || !name) {
     return res.status(400).json({ error: 'categoryId and name required' });

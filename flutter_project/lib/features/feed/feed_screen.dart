@@ -327,7 +327,8 @@ class _FeedScreenState extends State<FeedScreen> {
             if (_tabIndex == 0)
               StoriesRow(
                 stories: _stories,
-                onAddStory: () => Navigator.pushNamed(context, '/create-story'),
+                // Publishing a story is on the website only; no button that leads nowhere.
+                showYourStory: false,
               ),
             // ── Business Hub header + cards ──
             if (_tabIndex == 1) _buildBusinessSection(),

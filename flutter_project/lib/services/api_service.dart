@@ -1100,11 +1100,11 @@ class ApiService
   }
 
   Future<Map<String, dynamic>> getChatMessages(String chatId) async {
-    return await get('/chat/$chatId/messages');
+    return await get('/orders/$chatId/chat/messages');
   }
 
   Future<Map<String, dynamic>> sendMessage(String chatId, String text) async {
-    return await post('/chat/$chatId/messages', body: {'text': text});
+    return await post('/orders/$chatId/chat/messages', body: {'text': text});
   }
 
   // ═══════════════════════════════════════════════════════════════════════════

@@ -1,6 +1,8 @@
 /** The English words. Every other language has the same keys; the type check says when one is missing. */
 export const en = {
   'nav.main': 'Main', 'nav.home': 'Home', 'nav.explore': 'Explore', 'nav.orders': 'Orders', 'nav.profile': 'Profile', 'nav.business': 'Business',
+  'nav.today': 'Today', 'nav.requests': 'Requests', 'mode.business': 'Business mode', 'mode.customer': 'Customer view', 'mode.choose': 'Choose a business',
+  'nav.messages': 'Messages', 'nav.messagesNew': 'Messages, {count} new', 'inbox.empty': 'No messages yet. A chat opens from an order.', 'inbox.customer': 'Customer', 'inbox.business': 'Business', 'inbox.new': '{n} new',
   'nav.signIn': 'Sign in', 'nav.language': 'Language', 'nav.notifications': 'Notifications', 'nav.notificationsNew': 'Notifications, {count} new', 'nav.account': 'Account: {name}',
 
   'today.title': 'Today near you', 'today.loading': 'Loading today', 'today.failed': 'Today did not load.', 'today.tryAgain': 'Try again',
@@ -83,6 +85,19 @@ export const en = {
   'biz.invoices': 'Invoices',
   'biz.prices': 'Prices and your share',
   'biz.requests': 'Requests from the app',
+  'biz.settings': 'Settings',
+  'biz.staff': 'Staff',
+  'biz.documents': 'Documents',
+  'biz.publicPage': 'Your public page',
+  'biz.details': 'Details and opening hours',
+  'biz.aboutWords': 'About your business',
+  'biz.openHours': 'Opening hours',
+  'biz.closed': 'Closed',
+  'biz.opens': 'Opens',
+  'biz.closes': 'Closes',
+  'biz.saved': 'Saved.',
+  'biz.nameVerified': 'Your business is verified or under review with this name. Contact us to change it.',
+  'biz.hoursWrong': 'Closing time must be after opening time.',
   'biz.next': 'Next appointment',
   'biz.nothingNext': 'Nothing in the next 7 days.',
   'biz.unpaid': '{n} not paid yet: {sum}',

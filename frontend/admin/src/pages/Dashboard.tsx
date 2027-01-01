@@ -252,7 +252,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* Quick Actions + Recent Activity */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Quick Actions */}
         <div className="space-y-4">
           <h2 className="text-lg font-bold text-nh-admin-text">Quick Actions</h2>

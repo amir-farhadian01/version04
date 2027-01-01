@@ -661,7 +661,7 @@ export default function AdminUserDetail() {
 
       {/* ─── TAB: Security ──────────────────────────────────────────────────── */}
       {activeTab === 'security' && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Change Password */}
           <div className="rounded-2xl border border-nh-admin-border bg-nh-admin-surface p-6">
             <div className="mb-4 flex items-center gap-3">

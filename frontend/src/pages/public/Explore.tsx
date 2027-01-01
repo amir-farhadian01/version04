@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import StoriesRow from '../../components/social/StoriesRow'
+import StoryComposer from '../../components/social/StoryComposer'
 import PostCard from '../../components/social/PostCard'
 import CreatePostModal from '../../components/social/CreatePostModal'
 import ExploreNearby from './ExploreNearby'
@@ -46,6 +47,7 @@ function SocialFeed({ businessOnly }: { businessOnly: boolean }) {
   const [searchParams] = useSearchParams()
   const [sort, setSort] = useState<'recent' | 'popular'>('recent')
   const [showCreatePost, setShowCreatePost] = useState(false)
+  const [showStory, setShowStory] = useState(false)
   const createPostTriggerRef = useRef<HTMLElement | null>(null)
 
   // Feed filter state
@@ -164,7 +166,9 @@ function SocialFeed({ businessOnly }: { businessOnly: boolean }) {
       />
 
       {/* Stories Row */}
-      <StoriesRow onAddStory={(trigger) => { createPostTriggerRef.current = trigger; setShowCreatePost(true) }} />
+      {/* Only a signed-in person has a story of their own. */}
+      <StoriesRow onAddStory={user ? (trigger) => { createPostTriggerRef.current = trigger; setShowStory(true) } : undefined} />
+      {showStory && <StoryComposer onClose={() => setShowStory(false)} returnFocusRef={createPostTriggerRef} />}
 
       {/* FAB - Create Post */}
       <button

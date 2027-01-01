@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, CircleDollarSign, Inbox, ReceiptText, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ChevronRight, CircleDollarSign, Inbox, ReceiptText, Settings, Users, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useLanguage, type WordKey } from '../../../i18n'
 import { usePanel, type PanelHome } from '../../../services/businessPanel'
@@ -17,6 +17,7 @@ export default function PanelHomePage() {
     { to: 'invoices', label: 'biz.invoices', Icon: ReceiptText, note: unpaid.count > 0 ? t('biz.unpaid', { n: number(unpaid.count), sum: money(unpaid.cents / 100) }) : undefined },
     { to: 'prices', label: 'biz.prices', Icon: CircleDollarSign },
     { to: 'messages', label: 'biz.requests', Icon: Inbox, note: requests > 0 ? t('biz.waiting', { n: number(requests) }) : undefined },
+    { to: 'settings', label: 'biz.settings', Icon: Settings },
   ]
   return (
     <PanelPage title={name}>

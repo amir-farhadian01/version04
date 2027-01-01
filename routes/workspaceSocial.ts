@@ -1,9 +1,11 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
+import { storiesVisibleTo } from '../lib/storyVisibility.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { moderateMessage } from '../lib/chatModeration.js';
 import { publish } from '../lib/bus.js';
+import { mediaTypeOfPath, UPLOADED_MEDIA_PATH } from '../lib/mediaPath.js';
 
 const router = Router();
 
@@ -26,7 +28,7 @@ const updatePostSchema = z.object({
 });
 
 const createStorySchema = z.object({
-  mediaUrl: z.string().url(),
+  mediaUrl: z.string().regex(UPLOADED_MEDIA_PATH, 'Choose a photo or a video'),
   mediaType: z.enum(['image', 'video']),
   caption: z.string().max(500).optional(),
   duration: z.number().int().positive().max(60).optional(),
@@ -374,6 +376,8 @@ router.get('/social/stories', authenticate, async (req: AuthRequest, res: Respon
         authorId: { in: memberIds },
         archivedAt: null,
         ...(includeExpired ? {} : { expiresAt: { gt: now } }),
+        // A colleague's story for followers stays theirs, also for a manager of the business.
+        ...storiesVisibleTo(req.user!.userId),
       },
       include: {
         author: { select: { id: true, displayName: true, avatarUrl: true } },
@@ -423,8 +427,8 @@ router.post('/social/stories', authenticate, async (req: AuthRequest, res: Respo
       data: {
         authorId: userId,
         mediaUrl: input.mediaUrl,
-        mediaType: input.mediaType,
-        caption: input.caption,
+        mediaType: mediaTypeOfPath(input.mediaUrl),
+        caption: input.caption && moderateMessage(input.caption).action !== 'block' ? moderateMessage(input.caption).displayText : undefined,
         duration: input.duration ?? 15,
         visibility: 'PUBLIC',
         expiresAt,

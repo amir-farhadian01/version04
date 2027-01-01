@@ -1,4 +1,6 @@
 import { type RefObject, useState, useEffect, useCallback, useRef } from 'react'
+import api from '../../lib/api'
+import { useAuthStore } from '../../store/authStore'
 import { Dialog } from '../ui/dialog/Dialog'
 import type { StoryItem, StoryAuthor } from '../../services/socialFeedApi'
 
@@ -22,18 +24,20 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose, trigge
   const [paused, setPaused] = useState(false)
   const progressRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const storyDuration = 5000
+  const me = useAuthStore((state) => state.user?.id)
+  const [asking, setAsking] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState(false)
 
   const currentStory = stories[currentIndex]
 
   useEffect(() => {
     if (!currentStory || currentStory.viewed) return
-    const token = localStorage.getItem('neighborly-auth')
-    if (!token) return
-    fetch(`/api/stories/${currentStory.id}/view`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    }).catch(() => {})
+    // A guest has no views to keep, and the refused call would send them to the sign-in page.
+    if (!useAuthStore.getState().token) return
+    api.post(`/stories/${currentStory.id}/view`).catch(() => {})
   }, [currentStory])
+
+  useEffect(() => { setAsking(false); setDeleteFailed(false) }, [currentIndex])
 
   const startProgress = useCallback(() => {
     if (progressRef.current) clearInterval(progressRef.current)
@@ -75,6 +79,16 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose, trigge
 
   if (!currentStory) return null
 
+  const remove = async () => {
+    setDeleteFailed(false)
+    try {
+      await api.delete(`/stories/${currentStory.id}`)
+      onClose()
+    } catch {
+      setDeleteFailed(true)
+    }
+  }
+
   const isVideo = currentStory.mediaUrl.match(/\.(mp4|webm|mov)$/i)
 
   return (
@@ -99,8 +113,16 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose, trigge
           <div className="text-[15px] font-semibold text-white">{currentStory.author?.displayName}</div>
           <div className="text-xs text-white/60">{new Date(currentStory.createdAt).toLocaleDateString()}</div>
         </div>
+        {me && currentStory.author?.id === me && (
+          <button type="button" onClick={(e) => { e.stopPropagation(); if (asking) void remove(); else { setAsking(true); setPaused(true) } }}
+            className={`min-h-11 rounded-full border-0 px-4 text-base font-bold text-white cursor-pointer ${asking ? 'bg-nh-danger' : 'bg-white/15'}`}>
+            {asking ? 'Yes, delete' : 'Delete'}
+          </button>
+        )}
         <button onClick={(e) => { e.stopPropagation(); onClose() }} className="bg-white/15 border-0 rounded-full w-8 h-8 text-white text-lg cursor-pointer flex items-center justify-center leading-none" aria-label="Close">✕</button>
       </div>
+
+      {deleteFailed && <p role="alert" className="relative z-10 px-4 text-base font-bold text-white">The story was not deleted. Try again.</p>}
 
       {/* Media */}
       <div className="flex-1 flex items-center justify-center relative overflow-hidden">

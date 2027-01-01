@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLanguage } from '../../i18n'
 import { useAuthStore } from '../../store/authStore'
 import { signInPath } from '../../lib/authRedirect'
@@ -8,6 +8,9 @@ import { BottomNav, NavIcons, ShellNavOwnershipProvider } from '../ui/phone/Bott
 import { AccountAvatarBadge } from '../ui/AccountAvatarBadge'
 import { LanguagePicker } from './LanguagePicker'
 import { NoticeBell } from './NoticeBell'
+import { InboxLink } from './InboxLink'
+import { BusinessModeBar } from './BusinessModeBar'
+import { businessToOpen, rememberBusiness, useMyWorkspaces } from '../../services/myWorkspaces'
 
 /**
  * AppShell — Persistent shared shell for all main pages.
@@ -73,6 +76,33 @@ export function AppShell() {
   const isProfileActive = matchesNavRouteFamily('profile', pathname)
   const isBusinessActive = matchesNavRouteFamily('biz', pathname)
 
+  // Two modes with two different bars. Business mode is every page under /business/<id>.
+  const navigate = useNavigate()
+  const businesses = useMyWorkspaces().data ?? []
+  const current = user && isBusinessActive ? pathname.split('/')[2] ?? '' : ''
+  const opens = businessToOpen(businesses, user?.companyId)
+  const isMine = businesses.some(({ id }) => id === current)
+  useEffect(() => { if (isMine) rememberBusiness(current) }, [current, isMine])
+
+  const panel = (id: string, label: string, path: string, icon: ReactNode) => {
+    const to = `/business/${current}${path}`
+    const active = path ? pathname === to || pathname.startsWith(`${to}/`) : pathname === to
+    return { id, label, icon, active, onClick: () => navigate(to) }
+  }
+  const items = current ? [
+    panel('today', t('nav.today'), '', NavIcons.home),
+    panel('customers', t('biz.customers'), '/clients', NavIcons.social),
+    panel('calendar', t('biz.calendar'), '/calendar', NavIcons.orders),
+    panel('requests', t('nav.requests'), '/messages', NavIcons.activity),
+  ] : [
+    { id: 'home', label: t('nav.home'), icon: NavIcons.home, active: isHomeActive },
+    { id: 'social', label: t('nav.explore'), icon: NavIcons.social, active: isExplorerActive },
+    { id: 'orders', label: t('nav.orders'), icon: NavIcons.orders, active: isOrdersActive },
+    { id: 'profile', label: t('nav.profile'), icon: NavIcons.profile, active: isProfileActive },
+    // Only for somebody who works in a business: one tap into it.
+    ...(opens ? [{ id: 'to-business', label: t('nav.business'), icon: NavIcons.business, onClick: () => navigate(`/business/${opens.id}`) }] : []),
+  ]
+
   // On mount, refresh user data to ensure avatarUrl and other fields are up to date
   useEffect(() => {
     if (token && user) {
@@ -90,20 +120,23 @@ export function AppShell() {
             {/* ── Header ── */}
             <div className={`sticky top-0 z-50 shrink-0 ${isHomeActive ? 'bg-nh-primary' : 'border-b border-nh-border bg-nh-bg'}`}>
               <div className="flex min-h-[60px] items-center justify-between px-5 py-2">
-                <Link to="/" className={`text-lg font-extrabold no-underline ${isHomeActive ? 'text-white' : 'text-nh-text'}`}>Neighborly</Link>
+                <Link to="/" className={`inline-flex min-h-11 items-center text-lg font-extrabold no-underline ${isHomeActive ? 'text-white' : 'text-nh-text'}`}>Neighborly</Link>
                 <div className="flex items-center gap-2">
                 <LanguagePicker onColor={isHomeActive} />
                 {user ? (
                   <>
+                    <InboxLink workspaceId={isMine ? current : undefined} onColor={isHomeActive} />
                     <NoticeBell onColor={isHomeActive} />
                     <AccountAvatarBadge user={user} size="sm" />
                   </>
                 ) : (
-                  <Link to={signInPath(location)} className={`rounded-nh-btn px-4 py-2.5 text-sm font-bold text-white no-underline ${isHomeActive ? 'bg-nh-ink' : 'bg-nh-primary'}`}>{t('nav.signIn')}</Link>
+                  <Link to={signInPath(location)} className={`inline-flex min-h-11 items-center rounded-nh-btn px-4 text-sm font-bold text-white no-underline ${isHomeActive ? 'bg-nh-ink' : 'bg-nh-primary'}`}>{t('nav.signIn')}</Link>
                 )}
                 </div>
               </div>
             </div>
+
+            {current && <BusinessModeBar businesses={businesses} current={current} />}
 
             {/* ── Content ── */}
             {/* Pages whose words are not in the language files yet stay English, left to right. */}
@@ -115,13 +148,7 @@ export function AppShell() {
             <div className="shrink-0 border-t border-nh-border bg-nh-bg pb-[env(safe-area-inset-bottom)]">
               <BottomNav
                 isShellOwned
-                items={[
-                  { id: 'home', label: t('nav.home'), icon: NavIcons.home, active: isHomeActive },
-                  { id: 'social', label: t('nav.explore'), icon: NavIcons.social, active: isExplorerActive },
-                  { id: 'orders', label: t('nav.orders'), icon: NavIcons.orders, active: isOrdersActive },
-                  { id: 'profile', label: t('nav.profile'), icon: NavIcons.profile, active: isProfileActive },
-                  { id: 'biz', label: t('nav.business'), isBiz: true, icon: NavIcons.business, active: isBusinessActive },
-                ]}
+                items={items}
               />
             </div>
           </div>

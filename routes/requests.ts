@@ -1,26 +1,35 @@
 import { Router, Response } from 'express';
+import { z } from 'zod';
 import prisma from '../lib/db.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
 import { publish } from '../lib/bus.js';
 
 const router = Router();
 
+const createSchema = z.object({
+  serviceId: z.string().min(1).max(60),
+  providerId: z.string().min(1).max(60),
+  details: z.string().max(4000).optional(),
+});
+const statusSchema = z.object({ status: z.enum(['pending', 'accepted', 'rejected', 'in_progress', 'completed', 'cancelled']) });
+
+const isStaff = (req: AuthRequest) => ['owner', 'platform_admin', 'support'].includes(req.user!.role);
+
+/** A request belongs to its customer and its provider; the support team may open every one. */
+const mayOpen = (req: AuthRequest, request: { customerId: string; providerId: string }) =>
+  isStaff(req) || req.user!.userId === request.customerId || req.user!.userId === request.providerId;
+
 // GET /api/requests
 router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
-  const { userId, role } = req.user!;
+  const { userId } = req.user!;
   try {
-    const where: any = {};
-    const isAdmin = ['owner', 'platform_admin', 'support'].includes(role);
-    if (!isAdmin) {
-      if (role === 'customer') where.customerId = userId;
-      else if (role === 'provider') where.providerId = userId;
-    }
+    const where = isStaff(req) ? {} : { OR: [{ customerId: userId }, { providerId: userId }] };
 
     const requests = await prisma.request.findMany({
       where,
       include: {
-        customer: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
-        provider: { select: { id: true, displayName: true, email: true, avatarUrl: true } },
+        customer: { select: { id: true, displayName: true, email: isStaff(req), avatarUrl: true } },
+        provider: { select: { id: true, displayName: true, email: isStaff(req), avatarUrl: true } },
         service: { select: { id: true, title: true, price: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -37,13 +46,13 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     const request = await prisma.request.findUnique({
       where: { id: req.params.id },
       include: {
-        customer: { select: { id: true, displayName: true, email: true } },
-        provider: { select: { id: true, displayName: true, email: true } },
+        customer: { select: { id: true, displayName: true, email: isStaff(req) } },
+        provider: { select: { id: true, displayName: true, email: isStaff(req) } },
         service: true,
         contracts: true,
       },
     });
-    if (!request) return res.status(404).json({ error: 'Not found' });
+    if (!request || !mayOpen(req, request)) return res.status(404).json({ error: 'Not found' });
     res.json(request);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -72,8 +81,9 @@ async function checkKycLevel2(userId: string): Promise<boolean> {
 
 // POST /api/requests
 router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
-  const { serviceId, providerId, details } = req.body;
-  if (!serviceId || !providerId) return res.status(400).json({ error: 'Missing required fields' });
+  const body = createSchema.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: 'Missing required fields' });
+  const { serviceId, providerId, details } = body.data;
 
   try {
     // Check KYC Level 2
@@ -92,6 +102,12 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
           ],
         },
       });
+    }
+
+    // A request opens a conversation, so it may only name the person who offers the service.
+    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { providerId: true, archivedAt: true } });
+    if (!service || service.archivedAt || service.providerId !== providerId) {
+      return res.status(404).json({ error: 'Service not found' });
     }
 
     const request = await prisma.request.create({
@@ -119,10 +135,16 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
 
 // PUT /api/requests/:id/status
 router.put('/:id/status', authenticate, async (req: AuthRequest, res: Response) => {
-  const { status } = req.body;
+  const body = statusSchema.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: 'Invalid status' });
+  const { status } = body.data;
   try {
     const request = await prisma.request.findUnique({ where: { id: req.params.id } });
-    if (!request) return res.status(404).json({ error: 'Not found' });
+    if (!request || !mayOpen(req, request)) return res.status(404).json({ error: 'Not found' });
+    // The customer can only call a request off; the answer to it is the provider's.
+    if (!isStaff(req) && req.user!.userId !== request.providerId && status !== 'cancelled') {
+      return res.status(403).json({ error: 'Only the provider can change this' });
+    }
 
     const updated = await prisma.request.update({
       where: { id: req.params.id },

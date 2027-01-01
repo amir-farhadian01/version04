@@ -25,6 +25,7 @@ const OrderDetail = lazy(() => import('../pages/order/OrderDetail'))
 const NewRequest = lazy(() => import('../pages/request/NewRequest'))
 const ServicesPage = lazy(() => import('../pages/services/ServicesPage'))
 const BusinessDashboard = lazy(() => import('../pages/business/BusinessDashboard'))
+const Inbox = lazy(() => import('../pages/Inbox'))
 const BusinessMessages = lazy(() => import('../pages/business/BusinessMessages'))
 const StaffManagement = lazy(() => import('../pages/business/StaffManagement'))
 const CalendarManager = lazy(() => import('../pages/business/CalendarManager'))
@@ -36,7 +37,9 @@ const PanelHome = lazy(() => import('../pages/business/panel/Home'))
 const PanelCustomers = lazy(() => import('../pages/business/panel/Customers'))
 const PanelCalendar = lazy(() => import('../pages/business/panel/Calendar'))
 const PanelInvoices = lazy(() => import('../pages/business/panel/Invoices'))
+const PanelDetails = lazy(() => import('../pages/business/panel/Details'))
 const PanelPrices = lazy(() => import('../pages/business/panel/Prices'))
+const PanelSettings = lazy(() => import('../pages/business/panel/Settings'))
 const NewInvoice = lazy(() => import('../pages/business/panel/NewInvoice'))
 const InvoiceSheet = lazy(() => import('../pages/business/panel/InvoiceSheet'))
 const SocialMediaManager = lazy(() => import('../pages/business/SocialMediaManager'))
@@ -142,6 +145,7 @@ export const router = createBrowserRouter([
       { path: '/app/orders/:id', element: <OrderDetail /> },
       { path: '/app/social', element: <Explore /> },
       { path: '/app/activity', element: <Activity /> },
+      { path: '/app/messages', element: <Inbox /> },
       { path: '/app/profile', element: <Profile /> },
       { path: '/activity', element: <Activity /> },
       { path: '/profile', element: <Profile /> },
@@ -169,6 +173,8 @@ export const router = createBrowserRouter([
       { path: 'invoices', element: <PanelInvoices /> },
       { path: 'invoices/new', element: <NewInvoice /> },
       { path: 'prices', element: <PanelPrices /> },
+      { path: 'details', element: <PanelDetails /> },
+      { path: 'settings', element: <PanelSettings /> },
       { path: 'full', element: <BusinessDashboard /> },
       { path: 'full/calendar', element: <CalendarManager /> },
       { path: 'full/clients', element: <Clients /> },
@@ -178,6 +184,7 @@ export const router = createBrowserRouter([
       { path: 'finance', element: <Finance /> },
       { path: 'social', element: <SocialMediaManager /> },
       { path: 'messages', element: <BusinessMessages /> },
+      { path: 'inbox', element: <Inbox /> },
       { path: 'services', element: <MyServicesPage /> },
       { path: 'packages', element: <MyPackagesPage /> },
       { path: 'inventory', element: <InventoryPage /> },

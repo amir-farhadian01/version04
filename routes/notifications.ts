@@ -28,7 +28,8 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
 // GET /api/notifications/unread-count - The number on the bell
 router.get('/unread-count', authenticate, async (req: AuthRequest, res: Response) => {
   try {
-    res.json({ count: await prisma.notification.count({ where: { userId: req.user!.userId, read: false } }) });
+    // Unread chats have their own number, on the messages icon.
+    res.json({ count: await prisma.notification.count({ where: { userId: req.user!.userId, read: false, type: { not: 'message' } } }) });
   } catch (err) {
     console.error('Counting notifications failed:', err);
     res.status(500).json({ error: 'Internal server error' });
@@ -86,7 +87,8 @@ router.put('/:id/read', authenticate, async (req: AuthRequest, res: Response) =>
 router.put('/read-all', authenticate, async (req: AuthRequest, res: Response) => {
   try {
     await prisma.notification.updateMany({
-      where: { userId: req.user!.userId, read: false },
+      // A chat stays unread until it is opened.
+      where: { userId: req.user!.userId, read: false, type: { not: 'message' } },
       data: { read: true },
     });
     res.json({ success: true });

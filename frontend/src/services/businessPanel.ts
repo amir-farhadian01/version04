@@ -67,3 +67,22 @@ export const panelUrl = {
   packages: (business: string, id?: string) => `/workspaces/${business}/service-packages${id ? `/${id}` : ''}`,
   stopPackage: (business: string, id: string) => `/workspaces/${business}/service-packages/${id}/archive`,
 }
+
+export interface DayHours { dayOfWeek: number; isOpen: boolean; openTime: string; closeTime: string }
+export interface BusinessDetails { name: string; about: string | null; phone: string | null; address: string | null; hours: DayHours[] }
+
+export function useBusinessDetails(business: string) {
+  return useQuery({ queryKey: key(business, 'details'), queryFn: async () => (await api.get<{ data: BusinessDetails }>(`${panel(business)}/details`)).data.data })
+}
+
+export function useSaveDetails(business: string) {
+  const client = useQueryClient()
+  return useMutation({
+    // Only the owner may change the words about the business; an admin saves the hours.
+    mutationFn: async ({ owner, hours, ...words }: Omit<BusinessDetails, 'hours'> & { owner: boolean; hours: DayHours[] }) => {
+      if (owner) await api.put(`/companies/${business}`, words)
+      await api.put(`${panel(business)}/hours`, { hours })
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: key(business) }),
+  })
+}

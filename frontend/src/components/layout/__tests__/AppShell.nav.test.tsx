@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +18,17 @@ import { useAuthStore } from '../../../store/authStore'
  *   new grants invented).
  */
 
+vi.mock('../../../lib/api', () => ({
+  default: {
+    get: vi.fn(async (url: string) => ({
+      data: url !== '/workspaces/me' ? {} : useAuthStore.getState().user?.companyId
+        ? [{ id: 'company-1', name: 'Anna Painting', role: 'owner', isOwner: true }]
+        : [{ id: 'company-2', name: 'A shop I buy from', role: 'client', isOwner: false }],
+    })),
+    post: vi.fn(),
+  },
+}))
+
 const legacyNavClick = vi.fn()
 
 function LegacyPage() {
@@ -35,6 +47,7 @@ function LegacyPage() {
 
 function renderShellAt(path: string) {
   return render(
+    <QueryClientProvider client={new QueryClient()}>
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<AppShell />}>
@@ -49,8 +62,13 @@ function renderShellAt(path: string) {
         </Route>
       </Routes>
     </MemoryRouter>
+    </QueryClientProvider>
   )
 }
+
+/** The business list is asked only for somebody who is signed in. */
+const signIn = (user: object) => useAuthStore.setState({ user: user as never, token: 't', refreshUser: async () => {} })
+const provider = { id: 'user-provider', firstName: 'Pro', lastName: 'Vider', email: 'p@example.com', roles: ['provider'], companyId: 'company-1' }
 
 function renderShellAtLegacy() {
   return renderShellAt('/legacy')
@@ -153,20 +171,20 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
     expect(screen.getByTestId('explorer-probe')).toBeInTheDocument()
   })
 
-  it('keeps business item hidden for customer fixture (visibility rules unchanged)', () => {
-    useAuthStore.setState({ user: { id: 'user-customer', firstName: 'Cus', lastName: 'Tomer', email: 'c@example.com', roles: ['CUSTOMER'] } })
+  it('shows no business item to somebody who is only a client of a business', async () => {
+    signIn({ id: 'user-customer', firstName: 'Cus', lastName: 'Tomer', email: 'c@example.com', roles: ['CUSTOMER'] })
 
     renderShellAtLegacy()
+    await new Promise((done) => setTimeout(done, 20))
 
     expect(screen.queryByRole('button', { name: 'Business' })).not.toBeInTheDocument()
   })
 
-  it('shows business item for provider fixture and keyboard Enter reaches the dashboard', () => {
-    useAuthStore.setState({ user: { id: 'user-provider', firstName: 'Pro', lastName: 'Vider', email: 'p@example.com', roles: ['provider'], companyId: 'company-1' } })
+  it('takes one keypress from the customer bar into the business', async () => {
+    signIn(provider)
 
     renderShellAtLegacy()
-
-    const bizButton = screen.getByRole('button', { name: 'Business' })
+    const bizButton = await screen.findByRole('button', { name: 'Business' })
     bizButton.focus()
     fireEvent.keyDown(bizButton, { key: 'Enter' })
 
@@ -200,33 +218,26 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
     expect(screen.getByTestId('activity-probe')).toBeInTheDocument()
   })
 
-  it('marks Business active on the business route family for a provider user', () => {
-    useAuthStore.setState({ user: { id: 'user-provider', firstName: 'Pro', lastName: 'Vider', email: 'p@example.com', roles: ['provider'], companyId: 'company-1' } })
+  it('shows its own bar in business mode, says which business, and leads back in one tap', async () => {
+    signIn(provider)
 
     renderShellAt('/business/company-1')
 
-    const bizButton = screen.getByRole('button', { name: 'Business' })
-    expect(bizButton).toHaveAttribute('aria-current', 'page')
-    expect(bizButton.querySelector('svg')).toHaveAttribute('fill', 'var(--nh-primary)')
-    expect(screen.getByRole('button', { name: 'Home' })).not.toHaveAttribute('aria-current')
-    expect(screen.getByRole('button', { name: 'Explore' })).not.toHaveAttribute('aria-current')
-    expect(screen.getByRole('button', { name: 'Orders' })).not.toHaveAttribute('aria-current')
+    expect(await screen.findByText('Anna Painting')).toBeInTheDocument()
+    expect(screen.getByText('Business mode')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Calendar' })).not.toHaveAttribute('aria-current')
+    expect(screen.queryByRole('button', { name: 'Home' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Customer view' }))
+    expect(screen.getByTestId('home-probe')).toBeInTheDocument()
   })
 
-  it('activates the correct nav item for every router alias in the active-route table (R2)', () => {
-    // Business item requires a business role to render for its aliases;
-    // existing provider fixture only (no new grants).
-    useAuthStore.setState({ user: { id: 'user-provider', firstName: 'Pro', lastName: 'Vider', email: 'p@example.com', roles: ['provider'], companyId: 'company-1' } })
+  it('activates the correct nav item for every router alias of the customer mode (R2)', () => {
+    const navButtonNames: Record<string, string> = { home: 'Home', social: 'Explore', orders: 'Orders', profile: 'Profile' }
+    useAuthStore.setState({ user: { ...provider }, token: null })
 
-    const navButtonNames: Record<string, string> = {
-      home: 'Home',
-      social: 'Explore',
-      orders: 'Orders',
-      profile: 'Profile',
-      biz: 'Business',
-    }
-
-    const cases = Object.entries(NAV_ACTIVE_ROUTE_ALIASES).flatMap(([id, family]) => [
+    const cases = Object.entries(NAV_ACTIVE_ROUTE_ALIASES).filter(([id]) => id !== 'biz').flatMap(([id, family]) => [
       ...family.exact.map((alias) => ({ alias, id })),
       ...family.prefixes.flatMap((prefix) => [
         { alias: prefix, id },
@@ -234,8 +245,8 @@ describe('AppShell shared bottom navigation ownership (SHELL-NAV-001)', () => {
       ]),
     ])
 
-    // 3 home + 3 social + 2 explorer forms + 2 orders forms + 3 profile + 2 profile forms + 2 biz forms
-    expect(cases).toHaveLength(17)
+    // 3 home + 3 social + 2 explorer forms + 2 orders forms + 3 profile + 2 profile forms
+    expect(cases).toHaveLength(15)
 
     for (const { alias, id } of cases) {
       const { unmount } = renderShellAt(alias)

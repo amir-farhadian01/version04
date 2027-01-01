@@ -1,7 +1,13 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { describe, it, expect } from 'vitest'
 import { PublicLayout } from '../PublicLayout'
+
+function Data({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+}
 
 describe('PublicLayout', () => {
   it('renders children via Outlet', () => {
@@ -12,7 +18,8 @@ describe('PublicLayout', () => {
             <Route path="/" element={<div data-testid="child">Hello Public</div>} />
           </Route>
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
+      { wrapper: Data }
     )
 
     expect(screen.getByTestId('child')).toHaveTextContent('Hello Public')
@@ -26,7 +33,8 @@ describe('PublicLayout', () => {
             <Route path="/" element={<div />} />
           </Route>
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
+      { wrapper: Data }
     )
 
     // The outer wrapper should have the dark background
@@ -43,7 +51,8 @@ describe('PublicLayout', () => {
             <Route path="/" element={<div />} />
           </Route>
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
+      { wrapper: Data }
     )
 
     const outer = container.firstChild as HTMLElement

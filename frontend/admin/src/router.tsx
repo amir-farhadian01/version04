@@ -19,7 +19,6 @@ const Settings = lazy(() => import('./pages/Settings'))
 const Moderation = lazy(() => import('./pages/Moderation'))
 const PublicPages = lazy(() => import('./pages/PublicPages'))
 const HomeContent = lazy(() => import('./pages/HomeContent'))
-const ContentModeration = lazy(() => import('./pages/ContentModeration'))
 const Analytics = lazy(() => import('./pages/Analytics'))
 const FormBuilder = lazy(() => import('./pages/FormBuilder'))
 
@@ -57,7 +56,8 @@ export const router = createBrowserRouter([
       { path: 'admin/moderation', element: <LazyPage><Moderation /></LazyPage> },
       { path: 'admin/pages', element: <LazyPage><PublicPages /></LazyPage> },
       { path: 'admin/home-content', element: <LazyPage><HomeContent /></LazyPage> },
-      { path: 'admin/content-moderation', element: <LazyPage><ContentModeration /></LazyPage> },
+      // The old address of the moderation page; that page called an API that does not exist.
+      { path: 'admin/content-moderation', element: <Navigate to="/admin/moderation" replace /> },
       { path: 'admin/analytics', element: <LazyPage><Analytics /></LazyPage> },
       { path: 'admin/services/:catalogId/form-builder', element: <LazyPage><FormBuilder /></LazyPage> },
     ],

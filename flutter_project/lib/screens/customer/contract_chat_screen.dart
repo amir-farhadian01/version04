@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../services/api_service.dart';
+import '../../widgets/load_failed.dart';
 
 /// Chat thread with PII (Personal Identifiable Information) blocking notice.
 class CustomerContractChatScreen extends StatefulWidget {
@@ -18,6 +19,7 @@ class _CustomerContractChatScreenState
   final TextEditingController _msgController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _loading = true;
+  bool _failed = false;
   final List<Map<String, dynamic>> _messages = [];
   bool _sending = false;
 
@@ -35,40 +37,25 @@ class _CustomerContractChatScreenState
   }
 
   Future<void> _loadMessages() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     try {
       final result = await _api.getChatMessages(widget.chatId);
-      final items = (result['data'] as List<dynamic>?)
-              ?.cast<Map<String, dynamic>>() ??
-          (result['items'] as List<dynamic>?)
-                  ?.cast<Map<String, dynamic>>() ??
-              _mockMessages();
-      _messages.clear();
-      _messages.addAll(items);
+      _messages
+        ..clear()
+        ..addAll((result['items'] as List<dynamic>? ?? const []).cast<Map<String, dynamic>>().map((message) => {
+              'fromMe': message['senderRole'] == 'customer',
+              'text': message['displayText'] ?? '',
+              'time': shortTime(message['createdAt']),
+            }));
     } catch (_) {
       _messages.clear();
-      _messages.addAll(_mockMessages());
+      _failed = true;
     }
-    setState(() => _loading = false);
+    if (mounted) setState(() => _loading = false);
   }
-
-  List<Map<String, dynamic>> _mockMessages() => [
-        {
-          'fromMe': true,
-          'text': 'Hi, I\'d like to confirm the oil change appointment.',
-          'time': '10:30 AM',
-        },
-        {
-          'fromMe': false,
-          'text': 'Sure! Your appointment is confirmed for Monday at 9:00 AM.',
-          'time': '10:31 AM',
-        },
-        {
-          'fromMe': true,
-          'text': 'Great, thank you! I\'ll be there.',
-          'time': '10:32 AM',
-        },
-      ];
 
   Future<void> _sendMessage() async {
     final text = _msgController.text.trim();
@@ -76,10 +63,11 @@ class _CustomerContractChatScreenState
 
     setState(() => _sending = true);
     try {
-      await _api.sendMessage(widget.chatId, text);
+      final sent = await _api.sendMessage(widget.chatId, text);
       _messages.add({
         'fromMe': true,
-        'text': text,
+        // As the server keeps it: a hidden phone number must not look as if it was sent.
+        'text': sent['displayText'] ?? text,
         'time': 'Now',
       });
       _msgController.clear();
@@ -167,6 +155,8 @@ class _CustomerContractChatScreenState
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
+                : _failed
+                ? LoadFailed(onRetry: _loadMessages)
                 : ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.all(14),
