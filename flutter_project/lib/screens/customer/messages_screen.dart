@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../../theme/app_theme.dart';
-import '../../providers/cache_provider.dart';
-import '../../cache/cache_policy.dart';
-import '../../cache/cache_manager.dart';
 import '../../services/api_service.dart';
 import '../../widgets/cached_list_view.dart';
+import '../../widgets/load_failed.dart';
 
 /// Customer inbox with Active, Offers, and History tabs.
 ///
@@ -18,75 +15,41 @@ class CustomerMessagesScreen extends StatefulWidget {
   State<CustomerMessagesScreen> createState() => _CustomerMessagesScreenState();
 }
 
-class _CustomerMessagesScreenState extends State<CustomerMessagesScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _CustomerMessagesScreenState extends State<CustomerMessagesScreen> {
   final ApiService _api = ApiService();
 
   bool _loading = true;
-  CacheSource _source = CacheSource.network;
+  bool _failed = false;
   final List<Map<String, dynamic>> _conversations = [];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
     _loadInbox();
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadInbox() async {
-    setState(() => _loading = true);
-
-    final cache = context.read<CacheProvider>();
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
 
     try {
-      final result = await cache.fetch(
-        key: '/chat/inbox',
-        group: 'messages',
-        ttl: CachePolicy.messagesTtl,
-        fetcher: () => _api.getInbox(),
-      );
-
-      _source = result.source;
-      final items = (result.data['data'] as List<dynamic>?)
+      // Never cached: the next account on this phone must not see these.
+      final result = await _api.getInbox();
+      final items = (result['items'] as List<dynamic>?)
               ?.cast<Map<String, dynamic>>() ??
-          (result.data['items'] as List<dynamic>?)
-                  ?.cast<Map<String, dynamic>>() ??
-              _mockConversations();
+          const [];
 
       _conversations.clear();
       _conversations.addAll(items);
     } catch (_) {
       _conversations.clear();
-      _conversations.addAll(_mockConversations());
-      _source = CacheSource.disk;
+      _failed = true;
     }
 
-    setState(() => _loading = false);
+    if (mounted) setState(() => _loading = false);
   }
-
-  List<Map<String, dynamic>> _mockConversations() => [
-        {
-          'id': 'chat-1',
-          'userName': 'AutoFix Vaughan',
-          'lastMessage': 'Your oil change is scheduled for Monday.',
-          'unread': 2,
-          'time': '2m ago',
-        },
-        {
-          'id': 'chat-2',
-          'userName': 'CleanPro Services',
-          'lastMessage': 'We received your booking request.',
-          'unread': 0,
-          'time': '1h ago',
-        },
-      ];
 
   @override
   Widget build(BuildContext context) {
@@ -120,38 +83,17 @@ class _CustomerMessagesScreenState extends State<CustomerMessagesScreen>
                         fontWeight: FontWeight.w600,
                         color: text)),
                 const Spacer(),
-                if (_source != CacheSource.network)
-                  Icon(Icons.cloud_off, size: 14, color: AppColors.warn),
+                GestureDetector(
+                  onTap: _loadInbox,
+                  child: Icon(Icons.refresh, size: 20, color: text3),
+                ),
               ],
             ),
-          ),
-          TabBar(
-            controller: _tabController,
-            indicator: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            indicatorSize: TabBarIndicatorSize.tab,
-            labelColor: Colors.white,
-            unselectedLabelColor: text3,
-            labelStyle: const TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600),
-            dividerColor: Colors.transparent,
-            tabs: const [
-              Tab(text: 'Active'),
-              Tab(text: 'Offers'),
-              Tab(text: 'History'),
-            ],
           ),
           Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildConversationList(),
-                _buildEmptyTab('No offer conversations yet'),
-                _buildEmptyTab('No message history'),
-              ],
-            ),
+            child: _failed
+                ? LoadFailed(onRetry: _loadInbox)
+                : _buildConversationList(),
           ),
         ],
       ),
@@ -179,20 +121,6 @@ class _CustomerMessagesScreenState extends State<CustomerMessagesScreen>
         final c = _conversations[i];
         return _conversationTile(c);
       },
-    );
-  }
-
-  Widget _buildEmptyTab(String message) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.inbox, size: 48, color: AppColors.text3),
-          const SizedBox(height: 12),
-          Text(message,
-              style: const TextStyle(fontSize: 13, color: AppColors.text3)),
-        ],
-      ),
     );
   }
 
@@ -252,7 +180,7 @@ class _CustomerMessagesScreenState extends State<CustomerMessagesScreen>
                         ),
                       ),
                       Text(
-                        conv['time'] as String? ?? '',
+                        shortTime(conv['time']),
                         style: const TextStyle(
                             fontSize: 10, color: AppColors.text3),
                       ),
