@@ -323,7 +323,14 @@
     align-items: center;
   }
 
-  header button {
+  /* A button that is only a picture is also 44px wide. */
+  header button,
+  button:has(> svg:only-child) {
     min-width: 44px;
+  }
+
+  label:has(> input[type='checkbox']:not(.sr-only)) {
+    min-height: 44px;
+    align-items: center;
   }
 }
