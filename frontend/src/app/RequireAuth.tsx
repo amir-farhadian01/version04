@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { signInPath } from '../lib/authRedirect.js'
+import { useMyWorkspaces } from '../services/myWorkspaces.js'
 import { useAuthStore } from '../store/authStore.js'
 
 /** `orBusiness`: also for somebody who belongs to a business, whatever their role. The server checks which one. */
@@ -15,8 +16,15 @@ export function RequireAuth({ children, roles, orBusiness }: { children: ReactNo
       ? user.roles.filter((role): role is string => typeof role === 'string').map((role) => role.toLowerCase())
       : []
     if (!roles.some((role) => userRoles.includes(role.toLowerCase()))) {
-      return <Navigate to="/" replace />
+      return orBusiness ? <RequireBusiness>{children}</RequireBusiness> : <Navigate to="/" replace />
     }
   }
   return <>{children}</>
+}
+
+/** Somebody who left the account's own business can still work in another one: ask for the list. */
+function RequireBusiness({ children }: { children: ReactNode }) {
+  const businesses = useMyWorkspaces()
+  if (businesses.isLoading) return null
+  return businesses.data?.length ? <>{children}</> : <Navigate to="/" replace />
 }
