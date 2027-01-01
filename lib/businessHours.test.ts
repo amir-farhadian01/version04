@@ -133,10 +133,12 @@ describe('isWorkspaceOpenForWalkIn', () => {
   });
 
   it('stays open past midnight when the day closes before it opens', async () => {
-    const night = { isOpen: true, openTime: '18:00', closeTime: '02:00' };
-    mockBusinessHours.findUnique.mockResolvedValue(night);
-    // Tuesday 01:00 and 03:00, and Monday 20:00, in Toronto
-    for (const [at, open] of [['2026-05-26T05:00:00.000Z', true], ['2026-05-26T07:00:00.000Z', false], ['2026-05-26T00:00:00.000Z', true]] as const) {
+    // Only Saturday evening runs into the night; Sunday is closed.
+    mockBusinessHours.findUnique.mockImplementation(async ({ where }) => (where.workspaceId_dayOfWeek.dayOfWeek === 6
+      ? { isOpen: true, openTime: '18:00', closeTime: '02:00' }
+      : { isOpen: false, openTime: '09:00', closeTime: '17:00' }));
+    // Sunday 01:00 and 03:00, Saturday 20:00, and Saturday 01:00, in Toronto
+    for (const [at, open] of [['2026-05-31T05:00:00.000Z', true], ['2026-05-31T07:00:00.000Z', false], ['2026-05-31T00:00:00.000Z', true], ['2026-05-30T05:00:00.000Z', false]] as const) {
       vi.setSystemTime(new Date(at));
       expect((await isWorkspaceOpenForWalkIn('w')).isOpen).toBe(open);
     }
