@@ -2,6 +2,7 @@ import { Request, Router, Response } from 'express';
 import prisma from '../lib/db.js';
 import { categoryBreadcrumbs } from '../lib/categoryBreadcrumbs.js';
 import { authenticate, AuthRequest } from '../lib/auth.middleware.js';
+import { minimalFallbackQuestionnaire } from '../lib/wizardFallbackQuestionnaire.js';
 import { isServiceQuestionnaireV1 } from '../lib/serviceDefinitionTypes.js';
 import { publicName } from '../lib/profileVisibility.js';
 import { computePackageMargin } from '../lib/packageMargin.js';
@@ -104,12 +105,12 @@ router.get('/:id/schema', authenticate, async (req: AuthRequest, res: Response) 
         },
       });
     }
-    if (!isServiceQuestionnaireV1(raw)) {
-      return res.status(500).json({ error: 'Invalid questionnaire in catalog' });
-    }
+    // Submit falls back to a minimal questionnaire for a stored one it cannot read; show the same.
+    if (!isServiceQuestionnaireV1(raw)) console.error(`Invalid questionnaire in catalog ${entry.id}`);
+    const shown = isServiceQuestionnaireV1(raw) ? raw : minimalFallbackQuestionnaire();
     const breadcrumbs = await categoryBreadcrumbs(entry.categoryId, 5);
     res.json({
-      schema: raw,
+      schema: shown,
       breadcrumbs,
       serviceCatalog: {
         id: entry.id,

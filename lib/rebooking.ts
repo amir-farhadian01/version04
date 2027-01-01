@@ -64,7 +64,7 @@ export async function contentToRebook(order: Order): Promise<{
   const fields = new Set(schema.fields.map(({ id }) => id));
   const photoFields = new Set(schema.fields.filter(({ type }) => type === 'photo').map(({ id }) => id));
   const photos = (Array.isArray(order.photos) ? order.photos : []).filter((photo) =>
-    isRecord(photo) && (photo.fieldId ? photoFields.has(String(photo.fieldId)) : photoFields.size === 1));
+    isRecord(photo) && (photo.fieldId ? photoFields.has(String(photo.fieldId)) : photoFields.size <= 1));
   const answers = Object.fromEntries(
     Object.entries(isRecord(order.answers) ? order.answers : {}).filter(([id]) => fields.has(id)),
   );

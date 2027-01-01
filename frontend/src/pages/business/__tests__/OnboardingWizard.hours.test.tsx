@@ -22,13 +22,15 @@ import type { Mock } from 'vitest'
 const mockedApi = api as unknown as { get: Mock; put: Mock; post: Mock }
 
 /**
- * Regression tests for ONBOARD-HOURS-001.
- *
- * The business-hours save previously issued PUT /companies/:id with a
- * snake_case `business_hours` payload, which the backend rejects with 500.
- * The wizard must save via PUT /companies/:id/portfolio with a
- * `{ businessHours }` camelCase payload instead.
+ * The wizard saves the week where bookings read it (PUT /workspace/:id/panel/hours),
+ * the same place the business panel edits.
  */
+
+async function nextButton() {
+  const button = await screen.findByRole('button', { name: /Next: Create Service/i })
+  await waitFor(() => expect(button).toBeEnabled())
+  return button
+}
 
 describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
   beforeEach(() => {
@@ -39,40 +41,36 @@ describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
     localStorage.setItem('workspace_id', 'test-workspace-id')
   })
 
-  it('saves hours via PUT /companies/:id/portfolio with a businessHours payload', async () => {
+  it('saves hours where bookings read them', async () => {
     mockedApi.put.mockResolvedValueOnce({ data: { success: true } })
 
     render(<OnboardingWizard />)
 
-    const nextButton = await screen.findByRole('button', { name: /Next: Create Service/i })
-    fireEvent.click(nextButton)
+    fireEvent.click(await nextButton())
 
     await waitFor(() => {
       expect(mockedApi.put).toHaveBeenCalledTimes(1)
     })
     const [url, body] = mockedApi.put.mock.calls[0]
-    expect(url).toBe('/companies/test-workspace-id/portfolio')
-    expect((body as { businessHours?: unknown }).businessHours).toBeDefined()
+    expect(url).toBe('/workspace/test-workspace-id/panel/hours')
+    expect((body as { hours?: unknown }).hours).toBeDefined()
   })
 
-  it('serializes all seven lowercase day keys in the businessHours payload', async () => {
+  it('sends all seven days, with Sunday as day 0', async () => {
     mockedApi.put.mockResolvedValueOnce({ data: { success: true } })
 
     render(<OnboardingWizard />)
-    await screen.findByRole('button', { name: /Next: Create Service/i })
-
-    fireEvent.click(screen.getByRole('button', { name: /Next: Create Service/i }))
+    fireEvent.click(await nextButton())
 
     await waitFor(() => {
       expect(mockedApi.put).toHaveBeenCalledTimes(1)
     })
     const [url, body] = mockedApi.put.mock.calls[0]
-    expect(url).toBe('/companies/test-workspace-id/portfolio')
-    const hours = (body as { businessHours: Record<string, { isOpen: boolean }> }).businessHours
-    expect(Object.keys(hours)).toHaveLength(7)
-    expect(hours).toHaveProperty('monday')
-    expect(hours).toHaveProperty('sunday')
-    expect(typeof hours.monday.isOpen).toBe('boolean')
+    expect(url).toBe('/workspace/test-workspace-id/panel/hours')
+    const { hours } = body as { hours: { dayOfWeek: number; isOpen: boolean; openTime: string }[] }
+    expect(hours.map((day) => day.dayOfWeek)).toEqual([1, 2, 3, 4, 5, 6, 0])
+    expect(hours[0]).toMatchObject({ isOpen: true, openTime: '09:00' })
+    expect(hours[6]).toMatchObject({ isOpen: false })
   })
 
   it('keeps the step mounted and restores the value when the save fails', async () => {
@@ -80,7 +78,7 @@ describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
 
     render(<OnboardingWizard />)
 
-    fireEvent.click(await screen.findByRole('button', { name: /Next: Create Service/i }))
+    fireEvent.click(await nextButton())
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(/unable|failed|wrong|error|try again/i)
@@ -100,6 +98,16 @@ describe('OnboardingWizard — business hours save (ONBOARD-HOURS-001)', () => {
 
     fireEvent.click(monday)
     expect(monday).toHaveAttribute('aria-checked', 'true')
+    expect(mockedApi.put).not.toHaveBeenCalled()
+  })
+
+  it('starts from the saved week and refuses a day that closes before it opens', async () => {
+    mockedApi.get.mockResolvedValue({ data: { data: { hours: [{ dayOfWeek: 1, isOpen: true, openTime: '18:00', closeTime: '08:00' }] } } })
+    render(<OnboardingWizard />)
+
+    fireEvent.click(await nextButton())
+
+    expect(screen.getByRole('alert')).toHaveTextContent('closing time after')
     expect(mockedApi.put).not.toHaveBeenCalled()
   })
 })
